@@ -181,8 +181,15 @@ object FeedRefresher {
      * Channels subscribed from a video page (or imported from a text list)
      * have no picture saved. Look them up here, in the background.
      */
+    private val avatarAttempts = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
     private suspend fun fillMissingAvatars() {
+        val now = System.currentTimeMillis()
         for (sub in SubscriptionRepository.missingAvatars()) {
+            // Retry a failed lookup at most once per refresh interval, not every minute
+            val last = avatarAttempts[sub.channelUrl]
+            if (last != null && now - last < intervalMs) continue
+            avatarAttempts[sub.channelUrl] = now
             val avatar = try {
                 ExtractorService.getChannelAvatar(sub.channelUrl)
             } catch (e: Exception) {
