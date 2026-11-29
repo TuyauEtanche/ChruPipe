@@ -52,8 +52,10 @@ class PerProfileFeaturesTest {
         assertEquals(setOf("n1", "n2"), admin.get("/feed/home").field("id").toSet())
         assertEquals(listOf("g1"), kid.get("/feed/home").field("id"))
 
-        // Watching hides it from your Home only
-        admin.postJson("/history", historyJson("n1"))
+        // Starting a video keeps it on Home; finishing it (80%+) hides it, from your Home only
+        admin.postJson("/history", historyJson("n1", watched = 3))
+        assertEquals(setOf("n1", "n2"), admin.get("/feed/home").field("id").toSet())
+        admin.postJson("/history", historyJson("n1", watched = 8))
         assertEquals(listOf("n2"), admin.get("/feed/home").field("id"))
         kid.postJson("/subscriptions", subscribeJson("UC-news"))
         assertEquals(setOf("g1", "n1", "n2"), kid.get("/feed/home").field("id").toSet())

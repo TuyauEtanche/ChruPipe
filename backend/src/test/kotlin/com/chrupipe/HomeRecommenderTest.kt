@@ -46,11 +46,13 @@ class HomeRecommenderTest {
         val user = setUp()
         HistoryRepository.add(user, AddToHistoryRequest("a1", "a1", "A", "", 60, 47)) // 78%
         HistoryRepository.add(user, AddToHistoryRequest("a2", "a2", "A", "", 60, 48)) // 80%
-        HistoryRepository.add(user, AddToHistoryRequest("a3", "a3", "A", "", 0, 0))   // unknown length, e.g. marked
+        HistoryRepository.add(user, AddToHistoryRequest("a3", "a3", "A", "", 0, 50))  // no length saved: uses the video's
+        HistoryRepository.add(user, AddToHistoryRequest("a4", "a4", "A", "", 0, 5))
         val ids = HomeRecommender.recommend(user).map { it.id }
         assertTrue("a1" in ids, "partly watched video should stay")
         assertFalse("a2" in ids, "80% watched counts as watched")
-        assertFalse("a3" in ids, "an entry without a length counts as watched")
+        assertFalse("a3" in ids, "50 of the video's 60 seconds counts as watched")
+        assertTrue("a4" in ids, "5 of 60 seconds is only started")
     }
 
     @Test
