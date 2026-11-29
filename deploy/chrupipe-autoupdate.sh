@@ -7,6 +7,9 @@
 # or by hand: ./deploy/chrupipe-autoupdate.sh [--force]
 #
 # Safety:
+#   - Only deploys a commit once its GitHub Actions checks (the build and the
+#     unit tests) have passed. Failed or still-running commits are skipped
+#     until a commit passes. Override with --force or CHRUPIPE_SKIP_CHECKS=1.
 #   - Skips the run if the working tree has uncommitted changes.
 #   - Only fast-forwards (never merges or overwrites local commits).
 #   - Builds the new images before replacing containers, so a failed build
@@ -15,6 +18,25 @@
 #
 # Everything is inside main() so bash reads the whole script before running
 # it; that matters because `git pull` can replace this very file.
+
+# Prints "passed", "failed", "pending", "none" or "unreachable" for the
+# GitHub check runs (Actions) on commit $2 of the GitHub repo at remote URL $1.
+check_result() {
+  local url="$1" sha="$2" slug body
+  slug="$(sed -E 's#^(https://|git@)github\.com[:/]##; s#\.git$##' <<<"$url")"
+  if [[ "$slug" == "$url" ]]; then echo "passed"; return; fi # not on GitHub: nothing to check
+  body="$(curl -fsS --max-time 20 -H "Accept: application/vnd.github+json" \
+    "https://api.github.com/repos/$slug/commits/$sha/check-runs?per_page=100" 2>/dev/null)" \
+    || { echo "unreachable"; return; }
+  local total statuses conclusions
+  total="$(grep -oE '"total_count": *[0-9]+' <<<"$body" | grep -oE '[0-9]+$' | head -1)"
+  if [[ -z "$total" || "$total" == "0" ]]; then echo "none"; return; fi
+  statuses="$(grep -oE '"status": *"[a-z_]+"' <<<"$body" | sed -E 's/.*"([a-z_]+)"$/\1/')"
+  conclusions="$(grep -oE '"conclusion": *("[a-z_]+"|null)' <<<"$body" | sed -E 's/.*: *"?([a-z_]+)"?$/\1/')"
+  if grep -qvx completed <<<"$statuses"; then echo "pending"; return; fi
+  if grep -qvxE 'success|skipped|neutral' <<<"$conclusions"; then echo "failed"; return; fi
+  echo "passed"
+}
 
 main() {
   set -euo pipefail
@@ -54,22 +76,41 @@ main() {
   remote_branch="$(git config "branch.$branch.merge")"
   git fetch --quiet "$remote" "${remote_branch#refs/heads/}"
 
-  if [[ "$(git rev-parse HEAD)" != "$(git rev-parse "$upstream")" ]]; then
+  local target deployed=""
+  target="$(git rev-parse "$upstream")"
+  [[ -f "$state_file" ]] && deployed="$(cat "$state_file")"
+
+  if [[ "$target" == "$deployed" && "$force" == false ]]; then
+    return 0 # already running this commit
+  fi
+
+  # Only deploy commits whose tests passed on GitHub (Actions "Build check").
+  # Skipped with --force or CHRUPIPE_SKIP_CHECKS=1.
+  if [[ "$force" == false && "${CHRUPIPE_SKIP_CHECKS:-0}" != "1" ]]; then
+    local verdict
+    verdict="$(check_result "$(git remote get-url "$remote")" "$target")"
+    case "$verdict" in
+      passed) ;;
+      failed)
+        echo "Tests failed on GitHub for $(git --no-pager log -1 --format='%h %s' "$target"); not deploying it."
+        echo "The current version keeps running. A fixed commit will deploy once its tests pass."
+        return 0 ;;
+      *)
+        # Still running, not started yet, or GitHub unreachable: try next time
+        echo "Waiting for GitHub checks on ${target:0:7} ($verdict)."
+        return 0 ;;
+    esac
+  fi
+
+  if [[ "$(git rev-parse HEAD)" != "$target" ]]; then
     echo "New commits on $upstream:"
-    git --no-pager log --oneline "HEAD..$upstream"
-    git merge --ff-only --quiet "$upstream" || {
+    git --no-pager log --oneline "HEAD..$target"
+    git merge --ff-only --quiet "$target" || {
       echo "Local branch has diverged from $upstream; not updating. Resolve it by hand."
       return 1
     }
   fi
-
-  local head deployed=""
-  head="$(git rev-parse HEAD)"
-  [[ -f "$state_file" ]] && deployed="$(cat "$state_file")"
-
-  if [[ "$head" == "$deployed" && "$force" == false ]]; then
-    return 0 # already running this commit
-  fi
+  local head="$target"
 
   echo "Building $(git --no-pager log -1 --format='%h %s')"
   if ! "${compose[@]}" build; then

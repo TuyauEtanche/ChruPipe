@@ -5,7 +5,6 @@
  * - App logo / home button
  * - Service selector (YouTube, SoundCloud, PeerTube, etc.)
  * - Search input
- * - Downloads shortcut
  * - Theme toggle
  *
  * The selected service is stored in the URL as ?service= so it persists
