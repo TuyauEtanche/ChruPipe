@@ -15,7 +15,7 @@
 import { useState } from 'react'
 import { useAuth } from '../auth/AuthGate'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { Search, Sun, Moon, Download, Menu, Clock3, X } from 'lucide-react'
+import { Search, Sun, Moon, Menu, Clock3, X } from 'lucide-react'
 import { useAppStore } from '../../store/useAppStore'
 import ServiceSelector from '../common/ServiceSelector'
 
@@ -63,8 +63,11 @@ export default function Navbar({ onToggleSidebar }: NavbarProps) {
     <nav className="bg-neutral-900 border-b border-neutral-800 z-50 shrink-0
                    px-3 py-2 md:px-4 md:py-0 md:h-14">
       <div className="flex flex-col gap-2 md:flex-row md:items-center md:gap-3">
-        <div className="flex items-center justify-between gap-2 md:justify-start">
-          <div className="flex items-center gap-2">
+        {/* On phones: logo left, actions right, search on its own row below.
+            On wider screens this wrapper "dissolves" (md:contents) so logo,
+            search and actions sit in one row with the actions at the far right. */}
+        <div className="flex items-center justify-between gap-2 md:contents">
+          <div className="flex items-center gap-2 md:order-1">
             <button
               type="button"
               onClick={onToggleSidebar}
@@ -87,16 +90,7 @@ export default function Navbar({ onToggleSidebar }: NavbarProps) {
           </div>
 
           {/* Right actions */}
-          <div className="flex items-center gap-1 shrink-0 md:ml-auto">
-            <button
-              onClick={() => navigate('/downloads')}
-              className="p-2 hover:bg-neutral-800 rounded-lg transition-colors"
-              title="Downloads"
-              aria-label="Go to downloads"
-            >
-              <Download size={20} className="text-neutral-400" />
-            </button>
-
+          <div className="flex items-center gap-1 shrink-0 md:order-3">
             <button
               onClick={toggleTheme}
               className="p-2 hover:bg-neutral-800 rounded-lg transition-colors"
@@ -122,7 +116,7 @@ export default function Navbar({ onToggleSidebar }: NavbarProps) {
         </div>
 
         {/* Service selector + search bar */}
-        <form onSubmit={handleSearch} className="flex w-full gap-2 md:flex-1 md:max-w-2xl md:mx-auto">
+        <form onSubmit={handleSearch} className="flex w-full gap-2 md:order-2 md:flex-1 md:max-w-2xl md:mx-auto">
           <div className="w-28 sm:w-32 md:w-auto md:min-w-[140px] shrink-0">
             <ServiceSelector value={service} onChange={setService} className="h-10 md:h-auto" />
           </div>
