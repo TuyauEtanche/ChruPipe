@@ -27,6 +27,7 @@ package com.chrupipe.services
 import com.chrupipe.models.*
 import com.chrupipe.util.StorageSettingsRepository
 import com.chrupipe.util.looksLikeShort
+import com.chrupipe.util.playableSubtitles
 import org.schabi.newpipe.extractor.NewPipe
 import org.schabi.newpipe.extractor.StreamingService
 import org.schabi.newpipe.extractor.channel.ChannelInfo
@@ -225,7 +226,7 @@ object ExtractorService {
             )
         }
 
-        val subtitles = streamInfo.subtitles.map { sub ->
+        val subtitles = playableSubtitles(streamInfo.subtitles).map { sub ->
             SubtitleTrack(
                 url              = sub.content,
                 languageCode     = sub.languageTag ?: "unknown",

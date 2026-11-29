@@ -16,13 +16,14 @@
  *  - Tap the video to show/hide the controls; double-tap the left or right
  *    third to jump back/forward 10 seconds.
  *
- * Keyboard (desktop): Space/K play-pause, ←/→ 5s, J/L 10s, F fullscreen, M mute.
+ * Keyboard (desktop): Space/K play-pause, ←/→ 5s, J/L 10s, F fullscreen, M mute,
+ * C subtitles.
  */
 
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
 import {
   Play, Pause, Volume2, VolumeX, Maximize, Minimize, PictureInPicture2, Airplay, Loader2,
-  RotateCcw, RotateCw,
+  RotateCcw, RotateCw, Subtitles,
 } from 'lucide-react'
 import clsx from 'clsx'
 import type { SponsorSegment } from '../../api/sponsorblock'
@@ -44,6 +45,8 @@ interface Props {
   fullscreen: boolean
   onFullscreenChange: (fullscreen: boolean) => void
   segments?: SponsorSegment[]
+  /** CC button, shown when the video has subtitles */
+  captions?: { on: boolean; toggle: () => void }
 }
 
 const HIDE_AFTER_MS = 3000
@@ -63,7 +66,7 @@ const isIOS = typeof navigator !== 'undefined' &&
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1))
 
 export default function PlayerControls({
-  videoRef, videoKey, shellRef, fullscreen, onFullscreenChange, segments = [],
+  videoRef, videoKey, shellRef, fullscreen, onFullscreenChange, segments = [], captions,
 }: Props) {
   const [paused, setPaused] = useState(true)
   const [time, setTime] = useState(0)
@@ -232,6 +235,7 @@ export default function PlayerControls({
         ArrowLeft: () => seekBy(-5), ArrowRight: () => seekBy(5),
         j: () => seekBy(-10), l: () => seekBy(10),
         f: toggleFullscreen, m: toggleMute,
+        ...(captions ? { c: captions.toggle } : {}),
         Escape: () => { if (fullscreen && !document.fullscreenElement) onFullscreenChange(false) },
       }
       const action = actions[e.key.length === 1 ? e.key.toLowerCase() : e.key]
@@ -243,7 +247,7 @@ export default function PlayerControls({
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [togglePlay, seekBy, toggleFullscreen, toggleMute, poke, fullscreen, onFullscreenChange])
+  }, [togglePlay, seekBy, toggleFullscreen, toggleMute, poke, fullscreen, onFullscreenChange, captions])
 
   // ── Tapping / clicking the video area ───────────────────────────────────
   const onSurfacePointerUp = (e: ReactPointerEvent<HTMLDivElement>) => {
@@ -444,6 +448,20 @@ export default function PlayerControls({
 
           <div className="flex-1" />
 
+          {captions && (
+            <button
+              type="button"
+              onClick={captions.toggle}
+              className={clsx(button, captions.on && 'text-white')}
+              aria-label={captions.on ? 'Turn subtitles off' : 'Turn subtitles on'}
+              aria-pressed={captions.on}
+            >
+              <span className="relative block">
+                <Subtitles size={20} />
+                {captions.on && <span className="absolute -bottom-1.5 inset-x-0.5 h-0.5 rounded bg-red-600" />}
+              </span>
+            </button>
+          )}
           {canAirPlay && (
             <button type="button" onClick={showAirPlay} className={button} aria-label="AirPlay">
               <Airplay size={20} />

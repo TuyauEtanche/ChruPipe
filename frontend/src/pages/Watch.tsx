@@ -32,6 +32,7 @@ import PlayerControls from '../components/video/PlayerControls'
 import { LoadingSpinner, ErrorMessage } from '../components/common'
 import AddToPlaylistModal from '../components/playlist/AddToPlaylistModal'
 import { useAppStore } from '../store/useAppStore'
+import { ORIGINAL, pickByLanguage } from '../utils/languages'
 import {
   ThumbsUp, Download, BookmarkPlus, BookmarkCheck,
   Bell, BellOff, ListVideo, PictureInPicture2,
@@ -40,7 +41,7 @@ import {
 import type { StreamUrl, SubtitleTrack } from '../types'
 import {
   getPlayableHlsQualities, pickDefaultStream,
-  pickPreferredHlsLevel, pickProgressiveFallback, pickDownloadStreams, pickAudioStream,
+  pickPreferredHlsLevel, pickProgressiveFallback, pickDownloadStreams, pickAudioStream, pickSubtitle,
   proxyMediaUrl, isHlsSource, normalizePreferredQuality,
 } from '../utils/playback'
 import type { HlsQualityOption } from '../utils/playback'
@@ -85,7 +86,8 @@ export default function Watch() {
     playbackRate, setPlaybackRate,
     preferredQuality, setPreferredQuality,
     subtitlesEnabled, setSubtitlesEnabled,
-    preferredSubtitleLang,
+    subtitleLanguages,
+    audioLanguages,
     backgroundAudioMode, setBackgroundAudioMode,
     sponsorBlockEnabled,
     hideShorts,
@@ -191,12 +193,35 @@ export default function Watch() {
     setHlsAudioTracks([])
     setSelectedHlsAudioTrack(null)
     setHlsFallbackNotice(false)
+  }, [stream?.id, preferredQuality])
 
-    if (subtitlesEnabled && stream.subtitles.length > 0) {
-      const preferred = stream.subtitles.find(s => s.languageCode === preferredSubtitleLang)
-      setSelectedSubtitle(preferred ?? stream.subtitles[0])
+  // Subtitles: pick from the preferred languages in Settings. Kept separate
+  // from stream selection so turning CC on/off doesn't reload the video.
+  useEffect(() => {
+    if (!stream) return
+    setSelectedSubtitle(subtitlesEnabled ? pickSubtitle(stream.subtitles, subtitleLanguages) : null)
+  }, [stream?.id, subtitlesEnabled, subtitleLanguages.join(',')])
+
+  // A <track> added after the video loaded isn't shown automatically (and
+  // without the browser's own controls there's no CC menu), so turn it on.
+  useEffect(() => {
+    const video = videoRef.current
+    if (!video) return
+    const apply = () => {
+      const ours = trackRef.current?.track
+      for (const track of Array.from(video.textTracks)) {
+        track.mode = subtitlesEnabled && track === ours ? 'showing' : 'disabled'
+      }
     }
-  }, [stream?.id, preferredQuality, subtitlesEnabled, preferredSubtitleLang])
+    apply()
+    const element = trackRef.current
+    element?.addEventListener('load', apply)
+    video.textTracks.addEventListener('addtrack', apply)
+    return () => {
+      element?.removeEventListener('load', apply)
+      video.textTracks.removeEventListener('addtrack', apply)
+    }
+  }, [selectedSubtitle?.url, subtitlesEnabled, videoElementKey])
 
   // HLS playback (YouTube adaptive streams and existing HLS sources)
   useEffect(() => {
@@ -235,13 +260,16 @@ export default function Watch() {
       setHlsAudioTracks(audioTracks)
 
       if (preferredAudioTrackSelected || audioTracks.length === 0) return
-      const englishTrack = audioTracks.find(track =>
-        /^en(?:[-_]|$)/i.test(track.lang ?? '') || /\benglish\b/i.test(track.name),
-      )
       const defaultTrack = audioTracks.find(track => track.default && track.autoselect)
         ?? audioTracks.find(track => track.default)
         ?? audioTracks[0]
-      const preferredTrack = englishTrack ?? defaultTrack
+      // Preferred audio languages from Settings, then the original track
+      const preferredTrack = pickByLanguage(
+        audioTracks,
+        [...useAppStore.getState().audioLanguages, ORIGINAL],
+        track => track.lang,
+        track => /original/i.test(track.name) || track === defaultTrack,
+      ) ?? defaultTrack
       preferredAudioTrackSelected = true
       setSelectedHlsAudioTrack(preferredTrack.id)
       if (hls.audioTrack !== preferredTrack.id) hls.audioTrack = preferredTrack.id
@@ -456,7 +484,8 @@ export default function Watch() {
     if (newMode && stream.audioStreams.length > 0) {
       // Same language as the audio track playing in video mode, if we know it
       const currentTrack = hlsAudioTracks.find(t => t.id === selectedHlsAudioTrack)
-      const bestAudio = pickAudioStream(stream, currentTrack?.lang || 'en') ?? stream.audioStreams[0]
+      const languages = currentTrack?.lang ? [currentTrack.lang, ...audioLanguages] : audioLanguages
+      const bestAudio = pickAudioStream(stream, languages) ?? stream.audioStreams[0]
       setSelectedStream({ ...bestAudio, isVideoOnly: false })
       setHlsAudioTracks([])
       setSelectedHlsAudioTrack(null)
@@ -601,6 +630,7 @@ export default function Watch() {
             >
               {selectedSubtitle && subtitlesEnabled && (
                 <track
+                  key={selectedSubtitle.url}
                   ref={trackRef}
                   kind="subtitles"
                   src={proxyMediaUrl(selectedSubtitle.url)}
@@ -624,6 +654,9 @@ export default function Watch() {
               fullscreen={playerFullscreen}
               onFullscreenChange={setPlayerFullscreen}
               segments={sponsorBlockEnabled && isYoutube ? segments : []}
+              captions={stream.subtitles.length > 0
+                ? { on: subtitlesEnabled, toggle: () => setSubtitlesEnabled(!subtitlesEnabled) }
+                : undefined}
             />
           )}
 
@@ -793,10 +826,10 @@ export default function Watch() {
             <span className="text-xs text-neutral-400">Subtitles:</span>
             {stream.subtitles.map(sub => (
               <button
-                key={sub.languageCode}
+                key={sub.url}
                 onClick={() => setSelectedSubtitle(sub)}
                 className={`text-xs px-2.5 py-1 rounded-lg transition-colors
-                  ${selectedSubtitle?.languageCode === sub.languageCode
+                  ${selectedSubtitle?.url === sub.url
                     ? 'bg-red-600 text-white'
                     : 'bg-neutral-800 text-neutral-300 hover:bg-neutral-700'}`}
               >

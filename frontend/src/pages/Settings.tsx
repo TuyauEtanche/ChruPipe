@@ -22,6 +22,7 @@ import {
 } from '../store/useAppStore'
 import { useClearHistory, useStorageSettings, useUpdateStorageSettings } from '../hooks'
 import { appDataApi } from '../api/client'
+import LanguageListEditor from '../components/common/LanguageListEditor'
 
 /** All available SponsorBlock categories in display order */
 const ALL_CATEGORIES: SponsorCategory[] = [
@@ -112,7 +113,8 @@ export default function Settings() {
     playbackRate, setPlaybackRate,
     preferredQuality, setPreferredQuality,
     subtitlesEnabled, setSubtitlesEnabled,
-    preferredSubtitleLang, setPreferredSubtitleLang,
+    subtitleLanguages, setSubtitleLanguages,
+    audioLanguages, setAudioLanguages,
     sponsorBlockEnabled, setSponsorBlockEnabled,
     sponsorBlockCategories, setSponsorBlockCategories,
     recentSearches, removeRecentSearch, clearRecentSearches,
@@ -260,24 +262,32 @@ export default function Settings() {
             />
           </div>
 
-          {/* Subtitle language */}
-          {subtitlesEnabled && (
-            <div className="flex items-center justify-between gap-4">
-              <div>
-                <p className="text-sm font-medium">Preferred subtitle language</p>
-                <p className="text-xs text-neutral-400 mt-0.5">ISO 639-1 language code (e.g. en, fr, de)</p>
-              </div>
-              <input
-                type="text"
-                value={preferredSubtitleLang}
-                onChange={e => setPreferredSubtitleLang(e.target.value.toLowerCase().slice(0, 5))}
-                maxLength={5}
-                placeholder="en"
-                className="bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-1.5
-                           text-sm text-primary outline-none focus:border-red-500 w-20 text-center"
-              />
-            </div>
-          )}
+          {/* Subtitle languages */}
+          <div>
+            <p className="text-sm font-medium">Subtitle languages</p>
+            <p className="text-xs text-neutral-400 mt-0.5 mb-2">
+              Used when subtitles are on. The first available one is chosen; real captions are picked over auto-generated ones.
+            </p>
+            <LanguageListEditor
+              label="Add a subtitle language"
+              value={subtitleLanguages}
+              onChange={setSubtitleLanguages}
+            />
+          </div>
+
+          {/* Audio languages */}
+          <div>
+            <p className="text-sm font-medium">Audio languages</p>
+            <p className="text-xs text-neutral-400 mt-0.5 mb-2">
+              For videos with dubbed audio tracks. If none of these is available, the original audio plays.
+            </p>
+            <LanguageListEditor
+              label="Add an audio language"
+              value={audioLanguages}
+              onChange={setAudioLanguages}
+              allowOriginal
+            />
+          </div>
         </div>
       </section>
 

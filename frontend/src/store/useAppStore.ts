@@ -35,9 +35,14 @@ interface AppState {
   subtitlesEnabled: boolean
   setSubtitlesEnabled: (enabled: boolean) => void
 
-  // Preferred subtitle language code (e.g. "en", "fr")
-  preferredSubtitleLang: string
-  setPreferredSubtitleLang: (lang: string) => void
+  // Subtitle languages in order of preference (first available wins)
+  subtitleLanguages: string[]
+  setSubtitleLanguages: (langs: string[]) => void
+
+  // Audio languages in order of preference ('original' = the video's own
+  // audio). If none is available, the original audio plays.
+  audioLanguages: string[]
+  setAudioLanguages: (langs: string[]) => void
 
   // ─── SponsorBlock ───────────────────────────────
   // Master toggle — if false, SponsorBlock is completely disabled
@@ -124,8 +129,11 @@ export const useAppStore = create<AppState>()(
       subtitlesEnabled: false,
       setSubtitlesEnabled: (enabled) => set({ subtitlesEnabled: enabled }),
 
-      preferredSubtitleLang: 'en',
-      setPreferredSubtitleLang: (lang) => set({ preferredSubtitleLang: lang }),
+      subtitleLanguages: ['en'],
+      setSubtitleLanguages: (langs) => set({ subtitleLanguages: langs }),
+
+      audioLanguages: ['en'],
+      setAudioLanguages: (langs) => set({ audioLanguages: langs }),
 
       // ─── SponsorBlock ───────────────────────────
       // Disabled by default — user must opt in from Settings
@@ -169,6 +177,16 @@ export const useAppStore = create<AppState>()(
     }),
     {
       name: 'newpipe-web-store', // localStorage key
+      version: 1,
+      // v0 → v1: single preferred subtitle language became an ordered list
+      migrate: (persisted, version) => {
+        const state = (persisted ?? {}) as Record<string, unknown>
+        if (version < 1 && typeof state.preferredSubtitleLang === 'string' && state.preferredSubtitleLang) {
+          state.subtitleLanguages = [state.preferredSubtitleLang]
+        }
+        delete state.preferredSubtitleLang
+        return state as unknown as AppState
+      },
       // Only persist user preferences, not transient UI state
       partialize: (state) => ({
         theme:                   state.theme,
@@ -176,7 +194,8 @@ export const useAppStore = create<AppState>()(
         playbackRate:            state.playbackRate,
         preferredQuality:        state.preferredQuality,
         subtitlesEnabled:        state.subtitlesEnabled,
-        preferredSubtitleLang:   state.preferredSubtitleLang,
+        subtitleLanguages:       state.subtitleLanguages,
+        audioLanguages:          state.audioLanguages,
         sponsorBlockEnabled:     state.sponsorBlockEnabled,
         sponsorBlockCategories:  state.sponsorBlockCategories,
         backgroundAudioMode:     state.backgroundAudioMode,
