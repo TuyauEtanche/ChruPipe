@@ -1,0 +1,90 @@
+package com.chrupipe.services
+
+import com.chrupipe.database.repositories.FeedRepository
+import com.chrupipe.database.repositories.HistoryRepository
+import com.chrupipe.database.repositories.SubscriptionRepository
+import com.chrupipe.models.VideoModel
+import java.util.PriorityQueue
+import kotlin.math.ln
+import kotlin.math.pow
+
+/**
+ * Picks videos for the Home page: recent uploads from your subscriptions that
+ * you haven't watched yet.
+ *
+ * Everything comes from the database (the feed cache that FeedRefresher keeps
+ * up to date, plus your watch history), so it's fast and works offline.
+ *
+ * Scoring, per unwatched video:
+ *   - Freshness: halves every [FRESHNESS_HALF_LIFE_HOURS], so new uploads rank first.
+ *   - Channel affinity: channels you've watched more videos from get a boost,
+ *     growing logarithmically so one favourite channel can't take over.
+ *   - Variety: each further pick from the same channel is worth half as much,
+ *     so the page mixes channels instead of listing one channel's whole week.
+ */
+object HomeRecommender {
+
+    private const val FRESHNESS_HALF_LIFE_HOURS = 72.0
+    private const val MAX_AGE_DAYS = 30L
+    private const val AFFINITY_WEIGHT = 0.6
+    private const val SAME_CHANNEL_PENALTY = 0.5
+    private const val CANDIDATE_POOL = 1000
+
+    fun recommend(limit: Int = 60): List<VideoModel> {
+        val channelUrls = SubscriptionRepository.getAll().map { it.channelUrl }
+        if (channelUrls.isEmpty()) return emptyList()
+
+        val history = HistoryRepository.getAll()
+        val watchedIds = history.mapTo(HashSet()) { it.videoId }
+        val watchedUrls = history.mapNotNullTo(HashSet()) { it.url.takeIf(String::isNotBlank) }
+        // How many different videos you've watched from each channel (history keeps one row per video)
+        val watchesByChannel = history.groupingBy { it.uploader.trim().lowercase() }.eachCount()
+
+        val now = System.currentTimeMillis()
+        val oldest = now - MAX_AGE_DAYS * 24 * 3600 * 1000
+
+        val candidates = FeedRepository.getFeed(channelUrls, CANDIDATE_POOL)
+            .asSequence()
+            .filter { it.id !in watchedIds && it.url !in watchedUrls }
+            .filter { (it.uploadDateTimestamp ?: 0L) >= oldest }
+            .distinctBy { it.id }
+            .map { video ->
+                val ageHours = (now - video.uploadDateTimestamp!!).coerceAtLeast(0) / 3_600_000.0
+                val freshness = 0.5.pow(ageHours / FRESHNESS_HALF_LIFE_HOURS)
+                val watches = watchesByChannel[video.uploader.trim().lowercase()] ?: 0
+                val affinity = 1.0 + AFFINITY_WEIGHT * ln(1.0 + watches)
+                video to freshness * affinity
+            }
+            .sortedByDescending { it.second }
+            .toList()
+
+        // Greedy pick with a per-channel penalty for variety. A video's score is
+        // only re-checked when it reaches the top of the queue: if its channel got
+        // another pick since it was queued, it goes back in with the lower score.
+        val picked = mutableListOf<VideoModel>()
+        val pickedPerChannel = HashMap<String, Int>()
+        val queue = PriorityQueue(compareByDescending<Ranked> { it.score })
+        candidates.forEach { (video, score) -> queue += Ranked(video, score, score, 0) }
+
+        while (picked.size < limit && queue.isNotEmpty()) {
+            val entry = queue.poll()
+            val channel = entry.video.uploaderUrl.ifBlank { entry.video.uploader }
+            val alreadyPicked = pickedPerChannel[channel] ?: 0
+            if (entry.penaltyLevel < alreadyPicked) {
+                val score = entry.baseScore * SAME_CHANNEL_PENALTY.pow(alreadyPicked)
+                queue += entry.copy(score = score, penaltyLevel = alreadyPicked)
+                continue
+            }
+            picked += entry.video
+            pickedPerChannel[channel] = alreadyPicked + 1
+        }
+        return picked
+    }
+
+    private data class Ranked(
+        val video: VideoModel,
+        val baseScore: Double,
+        val score: Double,
+        val penaltyLevel: Int
+    )
+}

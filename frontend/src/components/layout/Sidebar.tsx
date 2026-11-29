@@ -7,13 +7,14 @@
 
 import { NavLink } from 'react-router-dom'
 import {
-  Home, Rss, Bell, BookMarked,
+  Home, Flame, Rss, Bell, BookMarked,
   Clock, ListVideo, HardDrive, Settings,
 } from 'lucide-react'
 import clsx from 'clsx'
 
 const navItems = [
   { to: '/',              icon: Home,       label: 'Home'          },
+  { to: '/popular',       icon: Flame,      label: 'Popular'       },
   { to: '/feed',          icon: Rss,        label: 'Feed'          },
   { to: '/subscriptions', icon: Bell,       label: 'Subscriptions' },
   { to: '/watchlist',     icon: BookMarked, label: 'Watchlist'     },

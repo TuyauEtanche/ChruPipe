@@ -1,67 +1,59 @@
 /**
  * Home.tsx
  *
- * The landing page — shows trending/featured content.
- * Users can switch between services using the service selector tabs.
- * Only services that support trending are shown.
+ * The landing page: new videos from your subscriptions that you haven't
+ * watched yet, ranked by the backend's HomeRecommender (newest first, a boost
+ * for channels you watch often, and a mix of channels rather than one).
+ *
+ * Trending content now lives on the Popular page.
  */
 
-import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
-import { extractorApi, servicesApi } from '../api/client'
-import VideoGrid from '../components/video/VideoGrid'
-import { LoadingSpinner, ErrorMessage } from '../components/common'
+import { useNavigate } from 'react-router-dom'
+import { useFeedStatus, useHomeFeed, useSubscriptions } from '../hooks'
+import VideoGrid, { useWithoutShorts } from '../components/video/VideoGrid'
+import { LoadingSpinner, EmptyState, ErrorMessage } from '../components/common'
 
 export default function Home() {
-  // Active service tab — defaults to YouTube
-  const [activeService, setActiveService] = useState('youtube')
+  const navigate = useNavigate()
+  const { data: subscriptions, isLoading: loadingSubs } = useSubscriptions()
+  const { data: videos, isLoading, isError, refetch } = useHomeFeed()
+  const { data: status } = useFeedStatus()
+  const visible = useWithoutShorts(videos)
 
-  // Fetch supported services to build the tab bar
-  const { data: services } = useQuery({
-    queryKey: ['services'],
-    queryFn: servicesApi.getAll,
-    staleTime: Infinity,
-  })
+  if (loadingSubs || isLoading) return <LoadingSpinner />
 
-  // Fetch trending for the active service
-  const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ['trending', activeService],
-    queryFn: () => extractorApi.getTrending(activeService),
-    staleTime: 1000 * 60 * 15, // cache for 15 minutes
-  })
+  if (!subscriptions?.length) return (
+    <div className="p-6">
+      <EmptyState icon="🏠" title="Nothing here yet"
+        subtitle="Subscribe to some channels and their new videos will show up here." />
+      <div className="flex justify-center mt-4">
+        <button onClick={() => navigate('/popular')} className="btn-primary">Browse popular videos</button>
+      </div>
+    </div>
+  )
 
-  // Only show services that have a trending/featured feed
-  const trendingServices = services?.filter(s => s.supportsTrending) ?? []
+  if (isError) return <ErrorMessage message="Could not load your recommendations." onRetry={refetch} />
+
+  if (!visible.length) {
+    // Subscriptions were just added/imported and haven't been fetched yet
+    if (status?.refreshing || (status?.neverFetchedChannels ?? 0) > 0) {
+      return <LoadingSpinner text={`Fetching your subscriptions${status?.pendingChannels ? ` (${status.pendingChannels} left)` : ''}...`} />
+    }
+    return (
+      <div className="p-6">
+        <EmptyState icon="✅" title="You're all caught up"
+          subtitle="You've watched everything new from your subscriptions in the last 30 days." />
+        <div className="flex justify-center gap-3 mt-4">
+          <button onClick={() => navigate('/feed')} className="btn-primary">Open full feed</button>
+          <button onClick={() => navigate('/popular')} className="btn-secondary">Browse popular</button>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="p-6">
-
-      {/* Service tab bar */}
-      {trendingServices.length > 1 && (
-        <div className="flex items-center gap-2 mb-6 flex-wrap">
-          {trendingServices.map(service => (
-            <button
-              key={service.id}
-              onClick={() => setActiveService(service.id)}
-              className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors
-                ${activeService === service.id
-                  ? 'bg-red-600 text-white'
-                  : 'bg-neutral-800 text-neutral-400 hover:bg-neutral-700 hover:text-primary'
-                }`}
-            >
-              {service.name}
-            </button>
-          ))}
-        </div>
-      )}
-
-      {/* Content */}
-      {isLoading && <LoadingSpinner text={`Loading ${activeService} trending...`} />}
-      {isError   && <ErrorMessage message="Could not load trending content." onRetry={refetch} />}
-      {!isLoading && !isError && data && data.length === 0 && (
-        <ErrorMessage message="No trending content available for this service." onRetry={refetch} />
-      )}
-      {data && data.length > 0 && <VideoGrid videos={data} title="🔥 Trending" />}
+      <VideoGrid videos={visible} title="New for you" />
     </div>
   )
 }

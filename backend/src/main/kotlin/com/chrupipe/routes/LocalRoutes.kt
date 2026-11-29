@@ -4,6 +4,7 @@ import com.chrupipe.database.repositories.*
 import com.chrupipe.models.*
 import com.chrupipe.services.ExtractorService
 import com.chrupipe.services.FeedRefresher
+import com.chrupipe.services.HomeRecommender
 import com.chrupipe.services.SubscriptionImportParser
 import io.ktor.http.*
 import io.ktor.server.application.*
@@ -538,6 +539,12 @@ fun Route.feedRoutes() {
         get {
             val urls = SubscriptionRepository.getAll().map { it.channelUrl }
             call.respond(FeedRepository.getFeed(urls, FEED_MAX_ITEMS))
+        }
+
+        // Home page: unwatched recent uploads from subscriptions, ranked by HomeRecommender
+        get("/home") {
+            val limit = call.request.queryParameters["limit"]?.toIntOrNull()?.coerceIn(1, 200) ?: 60
+            call.respond(HomeRecommender.recommend(limit))
         }
 
         get("/status") {

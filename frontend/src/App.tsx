@@ -15,6 +15,7 @@ import Sidebar       from './components/layout/Sidebar'
 
 // Pages
 import Home          from './pages/Home'
+import Popular       from './pages/Popular'
 import Watch         from './pages/Watch'
 import Search        from './pages/Search'
 import Channel       from './pages/Channel'
@@ -51,6 +52,7 @@ export default function App() {
             <main className="flex-1 overflow-y-auto pb-20 md:pb-0">
               <Routes>
                 <Route path="/"               element={<Home />}          />
+                <Route path="/popular"        element={<Popular />}       />
                 <Route path="/watch"          element={<Watch />}         />
                 <Route path="/watch/:id"      element={<Watch />}         />
                 <Route path="/search"         element={<Search />}        />

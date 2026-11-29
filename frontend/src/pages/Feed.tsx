@@ -20,7 +20,7 @@ export default function Feed() {
       <EmptyState icon="📡" title="No subscriptions yet"
         subtitle="Subscribe to channels to see their latest videos here." />
       <div className="flex justify-center mt-4">
-        <button onClick={() => navigate('/')} className="btn-primary">Explore Videos</button>
+        <button onClick={() => navigate('/popular')} className="btn-primary">Explore Videos</button>
       </div>
     </div>
   )

@@ -267,6 +267,17 @@ export function useFeedStatus() {
   })
 }
 
+export function useHomeFeed() {
+  const { data: status } = useFeedStatus()
+  return useQuery({
+    // Re-rank whenever the background feed refresh finishes
+    queryKey: ['home-feed', status?.lastRefreshAt ?? 0],
+    queryFn: feedApi.getHome,
+    placeholderData: (previous) => previous,
+    refetchInterval: status?.refreshing ? 5000 : false,
+  })
+}
+
 export function useFeed() {
   const { data: status } = useFeedStatus()
   return useQuery({
