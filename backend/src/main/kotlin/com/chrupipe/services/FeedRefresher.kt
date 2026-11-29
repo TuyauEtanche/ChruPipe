@@ -2,6 +2,7 @@ package com.chrupipe.services
 
 import com.chrupipe.database.repositories.FeedRepository
 import com.chrupipe.database.repositories.SubscriptionRepository
+import com.chrupipe.models.VideoModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
