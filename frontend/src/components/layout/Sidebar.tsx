@@ -11,6 +11,7 @@ import {
   History, ListVideo, Download, Settings,
 } from 'lucide-react'
 import clsx from 'clsx'
+import { useAuth } from '../auth/AuthGate'
 
 const navItems = [
   { to: '/',              icon: Home,       label: 'Home'          },
@@ -29,6 +30,10 @@ interface SidebarProps {
 }
 
 export default function Sidebar({ isOpen, onClose }: SidebarProps) {
+  const { user } = useAuth()
+  // Downloads only shows for profiles allowed to download
+  const items = navItems.filter(item => item.to !== '/downloads' || user.canDownload)
+
   const navLinkClassName = ({ isActive }: { isActive: boolean }) =>
     clsx(
       'flex items-center gap-3 px-4 py-2.5 mx-2 rounded-lg',
@@ -45,7 +50,7 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
 
         {/* Main navigation items */}
         <nav className="flex-1">
-          {navItems.map(({ to, icon: Icon, label }) => (
+          {items.map(({ to, icon: Icon, label }) => (
             <NavLink
               key={to}
               to={to}
@@ -88,7 +93,7 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
       >
         <div className="flex flex-col h-full py-4 overflow-y-auto">
           <nav className="flex-1">
-            {navItems.map(({ to, icon: Icon, label }) => (
+            {items.map(({ to, icon: Icon, label }) => (
               <NavLink
                 key={to}
                 to={to}

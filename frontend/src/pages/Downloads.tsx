@@ -3,6 +3,9 @@ import { Link } from 'react-router-dom'
 import { useDownloads, useDeleteDownload, useRetryDownload, usePauseDownload, useResumeDownload } from '../hooks'
 import { LoadingSpinner, EmptyState } from '../components/common'
 import { downloadApi } from '../api/client'
+import { useQuery } from '@tanstack/react-query'
+import { useAuth } from '../components/auth/AuthGate'
+import type { DownloadUsage } from '../types'
 import { thumbnailUrl } from '../utils/playback'
 import { Trash2, Download, CheckCircle, XCircle, Loader, RotateCw, Ban, Pause, Play, PauseCircle, PlayCircle } from 'lucide-react'
 import type { DownloadStatus } from '../types'
@@ -60,6 +63,36 @@ function ProgressBar({ downloaded, total }: { downloaded: number; total: number 
   )
 }
 
+function formatBytes(bytes: number) {
+  if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(1)} GB`
+  return `${Math.round(bytes / 1024 ** 2)} MB`
+}
+
+/** Space used by your downloads, against your limit if you have one */
+function UsageBar({ usage }: { usage: DownloadUsage }) {
+  const { usedBytes, quotaBytes } = usage
+  if (!quotaBytes) {
+    return <p className="mb-6 text-sm text-neutral-400">Using {formatBytes(usedBytes)}</p>
+  }
+  const fraction = Math.min(1, usedBytes / quotaBytes)
+  const full = usedBytes >= quotaBytes
+  return (
+    <div className="mb-6 max-w-md">
+      <div className="flex justify-between text-sm text-neutral-400">
+        <span>{formatBytes(usedBytes)} of {formatBytes(quotaBytes)} used</span>
+        {full && <span className="text-red-400">Limit reached</span>}
+      </div>
+      <div className="mt-1.5 h-2 rounded-full bg-neutral-700">
+        <div
+          className={`h-2 rounded-full ${full ? 'bg-red-500' : fraction > 0.85 ? 'bg-amber-400' : 'bg-green-500'}`}
+          style={{ width: `${fraction * 100}%` }}
+        />
+      </div>
+      {full && <p className="mt-1.5 text-xs text-neutral-500">Delete downloads to make room for new ones.</p>}
+    </div>
+  )
+}
+
 export default function Downloads() {
   const { data, isLoading } = useDownloads()
   const remove = useDeleteDownload()
@@ -67,15 +100,31 @@ export default function Downloads() {
   const pause = usePauseDownload()
   const resume = useResumeDownload()
 
+  const { user } = useAuth()
+  const { data: usage } = useQuery({
+    queryKey: ['download-usage', data?.map(d => `${d.id}:${d.downloadedBytes}`).join(',')],
+    queryFn: downloadApi.usage,
+    enabled: user.canDownload,
+    placeholderData: previous => previous,
+  })
+
+  if (!user.canDownload) return (
+    <EmptyState icon="💾" title="Downloads are off for your profile"
+      subtitle="Ask whoever runs this ChruPipe server to turn them on in Settings → Profiles." />
+  )
   if (isLoading) return <LoadingSpinner />
   if (!data?.length) return (
-    <EmptyState icon="💾" title="No downloads yet"
-      subtitle="Download videos from any watch page." />
+    <div className="p-6">
+      {usage && <UsageBar usage={usage} />}
+      <EmptyState icon="💾" title="No downloads yet"
+        subtitle="Download videos from any watch page." />
+    </div>
   )
 
   return (
     <div className="p-6">
-      <h1 className="text-2xl font-bold mb-6">Downloads</h1>
+      <h1 className="text-2xl font-bold mb-4">Downloads</h1>
+      {usage && <UsageBar usage={usage} />}
       <div className="space-y-3">
         {data.map((dl) => (
           <div key={dl.id} className="flex items-center gap-4 p-4 bg-neutral-900 rounded-xl">

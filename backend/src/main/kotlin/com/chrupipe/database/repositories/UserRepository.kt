@@ -76,14 +76,29 @@ object UserRepository {
 
     fun usernameTaken(username: String): Boolean = findForLogin(username) != null
 
-    fun create(username: String, password: String, isAdmin: Boolean): UserModel = transaction {
+    fun create(
+        username: String,
+        password: String,
+        isAdmin: Boolean,
+        canDownload: Boolean = false,
+        downloadQuotaMb: Long? = null,
+    ): UserModel = transaction {
         val id = UsersTable.insert {
             it[UsersTable.username] = username.trim()
             it[passwordHash] = hashPassword(password)
             it[UsersTable.isAdmin] = isAdmin
+            it[UsersTable.canDownload] = canDownload
+            it[UsersTable.downloadQuotaMb] = downloadQuotaMb
             it[createdAt] = LocalDateTime.now()
         }[UsersTable.id]
         UsersTable.selectAll().where { UsersTable.id eq id }.first().toUser()
+    }
+
+    fun setDownloadAccess(userId: Int, canDownload: Boolean, quotaMb: Long?) = transaction {
+        UsersTable.update({ UsersTable.id eq userId }) {
+            it[UsersTable.canDownload] = canDownload
+            it[downloadQuotaMb] = quotaMb
+        }
     }
 
     fun setPassword(userId: Int, password: String) = transaction {
@@ -195,6 +210,8 @@ object UserRepository {
         id = this[UsersTable.id],
         username = this[UsersTable.username],
         isAdmin = this[UsersTable.isAdmin],
-        createdAt = this[UsersTable.createdAt].format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
+        createdAt = this[UsersTable.createdAt].format(DateTimeFormatter.ISO_LOCAL_DATE_TIME),
+        canDownload = this[UsersTable.canDownload] ?: this[UsersTable.isAdmin],
+        downloadQuotaMb = this[UsersTable.downloadQuotaMb]
     )
 }

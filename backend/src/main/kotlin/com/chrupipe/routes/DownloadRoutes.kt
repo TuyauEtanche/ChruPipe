@@ -2,6 +2,8 @@ package com.chrupipe.routes
 
 import com.chrupipe.database.repositories.DownloadRepository
 import com.chrupipe.models.StartDownloadRequest
+import com.chrupipe.services.DownloadNotAllowedException
+import com.chrupipe.services.DownloadQuota
 import com.chrupipe.util.resolveDataDir
 import com.chrupipe.util.resolveDownloadsDir
 import io.ktor.client.*
@@ -46,6 +48,21 @@ private val downloadJobs = ConcurrentHashMap<Int, Job>()
 private const val DOWNLOAD_BUFFER_SIZE = 64 * 1024
 private const val PROGRESS_UPDATE_INTERVAL_MS = 500L
 private const val PROGRESS_UPDATE_BYTES = 1024L * 1024L
+
+/** Saves progress, and stops the download if its owner is over their limit */
+private fun reportProgress(downloadId: Int, downloadedBytes: Long, totalBytes: Long) {
+    DownloadRepository.updateProgress(downloadId, downloadedBytes, totalBytes)
+    DownloadQuota.checkWhileDownloading(downloadId)
+}
+
+/** Responds 403 and returns false if the signed-in user may not start a download */
+private suspend fun ApplicationCall.mayStartDownload(): Boolean = try {
+    DownloadQuota.checkCanStart(user)
+    true
+} catch (e: DownloadNotAllowedException) {
+    respond(HttpStatusCode.Forbidden, mapOf("error" to (e.message ?: "Downloads aren't allowed")))
+    false
+}
 
 private fun Application.launchDownload(
     downloadId: Int,
@@ -95,7 +112,7 @@ private fun Application.launchDownload(
                         if (downloadedBytes - lastProgressUpdateBytes >= PROGRESS_UPDATE_BYTES ||
                             now - lastProgressUpdateAt >= PROGRESS_UPDATE_INTERVAL_MS
                         ) {
-                            DownloadRepository.updateProgress(downloadId, downloadedBytes, contentLength)
+                            reportProgress(downloadId, downloadedBytes, contentLength)
                             lastProgressUpdateAt = now
                             lastProgressUpdateBytes = downloadedBytes
                         }
@@ -105,6 +122,11 @@ private fun Application.launchDownload(
         }
 
         DownloadRepository.markCompleted(downloadId, downloadedBytes)
+    } catch (e: DownloadNotAllowedException) {
+        // Over the limit (or downloads turned off): drop the partial file
+        println("Download $downloadId stopped: ${e.message}")
+        File(filePath).delete()
+        DownloadRepository.markFailed(downloadId)
     } catch (e: Exception) {
         if (e is kotlinx.coroutines.CancellationException) throw e
         println("Download failed for $downloadId: ${e.message}")
@@ -112,6 +134,7 @@ private fun Application.launchDownload(
         DownloadRepository.markFailed(downloadId)
     } finally {
         downloadJobs.remove(downloadId)
+        DownloadQuota.finished(downloadId)
     }
 }
 
@@ -185,13 +208,13 @@ private suspend fun downloadMuxInput(
                 downloadedBytes += read
                 val totalDownloaded = priorBytes + downloadedBytes
                 if (totalDownloaded - lastProgressUpdateBytes >= PROGRESS_UPDATE_BYTES) {
-                    DownloadRepository.updateProgress(downloadId, totalDownloaded, -1)
+                    reportProgress(downloadId, totalDownloaded, -1)
                     lastProgressUpdateBytes = totalDownloaded
                 }
             }
         }
     }
-    DownloadRepository.updateProgress(downloadId, priorBytes + downloadedBytes, -1)
+    reportProgress(downloadId, priorBytes + downloadedBytes, -1)
     return downloadedBytes
 }
 
@@ -275,7 +298,7 @@ private suspend fun muxLocalTracks(
 
             val now = System.currentTimeMillis()
             if (now - lastProgressUpdate >= PROGRESS_UPDATE_INTERVAL_MS) {
-                DownloadRepository.updateProgress(downloadId, outputFile.length(), -1)
+                reportProgress(downloadId, outputFile.length(), -1)
                 lastProgressUpdate = now
             }
         }
@@ -298,9 +321,10 @@ fun Route.downloadRoutes() {
 
         post {
             val request = call.receive<StartDownloadRequest>()
+            if (!call.mayStartDownload()) return@post
             // Each profile gets its own folder, so two people downloading the
             // same video don't share (or delete) one file
-            val downloadsDir = File(resolveDownloadsDir(), "user-${call.userId}")
+            val downloadsDir = DownloadQuota.userFolder(call.userId)
             downloadsDir.mkdirs()
 
             val ext = when {
@@ -341,6 +365,11 @@ fun Route.downloadRoutes() {
             call.respond(HttpStatusCode.Accepted, mapOf("id" to downloadId))
         }
 
+        // Permission and space used/allowed, for the Downloads page
+        get("/usage") {
+            call.respond(DownloadQuota.usage(call.user))
+        }
+
         get("/{id}") {
             val id = call.parameters["id"]?.toIntOrNull()
                 ?: return@get call.respond(HttpStatusCode.BadRequest, "Invalid id")
@@ -368,6 +397,7 @@ fun Route.downloadRoutes() {
                 ?: return@post call.respond(HttpStatusCode.BadRequest, "Invalid id")
             val download = DownloadRepository.getForUser(call.userId, id)
                 ?: return@post call.respond(HttpStatusCode.NotFound)
+            if (!call.mayStartDownload()) return@post
             if (download.status != "PAUSED") {
                 return@post call.respond(HttpStatusCode.Conflict, "Only paused downloads can be resumed")
             }
@@ -406,6 +436,7 @@ fun Route.downloadRoutes() {
                 ?: return@post call.respond(HttpStatusCode.BadRequest, "Invalid id")
             val download = DownloadRepository.getForUser(call.userId, id)
                 ?: return@post call.respond(HttpStatusCode.NotFound)
+            if (!call.mayStartDownload()) return@post
             if (download.status != "FAILED") {
                 return@post call.respond(
                     HttpStatusCode.Conflict,

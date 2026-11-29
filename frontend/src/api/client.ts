@@ -15,7 +15,7 @@ import type {
   SearchModel, VideoModel, StreamModel, ChannelModel,
   CommentsModel, HistoryModel, WatchlistModel, PlaylistModel,
   PlaylistWithVideos, SubscriptionModel, DownloadModel, ServiceInfo,
-  UserModel, AuthStatus,
+  UserModel, AuthStatus, DownloadUsage,
 } from '../types'
 
 const api = axios.create({
@@ -67,8 +67,10 @@ export const authApi = {
 
 export const usersApi = {
   getAll: () => api.get<UserModel[]>('/users').then(r => r.data),
-  create: (username: string, password: string, isAdmin = false) =>
-    api.post<UserModel>('/users', { username, password, isAdmin }).then(r => r.data),
+  create: (user: { username: string; password: string; isAdmin?: boolean; canDownload?: boolean; downloadQuotaMb?: number | null }) =>
+    api.post<UserModel>('/users', user).then(r => r.data),
+  setDownloadAccess: (id: number, canDownload: boolean, downloadQuotaMb: number | null) =>
+    api.put<UserModel>(`/users/${id}/downloads`, { canDownload, downloadQuotaMb }).then(r => r.data),
   setPassword: (id: number, password: string) => api.post(`/users/${id}/password`, { password }),
   delete: (id: number) => api.delete(`/users/${id}`),
 }
@@ -350,6 +352,9 @@ export const downloadApi = {
 
   delete: (id: number) =>
     api.delete(`/downloads/${id}`),
+
+  /** Whether you may download, and space used / allowed */
+  usage: () => api.get<DownloadUsage>('/downloads/usage').then(r => r.data),
 
   /** Direct URL to download the completed file to the user's device */
   getFileUrl: (id: number) => `/api/downloads/${id}/file`,

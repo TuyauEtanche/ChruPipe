@@ -529,6 +529,20 @@ object DownloadRepository {
             ?.toDownloadModel()
     }
 
+    /** Who a download belongs to */
+    fun ownerOf(id: Int): Int? = transaction {
+        DownloadsTable.select(DownloadsTable.userId)
+            .where { DownloadsTable.id eq id }
+            .firstOrNull()?.get(DownloadsTable.userId)
+    }
+
+    /** File paths of this user's downloads */
+    fun filePaths(userId: Int): List<String> = transaction {
+        DownloadsTable.select(DownloadsTable.filePath)
+            .where { DownloadsTable.userId eq userId }
+            .map { it[DownloadsTable.filePath] }
+    }
+
     /** The download, if it belongs to this user */
     fun getForUser(userId: Int, id: Int): DownloadModel? = transaction {
         DownloadsTable.selectAll()

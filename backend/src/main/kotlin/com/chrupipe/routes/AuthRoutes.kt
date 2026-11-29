@@ -168,7 +168,8 @@ fun Route.authRoutes() {
             }
             val user = synchronized(setupLock) {
                 if (UserRepository.count() > 0) null
-                else UserRepository.create(request.username, request.password, isAdmin = true).also {
+                // The server owner can download; other new profiles start without
+                else UserRepository.create(request.username, request.password, isAdmin = true, canDownload = true).also {
                     // Everything saved before profiles existed becomes this profile's
                     UserRepository.claimUnownedData(it.id)
                 }
@@ -244,7 +245,25 @@ fun Route.authRoutes() {
                 passwordProblem(request.password)?.let {
                     return@post call.respond(HttpStatusCode.BadRequest, mapOf("error" to it))
                 }
-                call.respond(HttpStatusCode.Created, UserRepository.create(request.username, request.password, request.isAdmin))
+                if ((request.downloadQuotaMb ?: 0) < 0) {
+                    return@post call.respond(HttpStatusCode.BadRequest, mapOf("error" to "The download limit can't be negative"))
+                }
+                call.respond(
+                    HttpStatusCode.Created,
+                    UserRepository.create(request.username, request.password, request.isAdmin, request.canDownload, request.downloadQuotaMb)
+                )
+            }
+
+            put("/{id}/downloads") {
+                val id = call.parameters["id"]?.toIntOrNull()
+                    ?: return@put call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Invalid id"))
+                val request = call.receive<DownloadAccessRequest>()
+                if ((request.downloadQuotaMb ?: 0) < 0) {
+                    return@put call.respond(HttpStatusCode.BadRequest, mapOf("error" to "The download limit can't be negative"))
+                }
+                UserRepository.getById(id) ?: return@put call.respond(HttpStatusCode.NotFound)
+                UserRepository.setDownloadAccess(id, request.canDownload, request.downloadQuotaMb)
+                call.respond(UserRepository.getById(id)!!)
             }
 
             post("/{id}/password") {

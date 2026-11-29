@@ -243,6 +243,14 @@ export interface UserModel {
   username: string
   isAdmin: boolean
   createdAt: string
+  canDownload: boolean
+  downloadQuotaMb: number | null   // null = no limit
+}
+
+export interface DownloadUsage {
+  canDownload: boolean
+  usedBytes: number
+  quotaBytes: number | null
 }
 
 export interface AuthStatus {

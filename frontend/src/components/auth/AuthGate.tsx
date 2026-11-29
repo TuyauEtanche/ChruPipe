@@ -55,7 +55,10 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   const { data: status, isLoading, isError, refetch } = useQuery({
     queryKey: ['auth-status'],
     queryFn: authApi.status,
-    staleTime: Infinity,
+    // Re-checked now and then so changes an admin makes (e.g. turning
+    // downloads on) show up without signing out
+    staleTime: 60_000,
+    refetchOnWindowFocus: true,
     retry: 2,
   })
   const [prefsFor, setPrefsFor] = useState<number | null>(null)

@@ -132,6 +132,11 @@ object UsersTable : Table("users") {
     val passwordHash = varchar("password_hash", 300)
     val isAdmin = bool("is_admin").default(false)
     val createdAt = datetime("created_at")
+    // Downloads permission. Null only for profiles made before this setting
+    // existed: those keep downloading if they're admins.
+    val canDownload = bool("can_download").nullable()
+    // Download storage limit in MB; null = no limit
+    val downloadQuotaMb = long("download_quota_mb").nullable()
     override val primaryKey = PrimaryKey(id)
 }
 

@@ -29,6 +29,8 @@ import { useSponsorBlock } from '../hooks/useSponsorBlock'
 import VideoCard from '../components/video/VideoCard'
 import SponsorBlockTrack from '../components/video/SponsorBlockTrack'
 import PlayerControls from '../components/video/PlayerControls'
+import { useAuth } from '../components/auth/AuthGate'
+import { apiErrorMessage } from '../api/client'
 import { LoadingSpinner, ErrorMessage } from '../components/common'
 import AddToPlaylistModal from '../components/playlist/AddToPlaylistModal'
 import { useAppStore } from '../store/useAppStore'
@@ -79,6 +81,7 @@ export default function Watch() {
   const subscribe = useSubscribe()
   const unsubscribe = useUnsubscribe()
   const startDownload = useStartDownload()
+  const { user } = useAuth()
 
   // ─── Global preferences from store ────────────────────────
   const {
@@ -514,11 +517,11 @@ export default function Watch() {
     const downloadStream = downloadStreams.video ?? selectedStream
 
     if (!downloadStream) return
-    const downloadSubtitle = stream.subtitles.find(subtitle =>
-      /^en(?:[-_]|$)/i.test(subtitle.languageCode) || /\benglish\b/i.test(subtitle.languageName),
-    ) ?? stream.subtitles[0]
+    // Subtitles in your preferred language (Settings), if the video has any
+    const downloadSubtitle = pickSubtitle(stream.subtitles, subtitleLanguages)
 
-    await startDownload.mutateAsync({
+    try {
+      await startDownload.mutateAsync({
       videoId: stream.id,
       title: stream.title,
       uploader: stream.uploader,
@@ -529,7 +532,12 @@ export default function Watch() {
       subtitleLanguage: backgroundAudioMode ? undefined : downloadSubtitle?.languageCode,
       quality: downloadStream.quality,
       isAudioOnly: backgroundAudioMode,
-    })
+      })
+    } catch (error) {
+      // e.g. over the download limit, or downloads turned off for this profile
+      alert(apiErrorMessage(error, "Couldn't start the download"))
+      return
+    }
     alert('Download started! Check the Downloads page.')
   }
 
@@ -891,10 +899,12 @@ export default function Watch() {
               </button>
 
               {/* Download */}
+              {user.canDownload && (
               <button onClick={handleDownload} className="btn-secondary">
                 <Download size={14} className="inline mr-1" />
                 Download
               </button>
+              )}
             </div>
           </div>
         </div>

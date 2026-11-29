@@ -91,16 +91,26 @@ export function ProfilesSection() {
   const [name, setName] = useState('')
   const [password, setPassword] = useState('')
   const [makeAdmin, setMakeAdmin] = useState(false)
+  const [allowDownloads, setAllowDownloads] = useState(false)   // off by default
+  const [quotaGb, setQuotaGb] = useState('')
   const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null)
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['users'] })
   const create = useMutation({
-    mutationFn: () => usersApi.create(name.trim(), password, makeAdmin),
+    mutationFn: () => usersApi.create({
+      username: name.trim(),
+      password,
+      isAdmin: makeAdmin,
+      canDownload: allowDownloads,
+      downloadQuotaMb: gbToMb(quotaGb),
+    }),
     onSuccess: created => {
       setMessage({ text: `Added ${created.username}. Share the password with them; they can change it in Settings.`, ok: true })
       setName('')
       setPassword('')
       setMakeAdmin(false)
+      setAllowDownloads(false)
+      setQuotaGb('')
       void refresh()
     },
     onError: e => setMessage({ text: apiErrorMessage(e, "Couldn't add the profile"), ok: false }),
@@ -113,6 +123,7 @@ export function ProfilesSection() {
     setMessage(null)
     if (!name.trim()) return setMessage({ text: 'Enter a name', ok: false })
     if (password.length < 8) return setMessage({ text: 'Use at least 8 characters for the password', ok: false })
+    if (quotaGb.trim() && gbToMb(quotaGb) === null) return setMessage({ text: 'Enter the download limit as a number of GB', ok: false })
     create.mutate()
   }
 
@@ -139,6 +150,18 @@ export function ProfilesSection() {
             <input type="checkbox" checked={makeAdmin} onChange={e => setMakeAdmin(e.target.checked)} />
             Admin (can manage profiles and server settings)
           </label>
+          <label className="flex items-center gap-2 text-sm text-neutral-300">
+            <input type="checkbox" checked={allowDownloads} onChange={e => setAllowDownloads(e.target.checked)} />
+            Can download videos
+          </label>
+          {allowDownloads && (
+            <label className="flex items-center gap-2 text-sm text-neutral-300">
+              Download limit
+              <input className={`${input} w-24`} inputMode="decimal" placeholder="None" value={quotaGb}
+                onChange={e => setQuotaGb(e.target.value)} aria-label="Download limit in GB" />
+              GB
+            </label>
+          )}
           <button type="submit" disabled={create.isPending} className="btn-primary text-sm">Add profile</button>
           {message && (
             <p role="status" className={`text-sm ${message.ok ? 'text-green-400' : 'text-red-400'}`}>{message.text}</p>
@@ -146,6 +169,71 @@ export function ProfilesSection() {
         </form>
       </div>
     </section>
+  )
+}
+
+/** "5" or "2.5" (GB) → MB; blank → null (no limit); invalid → null */
+function gbToMb(value: string): number | null {
+  const gb = Number(value.trim().replace(',', '.'))
+  if (!value.trim() || !Number.isFinite(gb) || gb <= 0) return null
+  return Math.round(gb * 1024)
+}
+
+/** Per-profile download switch and storage limit (admins) */
+function DownloadAccess({ user, onChanged }: { user: UserModel; onChanged: () => void }) {
+  const { user: me } = useAuth()
+  const queryClient = useQueryClient()
+  const [quotaGb, setQuotaGb] = useState(user.downloadQuotaMb ? String(+(user.downloadQuotaMb / 1024).toFixed(2)) : '')
+  const [error, setError] = useState<string | null>(null)
+  const save = useMutation({
+    mutationFn: (next: { canDownload: boolean; quotaMb: number | null }) =>
+      usersApi.setDownloadAccess(user.id, next.canDownload, next.quotaMb),
+    onSuccess: () => {
+      setError(null)
+      onChanged()
+      // Changing your own access updates your Downloads tab right away
+      if (user.id === me.id) void queryClient.invalidateQueries({ queryKey: ['auth-status'] })
+    },
+    onError: e => setError(apiErrorMessage(e, "Couldn't save")),
+  })
+
+  const saveQuota = () => {
+    if (quotaGb.trim() && gbToMb(quotaGb) === null) return setError('Enter a number of GB, or leave it empty for no limit')
+    const quotaMb = gbToMb(quotaGb)
+    if (quotaMb !== user.downloadQuotaMb) save.mutate({ canDownload: user.canDownload, quotaMb })
+  }
+
+  return (
+    <div className="pl-11 space-y-1.5">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-neutral-300">
+        <label className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            checked={user.canDownload}
+            disabled={save.isPending}
+            onChange={e => save.mutate({ canDownload: e.target.checked, quotaMb: user.downloadQuotaMb })}
+          />
+          Can download
+        </label>
+        {user.canDownload && (
+          <label className="flex items-center gap-2">
+            Limit
+            <input
+              className={`${input} w-20 py-1`}
+              inputMode="decimal"
+              placeholder="None"
+              value={quotaGb}
+              onChange={e => setQuotaGb(e.target.value)}
+              onBlur={saveQuota}
+              onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }}
+              aria-label={`Download limit for ${user.username} in GB`}
+            />
+            GB
+          </label>
+        )}
+      </div>
+      {error && <p className="text-xs text-red-400">{error}</p>}
+    </div>
   )
 }
 
@@ -201,6 +289,7 @@ function ProfileRow({ user, isMe, onChanged }: { user: UserModel; isMe: boolean;
           </>
         )}
       </div>
+      <DownloadAccess user={user} onChanged={onChanged} />
       {resetting && (
         <form
           onSubmit={e => {

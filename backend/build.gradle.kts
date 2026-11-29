@@ -76,3 +76,9 @@ dependencies {
 kotlin {
     jvmToolchain(22)
 }
+
+// Tests never touch real folders: downloads and app data go under build/
+tasks.test {
+    environment("DOWNLOADS_DIR", layout.buildDirectory.dir("test-downloads").get().asFile.absolutePath)
+    environment("DATA_DIR", layout.buildDirectory.dir("test-data").get().asFile.absolutePath)
+}

@@ -398,8 +398,18 @@ data class UserModel(
     val id: Int,
     val username: String,
     val isAdmin: Boolean,
-    val createdAt: String
+    val createdAt: String,
+    val canDownload: Boolean = false,
+    val downloadQuotaMb: Long? = null   // null = no limit
 )
+
+/** PUT /users/{id}/downloads (admins) */
+@Serializable
+data class DownloadAccessRequest(val canDownload: Boolean, val downloadQuotaMb: Long? = null)
+
+/** GET /downloads/usage */
+@Serializable
+data class DownloadUsage(val canDownload: Boolean, val usedBytes: Long, val quotaBytes: Long? = null)
 
 /** GET /auth/status: whether the app still needs its first account, and who's signed in */
 @Serializable
@@ -412,7 +422,13 @@ data class AuthStatus(
 data class LoginRequest(val username: String, val password: String)
 
 @Serializable
-data class CreateUserRequest(val username: String, val password: String, val isAdmin: Boolean = false)
+data class CreateUserRequest(
+    val username: String,
+    val password: String,
+    val isAdmin: Boolean = false,
+    val canDownload: Boolean = false,      // off by default for new profiles
+    val downloadQuotaMb: Long? = null
+)
 
 @Serializable
 data class ChangePasswordRequest(val currentPassword: String, val newPassword: String)
