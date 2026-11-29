@@ -30,7 +30,13 @@ object HomeRecommender {
     private const val SAME_CHANNEL_PENALTY = 0.5
     private const val CANDIDATE_POOL = 1000
 
-    fun recommend(userId: Int, limit: Int = 60): List<VideoModel> {
+    /**
+     * One page of the ranking. The whole order is worked out each time (it's
+     * cheap: at most a few hundred videos, all from the database), then
+     * [offset] picks are skipped, so pages line up.
+     */
+    fun recommend(userId: Int, limit: Int = 60, offset: Int = 0): List<VideoModel> {
+        val wanted = offset + limit
         val channelUrls = SubscriptionRepository.getAll(userId).map { it.channelUrl }
         if (channelUrls.isEmpty()) return emptyList()
 
@@ -66,7 +72,7 @@ object HomeRecommender {
         val queue = PriorityQueue(compareByDescending<Ranked> { it.score })
         candidates.forEach { (video, score) -> queue += Ranked(video, score, score, 0) }
 
-        while (picked.size < limit && queue.isNotEmpty()) {
+        while (picked.size < wanted && queue.isNotEmpty()) {
             val entry = queue.poll()
             val channel = entry.video.uploaderUrl.ifBlank { entry.video.uploader }
             val alreadyPicked = pickedPerChannel[channel] ?: 0
@@ -78,7 +84,7 @@ object HomeRecommender {
             picked += entry.video
             pickedPerChannel[channel] = alreadyPicked + 1
         }
-        return picked
+        return picked.drop(offset)
     }
 
     private data class Ranked(

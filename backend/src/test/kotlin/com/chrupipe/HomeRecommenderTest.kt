@@ -57,4 +57,13 @@ class HomeRecommenderTest {
         HistoryRepository.add(other, AddToHistoryRequest("a2", "a2", "A", "", 60, 60))
         assertTrue("a2" in HomeRecommender.recommend(user).map { it.id }, "someone else's history shouldn't hide videos")
     }
+
+    @Test
+    fun `pages continue where the previous one stopped`() {
+        val user = setUp()
+        val all = HomeRecommender.recommend(user, limit = 100).map { it.id }
+        val paged = (0 until all.size step 2).flatMap { HomeRecommender.recommend(user, limit = 2, offset = it) }.map { it.id }
+        assertEquals(all, paged)
+        assertEquals(emptyList(), HomeRecommender.recommend(user, limit = 2, offset = all.size))
+    }
 }

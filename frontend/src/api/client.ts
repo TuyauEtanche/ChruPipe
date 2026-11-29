@@ -300,8 +300,8 @@ export const feedApi = {
   getFeed: () =>
     api.get<VideoModel[]>('/feed').then(r => r.data),
   /** Unwatched recent videos from subscriptions, ranked for the Home page */
-  getHome: () =>
-    api.get<VideoModel[]>('/feed/home').then(r => r.data),
+  getHome: (offset = 0, limit = 60) =>
+    api.get<VideoModel[]>('/feed/home', { params: { offset, limit } }).then(r => r.data),
   /** Whether the backend is currently refreshing subscriptions in the background */
   getStatus: () =>
     api.get<FeedStatus>('/feed/status').then(r => r.data),

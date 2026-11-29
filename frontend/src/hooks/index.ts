@@ -1,4 +1,4 @@
-import { useQuery, useQueries, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueries, useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { storageSettingsApi, extractorApi, youtubeApi, historyApi, watchlistApi, playlistApi, subscriptionApi, feedApi, downloadApi } from '../api/client';
 
 /** Server-wide settings; only admins can read or change them */
@@ -278,12 +278,18 @@ export function useFeedStatus() {
   })
 }
 
+export const HOME_PAGE_SIZE = 40
+
+/** Home recommendations, loaded a page at a time (fetchNextPage for more) */
 export function useHomeFeed() {
   const { data: status } = useFeedStatus()
-  return useQuery({
+  return useInfiniteQuery({
     // Re-rank whenever the background feed refresh finishes
     queryKey: ['home-feed', status?.lastRefreshAt ?? 0],
-    queryFn: feedApi.getHome,
+    queryFn: ({ pageParam }) => feedApi.getHome(pageParam, HOME_PAGE_SIZE),
+    initialPageParam: 0,
+    getNextPageParam: (lastPage, allPages) =>
+      lastPage.length < HOME_PAGE_SIZE ? undefined : allPages.length * HOME_PAGE_SIZE,
     placeholderData: (previous) => previous,
     refetchInterval: status?.refreshing ? 5000 : false,
   })

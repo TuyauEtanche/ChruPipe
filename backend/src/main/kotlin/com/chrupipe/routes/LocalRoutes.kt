@@ -554,7 +554,8 @@ fun Route.feedRoutes() {
         // Home page: unwatched recent uploads from subscriptions, ranked by HomeRecommender
         get("/home") {
             val limit = call.request.queryParameters["limit"]?.toIntOrNull()?.coerceIn(1, 200) ?: 60
-            call.respond(HomeRecommender.recommend(call.userId, limit))
+            val offset = call.request.queryParameters["offset"]?.toIntOrNull()?.coerceIn(0, 5000) ?: 0
+            call.respond(HomeRecommender.recommend(call.userId, limit, offset))
         }
 
         get("/status") {
