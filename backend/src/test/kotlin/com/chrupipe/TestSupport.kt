@@ -1,0 +1,61 @@
+package com.chrupipe
+
+import com.chrupipe.database.DatabaseFactory
+import com.chrupipe.plugins.configureRouting
+import com.chrupipe.plugins.configureSerialization
+import com.chrupipe.plugins.configureStatusPages
+import io.ktor.client.HttpClient
+import io.ktor.client.plugins.cookies.HttpCookies
+import io.ktor.client.request.*
+import io.ktor.client.statement.*
+import io.ktor.http.*
+import io.ktor.server.testing.ApplicationTestBuilder
+import io.ktor.server.testing.testApplication
+import kotlinx.serialization.json.*
+import java.io.File
+import java.nio.file.Files
+
+/** A fresh, empty SQLite database file for one test */
+fun tempDatabase(): File = Files.createTempDirectory("chrupipe-test").toFile()
+    .also { it.deleteOnExit() }
+    .resolve("test.db")
+
+/**
+ * Runs the real API (all routes, auth included) against [dbFile].
+ * The background feed refresher isn't started, so nothing touches the network.
+ */
+fun withApi(dbFile: File = tempDatabase(), block: suspend ApplicationTestBuilder.() -> Unit) = testApplication {
+    DatabaseFactory.init(dbFile)
+    application {
+        configureSerialization()
+        configureStatusPages()
+        configureRouting()
+    }
+    block()
+}
+
+/** A client that keeps its own cookies, i.e. one signed-in person */
+fun ApplicationTestBuilder.person(): HttpClient = createClient { install(HttpCookies) }
+
+suspend fun HttpClient.postJson(path: String, json: String): HttpResponse =
+    post(path) {
+        contentType(ContentType.Application.Json)
+        setBody(json)
+    }
+
+suspend fun HttpResponse.json(): JsonElement = Json.parseToJsonElement(bodyAsText())
+
+suspend fun HttpResponse.jsonArray(): JsonArray = json().jsonArray
+
+/** Values of one field from a JSON array response */
+suspend fun HttpResponse.field(name: String): List<String> =
+    jsonArray().map { it.jsonObject[name]!!.jsonPrimitive.content }
+
+fun subscribeJson(channelId: String) =
+    """{"channelId":"$channelId","channelName":"Channel $channelId","channelUrl":"https://www.youtube.com/channel/$channelId","avatarUrl":"a"}"""
+
+fun watchLaterJson(videoId: String) =
+    """{"videoId":"$videoId","title":"T $videoId","uploader":"U","thumbnailUrl":"","duration":10}"""
+
+fun historyJson(videoId: String, uploader: String = "U", watched: Int = 3) =
+    """{"videoId":"$videoId","title":"T $videoId","uploader":"$uploader","thumbnailUrl":"","duration":10,"watchedSeconds":$watched}"""

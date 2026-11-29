@@ -4,22 +4,27 @@ import com.chrupipe.database.tables.*
 import com.chrupipe.util.resolveDataDir
 import org.jetbrains.exposed.sql.Database
 import org.jetbrains.exposed.sql.SchemaUtils
+import org.jetbrains.exposed.sql.transactions.TransactionManager
 import org.jetbrains.exposed.sql.transactions.transaction
 import java.io.File
 
 object DatabaseFactory {
 
+    /** Opens the app's database (in the data directory) and brings its schema up to date. */
     fun init() {
         // Store the database file in /app/data (Docker volume) or ./data (local)
         val dataDir = resolveDataDir()
         dataDir.mkdirs()
+        init(File(dataDir, "newpipe.db"))
+    }
 
-        val dbPath = "${dataDir.absolutePath}/newpipe.db"
-
-        Database.connect(
-            url = "jdbc:sqlite:$dbPath",
+    /** Same, for a specific file (tests use a temporary one). */
+    fun init(dbFile: File) {
+        val db = Database.connect(
+            url = "jdbc:sqlite:${dbFile.absolutePath}",
             driver = "org.sqlite.JDBC"
         )
+        TransactionManager.defaultDatabase = db
 
         // Profiles migration: watch later and subscriptions used to be unique
         // per video/channel across the whole app; now they're unique per user.

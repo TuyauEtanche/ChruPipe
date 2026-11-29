@@ -21,7 +21,8 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '22'
-      - name: Build backend
+      # "build" compiles and runs the unit/API tests in src/test
+      - name: Build and test backend
         run: ./gradlew build --no-daemon
 
   frontend:
@@ -40,5 +41,7 @@ jobs:
           node-version: '22'
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+      - name: Test frontend
+        run: pnpm test
       - name: Build frontend
         run: pnpm run build

@@ -1,0 +1,60 @@
+package com.chrupipe
+
+import com.chrupipe.database.DatabaseFactory
+import com.chrupipe.database.repositories.*
+import com.chrupipe.models.AddToHistoryRequest
+import com.chrupipe.models.SubscribeRequest
+import com.chrupipe.models.VideoModel
+import com.chrupipe.services.HomeRecommender
+import kotlin.test.*
+
+class HomeRecommenderTest {
+
+    private val hour = 3_600_000L
+
+    private fun video(id: String, channel: String, hoursAgo: Long) = VideoModel(
+        id = id, title = id, uploader = channel, uploaderUrl = "https://yt/$channel",
+        duration = 60, viewCount = 0, uploadDate = "",
+        uploadDateTimestamp = System.currentTimeMillis() - hoursAgo * hour,
+        thumbnailUrl = "", url = "https://yt/watch?v=$id"
+    )
+
+    private fun setUp(): Int {
+        DatabaseFactory.init(tempDatabase())
+        val user = UserRepository.create("Viewer", "password123", isAdmin = true).id
+        for (channel in listOf("A", "B")) {
+            SubscriptionRepository.subscribe(user, SubscribeRequest(channel, channel, "https://yt/$channel", ""))
+        }
+        // Channel A uploads a lot; B posted once, a little earlier
+        FeedRepository.replaceChannel("https://yt/A", (1..5).map { video("a$it", "A", it.toLong()) }, System.currentTimeMillis())
+        FeedRepository.replaceChannel("https://yt/B", listOf(video("b1", "B", 8), video("b-old", "B", 24 * 40)), System.currentTimeMillis())
+        return user
+    }
+
+    @Test
+    fun `skips watched and old videos`() {
+        val user = setUp()
+        HistoryRepository.add(user, AddToHistoryRequest("a1", "a1", "A", "", 60, 60))
+        val ids = HomeRecommender.recommend(user).map { it.id }
+        assertFalse("a1" in ids, "watched video should be hidden")
+        assertFalse("b-old" in ids, "videos older than 30 days should be hidden")
+        assertTrue("a2" in ids)
+    }
+
+    @Test
+    fun `mixes channels instead of listing one channel first`() {
+        val user = setUp()
+        val ids = HomeRecommender.recommend(user).map { it.id }
+        // Without the variety penalty all five of A's newer uploads would come before b1
+        assertTrue(ids.indexOf("b1") < 4, "b1 should be near the top, got $ids")
+    }
+
+    @Test
+    fun `only uses the viewer's own subscriptions and history`() {
+        val user = setUp()
+        val other = UserRepository.create("Other", "password123", isAdmin = false).id
+        assertEquals(emptyList(), HomeRecommender.recommend(other))
+        HistoryRepository.add(other, AddToHistoryRequest("a2", "a2", "A", "", 60, 60))
+        assertTrue("a2" in HomeRecommender.recommend(user).map { it.id }, "someone else's history shouldn't hide videos")
+    }
+}
