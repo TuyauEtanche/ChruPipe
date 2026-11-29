@@ -38,7 +38,7 @@ import { ORIGINAL, pickByLanguage } from '../utils/languages'
 import {
   ThumbsUp, Download, BookmarkPlus, BookmarkCheck,
   Bell, BellOff, ListVideo, PictureInPicture2,
-  Headphones, Subtitles, SkipForward,
+  Headphones, SkipForward,
 } from 'lucide-react'
 import type { StreamUrl, SubtitleTrack } from '../types'
 import {
@@ -767,18 +767,6 @@ export default function Watch() {
             <span className="hidden sm:inline">{backgroundAudioMode ? 'Audio' : 'Audio only'}</span>
           </button>
 
-          {/* Subtitle toggle (only shown if subtitles are available) */}
-          {stream.subtitles.length > 0 && (
-            <button
-              onClick={() => setSubtitlesEnabled(!subtitlesEnabled)}
-              title="Toggle subtitles"
-              className={`p-2 rounded-lg transition-colors text-sm flex items-center gap-1.5
-                ${subtitlesEnabled ? 'bg-red-600 text-white' : 'bg-neutral-800 text-neutral-300 hover:bg-neutral-700'}`}
-            >
-              <Subtitles size={15} />
-              <span className="hidden sm:inline">CC</span>
-            </button>
-          )}
 
 
           {/* SponsorBlock indicator (read-only — configure in Settings) */}

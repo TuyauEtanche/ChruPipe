@@ -6,6 +6,11 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.4.3 — 2026-11-29
+
+- Removed the extra CC button under the player; use the CC button in the
+  player's controls.
+
 ## 2.4.2 — 2026-11-29
 
 - Fix: CC showed nothing. YouTube now often sends captions as TTML or its
