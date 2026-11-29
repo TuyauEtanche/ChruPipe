@@ -99,6 +99,7 @@ export default function Watch() {
   const hlsRef = useRef<Hls | null>(null)
   const pendingPlaybackPositionRef = useRef<number | null>(null)
   const restoredHistoryForRef = useRef<string | null>(null)
+  const lastSavedSecondRef = useRef<number | null>(null)
 
   const [selectedStream, setSelectedStream] = useState<StreamUrl | null>(null)
   const [useHls, setUseHls] = useState(false)
@@ -313,8 +314,12 @@ export default function Watch() {
   // ─────────────────────────────────────────────────────────
   useEffect(() => {
     if (!videoRef.current || !id || !history) return
-    if (isYoutubeHls && restoredHistoryForRef.current === contentKey) return
-    if (isYoutubeHls) restoredHistoryForRef.current = contentKey
+    // Only restore once per video. History is refetched every few seconds while
+    // watching (we save progress), and re-running this on each refetch used to
+    // seek back to the last saved second over and over. Stream switches
+    // (quality, audio only) keep their position via pendingPlaybackPositionRef.
+    if (restoredHistoryForRef.current === contentKey) return
+    restoredHistoryForRef.current = contentKey
 
     // Find the last watch position for this video from history
     const entry = history.find(h => h.videoId === contentKey)
@@ -379,7 +384,8 @@ export default function Watch() {
     // Save progress every ~5 seconds (250ms interval × 20 = 5s)
     // We use a simple modulo trick on the floored second count
     const currentSec = Math.floor(video.currentTime)
-    if (currentSec > 0 && currentSec % 5 === 0) {
+    if (currentSec > 0 && currentSec % 5 === 0 && lastSavedSecondRef.current !== currentSec) {
+      lastSavedSecondRef.current = currentSec
       addToHistory.mutate({
         videoId: contentKey,
         title: stream.title,
@@ -433,8 +439,17 @@ export default function Watch() {
   // ─────────────────────────────────────────────────────────
   // Background audio mode — switch to audio-only stream
   // ─────────────────────────────────────────────────────────
+  /** Remember where we are so the next stream continues from here */
+  const keepPosition = () => {
+    const video = videoRef.current
+    if (video && Number.isFinite(video.currentTime) && video.currentTime > 0) {
+      pendingPlaybackPositionRef.current = video.currentTime
+    }
+  }
+
   const handleBackgroundAudio = () => {
     if (!stream) return
+    keepPosition()
     const newMode = !backgroundAudioMode
     setBackgroundAudioMode(newMode)
 
@@ -759,6 +774,7 @@ export default function Watch() {
                 <button
                   key={s.url}
                   onClick={() => {
+                    keepPosition()
                     setSelectedStream(s)
                     setUseHls(isHlsSource(s.url, s.format))
                     setHlsSourceUrl(null)
