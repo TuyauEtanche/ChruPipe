@@ -44,7 +44,7 @@ export default function Home() {
         <EmptyState icon="✅" title="You're all caught up"
           subtitle="You've watched everything new from your subscriptions in the last 30 days." />
         <div className="flex justify-center gap-3 mt-4">
-          <button onClick={() => navigate('/feed')} className="btn-primary">Open full feed</button>
+          <button onClick={() => navigate('/feed')} className="btn-primary">Open Subscriptions</button>
           <button onClick={() => navigate('/popular')} className="btn-secondary">Browse popular</button>
         </div>
       </div>

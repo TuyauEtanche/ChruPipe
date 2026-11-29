@@ -34,7 +34,7 @@ export default function Watchlist() {
     try {
       const items = await watchlistApi.export()
       downloadJson('watchlist-export.json', { schemaVersion: 1, type: 'watchlist', data: items })
-      setToast({ message: 'Watchlist exported', kind: 'success' })
+      setToast({ message: 'Watch later list exported', kind: 'success' })
     } catch {
       setToast({ message: 'Export failed', kind: 'error' })
     }
@@ -62,7 +62,7 @@ export default function Watchlist() {
   return (
     <div className="p-6">
       <div className="flex items-center justify-between mb-6 gap-3">
-        <h1 className="text-2xl font-bold">Watchlist</h1>
+        <h1 className="text-2xl font-bold">Watch later</h1>
         <div className="flex items-center gap-2">
           <button onClick={handleExport} className="btn-secondary text-sm flex items-center gap-1.5">
             <Download size={14} /> Export
@@ -83,8 +83,8 @@ export default function Watchlist() {
       )}
 
       {!data?.length ? (
-        <EmptyState icon="🔖" title="Your watchlist is empty"
-          subtitle="Save videos to watch later by clicking the bookmark icon." />
+        <EmptyState icon="🔖" title="Nothing saved to watch later"
+          subtitle="Tap Save on any video to add it here." />
       ) : (
         <div className="space-y-2">
           {data.map((item) => (

@@ -72,7 +72,7 @@ export default function Library() {
   return (
     <div className="p-6">
       <div className="flex items-center justify-between mb-6 gap-3">
-        <h1 className="text-2xl font-bold">Library</h1>
+        <h1 className="text-2xl font-bold">Playlists</h1>
         <div className="flex items-center gap-2">
           <button onClick={handleExport} className="btn-secondary text-sm flex items-center gap-1.5">
             <Download size={14} /> Export

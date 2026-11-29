@@ -811,7 +811,7 @@ export default function Watch() {
               {/* Watchlist toggle */}
               <button
                 onClick={handleWatchlistToggle}
-                title={watchlistEntry ? 'Remove from watchlist' : 'Add to watchlist'}
+                title={watchlistEntry ? 'Remove from Watch later' : 'Save to Watch later'}
                 className="btn-secondary"
               >
                 {watchlistEntry

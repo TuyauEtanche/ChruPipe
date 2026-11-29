@@ -15,11 +15,11 @@ import clsx from 'clsx'
 const navItems = [
   { to: '/',              icon: Home,       label: 'Home'          },
   { to: '/popular',       icon: Flame,      label: 'Popular'       },
-  { to: '/feed',          icon: Rss,        label: 'Feed'          },
-  { to: '/subscriptions', icon: Bell,       label: 'Subscriptions' },
-  { to: '/watchlist',     icon: BookMarked, label: 'Watchlist'     },
+  { to: '/feed',          icon: Rss,        label: 'Subscriptions' },
+  { to: '/subscriptions', icon: Bell,       label: 'Channels'      },
+  { to: '/watchlist',     icon: BookMarked, label: 'Watch later'   },
   { to: '/history',       icon: Clock,      label: 'History'       },
-  { to: '/library',       icon: ListVideo,  label: 'Library'       },
+  { to: '/library',       icon: ListVideo,  label: 'Playlists'     },
   { to: '/downloads',     icon: HardDrive,  label: 'Downloads'     },
 ]
 

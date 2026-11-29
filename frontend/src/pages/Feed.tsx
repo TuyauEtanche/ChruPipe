@@ -25,14 +25,14 @@ export default function Feed() {
     </div>
   )
 
-  if (isLoading) return <LoadingSpinner text="Loading feed..." />
-  if (isError) return <ErrorMessage message="Could not load feed." onRetry={refetch} />
+  if (isLoading) return <LoadingSpinner text="Loading subscriptions..." />
+  if (isError) return <ErrorMessage message="Could not load your subscriptions." onRetry={refetch} />
   if (!feed?.length) {
     // First run, or channels just imported: the backend is still fetching them
     if (refreshing || (status?.neverFetchedChannels ?? 0) > 0) {
       return <LoadingSpinner text={`Fetching your subscriptions${status?.pendingChannels ? ` (${status.pendingChannels} left)` : ''}...`} />
     }
-    return <EmptyState icon="📭" title="Feed is empty" subtitle="No recent videos from your subscriptions." />
+    return <EmptyState icon="📭" title="Nothing new yet" subtitle="No recent videos from your subscriptions." />
   }
 
   const sortedFeed = [...feed].sort((left, right) => {
@@ -46,7 +46,7 @@ export default function Feed() {
   return (
     <div className="p-6">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold">📡 Subscription Feed</h1>
+        <h1 className="text-2xl font-bold">Subscriptions</h1>
         <div className="flex flex-wrap items-center gap-3">
         <span
           className="text-sm text-neutral-500"

@@ -424,7 +424,7 @@ export default function Settings() {
           <div className="flex items-center justify-between gap-4">
             <div>
               <p className="text-sm font-medium">Export all local data</p>
-              <p className="text-xs text-neutral-400 mt-0.5">Subscriptions, playlists, history, and watchlist.</p>
+              <p className="text-xs text-neutral-400 mt-0.5">Channels, playlists, history, and Watch later.</p>
             </div>
             <button onClick={handleExportAll} className="btn-secondary text-sm flex items-center gap-1.5">
               <Download size={13} /> Export all

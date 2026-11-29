@@ -95,7 +95,7 @@ export default function Subscriptions() {
   if (!data?.length) return (
     <div className="p-6">
       <div className="flex items-center justify-between gap-4 mb-6">
-        <h1 className="text-2xl font-bold">Subscriptions</h1>
+        <h1 className="text-2xl font-bold">Channels</h1>
         <div className="flex items-center gap-2">
           <button onClick={() => handleExport('json')} className="inline-flex items-center gap-2 rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2 text-sm text-neutral-200 transition hover:border-neutral-500 hover:text-white">
             <Download size={14} /> Export JSON
@@ -134,7 +134,7 @@ export default function Subscriptions() {
   return (
     <div className="p-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between mb-6">
-        <h1 className="text-2xl font-bold">Subscriptions</h1>
+        <h1 className="text-2xl font-bold">Channels</h1>
         <div className="flex items-center gap-2">
           <button onClick={() => handleExport('json')} className="inline-flex items-center gap-2 rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2 text-sm text-neutral-200 transition hover:border-neutral-500 hover:text-white">
             <Download size={14} /> Export JSON
