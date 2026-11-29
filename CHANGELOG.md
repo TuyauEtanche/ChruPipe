@@ -6,6 +6,12 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.1.1 — 2026-11-29
+
+- Fix: YouTube videos often started from the beginning instead of resuming.
+  The resume step waited for the video to load with a listener that was
+  removed again when History reloaded right after opening the video.
+
 ## 2.1.0 — 2026-11-29
 
 - Double-click the video on desktop to go fullscreen (and again to leave).

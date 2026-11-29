@@ -361,24 +361,19 @@ export default function Watch() {
       && entry.watchedSeconds >= stream.duration - 15
     if (entry && entry.watchedSeconds > 10 && !finished) {
       const video = videoRef.current
-      if (!isYoutubeHls) {
-        video.currentTime = entry.watchedSeconds
-        return
-      }
-      const restorePosition = () => {
-        if (video.duration > entry.watchedSeconds) {
+      if (video.readyState >= HTMLMediaElement.HAVE_METADATA) {
+        if (!Number.isFinite(video.duration) || video.duration > entry.watchedSeconds) {
           video.currentTime = entry.watchedSeconds
         }
-      }
-
-      if (video.readyState >= HTMLMediaElement.HAVE_METADATA) {
-        restorePosition()
       } else {
-        video.addEventListener('loadedmetadata', restorePosition, { once: true })
-        return () => video.removeEventListener('loadedmetadata', restorePosition)
+        // Not loaded yet: the <video>'s onLoadedMetadata applies it. (This
+        // used to wait with a one-off listener that was removed again as soon
+        // as History reloaded, which it does right after opening a video, so
+        // YouTube videos usually started from 0.)
+        pendingPlaybackPositionRef.current = entry.watchedSeconds
       }
     }
-  }, [playbackUrl, history, historyFresh, contentKey, isYoutubeHls])
+  }, [playbackUrl, history, historyFresh, contentKey])
 
   // ─────────────────────────────────────────────────────────
   // Sync volume and playback rate from stored preferences
