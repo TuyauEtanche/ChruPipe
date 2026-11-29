@@ -103,6 +103,29 @@ export const SPONSOR_CATEGORY_LABELS: Record<SponsorCategory, string> = {
   filler:         'Filler / tangent',
 }
 
+/**
+ * Upgrades saved preferences from older versions of the app:
+ *   v0 → v1: single preferred subtitle language became an ordered list
+ *   v1 → v2: switch everyone to the 2.4 defaults once: Shorts hidden,
+ *            SponsorBlock on with sponsor, self-promotion and interaction
+ *            reminders skipped (other categories someone chose are kept).
+ *            Anyone can change them back afterwards.
+ */
+export function migratePrefs(persisted: unknown, version: number): AppState {
+  const state = (persisted ?? {}) as Record<string, unknown>
+  if (version < 1 && typeof state.preferredSubtitleLang === 'string' && state.preferredSubtitleLang) {
+    state.subtitleLanguages = [state.preferredSubtitleLang]
+  }
+  delete state.preferredSubtitleLang
+  if (version < 2) {
+    state.hideShorts = true
+    state.sponsorBlockEnabled = true
+    const chosen = Array.isArray(state.sponsorBlockCategories) ? state.sponsorBlockCategories as string[] : []
+    state.sponsorBlockCategories = [...new Set([...chosen, 'sponsor', 'selfpromo', 'interaction'])]
+  }
+  return state as unknown as AppState
+}
+
 export const useAppStore = create<AppState>()(
   persist(
     (set) => ({
@@ -177,16 +200,8 @@ export const useAppStore = create<AppState>()(
     }),
     {
       name: 'newpipe-web-store', // localStorage key
-      version: 1,
-      // v0 → v1: single preferred subtitle language became an ordered list
-      migrate: (persisted, version) => {
-        const state = (persisted ?? {}) as Record<string, unknown>
-        if (version < 1 && typeof state.preferredSubtitleLang === 'string' && state.preferredSubtitleLang) {
-          state.subtitleLanguages = [state.preferredSubtitleLang]
-        }
-        delete state.preferredSubtitleLang
-        return state as unknown as AppState
-      },
+      version: 2,
+      migrate: migratePrefs,
       // Only persist user preferences, not transient UI state
       partialize: (state) => ({
         theme:                   state.theme,

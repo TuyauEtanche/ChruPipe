@@ -6,6 +6,13 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.4.1 — 2026-11-29
+
+- The new defaults are applied once to existing profiles too: Shorts hidden,
+  SponsorBlock on with sponsor, self-promotion and interaction reminders
+  skipped (extra categories someone picked are kept). Anyone can change them
+  back in Settings, and it won't be applied again.
+
 ## 2.4.0 — 2026-11-29
 
 - New defaults: Shorts hidden, and SponsorBlock on, skipping sponsor
