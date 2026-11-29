@@ -5,6 +5,9 @@ import org.jetbrains.exposed.sql.javatime.datetime
 
 object HistoryTable : Table("history") {
     val id = integer("id").autoIncrement()
+    // Owner (users.id). Null only for data from before profiles existed; it is
+    // given to the first account created.
+    val userId = integer("user_id").nullable().index()
     val videoId = varchar("video_id", 500)
     val url = varchar("url", 2000).default("")
     val title = varchar("title", 500)
@@ -18,17 +21,24 @@ object HistoryTable : Table("history") {
 
 object WatchlistTable : Table("watchlist") {
     val id = integer("id").autoIncrement()
-    val videoId = varchar("video_id", 500).uniqueIndex()
+    // Owner (users.id). Null only for data from before profiles existed; it is
+    // given to the first account created.
+    val userId = integer("user_id").nullable().index()
+    val videoId = varchar("video_id", 500)
     val title = varchar("title", 500)
     val uploader = varchar("uploader", 500)
     val thumbnailUrl = varchar("thumbnail_url", 2000)
     val duration = long("duration")
     val addedAt = datetime("added_at")
     override val primaryKey = PrimaryKey(id)
+    init { uniqueIndex("watchlist_user_video_unique", userId, videoId) }
 }
 
 object PlaylistsTable : Table("playlists") {
     val id = integer("id").autoIncrement()
+    // Owner (users.id). Null only for data from before profiles existed; it is
+    // given to the first account created.
+    val userId = integer("user_id").nullable().index()
     val name = varchar("name", 200)
     val description = varchar("description", 1000).default("")
     val createdAt = datetime("created_at")
@@ -51,16 +61,23 @@ object PlaylistItemsTable : Table("playlist_items") {
 
 object SubscriptionsTable : Table("subscriptions") {
     val id = integer("id").autoIncrement()
-    val channelId = varchar("channel_id", 500).uniqueIndex()
+    // Owner (users.id). Null only for data from before profiles existed; it is
+    // given to the first account created.
+    val userId = integer("user_id").nullable().index()
+    val channelId = varchar("channel_id", 500)
     val channelName = varchar("channel_name", 500)
     val channelUrl = varchar("channel_url", 1000)
     val avatarUrl = varchar("avatar_url", 2000).default("")
     val subscribedAt = datetime("subscribed_at")
     override val primaryKey = PrimaryKey(id)
+    init { uniqueIndex("subscriptions_user_channel_unique", userId, channelId) }
 }
 
 object DownloadsTable : Table("downloads") {
     val id = integer("id").autoIncrement()
+    // Owner (users.id). Null only for data from before profiles existed; it is
+    // given to the first account created.
+    val userId = integer("user_id").nullable().index()
     val videoId = varchar("video_id", 500)
     val title = varchar("title", 500)
     val uploader = varchar("uploader", 500)
@@ -106,4 +123,23 @@ object FeedChannelStateTable : Table("feed_channel_state") {
     val lastFetchedAt = long("last_fetched_at")
     val lastError = text("last_error").nullable()
     override val primaryKey = PrimaryKey(channelUrl)
+}
+
+/** Profiles. The first one created is an admin and receives pre-existing data. */
+object UsersTable : Table("users") {
+    val id = integer("id").autoIncrement()
+    val username = varchar("username", 64).uniqueIndex()
+    val passwordHash = varchar("password_hash", 300)
+    val isAdmin = bool("is_admin").default(false)
+    val createdAt = datetime("created_at")
+    override val primaryKey = PrimaryKey(id)
+}
+
+/** Login sessions. Only a SHA-256 hash of each session token is stored. */
+object SessionsTable : Table("sessions") {
+    val tokenHash = varchar("token_hash", 64)
+    val userId = integer("user_id").references(UsersTable.id).index()
+    val createdAt = long("created_at")
+    val expiresAt = long("expires_at")
+    override val primaryKey = PrimaryKey(tokenHash)
 }

@@ -15,25 +15,31 @@ import io.ktor.server.routing.*
 
 fun Application.configureRouting() {
     routing {
-        // ── NewPipeExtractor routes (online content) ──────────
-        servicesRoutes()     // GET /services — list supported platforms
-        searchRoutes()       // GET /search?q=&service=
-        streamRoutes()       // GET /stream?url= or /stream/{youtubeId}
-        streamProxyRoutes()  // GET /proxy?url= — CORS-safe media playback
-        channelRoutes()      // GET /channel?url= or /channel/{youtubeId}
-        trendingRoutes()     // GET /trending?service=
-        commentRoutes()      // GET /comments?url= or /comments/{youtubeId}
-
-        // ── Local database routes (user data) ─────────────────
-        historyRoutes()      // GET/POST/DELETE /history
-        watchlistRoutes()    // GET/POST/DELETE /watchlist
-        playlistRoutes()     // GET/POST/DELETE /playlists
-        subscriptionRoutes() // GET/POST/DELETE /subscriptions
-        dataRoutes()         // GET/POST /export and /import
+        // ── Open to everyone ──────────────────────────────────
+        authRoutes()         // /auth/* (sign in, first-time setup) and /users (admins)
         docsRoutes()         // GET /docs and /openapi.yaml
-        feedRoutes()         // GET /feed
-        downloadRoutes()     // GET/POST/DELETE /downloads
-        storageSettingsRoutes()   // GET/POST /settings/storage
+        healthRoutes()       // GET / and /health
 
+        // ── Everything else needs a signed-in profile ─────────
+        authenticated {
+            // NewPipeExtractor routes (online content)
+            servicesRoutes()     // GET /services — list supported platforms
+            searchRoutes()       // GET /search?q=&service=
+            streamRoutes()       // GET /stream?url= or /stream/{youtubeId}
+            streamProxyRoutes()  // GET /proxy?url= — CORS-safe media playback
+            channelRoutes()      // GET /channel?url= or /channel/{youtubeId}
+            trendingRoutes()     // GET /trending?service=
+            commentRoutes()      // GET /comments?url= or /comments/{youtubeId}
+
+            // Local database routes (each user's own data)
+            historyRoutes()      // GET/POST/DELETE /history
+            watchlistRoutes()    // GET/POST/DELETE /watchlist
+            playlistRoutes()     // GET/POST/DELETE /playlists
+            subscriptionRoutes() // GET/POST/DELETE /subscriptions
+            dataRoutes()         // GET/POST /export and /import
+            feedRoutes()         // GET /feed
+            downloadRoutes()     // GET/POST/DELETE /downloads
+            storageSettingsRoutes()   // GET/POST /settings/storage
+        }
     }
 }

@@ -1,0 +1,224 @@
+/**
+ * AccountSettings.tsx
+ *
+ * Settings sections for profiles:
+ *  - "Account": who's signed in, change password, sign out
+ *  - "Profiles" (admins only): add people, reset their passwords, remove them
+ */
+
+import { useState, type FormEvent } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { KeyRound, LogOut, Trash2, UserPlus, ShieldCheck } from 'lucide-react'
+import { authApi, usersApi, apiErrorMessage } from '../../api/client'
+import { useAuth } from '../auth/AuthGate'
+import type { UserModel } from '../../types'
+
+const input = 'w-full rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-sm text-primary outline-none focus:border-red-500'
+
+export function AccountSection() {
+  const { user, signOut } = useAuth()
+  const [changing, setChanging] = useState(false)
+  const [current, setCurrent] = useState('')
+  const [next, setNext] = useState('')
+  const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null)
+
+  const change = useMutation({
+    mutationFn: () => authApi.changePassword(current, next),
+    onSuccess: () => {
+      setMessage({ text: 'Password changed. Other devices were signed out.', ok: true })
+      setChanging(false)
+      setCurrent('')
+      setNext('')
+    },
+    onError: e => setMessage({ text: apiErrorMessage(e, "Couldn't change the password"), ok: false }),
+  })
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault()
+    setMessage(null)
+    if (next.length < 8) return setMessage({ text: 'Use at least 8 characters', ok: false })
+    change.mutate()
+  }
+
+  return (
+    <section id="account">
+      <h2 className="text-lg font-semibold mb-4 text-neutral-200">Account</h2>
+      <div className="bg-neutral-900 rounded-xl p-4 space-y-4">
+        <div className="flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-neutral-700 font-semibold">
+            {user.username.charAt(0).toUpperCase()}
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="font-medium truncate">{user.username}</p>
+            <p className="text-xs text-neutral-400">{user.isAdmin ? 'Admin' : 'Profile'}</p>
+          </div>
+          <button onClick={() => void signOut()} className="btn-secondary text-sm flex items-center gap-1.5">
+            <LogOut size={14} /> Sign out
+          </button>
+        </div>
+
+        {!changing ? (
+          <button
+            onClick={() => { setChanging(true); setMessage(null) }}
+            className="btn-secondary text-sm flex items-center gap-1.5"
+          >
+            <KeyRound size={14} /> Change password
+          </button>
+        ) : (
+          <form onSubmit={submit} className="space-y-3" noValidate>
+            <input className={input} type="password" placeholder="Current password" value={current}
+              onChange={e => setCurrent(e.target.value)} autoComplete="current-password" />
+            <input className={input} type="password" placeholder="New password (8+ characters)" value={next}
+              onChange={e => setNext(e.target.value)} autoComplete="new-password" />
+            <div className="flex gap-2">
+              <button type="submit" disabled={change.isPending} className="btn-primary text-sm">Save password</button>
+              <button type="button" onClick={() => setChanging(false)} className="btn-secondary text-sm">Cancel</button>
+            </div>
+          </form>
+        )}
+        {message && (
+          <p role="status" className={`text-sm ${message.ok ? 'text-green-400' : 'text-red-400'}`}>{message.text}</p>
+        )}
+      </div>
+    </section>
+  )
+}
+
+export function ProfilesSection() {
+  const { user: me } = useAuth()
+  const queryClient = useQueryClient()
+  const { data: users } = useQuery({ queryKey: ['users'], queryFn: usersApi.getAll, enabled: me.isAdmin })
+  const [name, setName] = useState('')
+  const [password, setPassword] = useState('')
+  const [makeAdmin, setMakeAdmin] = useState(false)
+  const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null)
+
+  const refresh = () => queryClient.invalidateQueries({ queryKey: ['users'] })
+  const create = useMutation({
+    mutationFn: () => usersApi.create(name.trim(), password, makeAdmin),
+    onSuccess: created => {
+      setMessage({ text: `Added ${created.username}. Share the password with them; they can change it in Settings.`, ok: true })
+      setName('')
+      setPassword('')
+      setMakeAdmin(false)
+      void refresh()
+    },
+    onError: e => setMessage({ text: apiErrorMessage(e, "Couldn't add the profile"), ok: false }),
+  })
+
+  if (!me.isAdmin) return null
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault()
+    setMessage(null)
+    if (!name.trim()) return setMessage({ text: 'Enter a name', ok: false })
+    if (password.length < 8) return setMessage({ text: 'Use at least 8 characters for the password', ok: false })
+    create.mutate()
+  }
+
+  return (
+    <section id="profiles">
+      <h2 className="text-lg font-semibold mb-1 text-neutral-200">Profiles</h2>
+      <p className="text-xs text-neutral-400 mb-4">
+        Everyone gets their own subscriptions, history, Watch later, playlists and downloads.
+      </p>
+      <div className="bg-neutral-900 rounded-xl p-4 space-y-4">
+        <ul className="divide-y divide-neutral-800">
+          {users?.map(u => <ProfileRow key={u.id} user={u} isMe={u.id === me.id} onChanged={refresh} />)}
+        </ul>
+
+        <form onSubmit={submit} className="space-y-3 border-t border-neutral-800 pt-4" noValidate>
+          <p className="text-sm font-medium flex items-center gap-1.5"><UserPlus size={15} /> Add a profile</p>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <input className={input} placeholder="Name" value={name} onChange={e => setName(e.target.value)}
+              autoCapitalize="none" autoCorrect="off" maxLength={32} />
+            <input className={input} type="text" placeholder="Password (8+ characters)" value={password}
+              onChange={e => setPassword(e.target.value)} autoComplete="off" />
+          </div>
+          <label className="flex items-center gap-2 text-sm text-neutral-300">
+            <input type="checkbox" checked={makeAdmin} onChange={e => setMakeAdmin(e.target.checked)} />
+            Admin (can manage profiles and server settings)
+          </label>
+          <button type="submit" disabled={create.isPending} className="btn-primary text-sm">Add profile</button>
+          {message && (
+            <p role="status" className={`text-sm ${message.ok ? 'text-green-400' : 'text-red-400'}`}>{message.text}</p>
+          )}
+        </form>
+      </div>
+    </section>
+  )
+}
+
+function ProfileRow({ user, isMe, onChanged }: { user: UserModel; isMe: boolean; onChanged: () => void }) {
+  const [resetting, setResetting] = useState(false)
+  const [password, setPassword] = useState('')
+  const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null)
+
+  const reset = useMutation({
+    mutationFn: () => usersApi.setPassword(user.id, password),
+    onSuccess: () => {
+      setMessage({ text: 'Password reset. They were signed out of their devices.', ok: true })
+      setResetting(false)
+      setPassword('')
+    },
+    onError: e => setMessage({ text: apiErrorMessage(e, "Couldn't reset the password"), ok: false }),
+  })
+  const remove = useMutation({
+    mutationFn: () => usersApi.delete(user.id),
+    onSuccess: onChanged,
+    onError: e => setMessage({ text: apiErrorMessage(e, "Couldn't remove the profile"), ok: false }),
+  })
+
+  const confirmDelete = () => {
+    if (window.confirm(`Remove ${user.username}? Their subscriptions, history, playlists and downloads are deleted too.`)) {
+      remove.mutate()
+    }
+  }
+
+  return (
+    <li className="py-3 space-y-2">
+      <div className="flex items-center gap-3">
+        <div className="flex h-8 w-8 items-center justify-center rounded-full bg-neutral-700 text-sm font-semibold">
+          {user.username.charAt(0).toUpperCase()}
+        </div>
+        <p className="flex-1 min-w-0 truncate text-sm">
+          {user.username}
+          {isMe && <span className="text-neutral-500"> (you)</span>}
+          {user.isAdmin && <ShieldCheck size={13} className="inline ml-1.5 text-neutral-400" aria-label="Admin" />}
+        </p>
+        {!isMe && (
+          <>
+            <button onClick={() => { setResetting(r => !r); setMessage(null) }}
+              className="p-2 rounded-lg text-neutral-400 hover:bg-neutral-800 hover:text-primary" title="Reset password"
+              aria-label={`Reset ${user.username}'s password`}>
+              <KeyRound size={15} />
+            </button>
+            <button onClick={confirmDelete} disabled={remove.isPending}
+              className="p-2 rounded-lg text-neutral-400 hover:bg-neutral-800 hover:text-red-400" title="Remove profile"
+              aria-label={`Remove ${user.username}`}>
+              <Trash2 size={15} />
+            </button>
+          </>
+        )}
+      </div>
+      {resetting && (
+        <form
+          onSubmit={e => {
+            e.preventDefault()
+            if (password.length < 8) return setMessage({ text: 'Use at least 8 characters', ok: false })
+            reset.mutate()
+          }}
+          className="flex gap-2 pl-11"
+          noValidate
+        >
+          <input className={input} type="text" placeholder="New password" value={password}
+            onChange={e => setPassword(e.target.value)} autoComplete="off" />
+          <button type="submit" disabled={reset.isPending} className="btn-primary text-sm shrink-0">Reset</button>
+        </form>
+      )}
+      {message && (
+        <p role="status" className={`pl-11 text-sm ${message.ok ? 'text-green-400' : 'text-red-400'}`}>{message.text}</p>
+      )}
+    </li>
+  )
+}

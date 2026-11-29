@@ -25,14 +25,14 @@ import kotlinx.serialization.json.jsonObject
 fun Route.historyRoutes() {
     route("/history") {
         get {
-            call.respond(HistoryRepository.getAll())
+            call.respond(HistoryRepository.getAll(call.userId))
         }
         get("/export") {
-            call.respond(ExportEnvelope(schemaVersion = 1, type = "history", data = HistoryRepository.getAll()))
+            call.respond(ExportEnvelope(schemaVersion = 1, type = "history", data = HistoryRepository.getAll(call.userId)))
         }
         post {
             val request = call.receive<AddToHistoryRequest>()
-            HistoryRepository.add(request)
+            HistoryRepository.add(call.userId, request)
             call.respond(HttpStatusCode.Created)
         }
         post("/import") {
@@ -43,16 +43,16 @@ fun Route.historyRoutes() {
             } catch (e: Exception) {
                 return@post call.respond(HttpStatusCode.BadRequest, "Invalid import payload: ${e.message}")
             }
-            call.respond(HistoryRepository.import(items))
+            call.respond(HistoryRepository.import(call.userId, items))
         }
         delete {
-            HistoryRepository.clearAll()
+            HistoryRepository.clearAll(call.userId)
             call.respond(HttpStatusCode.NoContent)
         }
         delete("/{id}") {
             val id = call.parameters["id"]?.toIntOrNull()
                 ?: return@delete call.respond(HttpStatusCode.BadRequest, "Invalid id")
-            HistoryRepository.deleteOne(id)
+            HistoryRepository.deleteOne(call.userId, id)
             call.respond(HttpStatusCode.NoContent)
         }
     }
@@ -65,14 +65,14 @@ fun Route.historyRoutes() {
 fun Route.watchlistRoutes() {
     route("/watchlist") {
         get {
-            call.respond(WatchlistRepository.getAll())
+            call.respond(WatchlistRepository.getAll(call.userId))
         }
         get("/export") {
-            call.respond(ExportEnvelope(schemaVersion = 1, type = "watchlist", data = WatchlistRepository.getAll()))
+            call.respond(ExportEnvelope(schemaVersion = 1, type = "watchlist", data = WatchlistRepository.getAll(call.userId)))
         }
         post {
             val request = call.receive<AddToWatchlistRequest>()
-            WatchlistRepository.add(request)
+            WatchlistRepository.add(call.userId, request)
             call.respond(HttpStatusCode.Created)
         }
         post("/import") {
@@ -83,12 +83,12 @@ fun Route.watchlistRoutes() {
             } catch (e: Exception) {
                 return@post call.respond(HttpStatusCode.BadRequest, "Invalid import payload: ${e.message}")
             }
-            call.respond(WatchlistRepository.import(items))
+            call.respond(WatchlistRepository.import(call.userId, items))
         }
         delete("/{id}") {
             val id = call.parameters["id"]?.toIntOrNull()
                 ?: return@delete call.respond(HttpStatusCode.BadRequest, "Invalid id")
-            WatchlistRepository.remove(id)
+            WatchlistRepository.remove(call.userId, id)
             call.respond(HttpStatusCode.NoContent)
         }
     }
@@ -101,14 +101,14 @@ fun Route.watchlistRoutes() {
 fun Route.playlistRoutes() {
     route("/playlists") {
         get {
-            call.respond(PlaylistRepository.getAll())
+            call.respond(PlaylistRepository.getAll(call.userId))
         }
         get("/export") {
-            call.respond(ExportEnvelope(schemaVersion = 1, type = "playlists", data = PlaylistRepository.getAllWithVideos()))
+            call.respond(ExportEnvelope(schemaVersion = 1, type = "playlists", data = PlaylistRepository.getAllWithVideos(call.userId)))
         }
         post {
             val request = call.receive<CreatePlaylistRequest>()
-            val id = PlaylistRepository.create(request)
+            val id = PlaylistRepository.create(call.userId, request)
             call.respond(HttpStatusCode.Created, mapOf("id" to id))
         }
         post("/import") {
@@ -119,26 +119,28 @@ fun Route.playlistRoutes() {
             } catch (e: Exception) {
                 return@post call.respond(HttpStatusCode.BadRequest, "Invalid import payload: ${e.message}")
             }
-            call.respond(PlaylistRepository.import(items))
+            call.respond(PlaylistRepository.import(call.userId, items))
         }
         get("/{id}") {
             val id = call.parameters["id"]?.toIntOrNull()
                 ?: return@get call.respond(HttpStatusCode.BadRequest, "Invalid id")
-            val playlist = PlaylistRepository.getById(id)
+            val playlist = PlaylistRepository.getById(call.userId, id)
                 ?: return@get call.respond(HttpStatusCode.NotFound, "Playlist not found")
             call.respond(playlist)
         }
         delete("/{id}") {
             val id = call.parameters["id"]?.toIntOrNull()
                 ?: return@delete call.respond(HttpStatusCode.BadRequest, "Invalid id")
-            PlaylistRepository.delete(id)
+            PlaylistRepository.delete(call.userId, id)
             call.respond(HttpStatusCode.NoContent)
         }
         post("/{id}/videos") {
             val id = call.parameters["id"]?.toIntOrNull()
                 ?: return@post call.respond(HttpStatusCode.BadRequest, "Invalid playlist id")
             val request = call.receive<AddToPlaylistRequest>()
-            PlaylistRepository.addVideo(id, request)
+            if (!PlaylistRepository.addVideo(call.userId, id, request)) {
+                return@post call.respond(HttpStatusCode.NotFound, "Playlist not found")
+            }
             call.respond(HttpStatusCode.Created)
         }
         delete("/{id}/videos/{videoItemId}") {
@@ -146,7 +148,7 @@ fun Route.playlistRoutes() {
                 ?: return@delete call.respond(HttpStatusCode.BadRequest, "Invalid playlist id")
             val videoItemId = call.parameters["videoItemId"]?.toIntOrNull()
                 ?: return@delete call.respond(HttpStatusCode.BadRequest, "Invalid video item id")
-            PlaylistRepository.removeVideo(id, videoItemId)
+            PlaylistRepository.removeVideo(call.userId, id, videoItemId)
             call.respond(HttpStatusCode.NoContent)
         }
     }
@@ -159,7 +161,7 @@ fun Route.playlistRoutes() {
 fun Route.subscriptionRoutes() {
     route("/subscriptions") {
         get {
-            call.respond(SubscriptionRepository.getAll())
+            call.respond(SubscriptionRepository.getAll(call.userId))
         }
 
         get("/export") {
@@ -169,11 +171,11 @@ fun Route.subscriptionRoutes() {
                     ExportEnvelope(
                         schemaVersion = 1,
                         type = "subscriptions",
-                        data = SubscriptionRepository.getAll()
+                        data = SubscriptionRepository.getAll(call.userId)
                     )
                 )
                 "txt", "text" -> call.respondText(
-                    SubscriptionRepository.exportText(),
+                    SubscriptionRepository.exportText(call.userId),
                     ContentType.Text.Plain
                 )
                 else -> call.respond(HttpStatusCode.BadRequest, "Unsupported export format: $format")
@@ -182,7 +184,7 @@ fun Route.subscriptionRoutes() {
 
         post {
             val request = call.receive<SubscribeRequest>()
-            val created = SubscriptionRepository.subscribe(request)
+            val created = SubscriptionRepository.subscribe(call.userId, request)
             if (created) FeedRefresher.requestRefresh() // fetch the new channel right away
             call.respond(if (created) HttpStatusCode.Created else HttpStatusCode.OK)
         }
@@ -218,20 +220,20 @@ fun Route.subscriptionRoutes() {
                 return@post call.respond(HttpStatusCode.BadRequest, "Invalid import payload: ${e.message}")
             }
 
-            val summary = SubscriptionRepository.import(requests, overwrite)
+            val summary = SubscriptionRepository.import(call.userId, requests, overwrite)
             FeedRefresher.requestRefresh()
             call.respond(summary)
         }
 
         delete {
             val request = call.receive<SubscriptionDeleteRequest>()
-            call.respond(SubscriptionDeleteSummary(SubscriptionRepository.unsubscribeMany(request.ids)))
+            call.respond(SubscriptionDeleteSummary(SubscriptionRepository.unsubscribeMany(call.userId, request.ids)))
         }
 
         delete("/{id}") {
             val id = call.parameters["id"]?.toIntOrNull()
                 ?: return@delete call.respond(HttpStatusCode.BadRequest, "Invalid id")
-            SubscriptionRepository.unsubscribe(id)
+            SubscriptionRepository.unsubscribe(call.userId, id)
             call.respond(HttpStatusCode.NoContent)
         }
     }
@@ -262,7 +264,7 @@ private fun detectImportFormat(rawBody: String, contentType: String?): String? {
     return "txt"
 }
 
-fun Route.dataRoutes() {
+fun Route.healthRoutes() {
     route("/") {
         get {
             call.respond(
@@ -288,14 +290,19 @@ fun Route.dataRoutes() {
             )
         }
 
+    }
+}
+
+fun Route.dataRoutes() {
+    route("/") {
         get("/export") {
             call.respond(
                 CombinedExportEnvelope(
                     schemaVersion = 1,
-                    subscriptions = SubscriptionRepository.getAll(),
-                    playlists = PlaylistRepository.getAllWithVideos(),
-                    history = HistoryRepository.getAll(),
-                    watchlist = WatchlistRepository.getAll()
+                    subscriptions = SubscriptionRepository.getAll(call.userId),
+                    playlists = PlaylistRepository.getAllWithVideos(call.userId),
+                    history = HistoryRepository.getAll(call.userId),
+                    watchlist = WatchlistRepository.getAll(call.userId)
                 )
             )
         }
@@ -317,14 +324,17 @@ fun Route.dataRoutes() {
             }
 
             val summary = CombinedImportSummary(
-                subscriptions = SubscriptionRepository.import(importedSubscriptions),
+                subscriptions = SubscriptionRepository.import(call.userId, importedSubscriptions),
                 playlists = PlaylistRepository.import(
+                    call.userId,
                     Json.decodeFromString<List<PlaylistWithVideos>>(root["playlists"]?.toString() ?: "[]")
                 ),
                 history = HistoryRepository.import(
+                    call.userId,
                     Json.decodeFromString<List<HistoryModel>>(root["history"]?.toString() ?: "[]")
                 ),
                 watchlist = WatchlistRepository.import(
+                    call.userId,
                     Json.decodeFromString<List<WatchlistModel>>(root["watchlist"]?.toString() ?: "[]")
                 )
             )
@@ -537,20 +547,20 @@ fun Route.feedRoutes() {
     route("/feed") {
         // Served straight from the database; FeedRefresher keeps it current.
         get {
-            val urls = SubscriptionRepository.getAll().map { it.channelUrl }
+            val urls = SubscriptionRepository.getAll(call.userId).map { it.channelUrl }
             call.respond(FeedRepository.getFeed(urls, FEED_MAX_ITEMS))
         }
 
         // Home page: unwatched recent uploads from subscriptions, ranked by HomeRecommender
         get("/home") {
             val limit = call.request.queryParameters["limit"]?.toIntOrNull()?.coerceIn(1, 200) ?: 60
-            call.respond(HomeRecommender.recommend(limit))
+            call.respond(HomeRecommender.recommend(call.userId, limit))
         }
 
         get("/status") {
             val status = FeedRefresher.status()
             val fetched = FeedRepository.lastFetchedTimes().keys
-            val neverFetched = SubscriptionRepository.getAll().count { it.channelUrl !in fetched }
+            val neverFetched = SubscriptionRepository.getAll(call.userId).count { it.channelUrl !in fetched }
             call.respond(
                 FeedStatusResponse(status.refreshing, status.pendingChannels, status.lastRefreshAt, neverFetched)
             )

@@ -29,6 +29,10 @@ fun Route.storageSettingsRoutes() {
             call.respond(current)
         }
         post {
+            // Server-wide settings: only admins can change them
+            if (!call.user.isAdmin) {
+                return@post call.respond(HttpStatusCode.Forbidden, mapOf("error" to "Admins only"))
+            }
             // Accept a JSON body with optional overrides
             @Serializable
             data class SettingsPayload(val downloadsDir: String? = null, val dataDir: String? = null, val trendingCountry: String? = null)

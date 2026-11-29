@@ -233,3 +233,19 @@ export interface DownloadModel {
   subtitleUrl?: string | null
   subtitleLanguage?: string | null
 }
+
+// ─────────────────────────────────────────────
+// Profiles
+// ─────────────────────────────────────────────
+
+export interface UserModel {
+  id: number
+  username: string
+  isAdmin: boolean
+  createdAt: string
+}
+
+export interface AuthStatus {
+  needsSetup: boolean
+  user: UserModel | null
+}

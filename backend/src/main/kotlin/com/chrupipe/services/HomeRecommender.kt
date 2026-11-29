@@ -30,11 +30,11 @@ object HomeRecommender {
     private const val SAME_CHANNEL_PENALTY = 0.5
     private const val CANDIDATE_POOL = 1000
 
-    fun recommend(limit: Int = 60): List<VideoModel> {
-        val channelUrls = SubscriptionRepository.getAll().map { it.channelUrl }
+    fun recommend(userId: Int, limit: Int = 60): List<VideoModel> {
+        val channelUrls = SubscriptionRepository.getAll(userId).map { it.channelUrl }
         if (channelUrls.isEmpty()) return emptyList()
 
-        val history = HistoryRepository.getAll()
+        val history = HistoryRepository.getAll(userId)
         val watchedIds = history.mapTo(HashSet()) { it.videoId }
         val watchedUrls = history.mapNotNullTo(HashSet()) { it.url.takeIf(String::isNotBlank) }
         // How many different videos you've watched from each channel (history keeps one row per video)

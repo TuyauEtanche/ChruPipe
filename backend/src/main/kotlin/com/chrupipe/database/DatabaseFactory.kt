@@ -21,9 +21,29 @@ object DatabaseFactory {
             driver = "org.sqlite.JDBC"
         )
 
+        // Profiles migration: watch later and subscriptions used to be unique
+        // per video/channel across the whole app; now they're unique per user.
+        // Drop any old single-column unique index on those tables (whatever its
+        // name); the per-user ones are created below.
+        transaction {
+            val stale = mutableListOf<String>()
+            exec(
+                "SELECT name, sql FROM sqlite_master WHERE type = 'index' " +
+                    "AND tbl_name IN ('watchlist', 'subscriptions') AND sql LIKE 'CREATE UNIQUE INDEX%'"
+            ) { rs ->
+                while (rs.next()) {
+                    val sql = rs.getString("sql") ?: ""
+                    if (!sql.contains("user_id")) stale += rs.getString("name")
+                }
+            }
+            stale.forEach { exec("DROP INDEX IF EXISTS \"$it\"") }
+        }
+
         // Create all tables if they don't exist
         transaction {
             SchemaUtils.createMissingTablesAndColumns(
+                UsersTable,
+                SessionsTable,
                 HistoryTable,
                 WatchlistTable,
                 PlaylistsTable,

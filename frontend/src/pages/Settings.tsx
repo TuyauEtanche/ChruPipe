@@ -23,6 +23,8 @@ import {
 import { useClearHistory, useStorageSettings, useUpdateStorageSettings } from '../hooks'
 import { appDataApi } from '../api/client'
 import LanguageListEditor from '../components/common/LanguageListEditor'
+import { AccountSection, ProfilesSection } from '../components/settings/AccountSettings'
+import { useAuth } from '../components/auth/AuthGate'
 
 /** All available SponsorBlock categories in display order */
 const ALL_CATEGORIES: SponsorCategory[] = [
@@ -107,6 +109,8 @@ export default function Settings() {
     updateSettings.mutate({ trendingCountry: newCountry })
   }
 
+  const { user } = useAuth()
+
   // Pull all relevant state from the store
   const {
     theme, toggleTheme,
@@ -146,6 +150,9 @@ export default function Settings() {
         </div>
       )}
 
+      <AccountSection />
+      <ProfilesSection />
+
       {/* ── Appearance ──────────────────────────────────── */}
       <section>
         <h2 className="text-lg font-semibold mb-4 text-neutral-200">Appearance</h2>
@@ -155,11 +162,16 @@ export default function Settings() {
           <div className="flex items-center justify-between gap-4">
             <div>
               <p className="text-sm font-medium">Trending Country</p>
-              <p className="text-xs text-neutral-400 mt-0.5">Default is US. Change to view other region trends.</p>
+              <p className="text-xs text-neutral-400 mt-0.5">
+                {user.isAdmin
+                  ? 'Default is US. Change to view other region trends. Applies to every profile.'
+                  : 'Set by an admin for every profile.'}
+              </p>
             </div>
             <select
               value={trendingCountry}
               onChange={handleCountryChange}
+              disabled={!user.isAdmin}
               className="bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-1.5 text-sm text-primary outline-none focus:border-red-500"
             >
               {/* Add more country codes as needed */}

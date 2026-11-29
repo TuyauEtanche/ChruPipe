@@ -14,13 +14,61 @@ import axios from 'axios'
 import type {
   SearchModel, VideoModel, StreamModel, ChannelModel,
   CommentsModel, HistoryModel, WatchlistModel, PlaylistModel,
-  PlaylistWithVideos, SubscriptionModel, DownloadModel, ServiceInfo
+  PlaylistWithVideos, SubscriptionModel, DownloadModel, ServiceInfo,
+  UserModel, AuthStatus,
 } from '../types'
 
 const api = axios.create({
   baseURL: '/api',
   timeout: 30000,
 })
+
+/** Fired when the API says the session is gone, so the app shows the sign-in screen */
+export const SIGNED_OUT_EVENT = 'chrupipe:signed-out'
+
+api.interceptors.response.use(
+  response => response,
+  error => {
+    const url: string = error?.config?.url ?? ''
+    if (error?.response?.status === 401 && !url.startsWith('/auth/')) {
+      window.dispatchEvent(new Event(SIGNED_OUT_EVENT))
+    }
+    return Promise.reject(error)
+  },
+)
+
+/** The server's error message for a failed request, if it sent one */
+export function apiErrorMessage(error: unknown, fallback = 'Something went wrong'): string {
+  const data = (error as { response?: { data?: unknown } })?.response?.data
+  if (data && typeof data === 'object' && 'error' in data && typeof (data as { error: unknown }).error === 'string') {
+    return (data as { error: string }).error
+  }
+  if (typeof data === 'string' && data) return data
+  return fallback
+}
+
+// ─────────────────────────────────────────────
+// Profiles and sign-in
+// ─────────────────────────────────────────────
+
+export const authApi = {
+  status: () => api.get<AuthStatus>('/auth/status').then(r => r.data),
+  setup: (username: string, password: string) =>
+    api.post<UserModel>('/auth/setup', { username, password }).then(r => r.data),
+  login: (username: string, password: string) =>
+    api.post<UserModel>('/auth/login', { username, password }).then(r => r.data),
+  logout: () => api.post('/auth/logout'),
+  changePassword: (currentPassword: string, newPassword: string) =>
+    api.post('/auth/password', { currentPassword, newPassword }),
+}
+
+export const usersApi = {
+  getAll: () => api.get<UserModel[]>('/users').then(r => r.data),
+  create: (username: string, password: string, isAdmin = false) =>
+    api.post<UserModel>('/users', { username, password, isAdmin }).then(r => r.data),
+  setPassword: (id: number, password: string) => api.post(`/users/${id}/password`, { password }),
+  delete: (id: number) => api.delete(`/users/${id}`),
+}
 
 type JsonEnvelope<T> = {
   schemaVersion: number

@@ -388,3 +388,34 @@ data class FeedStatusResponse(
     val lastRefreshAt: Long,       // epoch ms of the last finished refresh run, 0 if none yet
     val neverFetchedChannels: Int  // subscribed channels with nothing cached yet
 )
+
+// ─────────────────────────────────────────────
+// PROFILES / AUTH
+// ─────────────────────────────────────────────
+
+@Serializable
+data class UserModel(
+    val id: Int,
+    val username: String,
+    val isAdmin: Boolean,
+    val createdAt: String
+)
+
+/** GET /auth/status: whether the app still needs its first account, and who's signed in */
+@Serializable
+data class AuthStatus(
+    val needsSetup: Boolean,
+    val user: UserModel? = null
+)
+
+@Serializable
+data class LoginRequest(val username: String, val password: String)
+
+@Serializable
+data class CreateUserRequest(val username: String, val password: String, val isAdmin: Boolean = false)
+
+@Serializable
+data class ChangePasswordRequest(val currentPassword: String, val newPassword: String)
+
+@Serializable
+data class SetPasswordRequest(val password: String)

@@ -17,8 +17,9 @@ private val formatter = DateTimeFormatter.ISO_LOCAL_DATE_TIME
 
 object HistoryRepository {
 
-    fun getAll(): List<HistoryModel> = transaction {
+    fun getAll(userId: Int): List<HistoryModel> = transaction {
         HistoryTable.selectAll()
+            .where { HistoryTable.userId eq userId }
             .orderBy(HistoryTable.watchedAt, SortOrder.DESC)
             .map { row ->
                 HistoryModel(
@@ -34,10 +35,11 @@ object HistoryRepository {
             }
     }
 
-    fun add(request: AddToHistoryRequest) = transaction {
+    fun add(userId: Int, request: AddToHistoryRequest) = transaction {
         // Remove old entry for same video if exists (update to latest watch)
-        HistoryTable.deleteWhere { videoId eq request.videoId }
+        HistoryTable.deleteWhere { (HistoryTable.videoId eq request.videoId) and (HistoryTable.userId eq userId) }
         HistoryTable.insert {
+            it[HistoryTable.userId] = userId
             it[videoId] = request.videoId
             it[title] = request.title
             it[uploader] = request.uploader
@@ -48,7 +50,7 @@ object HistoryRepository {
         }
     }
 
-    fun import(items: List<HistoryModel>): CategoryImportSummary = transaction {
+    fun import(userId: Int, items: List<HistoryModel>): CategoryImportSummary = transaction {
         var added = 0
         var updated = 0
         var alreadyExisted = 0
@@ -56,11 +58,12 @@ object HistoryRepository {
         items.forEach { item ->
             val parsedWatchedAt = LocalDateTime.parse(item.watchedAt)
             val existing = HistoryTable.selectAll()
-                .where { HistoryTable.videoId eq item.videoId }
+                .where { (HistoryTable.videoId eq item.videoId) and (HistoryTable.userId eq userId) }
                 .firstOrNull()
 
             if (existing == null) {
                 HistoryTable.insert {
+                    it[HistoryTable.userId] = userId
                     it[videoId] = item.videoId
                     it[title] = item.title
                     it[uploader] = item.uploader
@@ -76,7 +79,7 @@ object HistoryRepository {
                 val shouldUpdate = parsedWatchedAt.isAfter(currentWatchedAt) || item.watchedSeconds > currentSeconds
 
                 if (shouldUpdate) {
-                    HistoryTable.update({ HistoryTable.videoId eq item.videoId }) {
+                    HistoryTable.update({ (HistoryTable.videoId eq item.videoId) and (HistoryTable.userId eq userId) }) {
                         it[HistoryTable.title] = item.title
                         it[HistoryTable.uploader] = item.uploader
                         it[HistoryTable.thumbnailUrl] = item.thumbnailUrl
@@ -98,12 +101,12 @@ object HistoryRepository {
         )
     }
 
-    fun deleteOne(id: Int) = transaction {
-        HistoryTable.deleteWhere { HistoryTable.id eq id }
+    fun deleteOne(userId: Int, id: Int) = transaction {
+        HistoryTable.deleteWhere { (HistoryTable.id eq id) and (HistoryTable.userId eq userId) }
     }
 
-    fun clearAll() = transaction {
-        HistoryTable.deleteAll()
+    fun clearAll(userId: Int) = transaction {
+        HistoryTable.deleteWhere { HistoryTable.userId eq userId }
     }
 }
 
@@ -113,8 +116,9 @@ object HistoryRepository {
 
 object WatchlistRepository {
 
-    fun getAll(): List<WatchlistModel> = transaction {
+    fun getAll(userId: Int): List<WatchlistModel> = transaction {
         WatchlistTable.selectAll()
+            .where { WatchlistTable.userId eq userId }
             .orderBy(WatchlistTable.addedAt, SortOrder.DESC)
             .map { row ->
                 WatchlistModel(
@@ -129,8 +133,9 @@ object WatchlistRepository {
             }
     }
 
-    fun add(request: AddToWatchlistRequest) = transaction {
+    fun add(userId: Int, request: AddToWatchlistRequest) = transaction {
         WatchlistTable.insertIgnore {
+            it[WatchlistTable.userId] = userId
             it[videoId] = request.videoId
             it[title] = request.title
             it[uploader] = request.uploader
@@ -140,13 +145,13 @@ object WatchlistRepository {
         }
     }
 
-    fun import(items: List<WatchlistModel>): CategoryImportSummary = transaction {
+    fun import(userId: Int, items: List<WatchlistModel>): CategoryImportSummary = transaction {
         var added = 0
         var alreadyExisted = 0
 
         items.forEach { item ->
             val existing = WatchlistTable.selectAll()
-                .where { WatchlistTable.videoId eq item.videoId }
+                .where { (WatchlistTable.videoId eq item.videoId) and (WatchlistTable.userId eq userId) }
                 .firstOrNull()
 
             if (existing != null) {
@@ -155,6 +160,7 @@ object WatchlistRepository {
             }
 
             WatchlistTable.insert {
+                it[WatchlistTable.userId] = userId
                 it[videoId] = item.videoId
                 it[title] = item.title
                 it[uploader] = item.uploader
@@ -168,8 +174,8 @@ object WatchlistRepository {
         CategoryImportSummary(added = added, alreadyExisted = alreadyExisted)
     }
 
-    fun remove(id: Int) = transaction {
-        WatchlistTable.deleteWhere { WatchlistTable.id eq id }
+    fun remove(userId: Int, id: Int) = transaction {
+        WatchlistTable.deleteWhere { (WatchlistTable.id eq id) and (WatchlistTable.userId eq userId) }
     }
 }
 
@@ -179,8 +185,16 @@ object WatchlistRepository {
 
 object PlaylistRepository {
 
-    fun getAll(): List<PlaylistModel> = transaction {
+    /** Whether the playlist exists and belongs to this user */
+    fun owns(userId: Int, playlistId: Int): Boolean = transaction {
         PlaylistsTable.selectAll()
+            .where { (PlaylistsTable.id eq playlistId) and (PlaylistsTable.userId eq userId) }
+            .count() > 0
+    }
+
+    fun getAll(userId: Int): List<PlaylistModel> = transaction {
+        PlaylistsTable.selectAll()
+            .where { PlaylistsTable.userId eq userId }
             .orderBy(PlaylistsTable.createdAt, SortOrder.DESC)
             .map { row ->
                 val videoCount = PlaylistItemsTable
@@ -206,8 +220,9 @@ object PlaylistRepository {
             }
     }
 
-    fun getAllWithVideos(): List<PlaylistWithVideos> = transaction {
+    fun getAllWithVideos(userId: Int): List<PlaylistWithVideos> = transaction {
         PlaylistsTable.selectAll()
+            .where { PlaylistsTable.userId eq userId }
             .orderBy(PlaylistsTable.createdAt, SortOrder.DESC)
             .map { playlistRow ->
                 val playlistId = playlistRow[PlaylistsTable.id]
@@ -238,9 +253,9 @@ object PlaylistRepository {
             }
     }
 
-    fun getById(id: Int): PlaylistWithVideos? = transaction {
+    fun getById(userId: Int, id: Int): PlaylistWithVideos? = transaction {
         val playlist = PlaylistsTable.selectAll()
-            .where { PlaylistsTable.id eq id }
+            .where { (PlaylistsTable.id eq id) and (PlaylistsTable.userId eq userId) }
             .firstOrNull() ?: return@transaction null
 
         val videos = PlaylistItemsTable.selectAll()
@@ -269,21 +284,22 @@ object PlaylistRepository {
         )
     }
 
-    fun create(request: CreatePlaylistRequest): Int = transaction {
+    fun create(userId: Int, request: CreatePlaylistRequest): Int = transaction {
         PlaylistsTable.insert {
+            it[PlaylistsTable.userId] = userId
             it[name] = request.name
             it[description] = request.description
             it[createdAt] = LocalDateTime.now()
         }[PlaylistsTable.id]
     }
 
-    fun import(playlists: List<PlaylistWithVideos>): CategoryImportSummary = transaction {
+    fun import(userId: Int, playlists: List<PlaylistWithVideos>): CategoryImportSummary = transaction {
         var added = 0
         var alreadyExisted = 0
 
         playlists.forEach { playlist ->
             val existing = PlaylistsTable.selectAll()
-                .where { PlaylistsTable.name eq playlist.name }
+                .where { (PlaylistsTable.name eq playlist.name) and (PlaylistsTable.userId eq userId) }
                 .firstOrNull()
 
             if (existing != null) {
@@ -292,6 +308,7 @@ object PlaylistRepository {
             }
 
             val playlistId = PlaylistsTable.insert {
+                it[PlaylistsTable.userId] = userId
                 it[name] = playlist.name
                 it[description] = playlist.description
                 it[createdAt] = LocalDateTime.now()
@@ -316,12 +333,15 @@ object PlaylistRepository {
         CategoryImportSummary(added = added, alreadyExisted = alreadyExisted)
     }
 
-    fun delete(id: Int) = transaction {
+    fun delete(userId: Int, id: Int) = transaction {
+        if (!owns(userId, id)) return@transaction
         PlaylistItemsTable.deleteWhere { playlistId eq id }
         PlaylistsTable.deleteWhere { PlaylistsTable.id eq id }
     }
 
-    fun addVideo(playlistId: Int, request: AddToPlaylistRequest) = transaction {
+    /** Returns false if the playlist isn't this user's */
+    fun addVideo(userId: Int, playlistId: Int, request: AddToPlaylistRequest): Boolean = transaction {
+        if (!owns(userId, playlistId)) return@transaction false
         val position = PlaylistItemsTable
             .select(PlaylistItemsTable.id)
             .where { PlaylistItemsTable.playlistId eq playlistId }
@@ -338,9 +358,11 @@ object PlaylistRepository {
             it[addedAt] = LocalDateTime.now()
             it[PlaylistItemsTable.position] = position
         }
+        true
     }
 
-    fun removeVideo(playlistId: Int, videoItemId: Int) = transaction {
+    fun removeVideo(userId: Int, playlistId: Int, videoItemId: Int) = transaction {
+        if (!owns(userId, playlistId)) return@transaction
         PlaylistItemsTable.deleteWhere {
             (PlaylistItemsTable.playlistId eq playlistId) and
             (PlaylistItemsTable.id eq videoItemId)
@@ -354,8 +376,9 @@ object PlaylistRepository {
 
 object SubscriptionRepository {
 
-    fun getAll(): List<SubscriptionModel> = transaction {
+    fun getAll(userId: Int): List<SubscriptionModel> = transaction {
         SubscriptionsTable.selectAll()
+            .where { SubscriptionsTable.userId eq userId }
             .orderBy(SubscriptionsTable.channelName)
             .map { row ->
                 SubscriptionModel(
@@ -369,11 +392,23 @@ object SubscriptionRepository {
             }
     }
 
-    fun exportText(): String = getAll()
+    fun exportText(userId: Int): String = getAll(userId)
         .joinToString(separator = "\n") { it.channelUrl.trim() }
 
-    /** Subscriptions saved without a channel picture (e.g. subscribed from a video page). */
-    fun missingAvatars(): List<SubscriptionModel> = getAll().filter { it.avatarUrl.isBlank() }
+    /** Every channel anyone is subscribed to (for the background feed refresh) */
+    fun allChannelUrls(): List<String> = transaction {
+        SubscriptionsTable.select(SubscriptionsTable.channelUrl)
+            .withDistinct()
+            .map { it[SubscriptionsTable.channelUrl] }
+    }
+
+    /** Channel URLs (across all users) saved without a picture, e.g. subscribed from a video page. */
+    fun missingAvatars(): List<String> = transaction {
+        SubscriptionsTable.select(SubscriptionsTable.channelUrl)
+            .where { SubscriptionsTable.avatarUrl eq "" }
+            .withDistinct()
+            .map { it[SubscriptionsTable.channelUrl] }
+    }
 
     fun setAvatar(channelUrl: String, url: String) = transaction {
         SubscriptionsTable.update({ SubscriptionsTable.channelUrl eq channelUrl }) {
@@ -381,12 +416,14 @@ object SubscriptionRepository {
         }
     }
 
-    fun subscribe(request: SubscribeRequest): Boolean = transaction {
+    fun subscribe(userId: Int, request: SubscribeRequest): Boolean = transaction {
         val alreadyExists = SubscriptionsTable
             .selectAll()
             .where {
-                (SubscriptionsTable.channelId eq request.channelId) or
-                    (SubscriptionsTable.channelUrl eq request.channelUrl)
+                (SubscriptionsTable.userId eq userId) and (
+                    (SubscriptionsTable.channelId eq request.channelId) or
+                        (SubscriptionsTable.channelUrl eq request.channelUrl)
+                )
             }
             .count() > 0
 
@@ -395,6 +432,7 @@ object SubscriptionRepository {
         }
 
         SubscriptionsTable.insert {
+            it[SubscriptionsTable.userId] = userId
             it[channelId] = request.channelId
             it[channelName] = request.channelName
             it[channelUrl] = request.channelUrl
@@ -405,27 +443,30 @@ object SubscriptionRepository {
         true
     }
 
-    fun import(requests: List<SubscribeRequest>, overwrite: Boolean = false): SubscriptionImportSummary = transaction {
+    fun import(userId: Int, requests: List<SubscribeRequest>, overwrite: Boolean = false): SubscriptionImportSummary = transaction {
         var added = 0
         var alreadySubscribed = 0
         var updated = 0
         var removed = 0
 
         if (overwrite) {
-            removed = SubscriptionsTable.deleteAll()
+            removed = SubscriptionsTable.deleteWhere { SubscriptionsTable.userId eq userId }
         }
 
         requests.distinctBy { it.channelId to it.channelUrl }.forEach { request ->
             val existing = SubscriptionsTable
                 .selectAll()
                 .where {
-                    (SubscriptionsTable.channelId eq request.channelId) or
-                        (SubscriptionsTable.channelUrl eq request.channelUrl)
+                    (SubscriptionsTable.userId eq userId) and (
+                        (SubscriptionsTable.channelId eq request.channelId) or
+                            (SubscriptionsTable.channelUrl eq request.channelUrl)
+                    )
                 }
                 .firstOrNull()
 
             if (existing == null) {
                 SubscriptionsTable.insert {
+                    it[SubscriptionsTable.userId] = userId
                     it[channelId] = request.channelId
                     it[channelName] = request.channelName
                     it[channelUrl] = request.channelUrl
@@ -456,20 +497,14 @@ object SubscriptionRepository {
         )
     }
 
-    fun unsubscribe(id: Int) = transaction {
-        SubscriptionsTable.deleteWhere { SubscriptionsTable.id eq id }
+    fun unsubscribe(userId: Int, id: Int) = transaction {
+        SubscriptionsTable.deleteWhere { (SubscriptionsTable.id eq id) and (SubscriptionsTable.userId eq userId) }
     }
 
-    fun unsubscribeMany(ids: List<Int>): Int = transaction {
+    fun unsubscribeMany(userId: Int, ids: List<Int>): Int = transaction {
         ids.distinct().sumOf { id ->
-            SubscriptionsTable.deleteWhere { SubscriptionsTable.id eq id }
+            SubscriptionsTable.deleteWhere { (SubscriptionsTable.id eq id) and (SubscriptionsTable.userId eq userId) }
         }
-    }
-
-    fun getAllChannelIds(): List<String> = transaction {
-        SubscriptionsTable
-            .select(SubscriptionsTable.channelId)
-            .map { it[SubscriptionsTable.channelId] }
     }
 }
 
@@ -479,12 +514,14 @@ object SubscriptionRepository {
 
 object DownloadRepository {
 
-    fun getAll(): List<DownloadModel> = transaction {
+    fun getAll(userId: Int): List<DownloadModel> = transaction {
         DownloadsTable.selectAll()
+            .where { DownloadsTable.userId eq userId }
             .orderBy(DownloadsTable.createdAt, SortOrder.DESC)
             .map { it.toDownloadModel() }
     }
 
+    /** Internal use (background jobs). Routes use [getForUser]. */
     fun getById(id: Int): DownloadModel? = transaction {
         DownloadsTable.selectAll()
             .where { DownloadsTable.id eq id }
@@ -492,7 +529,16 @@ object DownloadRepository {
             ?.toDownloadModel()
     }
 
+    /** The download, if it belongs to this user */
+    fun getForUser(userId: Int, id: Int): DownloadModel? = transaction {
+        DownloadsTable.selectAll()
+            .where { (DownloadsTable.id eq id) and (DownloadsTable.userId eq userId) }
+            .firstOrNull()
+            ?.toDownloadModel()
+    }
+
     fun create(
+        userId: Int,
         videoId: String, title: String, uploader: String,
         thumbnailUrl: String, filePath: String,
         quality: String, isAudioOnly: Boolean,
@@ -500,6 +546,7 @@ object DownloadRepository {
         subtitleUrl: String?, subtitleLanguage: String?
     ): Int = transaction {
         DownloadsTable.insert {
+            it[DownloadsTable.userId] = userId
             it[DownloadsTable.videoId] = videoId
             it[DownloadsTable.title] = title
             it[DownloadsTable.uploader] = uploader

@@ -20,6 +20,10 @@ fun main() {
 
     // Initialize the SQLite database
     DatabaseFactory.init()
+    // Data saved before profiles existed belongs to the first admin, once there is one
+    com.chrupipe.database.repositories.UserRepository.firstAdminId()?.let {
+        com.chrupipe.database.repositories.UserRepository.claimUnownedData(it)
+    }
 
     embeddedServer(
         Netty,

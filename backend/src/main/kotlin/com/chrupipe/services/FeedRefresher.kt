@@ -88,8 +88,8 @@ object FeedRefresher {
     }
 
     private suspend fun refreshStale(force: Boolean) = runLock.withLock {
-        val subscriptions = SubscriptionRepository.getAll()
-        val urls = subscriptions.map { it.channelUrl }
+        // Channels from every profile; each user's feed is filtered to their own subscriptions
+        val urls = SubscriptionRepository.allChannelUrls()
         dbWriteLock.withLock { FeedRepository.pruneExcept(urls) }
 
         val now = System.currentTimeMillis()
@@ -185,19 +185,19 @@ object FeedRefresher {
 
     private suspend fun fillMissingAvatars() {
         val now = System.currentTimeMillis()
-        for (sub in SubscriptionRepository.missingAvatars()) {
+        for (channelUrl in SubscriptionRepository.missingAvatars()) {
             // Retry a failed lookup at most once per refresh interval, not every minute
-            val last = avatarAttempts[sub.channelUrl]
+            val last = avatarAttempts[channelUrl]
             if (last != null && now - last < intervalMs) continue
-            avatarAttempts[sub.channelUrl] = now
+            avatarAttempts[channelUrl] = now
             val avatar = try {
-                ExtractorService.getChannelAvatar(sub.channelUrl)
+                ExtractorService.getChannelAvatar(channelUrl)
             } catch (e: Exception) {
-                log.debug("Couldn't load avatar for ${sub.channelUrl}: ${e.message}")
+                log.debug("Couldn't load avatar for ${channelUrl}: ${e.message}")
                 continue
             }
             if (avatar.isNotBlank()) {
-                dbWriteLock.withLock { SubscriptionRepository.setAvatar(sub.channelUrl, avatar) }
+                dbWriteLock.withLock { SubscriptionRepository.setAvatar(channelUrl, avatar) }
             }
         }
     }

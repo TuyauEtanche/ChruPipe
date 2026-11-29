@@ -1,0 +1,200 @@
+package com.chrupipe.database.repositories
+
+import com.chrupipe.database.tables.*
+import com.chrupipe.models.UserModel
+import org.jetbrains.exposed.sql.*
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.inList
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.lessEq
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.neq
+import org.jetbrains.exposed.sql.transactions.transaction
+import java.io.File
+import java.security.MessageDigest
+import java.security.SecureRandom
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Base64
+import javax.crypto.SecretKeyFactory
+import javax.crypto.spec.PBEKeySpec
+
+/**
+ * Profiles, passwords and login sessions.
+ *
+ * Passwords are stored as PBKDF2-HMAC-SHA256 hashes (salted, 210k rounds).
+ * Session tokens are random 256-bit values; only their SHA-256 is stored, so
+ * a copy of the database can't be used to log in.
+ */
+object UserRepository {
+
+    private val random = SecureRandom()
+    private const val PBKDF2_ROUNDS = 210_000
+    const val SESSION_DAYS = 180L
+    private val dayMs = 24L * 3600 * 1000
+
+    // ── Passwords ──────────────────────────────────────────────────────────
+
+    fun hashPassword(password: String): String {
+        val salt = ByteArray(16).also(random::nextBytes)
+        val hash = pbkdf2(password, salt, PBKDF2_ROUNDS)
+        val b64 = Base64.getEncoder()
+        return "pbkdf2_sha256\$$PBKDF2_ROUNDS\$${b64.encodeToString(salt)}\$${b64.encodeToString(hash)}"
+    }
+
+    fun verifyPassword(password: String, stored: String): Boolean {
+        val parts = stored.split('$')
+        if (parts.size != 4 || parts[0] != "pbkdf2_sha256") return false
+        val rounds = parts[1].toIntOrNull() ?: return false
+        val salt = Base64.getDecoder().decode(parts[2])
+        val expected = Base64.getDecoder().decode(parts[3])
+        return MessageDigest.isEqual(pbkdf2(password, salt, rounds), expected)
+    }
+
+    private fun pbkdf2(password: String, salt: ByteArray, rounds: Int): ByteArray {
+        val spec = PBEKeySpec(password.toCharArray(), salt, rounds, 256)
+        return SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
+    }
+
+    // ── Users ──────────────────────────────────────────────────────────────
+
+    fun count(): Long = transaction { UsersTable.selectAll().count() }
+
+    fun getAll(): List<UserModel> = transaction {
+        UsersTable.selectAll().orderBy(UsersTable.id).map { it.toUser() }
+    }
+
+    fun getById(id: Int): UserModel? = transaction {
+        UsersTable.selectAll().where { UsersTable.id eq id }.firstOrNull()?.toUser()
+    }
+
+    /** Case-insensitive lookup; returns the user and their password hash */
+    fun findForLogin(username: String): Pair<UserModel, String>? = transaction {
+        UsersTable.selectAll()
+            .where { UsersTable.username.lowerCase() eq username.trim().lowercase() }
+            .firstOrNull()
+            ?.let { it.toUser() to it[UsersTable.passwordHash] }
+    }
+
+    fun usernameTaken(username: String): Boolean = findForLogin(username) != null
+
+    fun create(username: String, password: String, isAdmin: Boolean): UserModel = transaction {
+        val id = UsersTable.insert {
+            it[UsersTable.username] = username.trim()
+            it[passwordHash] = hashPassword(password)
+            it[UsersTable.isAdmin] = isAdmin
+            it[createdAt] = LocalDateTime.now()
+        }[UsersTable.id]
+        UsersTable.selectAll().where { UsersTable.id eq id }.first().toUser()
+    }
+
+    fun setPassword(userId: Int, password: String) = transaction {
+        UsersTable.update({ UsersTable.id eq userId }) { it[passwordHash] = hashPassword(password) }
+    }
+
+    fun rename(userId: Int, username: String) = transaction {
+        UsersTable.update({ UsersTable.id eq userId }) { it[UsersTable.username] = username.trim() }
+    }
+
+    /**
+     * Gives data saved before profiles existed (no owner) to [userId].
+     * Runs when the first account is created, and at startup in case any
+     * ownerless rows remain.
+     */
+    fun claimUnownedData(userId: Int) = transaction {
+        HistoryTable.update({ HistoryTable.userId.isNull() }) { it[HistoryTable.userId] = userId }
+        WatchlistTable.update({ WatchlistTable.userId.isNull() }) { it[WatchlistTable.userId] = userId }
+        PlaylistsTable.update({ PlaylistsTable.userId.isNull() }) { it[PlaylistsTable.userId] = userId }
+        SubscriptionsTable.update({ SubscriptionsTable.userId.isNull() }) { it[SubscriptionsTable.userId] = userId }
+        DownloadsTable.update({ DownloadsTable.userId.isNull() }) { it[DownloadsTable.userId] = userId }
+    }
+
+    /** First admin, if any (used to claim ownerless data at startup) */
+    fun firstAdminId(): Int? = transaction {
+        UsersTable.select(UsersTable.id)
+            .where { UsersTable.isAdmin eq true }
+            .orderBy(UsersTable.id)
+            .firstOrNull()?.get(UsersTable.id)
+    }
+
+    /** Deletes a profile and everything in it, including downloaded files. */
+    fun delete(userId: Int) = transaction {
+        DownloadsTable.select(DownloadsTable.filePath)
+            .where { DownloadsTable.userId eq userId }
+            .forEach { runCatching { File(it[DownloadsTable.filePath]).delete() } }
+        DownloadsTable.deleteWhere { DownloadsTable.userId eq userId }
+        HistoryTable.deleteWhere { HistoryTable.userId eq userId }
+        WatchlistTable.deleteWhere { WatchlistTable.userId eq userId }
+        val playlistIds = PlaylistsTable.select(PlaylistsTable.id)
+            .where { PlaylistsTable.userId eq userId }
+            .map { it[PlaylistsTable.id] }
+        if (playlistIds.isNotEmpty()) {
+            PlaylistItemsTable.deleteWhere { PlaylistItemsTable.playlistId inList playlistIds }
+        }
+        PlaylistsTable.deleteWhere { PlaylistsTable.userId eq userId }
+        SubscriptionsTable.deleteWhere { SubscriptionsTable.userId eq userId }
+        SessionsTable.deleteWhere { SessionsTable.userId eq userId }
+        UsersTable.deleteWhere { UsersTable.id eq userId }
+    }
+
+    // ── Sessions ───────────────────────────────────────────────────────────
+
+    /** Creates a session and returns its token (to put in the cookie) */
+    fun createSession(userId: Int): String = transaction {
+        val token = ByteArray(32).also(random::nextBytes)
+            .let { Base64.getUrlEncoder().withoutPadding().encodeToString(it) }
+        val now = System.currentTimeMillis()
+        SessionsTable.insert {
+            it[tokenHash] = sha256(token)
+            it[SessionsTable.userId] = userId
+            it[createdAt] = now
+            it[expiresAt] = now + SESSION_DAYS * dayMs
+        }
+        // Housekeeping: drop expired sessions
+        SessionsTable.deleteWhere { SessionsTable.expiresAt lessEq now }
+        token
+    }
+
+    /** The user for a session token, extending the session while it's in use */
+    fun userForSession(token: String): UserModel? = transaction {
+        val hash = sha256(token)
+        val now = System.currentTimeMillis()
+        val session = SessionsTable.selectAll()
+            .where { SessionsTable.tokenHash eq hash }
+            .firstOrNull() ?: return@transaction null
+        if (session[SessionsTable.expiresAt] <= now) {
+            SessionsTable.deleteWhere { SessionsTable.tokenHash eq hash }
+            return@transaction null
+        }
+        // Sliding expiry, written at most once a day
+        val renewed = now + SESSION_DAYS * dayMs
+        if (renewed - session[SessionsTable.expiresAt] > dayMs) {
+            SessionsTable.update({ SessionsTable.tokenHash eq hash }) { it[expiresAt] = renewed }
+        }
+        UsersTable.selectAll()
+            .where { UsersTable.id eq session[SessionsTable.userId] }
+            .firstOrNull()?.toUser()
+    }
+
+    fun deleteSession(token: String) = transaction {
+        SessionsTable.deleteWhere { SessionsTable.tokenHash eq sha256(token) }
+    }
+
+    /** Signs a user out everywhere except (optionally) the current session */
+    fun deleteOtherSessions(userId: Int, keepToken: String?) = transaction {
+        val keep = keepToken?.let(::sha256)
+        SessionsTable.deleteWhere {
+            if (keep == null) SessionsTable.userId eq userId
+            else (SessionsTable.userId eq userId) and (SessionsTable.tokenHash neq keep)
+        }
+    }
+
+    private fun sha256(value: String): String =
+        MessageDigest.getInstance("SHA-256").digest(value.toByteArray())
+            .joinToString("") { "%02x".format(it) }
+
+    private fun ResultRow.toUser() = UserModel(
+        id = this[UsersTable.id],
+        username = this[UsersTable.username],
+        isAdmin = this[UsersTable.isAdmin],
+        createdAt = this[UsersTable.createdAt].format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
+    )
+}

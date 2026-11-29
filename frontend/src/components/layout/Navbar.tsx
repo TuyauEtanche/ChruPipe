@@ -13,6 +13,7 @@
  */
 
 import { useState } from 'react'
+import { useAuth } from '../auth/AuthGate'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Search, Sun, Moon, Download, Menu, Clock3, X } from 'lucide-react'
 import { useAppStore } from '../../store/useAppStore'
@@ -23,6 +24,7 @@ interface NavbarProps {
 }
 
 export default function Navbar({ onToggleSidebar }: NavbarProps) {
+  const { user } = useAuth()
   const [query, setQuery]         = useState('')
   const navigate                  = useNavigate()
   const [searchParams]            = useSearchParams()
@@ -105,6 +107,16 @@ export default function Navbar({ onToggleSidebar }: NavbarProps) {
                 ? <Sun  size={20} className="text-neutral-400" />
                 : <Moon size={20} className="text-neutral-400" />
               }
+            </button>
+
+            {/* Signed-in profile → account settings */}
+            <button
+              onClick={() => navigate('/settings#account')}
+              className="ml-1 flex h-8 w-8 items-center justify-center rounded-full bg-neutral-700 text-sm font-semibold text-neutral-100 hover:bg-neutral-600"
+              title={`Signed in as ${user.username}`}
+              aria-label={`Account: ${user.username}`}
+            >
+              {user.username.trim().charAt(0).toUpperCase()}
             </button>
           </div>
         </div>

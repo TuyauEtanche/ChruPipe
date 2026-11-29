@@ -293,12 +293,14 @@ private suspend fun muxLocalTracks(
 fun Route.downloadRoutes() {
     route("/downloads") {
         get {
-            call.respond(DownloadRepository.getAll())
+            call.respond(DownloadRepository.getAll(call.userId))
         }
 
         post {
             val request = call.receive<StartDownloadRequest>()
-            val downloadsDir = resolveDownloadsDir()
+            // Each profile gets its own folder, so two people downloading the
+            // same video don't share (or delete) one file
+            val downloadsDir = File(resolveDownloadsDir(), "user-${call.userId}")
             downloadsDir.mkdirs()
 
             val ext = when {
@@ -311,6 +313,7 @@ fun Route.downloadRoutes() {
             val filePath = "${downloadsDir.absolutePath}/${safeTitle}_${safeVideoId}.$ext"
 
             val downloadId = DownloadRepository.create(
+                userId = call.userId,
                 videoId = request.videoId,
                 title = request.title,
                 uploader = request.uploader,
@@ -341,7 +344,7 @@ fun Route.downloadRoutes() {
         get("/{id}") {
             val id = call.parameters["id"]?.toIntOrNull()
                 ?: return@get call.respond(HttpStatusCode.BadRequest, "Invalid id")
-            val download = DownloadRepository.getById(id)
+            val download = DownloadRepository.getForUser(call.userId, id)
                 ?: return@get call.respond(HttpStatusCode.NotFound)
             call.respond(download)
         }
@@ -349,7 +352,7 @@ fun Route.downloadRoutes() {
         post("/{id}/pause") {
             val id = call.parameters["id"]?.toIntOrNull()
                 ?: return@post call.respond(HttpStatusCode.BadRequest, "Invalid id")
-            val download = DownloadRepository.getById(id)
+            val download = DownloadRepository.getForUser(call.userId, id)
                 ?: return@post call.respond(HttpStatusCode.NotFound)
             if (download.status != "PENDING" && download.status != "DOWNLOADING") {
                 return@post call.respond(HttpStatusCode.Conflict, "Download is not active")
@@ -363,7 +366,7 @@ fun Route.downloadRoutes() {
         post("/{id}/resume") {
             val id = call.parameters["id"]?.toIntOrNull()
                 ?: return@post call.respond(HttpStatusCode.BadRequest, "Invalid id")
-            val download = DownloadRepository.getById(id)
+            val download = DownloadRepository.getForUser(call.userId, id)
                 ?: return@post call.respond(HttpStatusCode.NotFound)
             if (download.status != "PAUSED") {
                 return@post call.respond(HttpStatusCode.Conflict, "Only paused downloads can be resumed")
@@ -389,9 +392,10 @@ fun Route.downloadRoutes() {
         delete("/{id}") {
             val id = call.parameters["id"]?.toIntOrNull()
                 ?: return@delete call.respond(HttpStatusCode.BadRequest, "Invalid id")
+            val download = DownloadRepository.getForUser(call.userId, id)
+                ?: return@delete call.respond(HttpStatusCode.NotFound)
             downloadJobs.remove(id)?.cancelAndJoin()
-            val download = DownloadRepository.getById(id)
-            download?.let { File(it.filePath).delete() }
+            File(download.filePath).delete()
             subtitleCacheFile(id).delete()
             DownloadRepository.delete(id)
             call.respond(HttpStatusCode.NoContent)
@@ -400,7 +404,7 @@ fun Route.downloadRoutes() {
         post("/{id}/retry") {
             val id = call.parameters["id"]?.toIntOrNull()
                 ?: return@post call.respond(HttpStatusCode.BadRequest, "Invalid id")
-            val download = DownloadRepository.getById(id)
+            val download = DownloadRepository.getForUser(call.userId, id)
                 ?: return@post call.respond(HttpStatusCode.NotFound)
             if (download.status != "FAILED") {
                 return@post call.respond(
@@ -431,7 +435,7 @@ fun Route.downloadRoutes() {
         get("/{id}/file") {
             val id = call.parameters["id"]?.toIntOrNull()
                 ?: return@get call.respond(HttpStatusCode.BadRequest, "Invalid id")
-            val download = DownloadRepository.getById(id)
+            val download = DownloadRepository.getForUser(call.userId, id)
                 ?: return@get call.respond(HttpStatusCode.NotFound)
             val file = File(download.filePath)
             if (!file.exists()) {
@@ -454,7 +458,7 @@ fun Route.downloadRoutes() {
         route("/{id}/play") {
             install(PartialContent)
             get {
-                val file = completedDownloadFile(call.parameters["id"])
+                val file = completedDownloadFile(call.userId, call.parameters["id"])
                     ?: return@get call.respond(HttpStatusCode.NotFound, "Download not found or not finished")
                 call.respond(LocalFileContent(file, contentType = playbackContentType(file)))
             }
@@ -465,8 +469,8 @@ fun Route.downloadRoutes() {
         get("/{id}/subtitles") {
             val id = call.parameters["id"]?.toIntOrNull()
                 ?: return@get call.respond(HttpStatusCode.BadRequest, "Invalid id")
-            val download = DownloadRepository.getById(id)
-            val file = completedDownloadFile(call.parameters["id"])
+            val download = DownloadRepository.getForUser(call.userId, id)
+            val file = completedDownloadFile(call.userId, call.parameters["id"])
             if (download?.subtitleUrl == null || file == null) {
                 return@get call.respond(HttpStatusCode.NotFound)
             }
@@ -482,9 +486,9 @@ fun Route.downloadRoutes() {
 // LOCAL PLAYBACK HELPERS
 // ─────────────────────────────────────────────
 
-private fun completedDownloadFile(idParam: String?): File? {
+private fun completedDownloadFile(userId: Int, idParam: String?): File? {
     val id = idParam?.toIntOrNull() ?: return null
-    val download = DownloadRepository.getById(id) ?: return null
+    val download = DownloadRepository.getForUser(userId, id) ?: return null
     if (download.status != "COMPLETED") return null
     return File(download.filePath).takeIf { it.isFile }
 }
