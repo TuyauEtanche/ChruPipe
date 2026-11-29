@@ -65,7 +65,9 @@ export default function VideoCard({ video }: VideoCardProps) {
   const uploaded = formatUploadDate(video)
 
   return (
-    <div onClick={handleClick} className="card group cursor-pointer">
+    // Fills its grid cell (h-full, flex column) so the stats row can sit at the
+    // bottom of every card in a row, whatever the title length.
+    <div onClick={handleClick} className="card group cursor-pointer h-full flex flex-col">
 
       {/* Thumbnail */}
       <div className="relative aspect-video bg-neutral-800">
@@ -108,22 +110,26 @@ export default function VideoCard({ video }: VideoCardProps) {
       </div>
 
       {/* Info */}
-      <div className="p-3 pr-10 relative">
-        <h3 className="text-sm font-medium line-clamp-2 text-primary
-                       group-hover:text-red-400 transition-colors leading-snug mb-1">
+      <div className="p-3 flex flex-1 flex-col min-w-0">
+        {/* Always two lines tall (min-h) so channel names line up across a
+            row; longer titles end with "…", and words longer than the card
+            (e.g. a title with no spaces) wrap instead of overflowing. */}
+        <h3 className="text-sm font-medium line-clamp-2 min-h-[2.75em] break-words [overflow-wrap:anywhere]
+                       text-primary group-hover:text-red-400 transition-colors leading-snug mb-1"
+            title={video.title}>
           {video.title}
         </h3>
         <p className="text-xs text-neutral-400 truncate">{video.uploader}</p>
-        <div className="flex items-center gap-1.5 mt-1 text-xs text-neutral-500">
-          {video.viewCount > 0 && <span>{formatViews(video.viewCount)}</span>}
-          {video.uploadDate && (
-            <>
-              <span>·</span>
-              <span title={uploaded.title}>{uploaded.label}</span>
-            </>
-          )}
+
+        {/* Stats + eye button, pinned to the bottom of the card */}
+        <div className="mt-auto flex items-center gap-2 pt-1">
+          <p className="flex-1 min-w-0 truncate text-xs text-neutral-500">
+            {video.viewCount > 0 && formatViews(video.viewCount)}
+            {video.viewCount > 0 && video.uploadDate && <span className="mx-1.5">·</span>}
+            {video.uploadDate && <span title={uploaded.title}>{uploaded.label}</span>}
+          </p>
+          <WatchedButton video={video} className="-my-1 -mr-1.5 shrink-0" />
         </div>
-        <WatchedButton video={video} className="absolute bottom-2 right-2" />
       </div>
     </div>
   )
