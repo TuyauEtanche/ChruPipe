@@ -137,11 +137,11 @@ export const useAppStore = create<AppState>()(
 
       // ─── SponsorBlock ───────────────────────────
       // Disabled by default — user must opt in from Settings
-      sponsorBlockEnabled: false,
+      sponsorBlockEnabled: true,
       setSponsorBlockEnabled: (enabled) => set({ sponsorBlockEnabled: enabled }),
 
       // Default: only skip paid sponsor segments
-      sponsorBlockCategories: ['sponsor'],
+      sponsorBlockCategories: ['sponsor', 'selfpromo', 'interaction'],
       setSponsorBlockCategories: (cats) => set({ sponsorBlockCategories: cats }),
 
       // ─── PiP ────────────────────────────────────
@@ -153,7 +153,7 @@ export const useAppStore = create<AppState>()(
       setBackgroundAudioMode: (enabled) => set({ backgroundAudioMode: enabled }),
 
       // ─── Content ────────────────────────────────
-      hideShorts: false,
+      hideShorts: true,
       setHideShorts: (hide) => set({ hideShorts: hide }),
 
       // ─── Current video ──────────────────────────

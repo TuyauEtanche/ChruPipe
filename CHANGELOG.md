@@ -6,6 +6,12 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.4.0 — 2026-11-29
+
+- New defaults: Shorts hidden, and SponsorBlock on, skipping sponsor
+  segments, self-promotion and interaction reminders. Applies to new profiles
+  and new devices; settings someone already chose are kept.
+
 ## 2.3.1 — 2026-11-29
 
 - The version's green check (or amber mark) now only appears right after you
