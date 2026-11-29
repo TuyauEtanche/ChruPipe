@@ -68,6 +68,7 @@ export interface StreamModel {
   title: string
   uploader: string
   uploaderUrl: string
+  uploaderAvatarUrl?: string
   duration: number
   videoStreams: StreamUrl[]
   audioStreams: StreamUrl[]

@@ -528,7 +528,7 @@ export default function Watch() {
         channelId: stream.uploaderUrl,
         channelName: stream.uploader,
         channelUrl: stream.uploaderUrl,
-        avatarUrl: '',
+        avatarUrl: stream.uploaderAvatarUrl ?? '',
       })
     }
   }

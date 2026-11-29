@@ -259,6 +259,7 @@ object ExtractorService {
             title        = streamInfo.name,
             uploader     = streamInfo.uploaderName,
             uploaderUrl  = streamInfo.uploaderUrl ?: "",
+            uploaderAvatarUrl = streamInfo.uploaderAvatars.maxByOrNull { it.height }?.url ?: "",
             duration     = streamInfo.duration,
             videoStreams  = videoStreams,
             audioStreams  = audioStreams,
@@ -314,6 +315,10 @@ object ExtractorService {
         }
         return viaFeed?.takeIf { it.isNotEmpty() } ?: getChannel(url).videos.take(limit)
     }
+
+    /** Just the channel's avatar (one request; no video list). */
+    fun getChannelAvatar(url: String): String =
+        ChannelInfo.getInfo(serviceFromUrl(url), url).avatars.maxByOrNull { it.height }?.url ?: ""
 
     fun getChannel(url: String): ChannelModel {
         val service     = serviceFromUrl(url)

@@ -372,6 +372,15 @@ object SubscriptionRepository {
     fun exportText(): String = getAll()
         .joinToString(separator = "\n") { it.channelUrl.trim() }
 
+    /** Subscriptions saved without a channel picture (e.g. subscribed from a video page). */
+    fun missingAvatars(): List<SubscriptionModel> = getAll().filter { it.avatarUrl.isBlank() }
+
+    fun setAvatar(channelUrl: String, url: String) = transaction {
+        SubscriptionsTable.update({ SubscriptionsTable.channelUrl eq channelUrl }) {
+            it[avatarUrl] = url
+        }
+    }
+
     fun subscribe(request: SubscribeRequest): Boolean = transaction {
         val alreadyExists = SubscriptionsTable
             .selectAll()

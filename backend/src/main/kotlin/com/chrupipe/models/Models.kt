@@ -63,6 +63,7 @@ data class StreamModel(
     val title: String,
     val uploader: String,
     val uploaderUrl: String = "",
+    val uploaderAvatarUrl: String = "",
     val duration: Long,
     val videoStreams: List<StreamUrl>,
     val audioStreams: List<StreamUrl>,

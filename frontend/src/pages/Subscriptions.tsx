@@ -194,11 +194,10 @@ export default function Subscriptions() {
                 onChange={() => toggleSelection(sub.id)}
               />
             </label>
-            <img
-              src={sub.avatarUrl} alt={sub.channelName}
-              className="w-16 h-16 rounded-full bg-neutral-800 cursor-pointer"
+            <ChannelAvatar
+              url={sub.avatarUrl}
+              name={sub.channelName}
               onClick={() => navigate(`/channel?url=${encodeURIComponent(sub.channelUrl)}`)}
-              onError={(e) => { (e.target as HTMLImageElement).style.display = 'none' }}
             />
             <p className="text-sm font-medium text-center line-clamp-2 cursor-pointer"
               onClick={() => navigate(`/channel?url=${encodeURIComponent(sub.channelUrl)}`)}>
@@ -215,5 +214,30 @@ export default function Subscriptions() {
         ))}
       </div>
     </div>
+  )
+}
+
+/** Channel picture, or the channel's first letter while it has none (or it fails to load) */
+function ChannelAvatar({ url, name, onClick }: { url: string; name: string; onClick: () => void }) {
+  const [failed, setFailed] = useState(false)
+  useEffect(() => setFailed(false), [url])
+  if (!url || failed) {
+    return (
+      <div
+        onClick={onClick}
+        className="w-16 h-16 rounded-full bg-neutral-700 cursor-pointer flex items-center justify-center text-2xl font-semibold text-neutral-200"
+        aria-label={name}
+      >
+        {name.trim().charAt(0).toUpperCase() || '?'}
+      </div>
+    )
+  }
+  return (
+    <img
+      src={url} alt={name}
+      className="w-16 h-16 rounded-full bg-neutral-800 cursor-pointer object-cover"
+      onClick={onClick}
+      onError={() => setFailed(true)}
+    />
   )
 }

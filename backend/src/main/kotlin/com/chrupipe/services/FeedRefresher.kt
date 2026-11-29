@@ -94,6 +94,8 @@ object FeedRefresher {
 
         val now = System.currentTimeMillis()
         val lastFetched = FeedRepository.lastFetchedTimes()
+        fillMissingAvatars()
+
         val due = urls.distinct()
             .filter { force || now - (lastFetched[it] ?: 0L) >= intervalMs }
             // Never-fetched channels first, then the stalest.
@@ -173,5 +175,23 @@ object FeedRefresher {
             }
         }
         return videos
+    }
+
+    /**
+     * Channels subscribed from a video page (or imported from a text list)
+     * have no picture saved. Look them up here, in the background.
+     */
+    private suspend fun fillMissingAvatars() {
+        for (sub in SubscriptionRepository.missingAvatars()) {
+            val avatar = try {
+                ExtractorService.getChannelAvatar(sub.channelUrl)
+            } catch (e: Exception) {
+                log.debug("Couldn't load avatar for ${sub.channelUrl}: ${e.message}")
+                continue
+            }
+            if (avatar.isNotBlank()) {
+                dbWriteLock.withLock { SubscriptionRepository.setAvatar(sub.channelUrl, avatar) }
+            }
+        }
     }
 }
