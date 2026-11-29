@@ -12,6 +12,8 @@ import { KeyRound, LogOut, Trash2, UserPlus, ShieldCheck } from 'lucide-react'
 import { authApi, usersApi, apiErrorMessage } from '../../api/client'
 import { useAuth } from '../auth/AuthGate'
 import type { UserModel } from '../../types'
+import PasswordChecklist from '../auth/PasswordChecklist'
+import { passwordLooksOk } from '../../utils/password'
 
 const input = 'w-full rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-sm text-primary outline-none focus:border-red-500'
 
@@ -36,7 +38,7 @@ export function AccountSection() {
   const submit = (event: FormEvent) => {
     event.preventDefault()
     setMessage(null)
-    if (next.length < 8) return setMessage({ text: 'Use at least 8 characters', ok: false })
+    if (!passwordLooksOk(next, user.username)) return setMessage({ text: "The new password doesn't meet all the requirements yet", ok: false })
     change.mutate()
   }
 
@@ -68,8 +70,9 @@ export function AccountSection() {
           <form onSubmit={submit} className="space-y-3" noValidate>
             <input className={input} type="password" placeholder="Current password" value={current}
               onChange={e => setCurrent(e.target.value)} autoComplete="current-password" />
-            <input className={input} type="password" placeholder="New password (8+ characters)" value={next}
+            <input className={input} type="password" placeholder="New password" value={next}
               onChange={e => setNext(e.target.value)} autoComplete="new-password" />
+            <PasswordChecklist password={next} username={user.username} />
             <div className="flex gap-2">
               <button type="submit" disabled={change.isPending} className="btn-primary text-sm">Save password</button>
               <button type="button" onClick={() => setChanging(false)} className="btn-secondary text-sm">Cancel</button>
@@ -105,7 +108,7 @@ export function ProfilesSection() {
       downloadQuotaMb: gbToMb(quotaGb),
     }),
     onSuccess: created => {
-      setMessage({ text: `Added ${created.username}. Share the password with them; they can change it in Settings.`, ok: true })
+      setMessage({ text: `Added ${created.username}. Share the password with them; they'll choose their own when they first sign in.`, ok: true })
       setName('')
       setPassword('')
       setMakeAdmin(false)
@@ -122,7 +125,7 @@ export function ProfilesSection() {
     event.preventDefault()
     setMessage(null)
     if (!name.trim()) return setMessage({ text: 'Enter a name', ok: false })
-    if (password.length < 8) return setMessage({ text: 'Use at least 8 characters for the password', ok: false })
+    if (!passwordLooksOk(password, name)) return setMessage({ text: "The password doesn't meet all the requirements yet", ok: false })
     if (quotaGb.trim() && gbToMb(quotaGb) === null) return setMessage({ text: 'Enter the download limit as a number of GB', ok: false })
     create.mutate()
   }
@@ -143,9 +146,10 @@ export function ProfilesSection() {
           <div className="grid gap-2 sm:grid-cols-2">
             <input className={input} placeholder="Name" value={name} onChange={e => setName(e.target.value)}
               autoCapitalize="none" autoCorrect="off" maxLength={32} />
-            <input className={input} type="text" placeholder="Password (8+ characters)" value={password}
+            <input className={input} type="text" placeholder="Temporary password" value={password}
               onChange={e => setPassword(e.target.value)} autoComplete="off" />
           </div>
+          <PasswordChecklist password={password} username={name} />
           <label className="flex items-center gap-2 text-sm text-neutral-300">
             <input type="checkbox" checked={makeAdmin} onChange={e => setMakeAdmin(e.target.checked)} />
             Admin (can manage profiles and server settings)
@@ -245,7 +249,7 @@ function ProfileRow({ user, isMe, onChanged }: { user: UserModel; isMe: boolean;
   const reset = useMutation({
     mutationFn: () => usersApi.setPassword(user.id, password),
     onSuccess: () => {
-      setMessage({ text: 'Password reset. They were signed out of their devices.', ok: true })
+      setMessage({ text: "Password reset. They were signed out and will choose their own password when they next sign in.", ok: true })
       setResetting(false)
       setPassword('')
     },
@@ -294,16 +298,19 @@ function ProfileRow({ user, isMe, onChanged }: { user: UserModel; isMe: boolean;
         <form
           onSubmit={e => {
             e.preventDefault()
-            if (password.length < 8) return setMessage({ text: 'Use at least 8 characters', ok: false })
+            if (!passwordLooksOk(password, user.username)) return setMessage({ text: "The password doesn't meet all the requirements yet", ok: false })
             reset.mutate()
           }}
           className="flex gap-2 pl-11"
           noValidate
         >
-          <input className={input} type="text" placeholder="New password" value={password}
+          <input className={input} type="text" placeholder="Temporary password" value={password}
             onChange={e => setPassword(e.target.value)} autoComplete="off" />
           <button type="submit" disabled={reset.isPending} className="btn-primary text-sm shrink-0">Reset</button>
         </form>
+      )}
+      {resetting && password && (
+        <div className="pl-11"><PasswordChecklist password={password} username={user.username} /></div>
       )}
       {message && (
         <p role="status" className={`pl-11 text-sm ${message.ok ? 'text-green-400' : 'text-red-400'}`}>{message.text}</p>

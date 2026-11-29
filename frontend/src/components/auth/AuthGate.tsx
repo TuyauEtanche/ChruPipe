@@ -14,6 +14,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { authApi, apiErrorMessage, SIGNED_OUT_EVENT } from '../../api/client'
 import { useAppStore } from '../../store/useAppStore'
 import type { UserModel } from '../../types'
+import PasswordChecklist from './PasswordChecklist'
+import { passwordLooksOk } from '../../utils/password'
 
 const LEGACY_PREFS_KEY = 'newpipe-web-store'
 
@@ -106,6 +108,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   }
   if (status.needsSetup) return <AuthForm mode="setup" onDone={signedIn} />
   if (!user) return <AuthForm mode="login" onDone={signedIn} />
+  if (user.passwordChangeRequired) return <ChooseNewPassword user={user} onDone={signedIn} onSignOut={signOut} />
   if (prefsFor !== user.id) return <Splash />
 
   return (
@@ -136,7 +139,7 @@ function AuthForm({ mode, onDone }: { mode: 'setup' | 'login'; onDone: () => Pro
     event.preventDefault()
     setError(null)
     if (!username.trim()) return setError('Enter a name')
-    if (setup && password.length < 8) return setError('Use at least 8 characters')
+    if (setup && !passwordLooksOk(password, username)) return setError("The password doesn't meet all the requirements yet")
     if (setup && password !== confirm) return setError("The passwords don't match")
     if (!password) return setError('Enter your password')
     setBusy(true)
@@ -189,6 +192,7 @@ function AuthForm({ mode, onDone }: { mode: 'setup' | 'login'; onDone: () => Pro
             autoComplete={setup ? 'new-password' : 'current-password'}
           />
         </label>
+        {setup && <PasswordChecklist password={password} username={username} />}
         {setup && (
           <label className="block space-y-1.5">
             <span className="text-sm font-medium">Confirm password</span>
@@ -212,6 +216,78 @@ function AuthForm({ mode, onDone }: { mode: 'setup' | 'login'; onDone: () => Pro
             Forgot your password? Ask whoever runs this ChruPipe server to reset it.
           </p>
         )}
+      </form>
+    </div>
+  )
+}
+
+/**
+ * Shown after signing in when the password was set by an admin, or doesn't
+ * meet the current rules: choose your own before using the app.
+ */
+function ChooseNewPassword({ user, onDone, onSignOut }: {
+  user: UserModel
+  onDone: () => Promise<void>
+  onSignOut: () => Promise<void>
+}) {
+  const [current, setCurrent] = useState('')
+  const [next, setNext] = useState('')
+  const [confirm, setConfirm] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault()
+    setError(null)
+    if (!passwordLooksOk(next, user.username)) return setError("The new password doesn't meet all the requirements yet")
+    if (next !== confirm) return setError("The new passwords don't match")
+    setBusy(true)
+    try {
+      await authApi.changePassword(current, next)
+      await onDone()
+    } catch (e) {
+      setError(apiErrorMessage(e, "Couldn't change the password. Try again."))
+      setBusy(false)
+    }
+  }
+
+  const input = 'w-full rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2.5 text-base text-primary outline-none focus:border-red-500'
+
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-surface p-6 text-primary">
+      <form onSubmit={submit} className="w-full max-w-sm space-y-4" noValidate>
+        <div className="flex flex-col items-center gap-3 pb-2 text-center">
+          <img src="/icon.svg" alt="" className="h-14 w-14" />
+          <h1 className="text-2xl font-bold">Choose a new password</h1>
+          <p className="text-sm text-neutral-400">
+            Hi {user.username}! Your current password was set by an admin or doesn't meet the
+            password rules any more, so pick a new one to continue.
+          </p>
+        </div>
+        <input type="text" name="username" value={user.username} autoComplete="username" readOnly hidden />
+        <label className="block space-y-1.5">
+          <span className="text-sm font-medium">Current password</span>
+          <input className={input} type="password" value={current} onChange={e => setCurrent(e.target.value)}
+            autoComplete="current-password" autoFocus />
+        </label>
+        <label className="block space-y-1.5">
+          <span className="text-sm font-medium">New password</span>
+          <input className={input} type="password" value={next} onChange={e => setNext(e.target.value)}
+            autoComplete="new-password" />
+        </label>
+        <PasswordChecklist password={next} username={user.username} />
+        <label className="block space-y-1.5">
+          <span className="text-sm font-medium">Confirm new password</span>
+          <input className={input} type="password" value={confirm} onChange={e => setConfirm(e.target.value)}
+            autoComplete="new-password" />
+        </label>
+        {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
+        <button type="submit" disabled={busy} className="btn-primary w-full py-2.5 disabled:opacity-60">
+          {busy ? 'One moment…' : 'Save and continue'}
+        </button>
+        <button type="button" onClick={() => void onSignOut()} className="w-full text-center text-sm text-neutral-400 hover:text-primary">
+          Sign out
+        </button>
       </form>
     </div>
   )

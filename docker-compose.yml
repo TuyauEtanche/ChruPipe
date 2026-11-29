@@ -19,9 +19,12 @@ services:
     # Give the container a predictable name.
     container_name: chrupipe-backend
 
-    # Expose the backend on localhost:8080.
+    # The backend is only reachable from this machine (127.0.0.1). Browsers
+    # reach it through the frontend's nginx (/api), so it never needs to be
+    # open to the network, and that keeps the frontend's security headers
+    # and the Tailscale Funnel the only way in from outside.
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
 
     # Persist application data on the host machine.
     #

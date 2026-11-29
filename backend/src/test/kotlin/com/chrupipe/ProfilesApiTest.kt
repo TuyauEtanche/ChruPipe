@@ -10,10 +10,9 @@ class ProfilesApiTest {
 
     private suspend fun io.ktor.server.testing.ApplicationTestBuilder.adminAndMember(): Pair<io.ktor.client.HttpClient, io.ktor.client.HttpClient> {
         val admin = person()
-        assertEquals(HttpStatusCode.Created, admin.postJson("/auth/setup", """{"username":"Admin","password":"password123"}""").status)
-        assertEquals(HttpStatusCode.Created, admin.postJson("/users", """{"username":"Sam","password":"password456"}""").status)
-        val member = person()
-        assertEquals(HttpStatusCode.OK, member.postJson("/auth/login", """{"username":"sam","password":"password456"}""").status)
+        assertEquals(HttpStatusCode.Created, admin.postJson("/auth/setup", """{"username":"Admin","password":"$ADMIN_PASSWORD"}""").status)
+        assertEquals(HttpStatusCode.Created, admin.postJson("/users", """{"username":"Sam","password":"$TEMP_PASSWORD"}""").status)
+        val member = firstSignIn("sam")
         return admin to member
     }
 
@@ -33,7 +32,7 @@ class ProfilesApiTest {
         assertTrue(status["needsSetup"]!!.jsonPrimitive.boolean)
 
         val first = person()
-        val created = first.postJson("/auth/setup", """{"username":"Admin","password":"password123"}""")
+        val created = first.postJson("/auth/setup", """{"username":"Admin","password":"$ADMIN_PASSWORD"}""")
         assertEquals(HttpStatusCode.Created, created.status)
         assertTrue(created.json().jsonObject["isAdmin"]!!.jsonPrimitive.boolean)
 
@@ -41,7 +40,7 @@ class ProfilesApiTest {
         val me = first.get("/auth/status").json().jsonObject
         assertEquals("Admin", me["user"]!!.jsonObject["username"]!!.jsonPrimitive.content)
 
-        assertEquals(HttpStatusCode.Conflict, person().postJson("/auth/setup", """{"username":"Other","password":"password123"}""").status)
+        assertEquals(HttpStatusCode.Conflict, person().postJson("/auth/setup", """{"username":"Other","password":"$ADMIN_PASSWORD"}""").status)
     }
 
     @Test
@@ -101,7 +100,7 @@ class ProfilesApiTest {
         val (admin, member) = adminAndMember()
         assertEquals(HttpStatusCode.OK, admin.get("/settings/storage").status)
         assertEquals(HttpStatusCode.Forbidden, member.get("/users").status)
-        assertEquals(HttpStatusCode.Forbidden, member.postJson("/users", """{"username":"X","password":"password123"}""").status)
+        assertEquals(HttpStatusCode.Forbidden, member.postJson("/users", """{"username":"X","password":"$ADMIN_PASSWORD"}""").status)
         assertEquals(HttpStatusCode.Forbidden, member.postJson("/settings/storage", """{"trendingCountry":"FR"}""").status)
         assertEquals(HttpStatusCode.Forbidden, member.get("/settings/storage").status, "server paths are admin-only")
     }
@@ -110,13 +109,13 @@ class ProfilesApiTest {
     fun `wrong passwords are rejected and repeated failures lock the name`() = withApi {
         val (admin, _) = adminAndMember()
         // A name only this test uses (lockouts are kept in memory for 5 minutes)
-        admin.postJson("/users", """{"username":"Locky","password":"password789"}""")
+        admin.postJson("/users", """{"username":"Locky","password":"$TEMP_PASSWORD"}""")
         val stranger = person()
         assertEquals(HttpStatusCode.Unauthorized, stranger.postJson("/auth/login", """{"username":"Locky","password":"nope"}""").status)
-        assertEquals(HttpStatusCode.Unauthorized, stranger.postJson("/auth/login", """{"username":"Nobody","password":"password789"}""").status)
+        assertEquals(HttpStatusCode.Unauthorized, stranger.postJson("/auth/login", """{"username":"Nobody","password":"$TEMP_PASSWORD"}""").status)
         repeat(9) { stranger.postJson("/auth/login", """{"username":"Locky","password":"nope"}""") }
         // Even the right password is refused during the lockout
-        assertEquals(HttpStatusCode.TooManyRequests, stranger.postJson("/auth/login", """{"username":"Locky","password":"password789"}""").status)
+        assertEquals(HttpStatusCode.TooManyRequests, stranger.postJson("/auth/login", """{"username":"Locky","password":"$TEMP_PASSWORD"}""").status)
     }
 
     @Test
@@ -131,13 +130,13 @@ class ProfilesApiTest {
     fun `changing a password signs out other devices but not this one`() = withApi {
         val (_, phone) = adminAndMember()
         val laptop = person()
-        laptop.postJson("/auth/login", """{"username":"Sam","password":"password456"}""")
+        laptop.postJson("/auth/login", """{"username":"Sam","password":"$OWN_PASSWORD"}""")
 
         assertEquals(HttpStatusCode.NoContent,
-            phone.postJson("/auth/password", """{"currentPassword":"password456","newPassword":"newpassword1"}""").status)
+            phone.postJson("/auth/password", """{"currentPassword":"$OWN_PASSWORD","newPassword":"Fresh-Start-2026"}""").status)
         assertEquals(HttpStatusCode.OK, phone.get("/subscriptions").status)
         assertEquals(HttpStatusCode.Unauthorized, laptop.get("/subscriptions").status)
-        assertEquals(HttpStatusCode.OK, person().postJson("/auth/login", """{"username":"Sam","password":"newpassword1"}""").status)
+        assertEquals(HttpStatusCode.OK, person().postJson("/auth/login", """{"username":"Sam","password":"Fresh-Start-2026"}""").status)
     }
 
     @Test

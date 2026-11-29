@@ -137,6 +137,9 @@ object UsersTable : Table("users") {
     val canDownload = bool("can_download").nullable()
     // Download storage limit in MB; null = no limit
     val downloadQuotaMb = long("download_quota_mb").nullable()
+    // Must pick a new password before using the app: set when an admin
+    // chose it, or when it no longer meets the password rules
+    val passwordChangeRequired = bool("password_change_required").default(false)
     override val primaryKey = PrimaryKey(id)
 }
 

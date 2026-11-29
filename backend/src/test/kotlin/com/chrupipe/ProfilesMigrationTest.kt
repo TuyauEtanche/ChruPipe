@@ -46,16 +46,15 @@ class ProfilesMigrationTest {
     @Test
     fun `existing data moves to the first profile and stays separate`() = withApi(createPreProfilesDatabase()) {
         val owner = person()
-        assertEquals(HttpStatusCode.Created, owner.postJson("/auth/setup", """{"username":"Owner","password":"password123"}""").status)
+        assertEquals(HttpStatusCode.Created, owner.postJson("/auth/setup", """{"username":"Owner","password":"$ADMIN_PASSWORD"}""").status)
 
         assertEquals(listOf("old-h"), owner.get("/history").field("videoId"))
         assertEquals(listOf("old-w"), owner.get("/watchlist").field("videoId"))
         assertEquals(listOf("UC-old"), owner.get("/subscriptions").field("channelId"))
         assertEquals(listOf("Old list"), owner.get("/playlists").field("name"))
 
-        owner.postJson("/users", """{"username":"Second","password":"password123"}""")
-        val second = person()
-        second.postJson("/auth/login", """{"username":"Second","password":"password123"}""")
+        owner.postJson("/users", """{"username":"Second","password":"$TEMP_PASSWORD"}""")
+        val second = firstSignIn("Second")
         assertEquals(emptyList(), second.get("/history").field("videoId"))
 
         // Previously blocked by the old global unique indexes

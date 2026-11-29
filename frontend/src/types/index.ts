@@ -245,6 +245,7 @@ export interface UserModel {
   createdAt: string
   canDownload: boolean
   downloadQuotaMb: number | null   // null = no limit
+  passwordChangeRequired: boolean  // must pick a new password before using the app
 }
 
 export interface DownloadUsage {

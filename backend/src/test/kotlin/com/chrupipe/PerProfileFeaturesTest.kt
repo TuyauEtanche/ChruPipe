@@ -32,11 +32,10 @@ class PerProfileFeaturesTest {
 
     private suspend fun io.ktor.server.testing.ApplicationTestBuilder.twoPeople(): Triple<io.ktor.client.HttpClient, io.ktor.client.HttpClient, Int> {
         val admin = person()
-        admin.postJson("/auth/setup", """{"username":"Parent","password":"password123"}""")
-        val kidId = admin.postJson("/users", """{"username":"Kid","password":"password456"}""")
+        admin.postJson("/auth/setup", """{"username":"Parent","password":"$ADMIN_PASSWORD"}""")
+        val kidId = admin.postJson("/users", """{"username":"Kid","password":"$TEMP_PASSWORD"}""")
             .json().jsonObject["id"]!!.jsonPrimitive.int
-        val kid = person()
-        kid.postJson("/auth/login", """{"username":"Kid","password":"password456"}""")
+        val kid = firstSignIn("Kid")
         return Triple(admin, kid, kidId)
     }
 

@@ -400,7 +400,8 @@ data class UserModel(
     val isAdmin: Boolean,
     val createdAt: String,
     val canDownload: Boolean = false,
-    val downloadQuotaMb: Long? = null   // null = no limit
+    val downloadQuotaMb: Long? = null,  // null = no limit
+    val passwordChangeRequired: Boolean = false
 )
 
 /** PUT /users/{id}/downloads (admins) */

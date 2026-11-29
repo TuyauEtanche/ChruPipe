@@ -82,6 +82,7 @@ object UserRepository {
         isAdmin: Boolean,
         canDownload: Boolean = false,
         downloadQuotaMb: Long? = null,
+        mustChangePassword: Boolean = false,
     ): UserModel = transaction {
         val id = UsersTable.insert {
             it[UsersTable.username] = username.trim()
@@ -89,6 +90,7 @@ object UserRepository {
             it[UsersTable.isAdmin] = isAdmin
             it[UsersTable.canDownload] = canDownload
             it[UsersTable.downloadQuotaMb] = downloadQuotaMb
+            it[passwordChangeRequired] = mustChangePassword
             it[createdAt] = LocalDateTime.now()
         }[UsersTable.id]
         UsersTable.selectAll().where { UsersTable.id eq id }.first().toUser()
@@ -101,8 +103,16 @@ object UserRepository {
         }
     }
 
-    fun setPassword(userId: Int, password: String) = transaction {
-        UsersTable.update({ UsersTable.id eq userId }) { it[passwordHash] = hashPassword(password) }
+    /** [mustChange]: the person has to choose their own on next sign-in (admin-set passwords) */
+    fun setPassword(userId: Int, password: String, mustChange: Boolean = false) = transaction {
+        UsersTable.update({ UsersTable.id eq userId }) {
+            it[passwordHash] = hashPassword(password)
+            it[passwordChangeRequired] = mustChange
+        }
+    }
+
+    fun requirePasswordChange(userId: Int) = transaction {
+        UsersTable.update({ UsersTable.id eq userId }) { it[passwordChangeRequired] = true }
     }
 
     fun rename(userId: Int, username: String) = transaction {
@@ -212,6 +222,7 @@ object UserRepository {
         isAdmin = this[UsersTable.isAdmin],
         createdAt = this[UsersTable.createdAt].format(DateTimeFormatter.ISO_LOCAL_DATE_TIME),
         canDownload = this[UsersTable.canDownload] ?: this[UsersTable.isAdmin],
-        downloadQuotaMb = this[UsersTable.downloadQuotaMb]
+        downloadQuotaMb = this[UsersTable.downloadQuotaMb],
+        passwordChangeRequired = this[UsersTable.passwordChangeRequired]
     )
 }

@@ -8,6 +8,8 @@ import io.ktor.server.request.*
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
 import io.ktor.util.*
+import com.chrupipe.util.PasswordPolicy
+import kotlinx.coroutines.sync.withPermit
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -32,16 +34,16 @@ val ApplicationCall.user: UserModel get() = attributes[CurrentUserKey]
 val ApplicationCall.userId: Int get() = user.id
 
 private val usernamePattern = Regex("^[\\p{L}\\p{N} ._-]{1,32}$")
-private const val MIN_PASSWORD_LENGTH = 8
 // Upper bound so a huge "password" can't tie up the CPU in hashing
-private const val MAX_PASSWORD_LENGTH = 256
+private const val MAX_PASSWORD_LENGTH = PasswordPolicy.MAX_LENGTH
 
-/** Error message if a new password isn't acceptable, else null */
-private fun passwordProblem(password: String): String? = when {
-    password.length < MIN_PASSWORD_LENGTH -> "Use at least $MIN_PASSWORD_LENGTH characters"
-    password.length > MAX_PASSWORD_LENGTH -> "Use at most $MAX_PASSWORD_LENGTH characters"
-    else -> null
-}
+/** What's wrong with a new password (see [PasswordPolicy]), or null if it's fine */
+private fun passwordProblem(password: String, username: String): String? =
+    PasswordPolicy.problems(password, username).takeIf { it.isNotEmpty() }?.joinToString(". ", postfix = ".")
+
+// Password hashing is deliberately slow; cap how many run at once so a flood
+// of sign-in attempts can't use up the whole server
+private val hashingSlots = kotlinx.coroutines.sync.Semaphore(4)
 
 // Compared against when a name doesn't exist, so a wrong name takes as long
 // as a wrong password and response times don't reveal which names exist
@@ -142,6 +144,11 @@ fun Route.authenticated(build: Route.() -> Unit): Route {
             return@intercept
         }
         call.attributes.put(CurrentUserKey, user)
+        // Until a required password change is done, only /auth works
+        if (user.passwordChangeRequired && !call.request.path().startsWith("/auth/")) {
+            call.respond(HttpStatusCode.Forbidden, mapOf("error" to "Choose a new password first", "code" to "PASSWORD_CHANGE_REQUIRED"))
+            finish()
+        }
     }
     route.build()
     return route
@@ -163,7 +170,7 @@ fun Route.authRoutes() {
             if (!validUsername(request.username)) {
                 return@post call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Use 1–32 letters, numbers, spaces, dots, dashes or underscores"))
             }
-            passwordProblem(request.password)?.let {
+            passwordProblem(request.password, request.username)?.let {
                 return@post call.respond(HttpStatusCode.BadRequest, mapOf("error" to it))
             }
             val user = synchronized(setupLock) {
@@ -188,14 +195,20 @@ fun Route.authRoutes() {
                 return@post call.respond(HttpStatusCode.Unauthorized, mapOf("error" to "Wrong username or password"))
             }
             val found = UserRepository.findForLogin(request.username)
-            val passwordOk = UserRepository.verifyPassword(request.password, found?.second ?: dummyPasswordHash)
+            val passwordOk = hashingSlots.withPermit {
+                UserRepository.verifyPassword(request.password, found?.second ?: dummyPasswordHash)
+            }
             if (found == null || !passwordOk) {
                 recordFailure(request.username)
                 return@post call.respond(HttpStatusCode.Unauthorized, mapOf("error" to "Wrong username or password"))
             }
             loginFailures.remove(request.username.lowercase())
+            // A password from before the current rules: sign in, but ask for a new one first
+            if (PasswordPolicy.problems(request.password, found.first.username).isNotEmpty()) {
+                UserRepository.requirePasswordChange(found.first.id)
+            }
             call.setSessionCookie(UserRepository.createSession(found.first.id))
-            call.respond(found.first)
+            call.respond(UserRepository.getById(found.first.id)!!)
         }
 
         post("/logout") {
@@ -211,10 +224,13 @@ fun Route.authRoutes() {
                 if (found == null || !UserRepository.verifyPassword(request.currentPassword, found.second)) {
                     return@post call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Current password is wrong"))
                 }
-                passwordProblem(request.newPassword)?.let {
+                passwordProblem(request.newPassword, call.user.username)?.let {
                     return@post call.respond(HttpStatusCode.BadRequest, mapOf("error" to it))
                 }
-                UserRepository.setPassword(call.userId, request.newPassword)
+                if (request.newPassword == request.currentPassword) {
+                    return@post call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Choose a different password from your current one"))
+                }
+                UserRepository.setPassword(call.userId, request.newPassword, mustChange = false)
                 // Sign out other devices, keep this one
                 UserRepository.deleteOtherSessions(call.userId, call.sessionToken())
                 call.respond(HttpStatusCode.NoContent)
@@ -242,7 +258,7 @@ fun Route.authRoutes() {
                 if (UserRepository.usernameTaken(request.username)) {
                     return@post call.respond(HttpStatusCode.Conflict, mapOf("error" to "That name is already taken"))
                 }
-                passwordProblem(request.password)?.let {
+                passwordProblem(request.password, request.username)?.let {
                     return@post call.respond(HttpStatusCode.BadRequest, mapOf("error" to it))
                 }
                 if ((request.downloadQuotaMb ?: 0) < 0) {
@@ -250,7 +266,11 @@ fun Route.authRoutes() {
                 }
                 call.respond(
                     HttpStatusCode.Created,
-                    UserRepository.create(request.username, request.password, request.isAdmin, request.canDownload, request.downloadQuotaMb)
+                    // They choose their own password when they first sign in
+                    UserRepository.create(
+                        request.username, request.password, request.isAdmin, request.canDownload,
+                        request.downloadQuotaMb, mustChangePassword = true
+                    )
                 )
             }
 
@@ -270,11 +290,12 @@ fun Route.authRoutes() {
                 val id = call.parameters["id"]?.toIntOrNull()
                     ?: return@post call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Invalid id"))
                 val request = call.receive<SetPasswordRequest>()
-                passwordProblem(request.password)?.let {
+                val target = UserRepository.getById(id) ?: return@post call.respond(HttpStatusCode.NotFound)
+                passwordProblem(request.password, target.username)?.let {
                     return@post call.respond(HttpStatusCode.BadRequest, mapOf("error" to it))
                 }
-                UserRepository.getById(id) ?: return@post call.respond(HttpStatusCode.NotFound)
-                UserRepository.setPassword(id, request.password)
+                // A reset password is temporary: they pick their own on next sign-in
+                UserRepository.setPassword(id, request.password, mustChange = id != call.userId)
                 UserRepository.deleteOtherSessions(id, if (id == call.userId) call.sessionToken() else null)
                 call.respond(HttpStatusCode.NoContent)
             }

@@ -67,3 +67,21 @@ fun watchLaterJson(videoId: String) =
 
 fun historyJson(videoId: String, uploader: String = "U", watched: Int = 3) =
     """{"videoId":"$videoId","title":"T $videoId","uploader":"$uploader","thumbnailUrl":"","duration":10,"watchedSeconds":$watched}"""
+
+/** Strong passwords that pass the password rules */
+const val ADMIN_PASSWORD = "Correct-Horse-42"
+const val TEMP_PASSWORD = "Battery-Staple-77"
+const val OWN_PASSWORD = "Green-Valley-63x"
+
+/**
+ * Signs in a profile an admin created (with [TEMP_PASSWORD]) and picks their
+ * own password, as the app makes them do on first sign-in.
+ */
+suspend fun ApplicationTestBuilder.firstSignIn(username: String): HttpClient {
+    val client = person()
+    val login = client.postJson("/auth/login", """{"username":"$username","password":"$TEMP_PASSWORD"}""")
+    check(login.status == HttpStatusCode.OK) { "login failed: ${login.status}" }
+    val change = client.postJson("/auth/password", """{"currentPassword":"$TEMP_PASSWORD","newPassword":"$OWN_PASSWORD"}""")
+    check(change.status == HttpStatusCode.NoContent) { "password change failed: ${change.status} ${change.bodyAsText()}" }
+    return client
+}

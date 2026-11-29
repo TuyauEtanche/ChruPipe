@@ -13,7 +13,7 @@ class SecurityTest {
     @Test
     fun `requests from other websites can't change anything`() = withApi {
         val owner = person()
-        owner.postJson("/auth/setup", """{"username":"Owner","password":"password123"}""")
+        owner.postJson("/auth/setup", """{"username":"Owner","password":"$ADMIN_PASSWORD"}""")
         // Same browser cookie, but without the app's header (a forged form post)
         val forged = foreignSite()
         val session = owner.cookies("http://localhost/").first { it.name == "chrupipe_session" }
@@ -24,10 +24,10 @@ class SecurityTest {
         }.status)
         assertEquals(HttpStatusCode.Forbidden, forged.delete("/history") { withCookie() }.status)
         assertEquals(HttpStatusCode.Forbidden, forged.post("/users") {
-            withCookie(); contentType(ContentType.Application.Json); setBody("""{"username":"Evil","password":"password123"}""")
+            withCookie(); contentType(ContentType.Application.Json); setBody("""{"username":"Evil","password":"$ADMIN_PASSWORD"}""")
         }.status)
         assertEquals(HttpStatusCode.Forbidden, forged.post("/auth/login") {
-            contentType(ContentType.Application.Json); setBody("""{"username":"Owner","password":"password123"}""")
+            contentType(ContentType.Application.Json); setBody("""{"username":"Owner","password":"$ADMIN_PASSWORD"}""")
         }.status)
         // Reading is still allowed with the cookie (and needed for <video> tags)
         assertEquals(HttpStatusCode.OK, forged.get("/subscriptions") { withCookie() }.status)
@@ -36,7 +36,7 @@ class SecurityTest {
 
     @Test
     fun `made-up or tampered session cookies are rejected`() = withApi {
-        person().postJson("/auth/setup", """{"username":"Owner","password":"password123"}""")
+        person().postJson("/auth/setup", """{"username":"Owner","password":"$ADMIN_PASSWORD"}""")
         val attacker = person()
         for (token in listOf("", "x", "A".repeat(43), "' OR 1=1 --", "../../etc/passwd")) {
             assertEquals(HttpStatusCode.Unauthorized, attacker.get("/subscriptions") {
@@ -47,7 +47,7 @@ class SecurityTest {
 
     @Test
     fun `sign-in doesn't reveal which names exist and rejects oversized input`() = withApi {
-        person().postJson("/auth/setup", """{"username":"Owner","password":"password123"}""")
+        person().postJson("/auth/setup", """{"username":"Owner","password":"$ADMIN_PASSWORD"}""")
         val a = person().postJson("/auth/login", """{"username":"Owner","password":"wrong-password"}""")
         val b = person().postJson("/auth/login", """{"username":"NoSuchUser","password":"wrong-password"}""")
         assertEquals(a.status, b.status)
@@ -55,21 +55,21 @@ class SecurityTest {
         val huge = "x".repeat(100_000)
         assertEquals(HttpStatusCode.Unauthorized, person().postJson("/auth/login", """{"username":"Owner","password":"$huge"}""").status)
         val admin = person()
-        admin.postJson("/auth/login", """{"username":"Owner","password":"password123"}""")
+        admin.postJson("/auth/login", """{"username":"Owner","password":"$ADMIN_PASSWORD"}""")
         assertEquals(HttpStatusCode.BadRequest, admin.postJson("/users", """{"username":"Big","password":"$huge"}""").status)
     }
 
     @Test
     fun `sign-in is case-insensitive but names can't be duplicated by case`() = withApi {
         val admin = person()
-        admin.postJson("/auth/setup", """{"username":"Owner","password":"password123"}""")
-        assertEquals(HttpStatusCode.Conflict, admin.postJson("/users", """{"username":"OWNER","password":"password123"}""").status)
-        assertEquals(HttpStatusCode.OK, person().postJson("/auth/login", """{"username":"owner","password":"password123"}""").status)
+        admin.postJson("/auth/setup", """{"username":"Owner","password":"$ADMIN_PASSWORD"}""")
+        assertEquals(HttpStatusCode.Conflict, admin.postJson("/users", """{"username":"OWNER","password":"$ADMIN_PASSWORD"}""").status)
+        assertEquals(HttpStatusCode.OK, person().postJson("/auth/login", """{"username":"owner","password":"$ADMIN_PASSWORD"}""").status)
     }
 
     @Test
     fun `nothing user-specific is reachable without signing in`() = withApi {
-        person().postJson("/auth/setup", """{"username":"Owner","password":"password123"}""")
+        person().postJson("/auth/setup", """{"username":"Owner","password":"$ADMIN_PASSWORD"}""")
         val anonymous = person()
         val paths = listOf(
             "/export", "/history/export", "/watchlist/export", "/playlists/export", "/subscriptions/export",
