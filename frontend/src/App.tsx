@@ -29,6 +29,7 @@ import Downloads     from './pages/Downloads'
 import LocalPlayer   from './pages/LocalPlayer'
 import Settings      from './pages/Settings'
 import AuthGate      from './components/auth/AuthGate'
+import UpdateBanner  from './components/updates/UpdateBanner'
 
 export default function App() {
   const theme = useAppStore(s => s.theme)
@@ -39,6 +40,8 @@ export default function App() {
   }, [theme])
 
   return (
+    <>
+    <UpdateBanner />
     <AuthGate>
     <BrowserRouter>
       <div className="flex flex-col h-screen bg-surface text-primary overflow-hidden">
@@ -75,5 +78,6 @@ export default function App() {
       </div>
     </BrowserRouter>
     </AuthGate>
+    </>
   )
 }

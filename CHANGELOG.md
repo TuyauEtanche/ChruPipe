@@ -6,6 +6,16 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.2.0 — 2026-11-29
+
+- New-version notice: when a new build is deployed, open copies of the app
+  show "ChruPipe vX is available · Reload". It checks every 5 minutes and
+  whenever you come back to the app, and never reloads by itself.
+- Tap the version under Settings in the menu to check right away (at most
+  once every 15 seconds).
+- The app page is no longer cached by browsers, so a reload always gets the
+  newest version (including Home Screen apps on iPhone).
+
 ## 2.1.1 — 2026-11-29
 
 - Fix: YouTube videos often started from the beginning instead of resuming.
