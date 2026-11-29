@@ -42,15 +42,23 @@ main() {
     return 0
   fi
 
-  local branch
+  # Follow the branch's own upstream (e.g. fork/my-changes), not a fixed
+  # "origin": the deploy branch may live on a different remote.
+  local branch upstream remote remote_branch
   branch="$(git rev-parse --abbrev-ref HEAD)"
-  git fetch --quiet origin "$branch"
+  if ! upstream="$(git rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null)"; then
+    echo "Branch $branch has no upstream; set one with: git branch -u <remote>/$branch"
+    return 1
+  fi
+  remote="$(git config "branch.$branch.remote")"
+  remote_branch="$(git config "branch.$branch.merge")"
+  git fetch --quiet "$remote" "${remote_branch#refs/heads/}"
 
-  if [[ "$(git rev-parse HEAD)" != "$(git rev-parse "origin/$branch")" ]]; then
-    echo "New commits on $branch:"
-    git --no-pager log --oneline "HEAD..origin/$branch"
-    git merge --ff-only --quiet "origin/$branch" || {
-      echo "Local branch has diverged from origin/$branch; not updating. Resolve it by hand."
+  if [[ "$(git rev-parse HEAD)" != "$(git rev-parse "$upstream")" ]]; then
+    echo "New commits on $upstream:"
+    git --no-pager log --oneline "HEAD..$upstream"
+    git merge --ff-only --quiet "$upstream" || {
+      echo "Local branch has diverged from $upstream; not updating. Resolve it by hand."
       return 1
     }
   fi
