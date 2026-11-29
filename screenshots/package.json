@@ -1,0 +1,11 @@
+{
+  "name": "chrupipe-screenshots",
+  "private": true,
+  "description": "Takes screenshots of the built app with sample data (no backend) on an iPhone-sized WebKit window and a desktop window. Run by GitHub Actions; see .github/workflows/screenshots.yml.",
+  "scripts": {
+    "shots": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.56.0"
+  }
+}
