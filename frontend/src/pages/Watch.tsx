@@ -28,6 +28,7 @@ import {
 import { useSponsorBlock } from '../hooks/useSponsorBlock'
 import VideoCard from '../components/video/VideoCard'
 import SponsorBlockTrack from '../components/video/SponsorBlockTrack'
+import PlayerControls from '../components/video/PlayerControls'
 import { LoadingSpinner, ErrorMessage } from '../components/common'
 import AddToPlaylistModal from '../components/playlist/AddToPlaylistModal'
 import { useAppStore } from '../store/useAppStore'
@@ -92,6 +93,8 @@ export default function Watch() {
 
   // ─── Local UI state ───────────────────────────────────────
   const videoRef = useRef<HTMLVideoElement>(null)
+  const playerShellRef = useRef<HTMLDivElement>(null)
+  const [playerFullscreen, setPlayerFullscreen] = useState(false)
   const trackRef = useRef<HTMLTrackElement>(null)
   const hlsRef = useRef<Hls | null>(null)
   const pendingPlaybackPositionRef = useRef<number | null>(null)
@@ -546,14 +549,21 @@ export default function Watch() {
       <div className="flex-1 min-w-0">
 
         {/* ── Video player ──────────────────────────────── */}
-        <div className="relative">
-        <div className="aspect-video bg-black rounded-xl overflow-hidden relative">
+        <div
+          ref={playerShellRef}
+          className={playerFullscreen
+            ? 'fixed inset-0 z-[100] flex items-center justify-center bg-black'
+            : 'relative'}
+        >
+        <div className={playerFullscreen
+          ? 'relative h-full w-full bg-black'
+          : 'aspect-video bg-black rounded-xl overflow-hidden relative'}
+        >
           {effectivePlaybackUrl ? (
             <video
               ref={videoRef}
               key={videoElementKey}
               src={useHls ? undefined : effectivePlaybackUrl}
-              controls
               autoPlay
               playsInline
               className="w-full h-full"
@@ -592,6 +602,17 @@ export default function Watch() {
             <div className="flex items-center justify-center h-full text-neutral-400">
               No playable stream found
             </div>
+          )}
+
+          {effectivePlaybackUrl && (
+            <PlayerControls
+              videoRef={videoRef}
+              videoKey={videoElementKey ?? ''}
+              shellRef={playerShellRef}
+              fullscreen={playerFullscreen}
+              onFullscreenChange={setPlayerFullscreen}
+              segments={sponsorBlockEnabled && isYoutube ? segments : []}
+            />
           )}
 
           {mediaError && (
