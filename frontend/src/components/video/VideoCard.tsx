@@ -14,6 +14,7 @@ import { ServiceBadge } from '../common'
 import { watchPath, thumbnailUrl } from '../../utils/playback'
 import { formatRelativeTime, formatFullDate } from '../../utils/time'
 import type { VideoModel } from '../../types'
+import WatchedButton, { WatchProgressBar } from './WatchedButton'
 
 /** Format seconds as M:SS or H:MM:SS */
 function formatDuration(seconds: number): string {
@@ -98,6 +99,8 @@ export default function VideoCard({ video }: VideoCardProps) {
           </span>
         )}
 
+        <WatchProgressBar videoId={video.id} duration={video.duration} />
+
         {/* Service badge — top right (hidden for YouTube) */}
         <div className="absolute top-1.5 right-1.5">
           <ServiceBadge service={video.service} />
@@ -105,7 +108,7 @@ export default function VideoCard({ video }: VideoCardProps) {
       </div>
 
       {/* Info */}
-      <div className="p-3">
+      <div className="p-3 pr-10 relative">
         <h3 className="text-sm font-medium line-clamp-2 text-primary
                        group-hover:text-red-400 transition-colors leading-snug mb-1">
           {video.title}
@@ -120,6 +123,7 @@ export default function VideoCard({ video }: VideoCardProps) {
             </>
           )}
         </div>
+        <WatchedButton video={video} className="absolute bottom-2 right-2" />
       </div>
     </div>
   )

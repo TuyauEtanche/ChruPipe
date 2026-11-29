@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useWatchlist, useRemoveFromWatchlist } from '../hooks'
 import { LoadingSpinner, EmptyState } from '../components/common'
+import WatchedButton from '../components/video/WatchedButton'
 import { useNavigate } from 'react-router-dom'
 import { watchPath, thumbnailUrl } from '../utils/playback'
 import { Trash2, Download, Upload } from 'lucide-react'
@@ -99,6 +100,10 @@ export default function Watchlist() {
                 <p className="font-medium text-sm line-clamp-2">{item.title}</p>
                 <p className="text-xs text-neutral-400 mt-1">{item.uploader}</p>
               </div>
+              <WatchedButton
+                video={{ id: item.videoId, title: item.title, uploader: item.uploader, thumbnailUrl: item.thumbnailUrl, duration: item.duration, url: item.url, service: item.service }}
+                className="shrink-0"
+              />
               <button onClick={() => remove.mutate(item.id)}
                 className="p-2 hover:bg-neutral-700 rounded-lg text-neutral-400 hover:text-primary transition-colors shrink-0">
                 <Trash2 size={16} />

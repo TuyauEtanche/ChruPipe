@@ -5,6 +5,7 @@ import { LoadingSpinner, ErrorMessage, EmptyState } from '../components/common'
 import { thumbnailUrl } from '../utils/playback'
 import { Play, Trash2 } from 'lucide-react'
 import { watchPath } from '../utils/playback'
+import WatchedButton from '../components/video/WatchedButton'
 
 export default function PlaylistView() {
   const { id } = useParams<{ id: string }>()
@@ -42,6 +43,10 @@ export default function PlaylistView() {
               <p className="text-xs text-neutral-400 mt-1">{item.uploader}</p>
             </div>
             <Play size={16} className="text-neutral-500 shrink-0" />
+            <WatchedButton
+              video={{ id: item.videoId, title: item.title, uploader: item.uploader, thumbnailUrl: item.thumbnailUrl, duration: item.duration, url: item.url, service: item.service }}
+              className="shrink-0"
+            />
             <button
               type="button"
               onClick={event => {

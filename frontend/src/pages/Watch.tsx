@@ -315,7 +315,10 @@ export default function Watch() {
 
     // Find the last watch position for this video from history
     const entry = history.find(h => h.videoId === contentKey)
-    if (entry && entry.watchedSeconds > 10) {
+    // Skip resuming if it was watched to (nearly) the end, e.g. "Mark as watched"
+    const finished = entry && stream?.duration && stream.duration > 0
+      && entry.watchedSeconds >= stream.duration - 15
+    if (entry && entry.watchedSeconds > 10 && !finished) {
       const video = videoRef.current
       if (!isYoutubeHls) {
         video.currentTime = entry.watchedSeconds

@@ -92,7 +92,10 @@ export function useAddToHistory() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: historyApi.add,
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['history'] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['history'] })
+      qc.invalidateQueries({ queryKey: ['home-feed'] })
+    },
   })
 }
 
@@ -100,7 +103,10 @@ export function useDeleteHistory() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (id: number) => historyApi.deleteOne(id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['history'] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['history'] })
+      qc.invalidateQueries({ queryKey: ['home-feed'] })
+    },
   })
 }
 
@@ -108,7 +114,10 @@ export function useClearHistory() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: historyApi.clearAll,
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['history'] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['history'] })
+      qc.invalidateQueries({ queryKey: ['home-feed'] })
+    },
   })
 }
 
