@@ -5,6 +5,7 @@ import com.chrupipe.plugins.configureRouting
 import com.chrupipe.plugins.configureSerialization
 import com.chrupipe.plugins.configureStatusPages
 import io.ktor.client.HttpClient
+import io.ktor.client.plugins.DefaultRequest
 import io.ktor.client.plugins.cookies.HttpCookies
 import io.ktor.client.request.*
 import io.ktor.client.statement.*
@@ -35,7 +36,14 @@ fun withApi(dbFile: File = tempDatabase(), block: suspend ApplicationTestBuilder
 }
 
 /** A client that keeps its own cookies, i.e. one signed-in person */
-fun ApplicationTestBuilder.person(): HttpClient = createClient { install(HttpCookies) }
+fun ApplicationTestBuilder.person(): HttpClient = createClient {
+    install(HttpCookies)
+    // Sent by the real app on every request (CSRF guard)
+    install(DefaultRequest) { header("X-Requested-With", "ChruPipe") }
+}
+
+/** A client without the app's CSRF header, like a form on another website */
+fun ApplicationTestBuilder.foreignSite(): HttpClient = createClient { }
 
 suspend fun HttpClient.postJson(path: String, json: String): HttpResponse =
     post(path) {

@@ -16,6 +16,10 @@ import java.net.URI
 
 private val proxyClient = HttpClient(CIO) {
     expectSuccess = false
+    // Redirects are followed by hand so each hop is checked against the
+    // same rules as the original URL (otherwise a public URL could redirect
+    // to a device on your network).
+    followRedirects = false
     engine {
         // 0 = no timeout — the proxy is a pure pipe; killing it mid-stream
         // causes a "Cannot write to a channel" crash on the already-committed
@@ -51,20 +55,22 @@ fun Route.streamProxyRoutes() {
                 headers {
                     append(HttpHeaders.UserAgent, PROXY_USER_AGENT)
                     rangeHeader?.let { append(HttpHeaders.Range, it) }
-
-                    call.request.headers["Referer"]?.let { append("Referer", it) }
-                    call.request.headers["Origin"]?.let { append("Origin", it) }
                     call.request.headers[HttpHeaders.Accept]?.let { append(HttpHeaders.Accept, it) }
-                    call.request.headers[HttpHeaders.Cookie]?.let { append(HttpHeaders.Cookie, it) }
-
+                    // Never forward the browser's cookies (they include the
+                    // ChruPipe session) or its Origin/Referer to the upstream site.
                     append("Referer", "https://soundcloud.com/")
                     append("Origin", "https://soundcloud.com")
                 }
-            }.execute()
+            }.let { firstRequest -> followCheckedRedirects(firstRequest, rangeHeader) }
+                ?: return@get call.respond(HttpStatusCode.Forbidden, "URL not allowed")
 
             val body = upstream.bodyAsChannel()
+            // Only pass through media-like types. Anything else (e.g. an HTML
+            // page) is sent as an opaque download type so it can never run as a
+            // page on ChruPipe's own address.
             val contentType = upstream.headers[HttpHeaders.ContentType]
                     ?.let { runCatching { ContentType.parse(it) }.getOrNull() }
+                    ?.takeIf(::isProxyableContentType)
                     ?: ContentType.Application.OctetStream
 
             val upstreamAcceptRanges = upstream.headers[HttpHeaders.AcceptRanges]
@@ -77,6 +83,9 @@ fun Route.streamProxyRoutes() {
                 override val contentLength: Long? = upstream.contentLength()
 
                 override val headers: Headers = Headers.build {
+                    // Defence in depth: no sniffing, no scripts, no framing
+                    append("X-Content-Type-Options", "nosniff")
+                    append("Content-Security-Policy", "sandbox; default-src 'none'; media-src 'self'")
                     if (titleParam != null && titleParam.isNotBlank()) {
                         val ext = contentType.contentSubtype.takeIf { it.isNotBlank() } ?: "mp4"
                         val safeTitle = titleParam.replace(Regex("[^a-zA-Z0-9._-]"), "_").take(100)
@@ -121,24 +130,87 @@ fun Route.streamProxyRoutes() {
     }
 }
 
-/** Only proxy public http(s) URLs; block obvious SSRF targets. */
-private fun isAllowedProxyUrl(url: String): Boolean {
+/**
+ * Fetches [request], following up to 5 redirects by hand and refusing any hop
+ * whose address isn't public. Returns null if a hop isn't allowed.
+ */
+private suspend fun followCheckedRedirects(request: HttpStatement, rangeHeader: String?): HttpResponse? {
+    var response = request.execute()
+    var hops = 0
+    while (response.status.value in 300..399 && hops < 5) {
+        val location = response.headers[HttpHeaders.Location] ?: return response
+        val next = URI(response.request.url.toString()).resolve(location).toString()
+        if (!isAllowedProxyUrl(next)) return null
+        hops++
+        response = proxyClient.prepareGet(next) {
+            headers {
+                append(HttpHeaders.UserAgent, PROXY_USER_AGENT)
+                rangeHeader?.let { append(HttpHeaders.Range, it) }
+            }
+        }.execute()
+    }
+    return response
+}
+
+/** Media, subtitle and playlist types the player needs; everything else is downgraded */
+internal fun isProxyableContentType(type: ContentType): Boolean {
+    val t = type.contentType.lowercase()
+    val sub = type.contentSubtype.lowercase()
+    return t == "video" || t == "audio" || (t == "image" && sub != "svg+xml") ||
+        (t == "application" && sub in setOf(
+            "octet-stream", "vnd.apple.mpegurl", "x-mpegurl", "mpegurl", "dash+xml", "mp4", "ogg", "x-subrip"
+        )) ||
+        (t == "text" && sub in setOf("vtt", "plain"))
+}
+
+/**
+ * Only proxy public http(s) URLs. Blocks every address that isn't on the
+ * public internet: loopback, private LANs (10/8, 172.16/12, 192.168/16),
+ * link-local (169.254/16, incl. cloud metadata), carrier-grade NAT
+ * (100.64/10, which Tailscale uses), IPv6 unique-local (fc00::/7),
+ * multicast and unspecified addresses. Every address a name resolves to
+ * must be public.
+ */
+internal fun isAllowedProxyUrl(url: String): Boolean {
     return try {
         val uri = URI(url)
         val scheme = uri.scheme?.lowercase()
         if (scheme != "http" && scheme != "https") return false
+        if (uri.userInfo != null) return false
 
-        val host = uri.host?.lowercase() ?: return false
-        if (host == "localhost" || host.endsWith(".localhost")) return false
+        val host = uri.host?.lowercase()?.trim('[', ']') ?: return false
+        if (host == "localhost" || host.endsWith(".localhost") || host.endsWith(".local") ||
+            host.endsWith(".internal") || host.endsWith(".ts.net")
+        ) return false
 
-        val address = InetAddress.getByName(host)
-        if (address.isAnyLocalAddress || address.isLoopbackAddress || address.isLinkLocalAddress) {
-            return false
-        }
-        if (address.isSiteLocalAddress) return false
-
-        true
+        val addresses = InetAddress.getAllByName(host)
+        addresses.isNotEmpty() && addresses.all(::isPublicAddress)
     } catch (_: Exception) {
         false
+    }
+}
+
+internal fun isPublicAddress(address: InetAddress): Boolean {
+    if (address.isAnyLocalAddress || address.isLoopbackAddress || address.isLinkLocalAddress ||
+        address.isSiteLocalAddress || address.isMulticastAddress
+    ) return false
+    val b = address.address.map { it.toInt() and 0xff }
+    return when (b.size) {
+        4 -> !(b[0] == 0 || b[0] == 10 || b[0] == 127 ||
+            (b[0] == 100 && b[1] in 64..127) ||          // carrier-grade NAT / Tailscale
+            (b[0] == 169 && b[1] == 254) ||
+            (b[0] == 172 && b[1] in 16..31) ||
+            (b[0] == 192 && b[1] == 168) ||
+            (b[0] == 192 && b[1] == 0 && b[2] == 0) ||
+            (b[0] == 198 && b[1] in 18..19) ||           // benchmarking
+            b[0] >= 224)                                  // multicast / reserved
+        16 -> {
+            val mapped = b.subList(0, 10).all { it == 0 } && b[10] == 0xff && b[11] == 0xff
+            if (mapped) isPublicAddress(InetAddress.getByAddress(b.subList(12, 16).map { it.toByte() }.toByteArray()))
+            else !((b[0] and 0xfe) == 0xfc ||                   // fc00::/7 unique local
+                (b[0] == 0xfe && (b[1] and 0xc0) == 0x80) ||   // fe80::/10 link local
+                (b[0] == 0x00 && b.all { it == 0 }))
+        }
+        else -> false
     }
 }

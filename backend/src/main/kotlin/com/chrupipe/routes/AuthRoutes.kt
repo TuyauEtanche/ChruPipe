@@ -33,6 +33,23 @@ val ApplicationCall.userId: Int get() = user.id
 
 private val usernamePattern = Regex("^[\\p{L}\\p{N} ._-]{1,32}$")
 private const val MIN_PASSWORD_LENGTH = 8
+// Upper bound so a huge "password" can't tie up the CPU in hashing
+private const val MAX_PASSWORD_LENGTH = 256
+
+/** Error message if a new password isn't acceptable, else null */
+private fun passwordProblem(password: String): String? = when {
+    password.length < MIN_PASSWORD_LENGTH -> "Use at least $MIN_PASSWORD_LENGTH characters"
+    password.length > MAX_PASSWORD_LENGTH -> "Use at most $MAX_PASSWORD_LENGTH characters"
+    else -> null
+}
+
+// Compared against when a name doesn't exist, so a wrong name takes as long
+// as a wrong password and response times don't reveal which names exist
+private val dummyPasswordHash by lazy { UserRepository.hashPassword("not-a-real-password") }
+
+// Only one first-time setup can run at a time (two at once could both
+// see "no users yet" and create two admins)
+private val setupLock = Any()
 
 private fun validUsername(name: String) = usernamePattern.matches(name.trim()) && name.isNotBlank()
 
@@ -61,7 +78,12 @@ private fun recordFailure(username: String) {
 private fun ApplicationCall.sessionToken(): String? = request.cookies[SESSION_COOKIE]
 
 private fun ApplicationCall.setSessionCookie(token: String) {
-    val secure = request.header("X-Forwarded-Proto") == "https" || request.local.scheme == "https"
+    // Mark the cookie Secure (HTTPS only) whenever the page was loaded over
+    // HTTPS, e.g. through Tailscale. Behind the proxies the backend itself
+    // sees plain HTTP, so the browser's Origin header is the reliable signal.
+    val secure = request.header("X-Forwarded-Proto") == "https" ||
+        request.header(HttpHeaders.Origin)?.startsWith("https://") == true ||
+        request.local.scheme == "https"
     response.cookies.append(
         Cookie(
             name = SESSION_COOKIE,
@@ -83,6 +105,28 @@ private fun ApplicationCall.clearSessionCookie() {
 
 private fun ApplicationCall.currentUserOrNull(): UserModel? =
     sessionToken()?.let { UserRepository.userForSession(it) }
+
+/**
+ * Cross-site request forgery guard. Every request that changes something
+ * (POST, PUT, PATCH, DELETE) must carry "X-Requested-With: ChruPipe", which
+ * the app's own requests always send. A form or script on another website
+ * can't add that header (browsers block it without CORS permission, which
+ * ChruPipe never grants for it), so such requests are refused even if the
+ * browser would attach the session cookie.
+ */
+const val CSRF_HEADER = "X-Requested-With"
+const val CSRF_VALUE = "ChruPipe"
+
+fun Route.requireCsrfHeader() {
+    intercept(ApplicationCallPipeline.Plugins) {
+        val method = call.request.httpMethod
+        val changesSomething = method != HttpMethod.Get && method != HttpMethod.Head && method != HttpMethod.Options
+        if (changesSomething && call.request.header(CSRF_HEADER) != CSRF_VALUE) {
+            call.respond(HttpStatusCode.Forbidden, mapOf("error" to "Missing $CSRF_HEADER header"))
+            finish()
+        }
+    }
+}
 
 /** Child route that only lets signed-in users through */
 fun Route.authenticated(build: Route.() -> Unit): Route {
@@ -116,18 +160,19 @@ fun Route.authRoutes() {
 
         post("/setup") {
             val request = call.receive<CreateUserRequest>()
-            if (UserRepository.count() > 0) {
-                return@post call.respond(HttpStatusCode.Conflict, mapOf("error" to "Already set up"))
-            }
             if (!validUsername(request.username)) {
                 return@post call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Use 1–32 letters, numbers, spaces, dots, dashes or underscores"))
             }
-            if (request.password.length < MIN_PASSWORD_LENGTH) {
-                return@post call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Use at least $MIN_PASSWORD_LENGTH characters"))
+            passwordProblem(request.password)?.let {
+                return@post call.respond(HttpStatusCode.BadRequest, mapOf("error" to it))
             }
-            val user = UserRepository.create(request.username, request.password, isAdmin = true)
-            // Everything saved before profiles existed becomes this profile's
-            UserRepository.claimUnownedData(user.id)
+            val user = synchronized(setupLock) {
+                if (UserRepository.count() > 0) null
+                else UserRepository.create(request.username, request.password, isAdmin = true).also {
+                    // Everything saved before profiles existed becomes this profile's
+                    UserRepository.claimUnownedData(it.id)
+                }
+            } ?: return@post call.respond(HttpStatusCode.Conflict, mapOf("error" to "Already set up"))
             call.setSessionCookie(UserRepository.createSession(user.id))
             call.respond(HttpStatusCode.Created, user)
         }
@@ -137,8 +182,13 @@ fun Route.authRoutes() {
             if (isLockedOut(request.username)) {
                 return@post call.respond(HttpStatusCode.TooManyRequests, mapOf("error" to "Too many attempts. Try again in a few minutes."))
             }
+            if (request.password.length > MAX_PASSWORD_LENGTH || request.username.length > 64) {
+                recordFailure(request.username)
+                return@post call.respond(HttpStatusCode.Unauthorized, mapOf("error" to "Wrong username or password"))
+            }
             val found = UserRepository.findForLogin(request.username)
-            if (found == null || !UserRepository.verifyPassword(request.password, found.second)) {
+            val passwordOk = UserRepository.verifyPassword(request.password, found?.second ?: dummyPasswordHash)
+            if (found == null || !passwordOk) {
                 recordFailure(request.username)
                 return@post call.respond(HttpStatusCode.Unauthorized, mapOf("error" to "Wrong username or password"))
             }
@@ -160,8 +210,8 @@ fun Route.authRoutes() {
                 if (found == null || !UserRepository.verifyPassword(request.currentPassword, found.second)) {
                     return@post call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Current password is wrong"))
                 }
-                if (request.newPassword.length < MIN_PASSWORD_LENGTH) {
-                    return@post call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Use at least $MIN_PASSWORD_LENGTH characters"))
+                passwordProblem(request.newPassword)?.let {
+                    return@post call.respond(HttpStatusCode.BadRequest, mapOf("error" to it))
                 }
                 UserRepository.setPassword(call.userId, request.newPassword)
                 // Sign out other devices, keep this one
@@ -191,8 +241,8 @@ fun Route.authRoutes() {
                 if (UserRepository.usernameTaken(request.username)) {
                     return@post call.respond(HttpStatusCode.Conflict, mapOf("error" to "That name is already taken"))
                 }
-                if (request.password.length < MIN_PASSWORD_LENGTH) {
-                    return@post call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Use at least $MIN_PASSWORD_LENGTH characters"))
+                passwordProblem(request.password)?.let {
+                    return@post call.respond(HttpStatusCode.BadRequest, mapOf("error" to it))
                 }
                 call.respond(HttpStatusCode.Created, UserRepository.create(request.username, request.password, request.isAdmin))
             }
@@ -201,8 +251,8 @@ fun Route.authRoutes() {
                 val id = call.parameters["id"]?.toIntOrNull()
                     ?: return@post call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Invalid id"))
                 val request = call.receive<SetPasswordRequest>()
-                if (request.password.length < MIN_PASSWORD_LENGTH) {
-                    return@post call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Use at least $MIN_PASSWORD_LENGTH characters"))
+                passwordProblem(request.password)?.let {
+                    return@post call.respond(HttpStatusCode.BadRequest, mapOf("error" to it))
                 }
                 UserRepository.getById(id) ?: return@post call.respond(HttpStatusCode.NotFound)
                 UserRepository.setPassword(id, request.password)

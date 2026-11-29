@@ -15,6 +15,9 @@ import io.ktor.server.routing.*
 
 fun Application.configureRouting() {
     routing {
+        // Refuse state-changing requests that didn't come from the app itself
+        requireCsrfHeader()
+
         // ── Open to everyone ──────────────────────────────────
         authRoutes()         // /auth/* (sign in, first-time setup) and /users (admins)
         docsRoutes()         // GET /docs and /openapi.yaml

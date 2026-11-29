@@ -21,6 +21,9 @@ import type {
 const api = axios.create({
   baseURL: '/api',
   timeout: 30000,
+  // Required by the backend on every request that changes something; other
+  // websites can't send it, which blocks cross-site request forgery
+  headers: { 'X-Requested-With': 'ChruPipe' },
 })
 
 /** Fired when the API says the session is gone, so the app shows the sign-in screen */
