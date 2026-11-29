@@ -15,6 +15,7 @@
  *  - AirPlay and picture-in-picture buttons appear when the device supports them.
  *  - Tap the video to show/hide the controls; double-tap the left or right
  *    third to jump back/forward 10 seconds.
+ *  - Desktop: click to play/pause, double-click for fullscreen.
  *
  * Keyboard (desktop): Space/K play-pause, ←/→ 5s, J/L 10s, F fullscreen, M mute,
  * C subtitles.
@@ -257,8 +258,20 @@ export default function PlayerControls({
     const previous = lastTap.current
     lastTap.current = { time: now, x }
 
-    // Double tap/click on the sides → jump 10s
-    if (previous && now - previous.time < 300 && (x < 1 / 3 || x > 2 / 3)) {
+    const isDouble = previous !== null && now - previous.time < 300
+
+    // Mouse: double-click anywhere → fullscreen (like YouTube).
+    // Use the arrow keys (or J/L) to skip on desktop.
+    if (isDouble && e.pointerType === 'mouse') {
+      window.clearTimeout(singleTapTimer.current)
+      lastTap.current = null
+      toggleFullscreen()
+      poke()
+      return
+    }
+
+    // Touch: double tap on the sides → jump 10s
+    if (isDouble && (x < 1 / 3 || x > 2 / 3)) {
       window.clearTimeout(singleTapTimer.current)
       lastTap.current = null
       seekBy(x < 1 / 3 ? -10 : 10)

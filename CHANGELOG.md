@@ -6,6 +6,11 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.1.0 — 2026-11-29
+
+- Double-click the video on desktop to go fullscreen (and again to leave).
+  Single click still plays/pauses; the arrow keys skip 5 seconds.
+
 ## 2.0.0 — 2026-11-29
 
 Big changes since the upstream ChruPipe 1.0.0:
