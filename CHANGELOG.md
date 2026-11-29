@@ -6,6 +6,12 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.3.1 — 2026-11-29
+
+- The version's green check (or amber mark) now only appears right after you
+  tap to check, for 15 seconds; otherwise it shows the gray refresh icon,
+  meaning you can check any time. A found update still shows the red arrow.
+
 ## 2.3.0 — 2026-11-29
 
 - A video counts as watched once you've seen 80% of it. Partly watched videos

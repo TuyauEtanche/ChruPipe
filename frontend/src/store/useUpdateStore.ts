@@ -12,7 +12,7 @@ import {
 
 const running: DeployedVersion = { version: APP_VERSION, build: GIT_SHA }
 
-/** What the last check found; null until the first check finishes */
+/** What the last check found: background checks only ever set 'available' */
 export type CheckResult = 'upToDate' | 'available' | 'failed' | null
 
 interface UpdateState {
@@ -53,9 +53,8 @@ export const useUpdateStore = create<UpdateState>((set, get) => ({
         // A newer push than the one you dismissed brings the banner back
         const changed = !prev || prev.build !== deployed!.build || prev.version !== deployed!.version
         set({ available: deployed, result: 'available', dismissed: changed ? false : get().dismissed })
-      } else if (deployed && !get().available) {
-        set({ result: 'upToDate' })
       }
+      // "Up to date" is only shown for checks you start yourself
     } catch {
       /* offline or server restarting: keep the last result, try again next time */
     }

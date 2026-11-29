@@ -1,8 +1,9 @@
 /**
  * The version under Settings in the menu, with a small status icon:
- *   ↻ not checked yet · spinning while checking · ✓ up to date (muted green)
- *   ↑ new version available (red; tap to reload) · ! couldn't check (amber)
- * Tap to check now (at most once every 15 seconds).
+ *   ↻ gray: tap to check now · spinning while checking
+ *   ✓ green / ! amber: result of the check you just did, shown for the
+ *     15-second cooldown, then back to ↻
+ *   ↑ red: a new version is available (tap to reload)
  */
 import { useEffect, useState } from 'react'
 import { RefreshCw, CircleCheck, CircleArrowUp, CircleAlert } from 'lucide-react'
@@ -29,19 +30,20 @@ export default function VersionButton() {
 
   const hasUpdate = result === 'available' && available
   const coolingDown = wait > 0 && !checking && !hasUpdate
+  // Your own check's result shows only while the cooldown runs
+  const shown = checking ? 'checking' : hasUpdate ? 'available' : coolingDown && result ? result : 'idle'
 
   const status =
-    checking  ? 'checking for a new version' :
-    hasUpdate ? `v${available.version} is available, tap to reload` :
-    result === 'upToDate' ? 'up to date' :
-    result === 'failed'   ? "couldn't check for a new version" :
+    shown === 'checking'  ? 'checking for a new version' :
+    hasUpdate             ? `v${available.version} is available, tap to reload` :
+    shown === 'upToDate'  ? 'up to date' :
+    shown === 'failed'    ? "couldn't check for a new version" :
     'check for a new version'
 
   const Icon =
-    checking  ? RefreshCw :
-    hasUpdate ? CircleArrowUp :
-    result === 'upToDate' ? CircleCheck :
-    result === 'failed'   ? CircleAlert :
+    shown === 'available' ? CircleArrowUp :
+    shown === 'upToDate'  ? CircleCheck :
+    shown === 'failed'    ? CircleAlert :
     RefreshCw
 
   return (
@@ -51,7 +53,7 @@ export default function VersionButton() {
       disabled={checking || coolingDown}
       title={`ChruPipe ${versionLabel}: ${status}`}
       aria-label={`${versionLabel}, ${status}`}
-      data-state={checking ? 'checking' : result ?? 'unknown'}
+      data-state={shown}
       className="flex items-center gap-1.5 px-6 pt-2 text-xs text-neutral-500 font-mono
                  hover:text-neutral-300 disabled:hover:text-neutral-500 disabled:cursor-default"
     >
@@ -61,10 +63,10 @@ export default function VersionButton() {
         aria-hidden="true"
         className={clsx(
           'shrink-0 transition-colors',
-          checking && 'animate-spin',
-          !checking && hasUpdate && 'text-red-500',
-          !checking && result === 'upToDate' && 'text-emerald-500/70',
-          !checking && result === 'failed' && 'text-amber-500/80',
+          shown === 'checking' && 'animate-spin',
+          shown === 'available' && 'text-red-500',
+          shown === 'upToDate' && 'text-emerald-500/70',
+          shown === 'failed' && 'text-amber-500/80',
         )}
       />
     </button>

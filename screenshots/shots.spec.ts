@@ -54,7 +54,9 @@ test('menu and version check', async ({ page }) => {
   await shot(page, '08-menu')
 
   const version = page.locator('aside:visible').getByRole('button', { name: /^v\d/ })
-  await expect(version).toHaveAttribute('data-state', 'upToDate') // from the check on opening
+  await page.waitForTimeout(1000) // the check on opening has run
+  await expect(version).toHaveAttribute('data-state', 'idle') // gray: only your own checks show ✓
+  await closeup(page, version, '08b-version-idle')
   await version.click()
   await expect(version).toHaveAttribute('data-state', 'upToDate')
   await expect(version).toBeDisabled() // 15-second cooldown
