@@ -4,6 +4,7 @@ import com.chrupipe.database.tables.*
 import com.chrupipe.models.*
 import org.jetbrains.exposed.sql.*
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.notInList
 import org.jetbrains.exposed.sql.transactions.transaction
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -581,4 +582,85 @@ object DownloadRepository {
         subtitleUrl = this[DownloadsTable.subtitleUrl],
         subtitleLanguage = this[DownloadsTable.subtitleLanguage]
     )
+}
+
+// ─────────────────────────────────────────────
+// FEED REPOSITORY
+// ─────────────────────────────────────────────
+
+object FeedRepository {
+
+    /** Newest cached videos across the given channels. */
+    fun getFeed(channelUrls: Collection<String>, limit: Int): List<VideoModel> = transaction {
+        if (channelUrls.isEmpty()) return@transaction emptyList()
+        FeedVideosTable.selectAll()
+            .where { FeedVideosTable.channelUrl inList channelUrls }
+            .orderBy(FeedVideosTable.uploadDateTimestamp, SortOrder.DESC_NULLS_LAST)
+            .limit(limit)
+            .map { row ->
+                VideoModel(
+                    id = row[FeedVideosTable.videoId],
+                    title = row[FeedVideosTable.title],
+                    uploader = row[FeedVideosTable.uploader],
+                    uploaderUrl = row[FeedVideosTable.uploaderUrl],
+                    duration = row[FeedVideosTable.duration],
+                    viewCount = row[FeedVideosTable.viewCount],
+                    uploadDate = row[FeedVideosTable.uploadDate],
+                    uploadDateTimestamp = row[FeedVideosTable.uploadDateTimestamp],
+                    thumbnailUrl = row[FeedVideosTable.thumbnailUrl],
+                    isLive = row[FeedVideosTable.isLive],
+                    isShort = row[FeedVideosTable.isShort],
+                    url = row[FeedVideosTable.url],
+                    service = row[FeedVideosTable.service]
+                )
+            }
+    }
+
+    /** channelUrl -> last successful or failed fetch time (epoch ms). */
+    fun lastFetchedTimes(): Map<String, Long> = transaction {
+        FeedChannelStateTable.selectAll().associate {
+            it[FeedChannelStateTable.channelUrl] to it[FeedChannelStateTable.lastFetchedAt]
+        }
+    }
+
+    /** Replace a channel's cached videos with a fresh fetch. */
+    fun replaceChannel(channelKey: String, videos: List<VideoModel>, fetchedAt: Long) = transaction {
+        FeedVideosTable.deleteWhere { FeedVideosTable.channelUrl eq channelKey }
+        FeedVideosTable.batchInsert(videos.distinctBy { it.url }) { v ->
+            this[FeedVideosTable.channelUrl] = channelKey
+            this[FeedVideosTable.videoId] = v.id
+            this[FeedVideosTable.url] = v.url
+            this[FeedVideosTable.title] = v.title
+            this[FeedVideosTable.uploader] = v.uploader
+            this[FeedVideosTable.uploaderUrl] = v.uploaderUrl
+            this[FeedVideosTable.duration] = v.duration
+            this[FeedVideosTable.viewCount] = v.viewCount
+            this[FeedVideosTable.uploadDate] = v.uploadDate
+            this[FeedVideosTable.uploadDateTimestamp] = v.uploadDateTimestamp
+            this[FeedVideosTable.thumbnailUrl] = v.thumbnailUrl
+            this[FeedVideosTable.isLive] = v.isLive
+            this[FeedVideosTable.isShort] = v.isShort
+            this[FeedVideosTable.service] = v.service
+        }
+        FeedChannelStateTable.upsert {
+            it[FeedChannelStateTable.channelUrl] = channelKey
+            it[lastFetchedAt] = fetchedAt
+            it[lastError] = null
+        }
+    }
+
+    /** Record a failed fetch but keep the old videos, so the feed still shows them. */
+    fun markFailed(channelKey: String, fetchedAt: Long, error: String) = transaction {
+        FeedChannelStateTable.upsert {
+            it[FeedChannelStateTable.channelUrl] = channelKey
+            it[lastFetchedAt] = fetchedAt
+            it[lastError] = error.take(1000)
+        }
+    }
+
+    /** Drop cached data for channels that are no longer subscribed. */
+    fun pruneExcept(channelUrls: Collection<String>) = transaction {
+        FeedVideosTable.deleteWhere { FeedVideosTable.channelUrl notInList channelUrls }
+        FeedChannelStateTable.deleteWhere { FeedChannelStateTable.channelUrl notInList channelUrls }
+    }
 }

@@ -86,6 +86,7 @@ export default function Watch() {
     preferredSubtitleLang,
     backgroundAudioMode, setBackgroundAudioMode,
     sponsorBlockEnabled,
+    hideShorts,
   } = useAppStore()
 
   // ─── Local UI state ───────────────────────────────────────
@@ -897,7 +898,7 @@ export default function Watch() {
           Up Next
         </h3>
         <div className="space-y-3">
-          {stream.relatedVideos.map(video => (
+          {stream.relatedVideos.filter(video => !(hideShorts && video.isShort)).map(video => (
             <VideoCard key={video.id} video={video} />
           ))}
         </div>

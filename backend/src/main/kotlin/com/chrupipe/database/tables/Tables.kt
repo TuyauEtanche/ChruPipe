@@ -79,3 +79,31 @@ object DownloadsTable : Table("downloads") {
     val subtitleLanguage = varchar("subtitle_language", 100).nullable()
     override val primaryKey = PrimaryKey(id)
 }
+
+/** Cached uploads from subscribed channels, filled in by FeedRefresher. */
+object FeedVideosTable : Table("feed_videos") {
+    val id = integer("id").autoIncrement()
+    val channelUrl = text("channel_url").index()
+    val videoId = text("video_id")
+    val url = text("url")
+    val title = text("title")
+    val uploader = text("uploader")
+    val uploaderUrl = text("uploader_url")
+    val duration = long("duration")
+    val viewCount = long("view_count")
+    val uploadDate = text("upload_date")
+    val uploadDateTimestamp = long("upload_date_ts").nullable().index()
+    val thumbnailUrl = text("thumbnail_url")
+    val isLive = bool("is_live").default(false)
+    val isShort = bool("is_short").default(false)
+    val service = text("service")
+    override val primaryKey = PrimaryKey(id)
+}
+
+/** When each subscribed channel was last fetched for the feed. */
+object FeedChannelStateTable : Table("feed_channel_state") {
+    val channelUrl = text("channel_url")
+    val lastFetchedAt = long("last_fetched_at")
+    val lastError = text("last_error").nullable()
+    override val primaryKey = PrimaryKey(channelUrl)
+}

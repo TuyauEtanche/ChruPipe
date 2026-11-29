@@ -258,17 +258,46 @@ export function useUnsubscribeMany() {
 // Feed hooks
 // ─────────────────────────────────────────────
 
-export function useFeed() {
+export function useFeedStatus() {
   return useQuery({
-    queryKey: ['feed'],
+    queryKey: ['feed-status'],
+    queryFn: feedApi.getStatus,
+    // Poll quickly while the backend is fetching, otherwise check once a minute
+    refetchInterval: (query) => (query.state.data?.refreshing ? 3000 : 60_000),
+  })
+}
+
+export function useFeed() {
+  const { data: status } = useFeedStatus()
+  return useQuery({
+    // Re-read the (cheap, database-backed) feed whenever a refresh run finishes
+    // or while one is in progress, so new videos show up as they arrive.
+    queryKey: ['feed', status?.lastRefreshAt ?? 0],
     queryFn: feedApi.getFeed,
-    staleTime: 1000 * 60 * 10,
+    placeholderData: (previous) => previous,
+    refetchInterval: status?.refreshing ? 5000 : false,
+  })
+}
+
+export function useRefreshFeed() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: feedApi.refresh,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['feed-status'] }),
   })
 }
 
 // ─────────────────────────────────────────────
 // Download hooks
 // ─────────────────────────────────────────────
+
+export function useDownload(id: number) {
+  return useQuery({
+    queryKey: ['downloads', id],
+    queryFn: () => downloadApi.getById(id),
+    enabled: Number.isFinite(id),
+  })
+}
 
 export function useDownloads() {
   return useQuery({

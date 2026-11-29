@@ -2,6 +2,7 @@ package com.chrupipe.routes
 
 import com.chrupipe.database.repositories.DownloadRepository
 import com.chrupipe.models.StartDownloadRequest
+import com.chrupipe.util.resolveDataDir
 import com.chrupipe.util.resolveDownloadsDir
 import io.ktor.client.*
 import io.ktor.client.engine.cio.*
@@ -9,6 +10,8 @@ import io.ktor.client.request.*
 import io.ktor.client.statement.*
 import io.ktor.http.*
 import io.ktor.server.application.*
+import io.ktor.server.http.content.LocalFileContent
+import io.ktor.server.plugins.partialcontent.PartialContent
 import io.ktor.server.request.*
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
@@ -20,6 +23,7 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.schabi.newpipe.extractor.services.youtube.YoutubeParsingHelper
 import java.io.BufferedOutputStream
 import java.io.File
@@ -388,6 +392,7 @@ fun Route.downloadRoutes() {
             downloadJobs.remove(id)?.cancelAndJoin()
             val download = DownloadRepository.getById(id)
             download?.let { File(it.filePath).delete() }
+            subtitleCacheFile(id).delete()
             DownloadRepository.delete(id)
             call.respond(HttpStatusCode.NoContent)
         }
@@ -442,5 +447,82 @@ fun Route.downloadRoutes() {
             )
             call.respondFile(file)
         }
+
+        // Stream a completed download for in-browser playback. Works with no
+        // internet connection since it only reads from disk. Unlike /file this
+        // is served inline and supports Range requests, so the player can seek.
+        route("/{id}/play") {
+            install(PartialContent)
+            get {
+                val file = completedDownloadFile(call.parameters["id"])
+                    ?: return@get call.respond(HttpStatusCode.NotFound, "Download not found or not finished")
+                call.respond(LocalFileContent(file, contentType = playbackContentType(file)))
+            }
+        }
+
+        // Subtitles embedded in a downloaded .mkv, converted to WebVTT so the
+        // browser can show them. Converted once with ffmpeg, then cached.
+        get("/{id}/subtitles") {
+            val id = call.parameters["id"]?.toIntOrNull()
+                ?: return@get call.respond(HttpStatusCode.BadRequest, "Invalid id")
+            val download = DownloadRepository.getById(id)
+            val file = completedDownloadFile(call.parameters["id"])
+            if (download?.subtitleUrl == null || file == null) {
+                return@get call.respond(HttpStatusCode.NotFound)
+            }
+            val vtt = subtitleCacheFile(id)
+            if (!vtt.exists() && !extractSubtitles(file, vtt)) {
+                return@get call.respond(HttpStatusCode.NotFound, "No subtitle track in file")
+            }
+            call.respond(LocalFileContent(vtt, contentType = ContentType.parse("text/vtt; charset=utf-8")))
+        }
+    }
+}
+// ─────────────────────────────────────────────
+// LOCAL PLAYBACK HELPERS
+// ─────────────────────────────────────────────
+
+private fun completedDownloadFile(idParam: String?): File? {
+    val id = idParam?.toIntOrNull() ?: return null
+    val download = DownloadRepository.getById(id) ?: return null
+    if (download.status != "COMPLETED") return null
+    return File(download.filePath).takeIf { it.isFile }
+}
+
+/**
+ * Browsers won't play a file labelled video/x-matroska, but they do play
+ * WebM, which is a subset of Matroska. YouTube's VP9/AV1 + Opus streams, which
+ * end up in .mkv files here, play fine when served as video/webm.
+ */
+private fun playbackContentType(file: File): ContentType = when (file.extension.lowercase()) {
+    "mkv", "webm" -> ContentType.parse("video/webm")
+    "mp4" -> ContentType.Video.MP4
+    "m4a" -> ContentType.parse("audio/mp4")
+    else -> ContentType.defaultForFile(file)
+}
+
+private fun subtitleCacheFile(downloadId: Int): File =
+    File(resolveDataDir(), "subtitle-cache/$downloadId.vtt")
+
+private suspend fun extractSubtitles(source: File, target: File): Boolean = withContext(Dispatchers.IO) {
+    target.parentFile.mkdirs()
+    val tmp = File(target.parentFile, "${target.name}.tmp")
+    val ffmpeg = System.getenv("FFMPEG_PATH") ?: "ffmpeg"
+    try {
+        val process = ProcessBuilder(
+            ffmpeg, "-y", "-loglevel", "error",
+            "-i", source.absolutePath,
+            "-map", "0:s:0", "-f", "webvtt", tmp.absolutePath
+        ).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start()
+        if (!process.waitFor(60, TimeUnit.SECONDS)) {
+            process.destroyForcibly()
+            return@withContext false
+        }
+        if (process.exitValue() != 0 || tmp.length() == 0L) return@withContext false
+        tmp.renameTo(target)
+    } catch (e: Exception) {
+        false
+    } finally {
+        tmp.delete()
     }
 }

@@ -29,7 +29,9 @@ object DatabaseFactory {
                 PlaylistsTable,
                 PlaylistItemsTable,
                 SubscriptionsTable,
-                DownloadsTable
+                DownloadsTable,
+                FeedVideosTable,
+                FeedChannelStateTable
             )
         }
     }

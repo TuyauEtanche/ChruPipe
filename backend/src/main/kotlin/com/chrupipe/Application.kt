@@ -2,6 +2,7 @@ package com.chrupipe
 
 import com.chrupipe.database.DatabaseFactory
 import com.chrupipe.plugins.*
+import com.chrupipe.services.FeedRefresher
 import io.github.cdimascio.dotenv.dotenv
 import io.ktor.server.application.*
 import io.ktor.server.engine.*
@@ -34,4 +35,7 @@ fun Application.module() {
     configureCORS()
     configureStatusPages()
     configureRouting()
+
+    // Keep the subscription feed cached in the database in the background
+    FeedRefresher.start(this)
 }

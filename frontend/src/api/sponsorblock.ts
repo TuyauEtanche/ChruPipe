@@ -27,6 +27,14 @@ export interface SponsorSegment {
   UUID: string
 }
 
+/** A segment as the /skipSegments endpoint actually returns it */
+interface ApiSegment {
+  segment: [number, number]
+  category: SponsorCategory
+  actionType: string
+  UUID: string
+}
+
 /** SponsorBlock API base URL — uses the public community instance */
 const SPONSORBLOCK_API = 'https://sponsor.ajay.app/api'
 
@@ -54,8 +62,17 @@ export async function fetchSponsorSegments(
     if (response.status === 404) return []
     if (!response.ok) throw new Error(`SponsorBlock API error: ${response.status}`)
 
-    const data: SponsorSegment[] = await response.json()
+    // The API returns times as `segment: [start, end]`; map to our shape
+    const data: ApiSegment[] = await response.json()
     return data
+      .filter(s => Array.isArray(s.segment) && s.segment.length === 2)
+      .map(s => ({
+        startTime:  s.segment[0],
+        endTime:    s.segment[1],
+        category:   s.category,
+        actionType: s.actionType,
+        UUID:       s.UUID,
+      }))
   } catch (err) {
     // Silently fail — SponsorBlock being down should never break video playback
     console.warn('[SponsorBlock] Failed to fetch segments:', err)

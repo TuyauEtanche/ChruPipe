@@ -251,6 +251,19 @@ export const feedApi = {
   /** Latest videos from all subscribed channels across all services */
   getFeed: () =>
     api.get<VideoModel[]>('/feed').then(r => r.data),
+  /** Whether the backend is currently refreshing subscriptions in the background */
+  getStatus: () =>
+    api.get<FeedStatus>('/feed/status').then(r => r.data),
+  /** Ask the backend to re-fetch every subscribed channel now */
+  refresh: () =>
+    api.post('/feed/refresh').then(() => undefined),
+}
+
+export type FeedStatus = {
+  refreshing: boolean
+  pendingChannels: number
+  lastRefreshAt: number
+  neverFetchedChannels: number
 }
 
 // ─────────────────────────────────────────────
@@ -286,6 +299,12 @@ export const downloadApi = {
 
   /** Direct URL to download the completed file to the user's device */
   getFileUrl: (id: number) => `/api/downloads/${id}/file`,
+
+  /** Inline, seekable stream of a completed download for the local player (works offline) */
+  getPlayUrl: (id: number) => `/api/downloads/${id}/play`,
+
+  /** Embedded subtitles of a completed download, as WebVTT */
+  getSubtitlesUrl: (id: number) => `/api/downloads/${id}/subtitles`,
 }
 
 export const storageSettingsApi = {

@@ -12,6 +12,7 @@
 import { useNavigate } from 'react-router-dom'
 import { ServiceBadge } from '../common'
 import { watchPath, thumbnailUrl } from '../../utils/playback'
+import { formatRelativeTime, formatFullDate } from '../../utils/time'
 import type { VideoModel } from '../../types'
 
 /** Format seconds as M:SS or H:MM:SS */
@@ -31,6 +32,22 @@ function formatViews(count: number): string {
   return `${count} views`
 }
 
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}T/
+
+/**
+ * Upload date for display. Some sources (e.g. channel RSS feeds used by the
+ * Feed) give a raw ISO timestamp; turn that into "3 days ago" and keep the
+ * full date for the tooltip. Already-readable text ("2 weeks ago") is kept.
+ */
+function formatUploadDate(video: VideoModel): { label: string; title?: string } {
+  const raw = video.uploadDate
+  if (!ISO_DATE.test(raw)) return { label: raw }
+  const date = new Date(video.uploadDateTimestamp ?? raw)
+  if (isNaN(date.getTime())) return { label: raw }
+
+  return { label: formatRelativeTime(date), title: formatFullDate(date) }
+}
+
 interface VideoCardProps {
   video: VideoModel
 }
@@ -44,6 +61,7 @@ export default function VideoCard({ video }: VideoCardProps) {
    * For YouTube this is a short ID; for others it's the full URL.
    */
   const handleClick = () => navigate(watchPath(video))
+  const uploaded = formatUploadDate(video)
 
   return (
     <div onClick={handleClick} className="card group cursor-pointer">
@@ -94,7 +112,7 @@ export default function VideoCard({ video }: VideoCardProps) {
           {video.uploadDate && (
             <>
               <span>·</span>
-              <span>{video.uploadDate}</span>
+              <span title={uploaded.title}>{uploaded.label}</span>
             </>
           )}
         </div>

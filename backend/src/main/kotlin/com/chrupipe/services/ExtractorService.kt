@@ -26,10 +26,12 @@ package com.chrupipe.services
 
 import com.chrupipe.models.*
 import com.chrupipe.util.StorageSettingsRepository
+import com.chrupipe.util.looksLikeShort
 import org.schabi.newpipe.extractor.NewPipe
 import org.schabi.newpipe.extractor.StreamingService
 import org.schabi.newpipe.extractor.channel.ChannelInfo
 import org.schabi.newpipe.extractor.comments.CommentsInfo
+import org.schabi.newpipe.extractor.feed.FeedInfo
 import org.schabi.newpipe.extractor.InfoItem
 import org.schabi.newpipe.extractor.kiosk.KioskInfo
 import org.schabi.newpipe.extractor.localization.ContentCountry
@@ -126,6 +128,8 @@ object ExtractorService {
         val ytRegex = Regex("[?&]v=([^&]+)")
         val ytMatch = ytRegex.find(url)
         if (ytMatch != null) return ytMatch.groupValues[1]
+        // YouTube Shorts links (used by channel RSS feeds): /shorts/ID
+        Regex("youtube\\.com/shorts/([A-Za-z0-9_-]+)").find(url)?.let { return it.groupValues[1] }
         // For all other services, use the full URL as the ID
         return url
     }
@@ -168,6 +172,7 @@ object ExtractorService {
                         uploadDateTimestamp = item.uploadDate?.instant?.toEpochMilli(),
                         thumbnailUrl = item.thumbnails.lastOrNull()?.url ?: "",
                         isLive       = item.streamType == StreamType.LIVE_STREAM || item.streamType == StreamType.AUDIO_LIVE_STREAM,
+                        isShort      = item.looksLikeShort(),
                         url          = item.url ?: "",
                         service      = serviceName
                     )
@@ -240,6 +245,7 @@ object ExtractorService {
                         uploadDateTimestamp = item.uploadDate?.instant?.toEpochMilli(),
                         thumbnailUrl = item.thumbnails.lastOrNull()?.url ?: "",
                         isLive       = item.streamType == StreamType.LIVE_STREAM || item.streamType == StreamType.AUDIO_LIVE_STREAM,
+                        isShort      = item.looksLikeShort(),
                         url          = item.url ?: "",
                         service      = serviceKeyFromExtractorId(service.serviceId)
                     )
@@ -273,6 +279,42 @@ object ExtractorService {
      *
      * @param url Full channel URL (YouTube channel, SoundCloud artist, etc.)
      */
+    /**
+     * Latest uploads for a channel, for the subscription feed.
+     *
+     * Uses the service's lightweight feed endpoint when it has one (for YouTube
+     * this is the channel's RSS feed: one small request instead of loading the
+     * channel page plus its Videos tab). Falls back to [getChannel] otherwise.
+     */
+    fun getChannelFeed(url: String, limit: Int): List<VideoModel> {
+        val service = serviceFromUrl(url)
+        val viaFeed = try {
+            FeedInfo.getInfo(service, url).relatedItems
+                .filterIsInstance<StreamInfoItem>()
+                .take(limit)
+                .map { item ->
+                    VideoModel(
+                        id           = extractId(item.url),
+                        title        = item.name ?: "Unknown",
+                        uploader     = item.uploaderName ?: "",
+                        uploaderUrl  = item.uploaderUrl ?: url,
+                        duration     = item.duration,
+                        viewCount    = item.viewCount,
+                        uploadDate   = item.textualUploadDate ?: "",
+                        uploadDateTimestamp = item.uploadDate?.instant?.toEpochMilli(),
+                        thumbnailUrl = item.thumbnails.lastOrNull()?.url ?: "",
+                        isLive       = item.streamType == StreamType.LIVE_STREAM || item.streamType == StreamType.AUDIO_LIVE_STREAM,
+                        isShort      = item.looksLikeShort(),
+                        url          = item.url ?: "",
+                        service      = service.serviceInfo.name.lowercase()
+                    )
+                }
+        } catch (e: Exception) {
+            null // service has no feed extractor, or the feed request failed
+        }
+        return viaFeed?.takeIf { it.isNotEmpty() } ?: getChannel(url).videos.take(limit)
+    }
+
     fun getChannel(url: String): ChannelModel {
         val service     = serviceFromUrl(url)
         val channelInfo = ChannelInfo.getInfo(service, url)
@@ -308,6 +350,7 @@ object ExtractorService {
                         uploadDateTimestamp = item.uploadDate?.instant?.toEpochMilli(),
                         thumbnailUrl = item.thumbnails.lastOrNull()?.url ?: "",
                         isLive       = item.streamType == StreamType.LIVE_STREAM || item.streamType == StreamType.AUDIO_LIVE_STREAM,
+                        isShort      = item.looksLikeShort(),
                         url          = item.url ?: "",
                         service      = service.serviceInfo.name.lowercase()
                     )
@@ -449,6 +492,7 @@ object ExtractorService {
                         uploadDateTimestamp = item.uploadDate?.instant?.toEpochMilli(),
                         thumbnailUrl = item.thumbnails.lastOrNull()?.url ?: "",
                         isLive       = item.streamType == StreamType.LIVE_STREAM || item.streamType == StreamType.AUDIO_LIVE_STREAM,
+                        isShort      = item.looksLikeShort(),
                         url          = item.url ?: "",
                         service      = serviceName
                     )

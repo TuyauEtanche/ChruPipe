@@ -3,6 +3,7 @@ package com.chrupipe.routes
 import com.chrupipe.database.repositories.*
 import com.chrupipe.models.*
 import com.chrupipe.services.ExtractorService
+import com.chrupipe.services.FeedRefresher
 import com.chrupipe.services.SubscriptionImportParser
 import io.ktor.http.*
 import io.ktor.server.application.*
@@ -181,6 +182,7 @@ fun Route.subscriptionRoutes() {
         post {
             val request = call.receive<SubscribeRequest>()
             val created = SubscriptionRepository.subscribe(request)
+            if (created) FeedRefresher.requestRefresh() // fetch the new channel right away
             call.respond(if (created) HttpStatusCode.Created else HttpStatusCode.OK)
         }
 
@@ -216,6 +218,7 @@ fun Route.subscriptionRoutes() {
             }
 
             val summary = SubscriptionRepository.import(requests, overwrite)
+            FeedRefresher.requestRefresh()
             call.respond(summary)
         }
 
@@ -527,26 +530,29 @@ fun Route.docsRoutes() {
 // FEED (latest videos from subscribed channels)
 // ─────────────────────────────────────────────
 
+private const val FEED_MAX_ITEMS = 500
+
 fun Route.feedRoutes() {
-    get("/feed") {
-        val subscriptions = SubscriptionRepository.getAll()
-        if (subscriptions.isEmpty()) {
-            call.respond(emptyList<Any>())
-            return@get
+    route("/feed") {
+        // Served straight from the database; FeedRefresher keeps it current.
+        get {
+            val urls = SubscriptionRepository.getAll().map { it.channelUrl }
+            call.respond(FeedRepository.getFeed(urls, FEED_MAX_ITEMS))
         }
 
-        // Fetch latest videos from each subscribed channel (in parallel via coroutines)
-        val feedVideos = subscriptions
-            .flatMap { subscription ->
-                try {
-                    val channel = com.chrupipe.services.ExtractorService.getChannel(subscription.channelUrl)
-                    channel.videos.take(5) // latest 5 per channel
-                } catch (e: Exception) {
-                    emptyList()
-                }
-            }
-            .sortedByDescending { it.uploadDateTimestamp ?: Long.MIN_VALUE }
+        get("/status") {
+            val status = FeedRefresher.status()
+            val fetched = FeedRepository.lastFetchedTimes().keys
+            val neverFetched = SubscriptionRepository.getAll().count { it.channelUrl !in fetched }
+            call.respond(
+                FeedStatusResponse(status.refreshing, status.pendingChannels, status.lastRefreshAt, neverFetched)
+            )
+        }
 
-        call.respond(feedVideos)
+        // Re-fetch every channel now (the Refresh button on the Feed page).
+        post("/refresh") {
+            FeedRefresher.requestRefresh(force = true)
+            call.respond(HttpStatusCode.Accepted)
+        }
     }
 }

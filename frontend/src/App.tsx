@@ -25,6 +25,7 @@ import PlaylistView  from './pages/PlaylistView'
 import Subscriptions from './pages/Subscriptions'
 import Feed          from './pages/Feed'
 import Downloads     from './pages/Downloads'
+import LocalPlayer   from './pages/LocalPlayer'
 import Settings      from './pages/Settings'
 
 export default function App() {
@@ -62,6 +63,7 @@ export default function App() {
                 <Route path="/subscriptions"  element={<Subscriptions />} />
                 <Route path="/feed"           element={<Feed />}          />
                 <Route path="/downloads"      element={<Downloads />}     />
+                <Route path="/downloads/:id/play" element={<LocalPlayer />} />
                 <Route path="/settings"       element={<Settings />}      />
               </Routes>
             </main>

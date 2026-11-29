@@ -33,6 +33,7 @@ data class VideoModel(
     val thumbnailUrl: String,
     val description: String = "",
     val isLive: Boolean = false,
+    val isShort: Boolean = false,   // YouTube Short; the frontend can hide these
     val url: String,
     val service: String = "youtube" // which platform this item is from
 )
@@ -372,4 +373,12 @@ data class StartDownloadRequest(
     val subtitleUrl: String? = null,
     val subtitleLanguage: String? = null,
     val service: String = "youtube"
+)
+
+@Serializable
+data class FeedStatusResponse(
+    val refreshing: Boolean,
+    val pendingChannels: Int,
+    val lastRefreshAt: Long,       // epoch ms of the last finished refresh run, 0 if none yet
+    val neverFetchedChannels: Int  // subscribed channels with nothing cached yet
 )

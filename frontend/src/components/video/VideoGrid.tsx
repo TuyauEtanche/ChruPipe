@@ -1,5 +1,13 @@
 import type { VideoModel } from '../../types'
 import VideoCard from './VideoCard'
+import { useAppStore } from '../../store/useAppStore'
+
+/** Removes YouTube Shorts from a list when the "Hide Shorts" setting is on. */
+export function useWithoutShorts(videos: VideoModel[] | undefined): VideoModel[] {
+  const hideShorts = useAppStore(s => s.hideShorts)
+  if (!videos) return []
+  return hideShorts ? videos.filter(v => !v.isShort) : videos
+}
 
 interface VideoGridProps {
   videos: VideoModel[]
@@ -7,6 +15,7 @@ interface VideoGridProps {
 }
 
 export default function VideoGrid({ videos, title }: VideoGridProps) {
+  const visible = useWithoutShorts(videos)
   return (
     <div>
       {title && (
@@ -14,7 +23,7 @@ export default function VideoGrid({ videos, title }: VideoGridProps) {
       )}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3
                       xl:grid-cols-4 gap-4">
-        {videos.map((video, idx) => (
+        {visible.map((video, idx) => (
           <VideoCard key={`${video.id}-${idx}`} video={video} />
         ))}
       </div>

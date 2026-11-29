@@ -116,6 +116,7 @@ export default function Settings() {
     sponsorBlockEnabled, setSponsorBlockEnabled,
     sponsorBlockCategories, setSponsorBlockCategories,
     recentSearches, removeRecentSearch, clearRecentSearches,
+    hideShorts, setHideShorts,
   } = useAppStore()
   const normalizedPreferredQuality = preferredQuality.toLowerCase() === 'auto'
     ? 'auto'
@@ -179,6 +180,25 @@ export default function Settings() {
             <button onClick={toggleTheme} className="btn-secondary text-sm">
               {theme === 'dark' ? '☀️ Light mode' : '🌙 Dark mode'}
             </button>
+          </div>
+        </div>
+      </section>
+
+      {/* ── Content ──────────────────────────────────────── */}
+      <section>
+        <h2 className="text-lg font-semibold mb-4 text-neutral-200">Content</h2>
+        <div className="bg-neutral-900 rounded-xl p-4 space-y-5">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm font-medium">Hide YouTube Shorts</p>
+              <p className="text-xs text-neutral-400 mt-0.5">
+                Remove Shorts from trending, search, channels, your feed and related videos
+              </p>
+            </div>
+            <ToggleSwitch
+              checked={hideShorts}
+              onChange={() => setHideShorts(!hideShorts)}
+            />
           </div>
         </div>
       </section>

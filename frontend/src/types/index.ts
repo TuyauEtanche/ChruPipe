@@ -44,6 +44,7 @@ export interface VideoModel {
   thumbnailUrl: string
   description?: string
   isLive: boolean
+  isShort?: boolean        // YouTube Short
   url: string
   service: string          // which platform this came from
 }
@@ -223,4 +224,6 @@ export interface DownloadModel {
   createdAt: string
   service: string
   streamUrl?: string | null  // stored for retry; null on legacy records
+  subtitleUrl?: string | null
+  subtitleLanguage?: string | null
 }

@@ -1,6 +1,7 @@
 package com.chrupipe.services
 
 import com.chrupipe.models.*
+import com.chrupipe.util.looksLikeShort
 import org.schabi.newpipe.extractor.ServiceList.YouTube
 import org.schabi.newpipe.extractor.comments.CommentsInfo
 import org.schabi.newpipe.extractor.search.SearchInfo
@@ -41,6 +42,7 @@ object YouTubeService {
                         uploadDateTimestamp = item.uploadDate?.instant?.toEpochMilli(),
                         thumbnailUrl = item.thumbnails.lastOrNull()?.url ?: "",
                         isLive = item.streamType == StreamType.LIVE_STREAM || item.streamType == StreamType.AUDIO_LIVE_STREAM,
+                        isShort = item.looksLikeShort(),
                         url = item.url ?: ""
                     )
                 } catch (e: Exception) {
@@ -140,6 +142,7 @@ object YouTubeService {
                         uploadDateTimestamp = item.uploadDate?.instant?.toEpochMilli(),
                         thumbnailUrl = item.thumbnails.lastOrNull()?.url ?: "",
                         isLive = item.streamType == StreamType.LIVE_STREAM || item.streamType == StreamType.AUDIO_LIVE_STREAM,
+                        isShort = item.looksLikeShort(),
                         url = item.url ?: ""
                     )
                 } catch (e: Exception) {
@@ -199,6 +202,7 @@ object YouTubeService {
                         uploadDateTimestamp = item.uploadDate?.instant?.toEpochMilli(),
                         thumbnailUrl = item.thumbnails.lastOrNull()?.url ?: "",
                         isLive = item.streamType == StreamType.LIVE_STREAM || item.streamType == StreamType.AUDIO_LIVE_STREAM,
+                        isShort = item.looksLikeShort(),
                         url = item.url ?: ""
                     )
                 } catch (e: Exception) {

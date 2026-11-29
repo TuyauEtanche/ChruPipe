@@ -1,0 +1,133 @@
+package com.chrupipe.services
+
+import com.chrupipe.database.repositories.FeedRepository
+import com.chrupipe.database.repositories.SubscriptionRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withTimeoutOrNull
+import org.slf4j.LoggerFactory
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
+
+/**
+ * Keeps the subscription feed up to date in the background.
+ *
+ * Every [intervalMs] it re-fetches channels whose cached videos are older than
+ * the interval and stores the results in the database, so GET /feed is a plain
+ * database read and never waits on YouTube.
+ *
+ * Configuration (environment variables):
+ *   FEED_REFRESH_INTERVAL_MINUTES  how often a channel is re-fetched (default 30)
+ *   FEED_REFRESH_CONCURRENCY       channels fetched at once (default 4)
+ *   FEED_VIDEOS_PER_CHANNEL        videos kept per channel (default 15)
+ */
+object FeedRefresher {
+
+    private val log = LoggerFactory.getLogger(FeedRefresher::class.java)
+
+    private fun envInt(name: String, default: Int) =
+        System.getenv(name)?.toIntOrNull()?.takeIf { it > 0 } ?: default
+
+    private val intervalMs = envInt("FEED_REFRESH_INTERVAL_MINUTES", 30) * 60_000L
+    private val concurrency = envInt("FEED_REFRESH_CONCURRENCY", 4)
+    val videosPerChannel = envInt("FEED_VIDEOS_PER_CHANNEL", 15)
+
+    /** How often the loop wakes up to look for stale channels. */
+    private const val TICK_MS = 60_000L
+
+    private val wakeUp = Channel<Boolean>(Channel.CONFLATED) // value = force refresh all
+    private val runLock = Mutex()
+    private val dbWriteLock = Mutex() // SQLite allows one writer at a time
+
+    private val refreshing = AtomicBoolean(false)
+    private val pending = AtomicInteger(0)
+    private val lastRunFinishedAt = AtomicLong(0)
+    private var job: Job? = null
+
+    data class Status(val refreshing: Boolean, val pendingChannels: Int, val lastRefreshAt: Long)
+
+    fun status() = Status(refreshing.get(), pending.get(), lastRunFinishedAt.get())
+
+    /** Start the background loop. Safe to call more than once. */
+    fun start(scope: CoroutineScope) {
+        if (job?.isActive == true) return
+        job = scope.launch(Dispatchers.IO) {
+            log.info("Feed refresher started (interval ${intervalMs / 60_000} min, concurrency $concurrency)")
+            var force = false
+            while (isActive) {
+                try {
+                    refreshStale(force)
+                } catch (e: Exception) {
+                    log.warn("Feed refresh cycle failed", e)
+                }
+                // Sleep until the next tick, or until someone calls requestRefresh().
+                force = withTimeoutOrNull(TICK_MS) { wakeUp.receive() } ?: false
+            }
+        }
+    }
+
+    /**
+     * Ask the loop to run now. With force = false only channels that were never
+     * fetched or are stale get fetched (e.g. right after subscribing).
+     */
+    fun requestRefresh(force: Boolean = false) {
+        wakeUp.trySend(force)
+    }
+
+    private suspend fun refreshStale(force: Boolean) = runLock.withLock {
+        val subscriptions = SubscriptionRepository.getAll()
+        val urls = subscriptions.map { it.channelUrl }
+        dbWriteLock.withLock { FeedRepository.pruneExcept(urls) }
+
+        val now = System.currentTimeMillis()
+        val lastFetched = FeedRepository.lastFetchedTimes()
+        val due = urls.distinct()
+            .filter { force || now - (lastFetched[it] ?: 0L) >= intervalMs }
+            // Never-fetched channels first, then the stalest.
+            .sortedBy { lastFetched[it] ?: 0L }
+
+        if (due.isEmpty()) return@withLock
+
+        refreshing.set(true)
+        pending.set(due.size)
+        log.info("Refreshing feed for ${due.size} of ${urls.size} channels")
+        try {
+            val limiter = Semaphore(concurrency)
+            coroutineScope {
+                due.map { url ->
+                    async {
+                        limiter.withPermit { refreshChannel(url) }
+                        pending.decrementAndGet()
+                    }
+                }.awaitAll()
+            }
+        } finally {
+            refreshing.set(false)
+            pending.set(0)
+            lastRunFinishedAt.set(System.currentTimeMillis())
+        }
+    }
+
+    private suspend fun refreshChannel(url: String) {
+        val fetchedAt = System.currentTimeMillis()
+        try {
+            val videos = ExtractorService.getChannelFeed(url, videosPerChannel)
+            dbWriteLock.withLock { FeedRepository.replaceChannel(url, videos, fetchedAt) }
+        } catch (e: Exception) {
+            log.debug("Feed fetch failed for $url: ${e.message}")
+            dbWriteLock.withLock { FeedRepository.markFailed(url, fetchedAt, e.message ?: e.javaClass.simpleName) }
+        }
+    }
+}

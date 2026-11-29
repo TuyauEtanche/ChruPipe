@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useDownloads, useDeleteDownload, useRetryDownload, usePauseDownload, useResumeDownload } from '../hooks'
 import { LoadingSpinner, EmptyState } from '../components/common'
 import { downloadApi } from '../api/client'
 import { thumbnailUrl } from '../utils/playback'
-import { Trash2, Download, CheckCircle, XCircle, Loader, RotateCw, Ban, Pause, Play, PauseCircle } from 'lucide-react'
+import { Trash2, Download, CheckCircle, XCircle, Loader, RotateCw, Ban, Pause, Play, PauseCircle, PlayCircle } from 'lucide-react'
 import type { DownloadStatus } from '../types'
 
 function StatusIcon({ status }: { status: DownloadStatus }) {
@@ -78,11 +79,22 @@ export default function Downloads() {
       <div className="space-y-3">
         {data.map((dl) => (
           <div key={dl.id} className="flex items-center gap-4 p-4 bg-neutral-900 rounded-xl">
-            <img
-              src={thumbnailUrl(dl.thumbnailUrl)} alt={dl.title}
-              className="w-24 aspect-video object-cover rounded-lg bg-neutral-800 shrink-0"
-              onError={(e) => { (e.target as HTMLImageElement).style.display = 'none' }}
-            />
+            {dl.status === 'COMPLETED' ? (
+              <Link to={`/downloads/${dl.id}/play`} className="relative shrink-0 group" title="Play">
+                <img
+                  src={thumbnailUrl(dl.thumbnailUrl)} alt={dl.title}
+                  className="w-24 aspect-video object-cover rounded-lg bg-neutral-800"
+                  onError={(e) => { (e.target as HTMLImageElement).style.visibility = 'hidden' }}
+                />
+                <PlayCircle size={28} className="absolute inset-0 m-auto text-white opacity-80 group-hover:opacity-100 drop-shadow" />
+              </Link>
+            ) : (
+              <img
+                src={thumbnailUrl(dl.thumbnailUrl)} alt={dl.title}
+                className="w-24 aspect-video object-cover rounded-lg bg-neutral-800 shrink-0"
+                onError={(e) => { (e.target as HTMLImageElement).style.display = 'none' }}
+              />
+            )}
             <div className="flex-1 min-w-0">
               <p className="font-medium text-sm line-clamp-1">{dl.title}</p>
               <p className="text-xs text-neutral-400 mt-0.5">{dl.uploader} · {dl.quality}</p>
@@ -153,6 +165,16 @@ export default function Downloads() {
                     <Ban size={16} />
                   </button>
                 </>
+              )}
+              {dl.status === 'COMPLETED' && (
+                <Link
+                  to={`/downloads/${dl.id}/play`}
+                  className="p-2 hover:bg-neutral-700 rounded-lg text-green-400 hover:text-green-300 transition-colors"
+                  title="Play (works offline)"
+                  aria-label={`Play: ${dl.title}`}
+                >
+                  <Play size={16} />
+                </Link>
               )}
               {dl.status === 'COMPLETED' && (
                 <a href={downloadApi.getFileUrl(dl.id)}

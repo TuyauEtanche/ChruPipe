@@ -59,6 +59,11 @@ interface AppState {
   backgroundAudioMode: boolean
   setBackgroundAudioMode: (enabled: boolean) => void
 
+  // ─── Content ────────────────────────────────────
+  // When true, YouTube Shorts are hidden from every video list in the app
+  hideShorts: boolean
+  setHideShorts: (hide: boolean) => void
+
   // ─── Current video ──────────────────────────────
   currentVideoId: string | null
   setCurrentVideoId: (id: string | null) => void
@@ -139,6 +144,10 @@ export const useAppStore = create<AppState>()(
       backgroundAudioMode: false,
       setBackgroundAudioMode: (enabled) => set({ backgroundAudioMode: enabled }),
 
+      // ─── Content ────────────────────────────────
+      hideShorts: false,
+      setHideShorts: (hide) => set({ hideShorts: hide }),
+
       // ─── Current video ──────────────────────────
       currentVideoId: null,
       setCurrentVideoId: (id) => set({ currentVideoId: id }),
@@ -171,6 +180,7 @@ export const useAppStore = create<AppState>()(
         sponsorBlockEnabled:     state.sponsorBlockEnabled,
         sponsorBlockCategories:  state.sponsorBlockCategories,
         backgroundAudioMode:     state.backgroundAudioMode,
+        hideShorts:              state.hideShorts,
         recentSearches:          state.recentSearches,
       }),
     }
