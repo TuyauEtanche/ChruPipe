@@ -12,6 +12,17 @@ async function shot(page: Page, name: string) {
   await page.screenshot({ path: `shots/${test.info().project.name}/${name}.png` })
 }
 
+/** A zoomed-in picture of one element, with some room around it */
+async function closeup(page: Page, target: ReturnType<Page['locator']>, name: string) {
+  const box = await target.boundingBox()
+  if (!box) throw new Error(`${name}: element not visible`)
+  await page.waitForTimeout(300)
+  await page.screenshot({
+    path: `shots/${test.info().project.name}/${name}.png`,
+    clip: { x: Math.max(0, box.x - 8), y: Math.max(0, box.y - 8), width: box.width + 16, height: box.height + 16 },
+  })
+}
+
 const isPhone = () => test.info().project.name === 'iphone'
 
 async function openMenu(page: Page) {
@@ -43,10 +54,12 @@ test('menu and version check', async ({ page }) => {
   await shot(page, '08-menu')
 
   const version = page.locator('aside:visible').getByRole('button', { name: /^v\d/ })
+  await expect(version).toHaveAttribute('data-state', 'upToDate') // from the check on opening
   await version.click()
-  await expect(page.locator('aside:visible').getByText('Up to date')).toBeVisible()
-  await shot(page, '09-menu-up-to-date')
+  await expect(version).toHaveAttribute('data-state', 'upToDate')
   await expect(version).toBeDisabled() // 15-second cooldown
+  await shot(page, '09-menu-up-to-date')
+  await closeup(page, version, '09b-version-up-to-date')
 })
 
 test('update banner', async ({ page }) => {
@@ -54,4 +67,20 @@ test('update banner', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByText('ChruPipe v9.9.9 is available')).toBeVisible()
   await shot(page, '10-update-banner')
+
+  await page.getByRole('button', { name: 'Dismiss' }).click()
+  await openMenu(page)
+  const version = page.locator('aside:visible').getByRole('button', { name: /^v\d/ })
+  await expect(version).toHaveAttribute('data-state', 'available')
+  await closeup(page, version, '10b-version-update-available')
+})
+
+test("version check that can't reach the server", async ({ page }) => {
+  await mockApi(page, { versionUnreachable: true })
+  await page.goto('/')
+  await openMenu(page)
+  const version = page.locator('aside:visible').getByRole('button', { name: /^v\d/ })
+  await version.click()
+  await expect(version).toHaveAttribute('data-state', 'failed')
+  await closeup(page, version, '10c-version-failed')
 })

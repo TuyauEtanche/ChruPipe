@@ -12,20 +12,20 @@ import {
 
 const running: DeployedVersion = { version: APP_VERSION, build: GIT_SHA }
 
-/** idle → checking → upToDate (shown briefly after a manual check) | failed */
-export type CheckState = 'idle' | 'checking' | 'upToDate' | 'failed'
+/** What the last check found; null until the first check finishes */
+export type CheckResult = 'upToDate' | 'available' | 'failed' | null
 
 interface UpdateState {
   available: DeployedVersion | null
   dismissed: boolean
-  checkState: CheckState
+  checking: boolean
+  result: CheckResult
   lastManualCheckAt: number | null
   check: () => Promise<void>
   checkNow: () => Promise<void>
   dismiss: () => void
 }
 
-let resetTimer: ReturnType<typeof setTimeout> | undefined
 let inFlight: Promise<DeployedVersion | null> | null = null
 
 async function fetchDeployed(): Promise<DeployedVersion | null> {
@@ -40,7 +40,8 @@ async function fetchDeployed(): Promise<DeployedVersion | null> {
 export const useUpdateStore = create<UpdateState>((set, get) => ({
   available: null,
   dismissed: false,
-  checkState: 'idle',
+  checking: false,
+  result: null,
   lastManualCheckAt: null,
 
   /** Background check: quiet, keeps the last result if the network fails */
@@ -51,30 +52,30 @@ export const useUpdateStore = create<UpdateState>((set, get) => ({
         const prev = get().available
         // A newer push than the one you dismissed brings the banner back
         const changed = !prev || prev.build !== deployed!.build || prev.version !== deployed!.version
-        set({ available: deployed, dismissed: changed ? false : get().dismissed })
+        set({ available: deployed, result: 'available', dismissed: changed ? false : get().dismissed })
+      } else if (deployed && !get().available) {
+        set({ result: 'upToDate' })
       }
     } catch {
-      /* offline or server restarting: try again next time */
+      /* offline or server restarting: keep the last result, try again next time */
     }
   },
 
   /** From the version button: rate-limited, shows what it found */
   checkNow: async () => {
     const now = Date.now()
-    if (get().checkState === 'checking' || manualCheckWait(get().lastManualCheckAt, now) > 0) return
-    clearTimeout(resetTimer)
-    set({ checkState: 'checking', lastManualCheckAt: now })
+    if (get().checking || manualCheckWait(get().lastManualCheckAt, now) > 0) return
+    set({ checking: true, lastManualCheckAt: now })
     try {
       const deployed = await fetchDeployed()
       if (isNewerDeploy(running, deployed)) {
-        set({ available: deployed, dismissed: false, checkState: 'idle' })
-        return
+        set({ available: deployed, result: 'available', dismissed: false, checking: false })
+      } else {
+        set({ result: deployed ? 'upToDate' : 'failed', checking: false })
       }
-      set({ checkState: deployed ? 'upToDate' : 'failed' })
     } catch {
-      set({ checkState: 'failed' })
+      set({ result: 'failed', checking: false })
     }
-    resetTimer = setTimeout(() => set({ checkState: 'idle' }), 4000)
   },
 
   dismiss: () => set({ dismissed: true }),

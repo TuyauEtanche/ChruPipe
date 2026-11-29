@@ -2,9 +2,10 @@
  * WatchedButton.tsx
  *
  * The eye button on video cards and list rows: marks a video as watched
- * (adds it to History as fully watched) or, if it's already in History,
- * marks it unwatched again (removes it from History, including any saved
- * resume position). Watched videos also drop off the Home page.
+ * (saves it to History as fully watched) or, if it's watched (80% or more,
+ * see utils/watched.ts), marks it unwatched again (removes it from History,
+ * including any saved resume position). Watched videos drop off the Home
+ * page; partly watched ones stay, and the button can still mark them.
  *
  * Also exports WatchProgressBar, the red YouTube-style bar along the bottom
  * of a thumbnail showing how much of a video you've watched.
@@ -15,6 +16,7 @@ import { Eye, EyeOff } from 'lucide-react'
 import clsx from 'clsx'
 import { useAddToHistory, useDeleteHistory, useHistory } from '../../hooks'
 import type { HistoryModel } from '../../types'
+import { isWatched } from '../../utils/watched'
 
 export interface WatchableVideo {
   id: string             // the video id History uses (YouTube id, or URL for other services)
@@ -50,12 +52,13 @@ export default function WatchedButton({ video, className }: { video: WatchableVi
   const add = useAddToHistory()
   const remove = useDeleteHistory()
   const busy = add.isPending || remove.isPending
+  const watched = isWatched(entry, video.duration)
 
   const toggle = (event: MouseEvent) => {
     event.stopPropagation() // don't open the video
     event.preventDefault()
     if (busy) return
-    if (entry) {
+    if (entry && watched) {
       remove.mutate(entry.id)
     } else {
       add.mutate({
@@ -63,30 +66,30 @@ export default function WatchedButton({ video, className }: { video: WatchableVi
         title: video.title,
         uploader: video.uploader,
         thumbnailUrl: video.thumbnailUrl,
-        duration: video.duration,
-        watchedSeconds: Math.max(0, video.duration),
+        duration: video.duration > 0 ? video.duration : entry?.duration ?? 0,
+        watchedSeconds: Math.max(0, video.duration > 0 ? video.duration : entry?.duration ?? 0),
         service: video.service,
         url: video.url,
       })
     }
   }
 
-  const label = entry ? 'Mark as unwatched' : 'Mark as watched'
+  const label = watched ? 'Mark as unwatched' : 'Mark as watched'
   return (
     <button
       type="button"
       onClick={toggle}
       title={label}
       aria-label={`${label}: ${video.title}`}
-      aria-pressed={Boolean(entry)}
+      aria-pressed={watched}
       className={clsx(
         'p-1.5 rounded-lg transition-colors hover:bg-neutral-700',
-        entry ? 'text-red-400' : 'text-neutral-500 hover:text-primary',
+        watched ? 'text-red-400' : 'text-neutral-500 hover:text-primary',
         busy && 'opacity-50',
         className,
       )}
     >
-      {entry ? <EyeOff size={16} /> : <Eye size={16} />}
+      {watched ? <EyeOff size={16} /> : <Eye size={16} />}
     </button>
   )
 }

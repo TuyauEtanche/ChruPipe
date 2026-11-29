@@ -67,6 +67,8 @@ export interface MockOptions {
   signedIn?: boolean
   /** What /version.json reports; a different build shows the update banner */
   deployedBuild?: string
+  /** /version.json fails, as when the server is restarting */
+  versionUnreachable?: boolean
 }
 
 export async function mockApi(page: Page, opts: MockOptions = {}) {
@@ -81,6 +83,7 @@ export async function mockApi(page: Page, opts: MockOptions = {}) {
   })
 
   await page.route('**/version.json*', async route => {
+    if (opts.versionUnreachable) return route.fulfill({ status: 502, body: 'Bad gateway' })
     if (opts.deployedBuild === undefined) return route.fallback()
     return route.fulfill({ json: { version: '9.9.9', build: opts.deployedBuild } })
   })

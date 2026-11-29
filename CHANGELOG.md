@@ -6,6 +6,17 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.3.0 — 2026-11-29
+
+- A video counts as watched once you've seen 80% of it. Partly watched videos
+  stay on Home so you can finish them; the eye button still marks any video
+  as watched (or a watched one as unwatched).
+- The version in the menu shows a small status icon instead of text: a green
+  check when up to date, a red arrow when a new version is available (tap to
+  reload), and an amber mark if the check couldn't reach the server.
+- Screenshots of the main screens (iPhone and desktop, sample data) are taken
+  on GitHub after each push and saved to the `screenshots` branch.
+
 ## 2.2.0 — 2026-11-29
 
 - New-version notice: when a new build is deployed, open copies of the app

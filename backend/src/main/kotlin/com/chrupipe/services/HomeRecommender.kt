@@ -3,14 +3,17 @@ package com.chrupipe.services
 import com.chrupipe.database.repositories.FeedRepository
 import com.chrupipe.database.repositories.HistoryRepository
 import com.chrupipe.database.repositories.SubscriptionRepository
+import com.chrupipe.models.HistoryModel
 import com.chrupipe.models.VideoModel
+import com.chrupipe.util.Watched
 import java.util.PriorityQueue
 import kotlin.math.ln
 import kotlin.math.pow
 
 /**
  * Picks videos for the Home page: recent uploads from your subscriptions that
- * you haven't watched yet.
+ * you haven't watched yet. Videos you're partway through (under 80%, see
+ * [Watched]) stay on Home so you can finish them.
  *
  * Everything comes from the database (the feed cache that FeedRefresher keeps
  * up to date, plus your watch history), so it's fast and works offline.
@@ -41,8 +44,13 @@ object HomeRecommender {
         if (channelUrls.isEmpty()) return emptyList()
 
         val history = HistoryRepository.getAll(userId)
-        val watchedIds = history.mapTo(HashSet()) { it.videoId }
-        val watchedUrls = history.mapNotNullTo(HashSet()) { it.url.takeIf(String::isNotBlank) }
+        val historyById = history.associateBy { it.videoId }
+        val historyByUrl = history.filter { it.url.isNotBlank() }.associateBy { it.url }
+        fun watched(video: VideoModel): Boolean {
+            val entry: HistoryModel = historyById[video.id] ?: historyByUrl[video.url] ?: return false
+            val length = if (entry.duration > 0) entry.duration else video.duration
+            return Watched.isWatched(entry.watchedSeconds, length)
+        }
         // How many different videos you've watched from each channel (history keeps one row per video)
         val watchesByChannel = history.groupingBy { it.uploader.trim().lowercase() }.eachCount()
 
@@ -51,7 +59,7 @@ object HomeRecommender {
 
         val candidates = FeedRepository.getFeed(channelUrls, CANDIDATE_POOL)
             .asSequence()
-            .filter { it.id !in watchedIds && it.url !in watchedUrls }
+            .filterNot(::watched)
             .filter { (it.uploadDateTimestamp ?: 0L) >= oldest }
             .distinctBy { it.id }
             .map { video ->
