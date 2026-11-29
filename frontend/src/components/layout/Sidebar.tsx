@@ -7,20 +7,20 @@
 
 import { NavLink } from 'react-router-dom'
 import {
-  Home, Flame, Rss, Bell, BookMarked,
-  Clock, ListVideo, HardDrive, Settings,
+  Home, Flame, SquarePlay, UsersRound, Clock,
+  History, ListVideo, Download, Settings,
 } from 'lucide-react'
 import clsx from 'clsx'
 
 const navItems = [
   { to: '/',              icon: Home,       label: 'Home'          },
   { to: '/popular',       icon: Flame,      label: 'Popular'       },
-  { to: '/feed',          icon: Rss,        label: 'Subscriptions' },
-  { to: '/subscriptions', icon: Bell,       label: 'Channels'      },
-  { to: '/watchlist',     icon: BookMarked, label: 'Watch later'   },
-  { to: '/history',       icon: Clock,      label: 'History'       },
+  { to: '/feed',          icon: SquarePlay, label: 'Subscriptions' },
+  { to: '/subscriptions', icon: UsersRound, label: 'Channels'      },
+  { to: '/watchlist',     icon: Clock,      label: 'Watch later'   },
+  { to: '/history',       icon: History,    label: 'History'       },
   { to: '/library',       icon: ListVideo,  label: 'Playlists'     },
-  { to: '/downloads',     icon: HardDrive,  label: 'Downloads'     },
+  { to: '/downloads',     icon: Download,   label: 'Downloads'     },
 ]
 
 interface SidebarProps {
