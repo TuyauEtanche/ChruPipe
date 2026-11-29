@@ -30,23 +30,34 @@ object HistoryRepository {
                     thumbnailUrl = row[HistoryTable.thumbnailUrl],
                     duration = row[HistoryTable.duration],
                     watchedAt = row[HistoryTable.watchedAt].format(formatter),
-                    watchedSeconds = row[HistoryTable.watchedSeconds]
+                    watchedSeconds = row[HistoryTable.watchedSeconds],
+                    url = row[HistoryTable.url]
                 )
             }
     }
 
+    /**
+     * Records watching a video (moving it to the top of History).
+     * watchedSeconds < 0 means "just opened it": keep the saved position.
+     */
     fun add(userId: Int, request: AddToHistoryRequest) = transaction {
+        val previous = HistoryTable.selectAll()
+            .where { (HistoryTable.videoId eq request.videoId) and (HistoryTable.userId eq userId) }
+            .firstOrNull()
+        val seconds = if (request.watchedSeconds < 0) previous?.get(HistoryTable.watchedSeconds) ?: 0 else request.watchedSeconds
+        val url = request.url.ifBlank { previous?.get(HistoryTable.url) ?: "" }
         // Remove old entry for same video if exists (update to latest watch)
         HistoryTable.deleteWhere { (HistoryTable.videoId eq request.videoId) and (HistoryTable.userId eq userId) }
         HistoryTable.insert {
             it[HistoryTable.userId] = userId
+            it[HistoryTable.url] = url
             it[videoId] = request.videoId
             it[title] = request.title
             it[uploader] = request.uploader
             it[thumbnailUrl] = request.thumbnailUrl
             it[duration] = request.duration
             it[watchedAt] = LocalDateTime.now()
-            it[watchedSeconds] = request.watchedSeconds
+            it[watchedSeconds] = seconds
         }
     }
 

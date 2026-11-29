@@ -135,4 +135,17 @@ class PerProfileFeaturesTest {
             contentType(ContentType.Application.Json); setBody("""{"canDownload":true,"downloadQuotaMb":-5}""")
         }.status)
     }
+
+    @Test
+    fun `opening a video again keeps its saved position`() = withApi {
+        val (admin, _, _) = twoPeople()
+        admin.postJson("/history", historyJson("v1", watched = 273))
+        // What the watch page sends when a video is opened
+        admin.postJson("/history", historyJson("v1", watched = -1))
+        assertEquals(273, admin.get("/history").jsonArray().single().jsonObject["watchedSeconds"]!!.jsonPrimitive.int)
+        // A new video opened for the first time starts at 0
+        admin.postJson("/history", historyJson("v2", watched = -1))
+        val v2 = admin.get("/history").jsonArray().first { it.jsonObject["videoId"]!!.jsonPrimitive.content == "v2" }
+        assertEquals(0, v2.jsonObject["watchedSeconds"]!!.jsonPrimitive.int)
+    }
 }

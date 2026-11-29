@@ -70,7 +70,7 @@ export default function Watch() {
   // ─── Data fetching ────────────────────────────────────────
   const { data: stream, isLoading, isError, refetch } = useStream(contentUrl)
   const { data: comments } = useComments(contentUrl)
-  const { data: history } = useHistory()
+  const { data: history, isFetchedAfterMount: historyFresh } = useHistory()
   const { data: watchlist } = useWatchlist()
   const { data: subscriptions } = useSubscriptions()
 
@@ -344,7 +344,9 @@ export default function Watch() {
   // Restore resume position after video element loads
   // ─────────────────────────────────────────────────────────
   useEffect(() => {
-    if (!videoRef.current || !id || !history) return
+    // Wait for History as it is now (not a cached copy from earlier, which may
+    // be behind if you watched on another device)
+    if (!videoRef.current || !contentKey || !history || !historyFresh) return
     // Only restore once per video. History is refetched every few seconds while
     // watching (we save progress), and re-running this on each refetch used to
     // seek back to the last saved second over and over. Stream switches
@@ -376,7 +378,7 @@ export default function Watch() {
         return () => video.removeEventListener('loadedmetadata', restorePosition)
       }
     }
-  }, [playbackUrl, history, contentKey, id, isYoutubeHls])
+  }, [playbackUrl, history, historyFresh, contentKey, isYoutubeHls])
 
   // ─────────────────────────────────────────────────────────
   // Sync volume and playback rate from stored preferences
@@ -388,7 +390,9 @@ export default function Watch() {
   }, [playbackUrl, volume, playbackRate])
 
   // ─────────────────────────────────────────────────────────
-  // Add to history when video first loads
+  // Add to history when video first loads. -1 = "just opened": the server
+  // keeps any saved position instead of resetting it to 0 (resetting it here
+  // used to wipe your progress before it could be restored).
   // ─────────────────────────────────────────────────────────
   useEffect(() => {
     if (stream && contentKey) {
@@ -398,35 +402,84 @@ export default function Watch() {
         uploader: stream.uploader,
         thumbnailUrl: stream.thumbnailUrl,
         duration: stream.duration,
-        watchedSeconds: 0,
+        watchedSeconds: -1,
+        service: stream.service,
+        url: contentUrl && contentUrl.startsWith('http') ? contentUrl : undefined,
       })
     }
   }, [stream?.id])
 
   // ─────────────────────────────────────────────────────────
-  // Save resume position periodically (every 5 seconds of playback)
+  // Save the playback position: every 5 seconds while playing, and right
+  // away when pausing, when the video ends, when leaving the page or
+  // switching apps (so stopping at 4:33 doesn't come back as 4:30 or less).
   // ─────────────────────────────────────────────────────────
+  const progressInfo = useRef<{ key: string; title: string; uploader: string; thumbnailUrl: string; duration: number; service: string } | null>(null)
+  progressInfo.current = stream && contentKey
+    ? { key: contentKey, title: stream.title, uploader: stream.uploader, thumbnailUrl: stream.thumbnailUrl, duration: stream.duration, service: stream.service }
+    : null
+
+  // mutate is stable across renders (the mutation object itself isn't)
+  const saveToHistory = addToHistory.mutate
+  const saveProgress = useCallback((seconds: number, viaBeacon = false) => {
+    const info = progressInfo.current
+    // Nothing worth saving yet, or not restored yet (don't overwrite it with 0)
+    if (!info || seconds < 1 || restoredHistoryForRef.current !== info.key) return
+    const payload = {
+      videoId: info.key,
+      title: info.title,
+      uploader: info.uploader,
+      thumbnailUrl: info.thumbnailUrl,
+      duration: info.duration,
+      watchedSeconds: Math.floor(seconds),
+      service: info.service,
+    }
+    lastSavedSecondRef.current = payload.watchedSeconds
+    if (viaBeacon) {
+      // The page is going away: a keepalive request still completes
+      void fetch('/api/history', {
+        method: 'POST',
+        keepalive: true,
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'ChruPipe' },
+        body: JSON.stringify(payload),
+      }).catch(() => {})
+    } else {
+      saveToHistory(payload)
+    }
+  }, [saveToHistory])
+
   const handleTimeUpdate = useCallback(() => {
     const video = videoRef.current
-    if (!video || !stream || !contentKey) return
-
+    if (!video) return
     // SponsorBlock skipping is handled by <SponsorBlockTrack> below the player
-
-    // Save progress every ~5 seconds (250ms interval × 20 = 5s)
-    // We use a simple modulo trick on the floored second count
     const currentSec = Math.floor(video.currentTime)
     if (currentSec > 0 && currentSec % 5 === 0 && lastSavedSecondRef.current !== currentSec) {
-      lastSavedSecondRef.current = currentSec
-      addToHistory.mutate({
-        videoId: contentKey,
-        title: stream.title,
-        uploader: stream.uploader,
-        thumbnailUrl: stream.thumbnailUrl,
-        duration: stream.duration,
-        watchedSeconds: currentSec,
-      })
+      saveProgress(currentSec)
     }
-  }, [stream?.id, contentKey])
+  }, [saveProgress])
+
+  // Pause / end / leaving the page / switching apps / navigating elsewhere
+  useEffect(() => {
+    const video = videoRef.current
+    if (!video) return
+    const onPause = () => { if (!video.ended) saveProgress(video.currentTime) }
+    const onEnded = () => saveProgress(Number.isFinite(video.duration) ? video.duration : video.currentTime)
+    const onHide = () => { if (document.visibilityState === 'hidden') saveProgress(video.currentTime, true) }
+    const onPageHide = () => saveProgress(video.currentTime, true)
+    video.addEventListener('pause', onPause)
+    video.addEventListener('ended', onEnded)
+    document.addEventListener('visibilitychange', onHide)
+    window.addEventListener('pagehide', onPageHide)
+    return () => {
+      video.removeEventListener('pause', onPause)
+      video.removeEventListener('ended', onEnded)
+      document.removeEventListener('visibilitychange', onHide)
+      window.removeEventListener('pagehide', onPageHide)
+      // Leaving this video (another video or another page in the app)
+      if (!video.ended && video.currentTime > 0) saveProgress(video.currentTime, true)
+    }
+  }, [videoElementKey, saveProgress])
 
   // ─────────────────────────────────────────────────────────
   // Volume + playback rate change handlers (persist to store)
