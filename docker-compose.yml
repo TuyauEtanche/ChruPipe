@@ -49,7 +49,11 @@ services:
   frontend:
 
     # Build the image from the frontend directory.
-    build: ./frontend
+    build:
+      context: ./frontend
+      args:
+        # Shown next to the version number (set by deploy/chrupipe-autoupdate.sh)
+        GIT_SHA: ${GIT_SHA:-}
 
     # Give the container a predictable name.
     container_name: chrupipe-frontend

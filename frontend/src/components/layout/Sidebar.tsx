@@ -12,6 +12,7 @@ import {
 } from 'lucide-react'
 import clsx from 'clsx'
 import { useAuth } from '../auth/AuthGate'
+import { versionLabel } from '../../version'
 
 const navItems = [
   { to: '/',              icon: Home,       label: 'Home'          },
@@ -72,6 +73,9 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
             <Settings size={18} />
             Settings
           </NavLink>
+          <p className="px-6 pt-2 text-xs text-neutral-500 font-mono" title={`ChruPipe ${versionLabel}`}>
+            {versionLabel}
+          </p>
         </div>
       </aside>
 
@@ -116,6 +120,9 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
               <Settings size={18} />
               Settings
             </NavLink>
+            <p className="px-6 pt-2 text-xs text-neutral-500 font-mono" title={`ChruPipe ${versionLabel}`}>
+              {versionLabel}
+            </p>
           </div>
         </div>
       </aside>

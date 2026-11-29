@@ -113,6 +113,9 @@ main() {
   local head="$target"
 
   echo "Building $(git --no-pager log -1 --format='%h %s')"
+  # The app shows this commit next to its version number
+  export GIT_SHA
+  GIT_SHA="$(git rev-parse --short HEAD)"
   if ! "${compose[@]}" build; then
     echo "Build failed; the previous version keeps running. Will retry on the next run."
     return 1

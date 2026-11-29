@@ -25,6 +25,7 @@ import { appDataApi } from '../api/client'
 import LanguageListEditor from '../components/common/LanguageListEditor'
 import { AccountSection, ProfilesSection } from '../components/settings/AccountSettings'
 import { useAuth } from '../components/auth/AuthGate'
+import { versionLabel } from '../version'
 
 /** All available SponsorBlock categories in display order */
 const ALL_CATEGORIES: SponsorCategory[] = [
@@ -508,8 +509,8 @@ export default function Settings() {
       <section>
         <h2 className="text-lg font-semibold mb-4 text-neutral-200">About</h2>
         <div className="bg-neutral-900 rounded-xl p-4 space-y-2 text-sm text-neutral-400">
-          <p><span className="text-neutral-200 font-medium">ChruPipe</span> v1.0.0</p>
-          <p>Powered by <span className="text-neutral-200">NewPipeExtractor v0.26.0</span></p>
+          <p><span className="text-neutral-200 font-medium">ChruPipe</span> {versionLabel}</p>
+          <p>Powered by <span className="text-neutral-200">NewPipeExtractor v0.26.4</span></p>
           <p>
             <a
               href="https://github.com/chukjosh/ChruPipe"

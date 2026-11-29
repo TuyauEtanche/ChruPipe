@@ -30,6 +30,10 @@ RUN pnpm install --frozen-lockfile
 # Copy the remainder of the application.
 COPY . .
 
+# Git commit being built, shown next to the version in the app's menu
+ARG GIT_SHA=""
+ENV GIT_SHA=${GIT_SHA}
+
 # Build the production application.
 RUN pnpm build
 

@@ -1,0 +1,28 @@
+# Changelog
+
+Versions are `X.Y.Z`: **X** goes up for big features or changes in how the
+app works, **Y** for smaller new features, **Z** for fixes. The running
+version (and the commit it was built from) is shown under Settings in the
+menu. When releasing, bump `version` in `frontend/package.json` and
+`backend/build.gradle.kts`, and add an entry here.
+
+## 2.0.0 — 2026-11-29
+
+Big changes since the upstream ChruPipe 1.0.0:
+
+- **Profiles**: sign-in, per-person subscriptions, history, Watch later,
+  playlists, downloads and preferences; admin-managed profiles; strict
+  password rules; security hardening (CSRF, media proxy, session handling).
+- **Home** recommendations from your subscriptions (with "load more"), and
+  the old Home moved to **Popular**.
+- **Background feed refresh**: the Subscriptions feed and Home load from the
+  database instead of waiting on YouTube; video lengths filled in in the
+  background.
+- **Own video player controls** with SponsorBlock segments on the seek bar,
+  skip/undo notices, double-tap seeking, iPhone-friendly fullscreen, CC.
+- **Downloads**: play offline in the browser, per-profile permission and
+  storage limit.
+- **Language preferences** for audio tracks and subtitles, with fallbacks.
+- Hide Shorts, mark as watched, watch progress bars, YouTube-style names
+  and icons, app icon, server auto-update that only deploys tested commits,
+  backend and frontend test suites.
