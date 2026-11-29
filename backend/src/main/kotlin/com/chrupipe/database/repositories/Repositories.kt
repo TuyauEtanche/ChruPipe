@@ -597,24 +597,31 @@ object FeedRepository {
             .where { FeedVideosTable.channelUrl inList channelUrls }
             .orderBy(FeedVideosTable.uploadDateTimestamp, SortOrder.DESC_NULLS_LAST)
             .limit(limit)
-            .map { row ->
-                VideoModel(
-                    id = row[FeedVideosTable.videoId],
-                    title = row[FeedVideosTable.title],
-                    uploader = row[FeedVideosTable.uploader],
-                    uploaderUrl = row[FeedVideosTable.uploaderUrl],
-                    duration = row[FeedVideosTable.duration],
-                    viewCount = row[FeedVideosTable.viewCount],
-                    uploadDate = row[FeedVideosTable.uploadDate],
-                    uploadDateTimestamp = row[FeedVideosTable.uploadDateTimestamp],
-                    thumbnailUrl = row[FeedVideosTable.thumbnailUrl],
-                    isLive = row[FeedVideosTable.isLive],
-                    isShort = row[FeedVideosTable.isShort],
-                    url = row[FeedVideosTable.url],
-                    service = row[FeedVideosTable.service]
-                )
-            }
+            .map(::rowToVideo)
     }
+
+    /** Cached videos for one channel (used to carry known durations over between refreshes). */
+    fun getChannelVideos(channelKey: String): List<VideoModel> = transaction {
+        FeedVideosTable.selectAll()
+            .where { FeedVideosTable.channelUrl eq channelKey }
+            .map(::rowToVideo)
+    }
+
+    private fun rowToVideo(row: ResultRow) = VideoModel(
+        id = row[FeedVideosTable.videoId],
+        title = row[FeedVideosTable.title],
+        uploader = row[FeedVideosTable.uploader],
+        uploaderUrl = row[FeedVideosTable.uploaderUrl],
+        duration = row[FeedVideosTable.duration],
+        viewCount = row[FeedVideosTable.viewCount],
+        uploadDate = row[FeedVideosTable.uploadDate],
+        uploadDateTimestamp = row[FeedVideosTable.uploadDateTimestamp],
+        thumbnailUrl = row[FeedVideosTable.thumbnailUrl],
+        isLive = row[FeedVideosTable.isLive],
+        isShort = row[FeedVideosTable.isShort],
+        url = row[FeedVideosTable.url],
+        service = row[FeedVideosTable.service]
+    )
 
     /** channelUrl -> last successful or failed fetch time (epoch ms). */
     fun lastFetchedTimes(): Map<String, Long> = transaction {

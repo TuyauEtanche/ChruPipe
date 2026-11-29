@@ -27,6 +27,7 @@ import {
 } from '../hooks'
 import { useSponsorBlock } from '../hooks/useSponsorBlock'
 import VideoCard from '../components/video/VideoCard'
+import SponsorBlockTrack from '../components/video/SponsorBlockTrack'
 import { LoadingSpinner, ErrorMessage } from '../components/common'
 import AddToPlaylistModal from '../components/playlist/AddToPlaylistModal'
 import { useAppStore } from '../store/useAppStore'
@@ -111,11 +112,10 @@ export default function Watch() {
   const [showPlaylistModal, setShowPlaylistModal] = useState(false)
   const [isPiP, setIsPiP] = useState(false)
   const [skippedCount, setSkippedCount] = useState(0) // how many segments skipped this session
-  const [lastSkipLabel, setLastSkipLabel] = useState<string | null>(null) // toast message
 
   // ─── SponsorBlock ─────────────────────────────────────────
   const isYoutube = stream?.service === 'youtube'
-  const { segments, getSkipTarget } = useSponsorBlock(
+  const { segments } = useSponsorBlock(
     isYoutube ? youtubeVideoId : '',
   )
 
@@ -368,20 +368,7 @@ export default function Watch() {
     const video = videoRef.current
     if (!video || !stream || !contentKey) return
 
-    // SponsorBlock: check if we should skip the current position
-    if (sponsorBlockEnabled && isYoutube) {
-      const skipTo = getSkipTarget(video.currentTime)
-      if (skipTo !== null) {
-        video.currentTime = skipTo
-        setSkippedCount(c => c + 1)
-        const seg = segments.find(
-          s => video.currentTime >= s.startTime && video.currentTime <= s.endTime + 1
-        )
-        setLastSkipLabel(seg?.category ?? 'segment')
-        // Clear the toast after 2.5 seconds
-        setTimeout(() => setLastSkipLabel(null), 2500)
-      }
-    }
+    // SponsorBlock skipping is handled by <SponsorBlockTrack> below the player
 
     // Save progress every ~5 seconds (250ms interval × 20 = 5s)
     // We use a simple modulo trick on the floored second count
@@ -396,7 +383,7 @@ export default function Watch() {
         watchedSeconds: currentSec,
       })
     }
-  }, [stream?.id, sponsorBlockEnabled, segments, getSkipTarget, contentKey, isYoutube])
+  }, [stream?.id, contentKey])
 
   // ─────────────────────────────────────────────────────────
   // Volume + playback rate change handlers (persist to store)
@@ -556,6 +543,7 @@ export default function Watch() {
       <div className="flex-1 min-w-0">
 
         {/* ── Video player ──────────────────────────────── */}
+        <div className="relative">
         <div className="aspect-video bg-black rounded-xl overflow-hidden relative">
           {effectivePlaybackUrl ? (
             <video
@@ -609,15 +597,16 @@ export default function Watch() {
             </div>
           )}
 
-          {/* SponsorBlock skip toast — shown briefly when a segment is skipped */}
-          {lastSkipLabel && (
-            <div className="absolute bottom-14 right-4 bg-black/90 text-white
-                            text-xs px-3 py-1.5 rounded-lg flex items-center gap-1.5
-                            animate-fade-in">
-              <SkipForward size={12} className="text-yellow-400" />
-              Skipped: <span className="capitalize text-yellow-400">{lastSkipLabel}</span>
-            </div>
-          )}
+        </div>
+
+        {sponsorBlockEnabled && isYoutube && (
+          <SponsorBlockTrack
+            videoRef={videoRef}
+            videoKey={videoElementKey ?? ''}
+            segments={segments}
+            onSkip={() => setSkippedCount(c => c + 1)}
+          />
+        )}
         </div>
 
         {hlsFallbackNotice && (

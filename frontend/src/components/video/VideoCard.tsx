@@ -80,11 +80,15 @@ export default function VideoCard({ video }: VideoCardProps) {
           }}
         />
 
-        {/* Duration badge — bottom right */}
-        <span className="absolute bottom-1.5 right-1.5 bg-black/80 text-white
-                         text-xs px-1.5 py-0.5 rounded font-mono">
-          {formatDuration(video.duration)}
-        </span>
+        {/* Duration badge — bottom right. Hidden for live streams (they get the
+            LIVE badge) and when the length isn't known (e.g. feed videos whose
+            duration hasn't been looked up yet). */}
+        {!video.isLive && (video.duration > 0 || video.isShort) && (
+          <span className="absolute bottom-1.5 right-1.5 bg-black/80 text-white
+                           text-xs px-1.5 py-0.5 rounded font-mono">
+            {video.duration > 0 ? formatDuration(video.duration) : 'Short'}
+          </span>
+        )}
 
         {/* LIVE badge */}
         {video.isLive && (
