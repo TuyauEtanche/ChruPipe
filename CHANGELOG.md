@@ -6,6 +6,14 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.4.2 — 2026-11-29
+
+- Fix: CC showed nothing. YouTube now often sends captions as TTML or its
+  own XML format, which browsers can't display; the server now converts
+  captions to WebVTT (also handles SRT).
+- The audio language dropdown and subtitle language buttons under the player
+  are gone; the languages come from your preferences in Settings.
+
 ## 2.4.1 — 2026-11-29
 
 - The new defaults are applied once to existing profiles too: Shorts hidden,

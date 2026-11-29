@@ -28,6 +28,8 @@ private val proxyClient = HttpClient(CIO) {
     }
 }
 
+private const val MAX_SUBTITLE_BYTES = 5L * 1024 * 1024
+
 private const val PROXY_USER_AGENT =
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
         "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
@@ -40,6 +42,40 @@ private const val PROXY_USER_AGENT =
  * Supports Range requests for seeking in the HTML5 player.
  */
 fun Route.streamProxyRoutes() {
+    /**
+     * GET /subtitles?url=https://...
+     * Fetches a caption file and always answers with WebVTT (converting
+     * TTML, YouTube's XML formats or SRT), since that's all browsers can show.
+     */
+    get("/subtitles") {
+        val rawUrl = call.parameters["url"]?.trim()?.takeIf { it.isNotBlank() }
+            ?: return@get call.respond(HttpStatusCode.BadRequest, "Missing 'url' parameter")
+        if (!isAllowedProxyUrl(rawUrl)) return@get call.respond(HttpStatusCode.Forbidden, "URL not allowed")
+        try {
+            val upstream = followCheckedRedirects(proxyClient.prepareGet(rawUrl) {
+                headers { append(HttpHeaders.UserAgent, PROXY_USER_AGENT) }
+            }, null) ?: return@get call.respond(HttpStatusCode.Forbidden, "URL not allowed")
+            if (!upstream.status.isSuccess()) {
+                return@get call.respond(HttpStatusCode.BadGateway, "Captions unavailable (${upstream.status.value})")
+            }
+            val length = upstream.contentLength()
+            if (length != null && length > MAX_SUBTITLE_BYTES) {
+                return@get call.respond(HttpStatusCode.PayloadTooLarge, "Caption file too large")
+            }
+            val raw = upstream.bodyAsText().take(MAX_SUBTITLE_BYTES.toInt())
+            val vtt = com.chrupipe.util.SubtitleConvert.toWebVtt(raw)
+                ?: return@get call.respond(HttpStatusCode.UnprocessableEntity, "Unsupported caption format")
+            call.response.headers.append("X-Content-Type-Options", "nosniff")
+            call.response.headers.append(HttpHeaders.CacheControl, "private, max-age=3600")
+            call.respondText(vtt, ContentType("text", "vtt").withCharset(Charsets.UTF_8))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            println("[ERROR] Captions failed for $rawUrl: ${e.message}")
+            call.respond(HttpStatusCode.BadGateway, "Failed to fetch captions")
+        }
+    }
+
     get("/proxy") {
         val rawUrl = call.parameters["url"]?.trim()?.takeIf { it.isNotBlank() }
             ?: return@get call.respond(HttpStatusCode.BadRequest, "Missing 'url' parameter")
