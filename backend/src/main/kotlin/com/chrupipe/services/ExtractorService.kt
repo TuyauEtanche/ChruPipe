@@ -216,7 +216,13 @@ object ExtractorService {
         }
 
         val audioStreams = streamInfo.audioStreams.map { s ->
-            StreamUrl(url = s.content, quality = "${s.averageBitrate}kbps", format = s.format?.name ?: "UNKNOWN", isVideoOnly = false)
+            StreamUrl(
+                url = s.content, quality = "${s.averageBitrate}kbps", format = s.format?.name ?: "UNKNOWN", isVideoOnly = false,
+                audioLanguage = s.audioLocale?.toLanguageTag(),
+                audioTrackName = s.audioTrackName,
+                audioTrackType = s.audioTrackType?.name,
+                bitrate = s.averageBitrate
+            )
         }
 
         val subtitles = streamInfo.subtitles.map { sub ->

@@ -112,7 +112,11 @@ object YouTubeService {
                 url = stream.content,
                 quality = "${stream.averageBitrate}kbps",
                 format = stream.format?.name ?: "UNKNOWN",
-                isVideoOnly = false
+                isVideoOnly = false,
+                audioLanguage = stream.audioLocale?.toLanguageTag(),
+                audioTrackName = stream.audioTrackName,
+                audioTrackType = stream.audioTrackType?.name,
+                bitrate = stream.averageBitrate
             )
         }
 

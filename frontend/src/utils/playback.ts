@@ -75,8 +75,39 @@ export function pickProgressiveFallback(
   }
 
   return progressiveVideo[0]
-    ?? stream.audioStreams.find(s => !isHlsSource(s.url, s.format))
+    ?? pickAudioStream(stream)
     ?? null
+}
+
+const baseLanguage = (tag?: string | null) => (tag ?? '').toLowerCase().split(/[-_]/)[0]
+
+/**
+ * Picks the audio-only stream to play or download. Videos with dubs have one
+ * stream per language, and the first one isn't necessarily the original, so:
+ *   1. the language of the audio track you were listening to (or English,
+ *      which is what video playback prefers too),
+ *   2. otherwise the original track, never audio description,
+ *   3. then M4A/AAC (plays everywhere, including iOS), then highest bitrate.
+ */
+export function pickAudioStream(
+  stream: Pick<StreamModel, 'audioStreams'>,
+  preferredLanguage: string | null = 'en',
+): StreamUrl | null {
+  const candidates = stream.audioStreams.filter(s => !isHlsSource(s.url, s.format))
+  if (candidates.length === 0) return stream.audioStreams[0] ?? null
+  const wanted = baseLanguage(preferredLanguage)
+  const score = (s: StreamUrl) => [
+    s.audioTrackType === 'DESCRIPTIVE' ? 0 : 1,
+    wanted && baseLanguage(s.audioLanguage) === wanted ? 1 : 0,
+    !s.audioTrackType || s.audioTrackType === 'ORIGINAL' ? 1 : 0,
+    /M4A|AAC|MP4/i.test(s.format) ? 1 : 0,
+    s.bitrate ?? (parseInt(s.quality, 10) || 0),
+  ]
+  return [...candidates].sort((a, b) => {
+    const sa = score(a), sb = score(b)
+    for (let i = 0; i < sa.length; i++) if (sa[i] !== sb[i]) return sb[i] - sa[i]
+    return 0
+  })[0]
 }
 
 export function pickDownloadStreams(
@@ -106,7 +137,7 @@ export function pickDownloadStreams(
 
   return {
     video,
-    audio: video?.isVideoOnly ? audioStreams[0] ?? null : null,
+    audio: video?.isVideoOnly ? pickAudioStream(stream) : null,
   }
 }
 
@@ -199,7 +230,7 @@ export function pickDefaultStream(
     }
   }
 
-  const audio = stream.audioStreams[0]
+  const audio = pickAudioStream(stream)
   if (audio) {
     return {
       stream: audio,

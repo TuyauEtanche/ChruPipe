@@ -80,7 +80,12 @@ data class StreamUrl(
     val url: String,
     val quality: String,       // e.g. "1080p", "720p", "128kbps"
     val format: String,        // e.g. "VIDEO_WEBM_VP9", "M4A"
-    val isVideoOnly: Boolean = false
+    val isVideoOnly: Boolean = false,
+    // Audio streams only: which audio track this is (videos can have dubs)
+    val audioLanguage: String? = null,   // BCP-47 tag, e.g. "en-US"
+    val audioTrackName: String? = null,  // e.g. "English (United States) original"
+    val audioTrackType: String? = null,  // ORIGINAL, DUBBED, DESCRIPTIVE, SECONDARY
+    val bitrate: Int = 0                 // kbps
 )
 
 /** A subtitle/caption track with language info */

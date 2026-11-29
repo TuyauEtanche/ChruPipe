@@ -54,6 +54,11 @@ export interface StreamUrl {
   quality: string
   format: string
   isVideoOnly: boolean
+  // Audio streams only: which audio track (videos can have dubbed tracks)
+  audioLanguage?: string | null   // e.g. "en-US"
+  audioTrackName?: string | null
+  audioTrackType?: 'ORIGINAL' | 'DUBBED' | 'DESCRIPTIVE' | 'SECONDARY' | null
+  bitrate?: number
 }
 
 export interface SubtitleTrack {

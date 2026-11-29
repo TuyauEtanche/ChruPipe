@@ -40,7 +40,7 @@ import {
 import type { StreamUrl, SubtitleTrack } from '../types'
 import {
   getPlayableHlsQualities, pickDefaultStream,
-  pickPreferredHlsLevel, pickProgressiveFallback, pickDownloadStreams,
+  pickPreferredHlsLevel, pickProgressiveFallback, pickDownloadStreams, pickAudioStream,
   proxyMediaUrl, isHlsSource, normalizePreferredQuality,
 } from '../utils/playback'
 import type { HlsQualityOption } from '../utils/playback'
@@ -159,7 +159,7 @@ export default function Watch() {
       ? video.currentTime
       : null
     const fallback = backgroundAudioMode
-      ? stream.audioStreams.find(s => !isHlsSource(s.url, s.format)) ?? null
+      ? pickAudioStream(stream)
       : pickProgressiveFallback(stream, preferredQualityRef.current)
 
     setSelectedStream(fallback)
@@ -454,13 +454,10 @@ export default function Watch() {
     setBackgroundAudioMode(newMode)
 
     if (newMode && stream.audioStreams.length > 0) {
-      const bestAudio = stream.audioStreams[0]
-      setSelectedStream({
-        url: bestAudio.url,
-        quality: bestAudio.quality,
-        format: bestAudio.format,
-        isVideoOnly: false,
-      })
+      // Same language as the audio track playing in video mode, if we know it
+      const currentTrack = hlsAudioTracks.find(t => t.id === selectedHlsAudioTrack)
+      const bestAudio = pickAudioStream(stream, currentTrack?.lang || 'en') ?? stream.audioStreams[0]
+      setSelectedStream({ ...bestAudio, isVideoOnly: false })
       setHlsAudioTracks([])
       setSelectedHlsAudioTrack(null)
       setUseHls(isHlsSource(bestAudio.url, bestAudio.format))
