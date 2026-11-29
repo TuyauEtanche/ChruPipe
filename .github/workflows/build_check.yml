@@ -21,6 +21,8 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '22'
+          # Keep downloaded Gradle and dependencies between runs
+          cache: 'gradle'
       # "build" compiles and runs the unit/API tests in src/test
       - name: Build and test backend
         run: ./gradlew build --no-daemon

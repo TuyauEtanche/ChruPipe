@@ -1,3 +1,4 @@
+# syntax=docker/dockerfile:1
 # Stage 1: Build
 FROM eclipse-temurin:22-jdk AS builder
 
@@ -22,7 +23,9 @@ WORKDIR /app
 COPY . .
 
 # Build the fat JAR (Ktor plugin task); --no-daemon keeps the build self-contained.
-RUN gradle buildFatJar --no-daemon
+# The cache mount keeps downloaded dependencies between builds on the server,
+# so an update only recompiles instead of downloading everything again.
+RUN --mount=type=cache,target=/root/.gradle gradle buildFatJar --no-daemon
 
 # Stage 2: Runtime
 FROM eclipse-temurin:22-jre
