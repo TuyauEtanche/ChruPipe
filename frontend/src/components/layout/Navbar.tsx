@@ -79,9 +79,7 @@ export default function Navbar({ onToggleSidebar }: NavbarProps) {
               className="flex items-center gap-2 shrink-0"
               aria-label="Go home"
             >
-              <div className="w-8 h-8 bg-red-600 rounded-lg flex items-center justify-center">
-                <span className="text-white font-bold text-sm">CP</span>
-              </div>
+              <img src="/icon.svg" alt="" className="w-8 h-8" />
               <span className="font-bold text-lg hidden sm:block">ChruPipe</span>
             </button>
           </div>
