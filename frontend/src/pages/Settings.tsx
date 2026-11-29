@@ -100,16 +100,16 @@ export default function Settings() {
     }
   }
 
-  // Pull persisted backend settings.
-  const { data: storageSettings } = useStorageSettings()
+  const { user } = useAuth()
+
+  // Pull persisted backend settings (admins only).
+  const { data: storageSettings } = useStorageSettings(user.isAdmin)
   const updateSettings = useUpdateStorageSettings()
   const trendingCountry = storageSettings?.trendingCountry ?? 'US'
   const handleCountryChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const newCountry = e.target.value
     updateSettings.mutate({ trendingCountry: newCountry })
   }
-
-  const { user } = useAuth()
 
   // Pull all relevant state from the store
   const {
@@ -150,40 +150,18 @@ export default function Settings() {
         </div>
       )}
 
+      {/* ════════════ Your settings: only affect your profile ════════════ */}
+      <GroupHeading
+        title="Your settings"
+        description="These only affect your profile. Your history, subscriptions and playlists follow you to any device; appearance and player choices are saved on each device you use."
+      />
+
       <AccountSection />
-      <ProfilesSection />
 
       {/* ── Appearance ──────────────────────────────────── */}
       <section>
         <h2 className="text-lg font-semibold mb-4 text-neutral-200">Appearance</h2>
         <div className="bg-neutral-900 rounded-xl p-4 space-y-4">
-
-          {/* Trending country selector */}
-          <div className="flex items-center justify-between gap-4">
-            <div>
-              <p className="text-sm font-medium">Trending Country</p>
-              <p className="text-xs text-neutral-400 mt-0.5">
-                {user.isAdmin
-                  ? 'Default is US. Change to view other region trends. Applies to every profile.'
-                  : 'Set by an admin for every profile.'}
-              </p>
-            </div>
-            <select
-              value={trendingCountry}
-              onChange={handleCountryChange}
-              disabled={!user.isAdmin}
-              className="bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-1.5 text-sm text-primary outline-none focus:border-red-500"
-            >
-              {/* Add more country codes as needed */}
-              <option value="US">United States</option>
-              <option value="GB">United Kingdom</option>
-              <option value="CA">Canada</option>
-              <option value="DE">Germany</option>
-              <option value="FR">France</option>
-              <option value="JP">Japan</option>
-              <option value="AU">Australia</option>
-            </select>
-          </div>
 
           {/* Theme toggle */}
           <div className="flex items-center justify-between">
@@ -466,6 +444,66 @@ export default function Settings() {
         </div>
       </section>
 
+      {/* ════════════ Server settings: admins only ════════════ */}
+      {user.isAdmin && (
+        <>
+          <GroupHeading
+            title="Server settings"
+            description="These apply to everyone using this ChruPipe server. Only admins can see them."
+          />
+
+          <ProfilesSection />
+
+          <section>
+            <h2 className="text-lg font-semibold mb-4 text-neutral-200">Region</h2>
+            <div className="bg-neutral-900 rounded-xl p-4 space-y-4">
+          {/* Trending country selector */}
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <p className="text-sm font-medium">Trending country</p>
+              <p className="text-xs text-neutral-400 mt-0.5">Which country's trending videos the Popular page shows.</p>
+            </div>
+            <select
+              value={trendingCountry}
+              onChange={handleCountryChange}
+              className="bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-1.5 text-sm text-primary outline-none focus:border-red-500"
+            >
+              {/* Add more country codes as needed */}
+              <option value="US">United States</option>
+              <option value="GB">United Kingdom</option>
+              <option value="CA">Canada</option>
+              <option value="DE">Germany</option>
+              <option value="FR">France</option>
+              <option value="JP">Japan</option>
+              <option value="AU">Australia</option>
+            </select>
+          </div>
+
+            </div>
+          </section>
+
+          <section>
+            <h2 className="text-lg font-semibold mb-1 text-neutral-200">Storage</h2>
+            <p className="text-xs text-neutral-400 mb-4">
+              Set with the DATA_DIR and DOWNLOADS_DIR environment variables (see docker-compose.yml).
+            </p>
+            <div className="bg-neutral-900 rounded-xl p-4 space-y-3 text-sm">
+              <div>
+                <p className="font-medium">Database and app data</p>
+                <p className="text-xs text-neutral-400 font-mono break-all mt-0.5">{storageSettings?.dataDir ?? '…'}</p>
+              </div>
+              <div>
+                <p className="font-medium">Downloads</p>
+                <p className="text-xs text-neutral-400 font-mono break-all mt-0.5">
+                  {storageSettings?.downloadsDir ?? '…'}
+                </p>
+                <p className="text-xs text-neutral-500 mt-0.5">Each profile's files go in its own user-N folder here.</p>
+              </div>
+            </div>
+          </section>
+        </>
+      )}
+
       {/* ── About ────────────────────────────────────────── */}
       <section>
         <h2 className="text-lg font-semibold mb-4 text-neutral-200">About</h2>
@@ -498,6 +536,16 @@ export default function Settings() {
           </p>
         </div>
       </section>
+    </div>
+  )
+}
+
+// ─── Heading that starts a group of sections ───────────────
+function GroupHeading({ title, description }: { title: string; description: string }) {
+  return (
+    <div className="border-b border-neutral-800 pb-3">
+      <h2 className="text-xl font-bold">{title}</h2>
+      <p className="text-sm text-neutral-400 mt-1">{description}</p>
     </div>
   )
 }

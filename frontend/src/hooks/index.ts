@@ -1,11 +1,13 @@
 import { useQuery, useQueries, useMutation, useQueryClient } from '@tanstack/react-query';
 import { storageSettingsApi, extractorApi, youtubeApi, historyApi, watchlistApi, playlistApi, subscriptionApi, feedApi, downloadApi } from '../api/client';
 
-export function useStorageSettings() {
+/** Server-wide settings; only admins can read or change them */
+export function useStorageSettings(enabled = true) {
   return useQuery({
     queryKey: ['storageSettings'],
     queryFn: storageSettingsApi.get,
     staleTime: 1000 * 60 * 5,
+    enabled,
   })
 }
 

@@ -98,10 +98,12 @@ class ProfilesApiTest {
 
     @Test
     fun `only admins manage profiles and server settings`() = withApi {
-        val (_, member) = adminAndMember()
+        val (admin, member) = adminAndMember()
+        assertEquals(HttpStatusCode.OK, admin.get("/settings/storage").status)
         assertEquals(HttpStatusCode.Forbidden, member.get("/users").status)
         assertEquals(HttpStatusCode.Forbidden, member.postJson("/users", """{"username":"X","password":"password123"}""").status)
         assertEquals(HttpStatusCode.Forbidden, member.postJson("/settings/storage", """{"trendingCountry":"FR"}""").status)
+        assertEquals(HttpStatusCode.Forbidden, member.get("/settings/storage").status, "server paths are admin-only")
     }
 
     @Test

@@ -19,6 +19,14 @@ import kotlinx.serialization.json.Json
  */
 fun Route.storageSettingsRoutes() {
     route("/settings/storage") {
+        // Server-wide settings (and server file paths): admins only
+        intercept(ApplicationCallPipeline.Call) {
+            if (!call.user.isAdmin) {
+                call.respond(HttpStatusCode.Forbidden, mapOf("error" to "Admins only"))
+                finish()
+            }
+        }
+
         get {
             // Resolve current effective paths
             val current = mapOf(
@@ -29,10 +37,6 @@ fun Route.storageSettingsRoutes() {
             call.respond(current)
         }
         post {
-            // Server-wide settings: only admins can change them
-            if (!call.user.isAdmin) {
-                return@post call.respond(HttpStatusCode.Forbidden, mapOf("error" to "Admins only"))
-            }
             // Accept a JSON body with optional overrides
             @Serializable
             data class SettingsPayload(val downloadsDir: String? = null, val dataDir: String? = null, val trendingCountry: String? = null)
