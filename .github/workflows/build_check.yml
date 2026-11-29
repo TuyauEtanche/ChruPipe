@@ -3,6 +3,11 @@ name: Build check
 on:
   pull_request:
     branches: [dev, main]
+  # Also check every push to the personal deploy branch, so compile errors
+  # show up on GitHub before the server's auto-update tries to build them.
+  push:
+    branches: [my-changes]
+  workflow_dispatch:
 
 jobs:
   backend:
