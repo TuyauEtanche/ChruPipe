@@ -1,0 +1,425 @@
+/**
+ * The Music player engine: one <audio> element for the whole app, so music
+ * keeps playing while you browse, plus lock-screen controls (Media Session).
+ *
+ * iPhone notes: Safari only lets a page start sound from a tap, and loading a
+ * song's link takes a moment, after which the tap no longer counts. So the
+ * first tap "primes" the audio element by starting it right away (on a tiny
+ * silent sound); from then on the element may play songs by itself,
+ * including the next song in the queue with the screen locked.
+ */
+import { extractorApi, musicApi } from '../api/client'
+import { fetchSponsorSegments } from '../api/sponsorblock'
+import { useAppStore } from '../store/useAppStore'
+import { pickAudioStream, proxyMediaUrl } from '../utils/playback'
+import type { MusicTrack } from '../types'
+import { selectCurrentTrack, useMusicStore } from './useMusicStore'
+import {
+  addRecent, insertAfter, nextIndex, previousIndex, QUEUE_LIMIT,
+  radioAdditions, removeAt, shuffleUpcoming,
+} from './queue'
+
+/** 44-byte silent WAV, used to unlock the audio element on the first tap */
+const SILENT = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA='
+/** Song links stop working after a while; fetch a fresh one after this */
+const LINK_MAX_AGE_MS = 10 * 60_000
+/** "Previous" restarts the song instead after this many seconds */
+const RESTART_AFTER_S = 3
+
+const get = useMusicStore.getState
+const set = useMusicStore.setState
+
+let audio: HTMLAudioElement | null = null
+let primed = false
+let loadedId: string | null = null
+let loadToken = 0
+let retried = false
+let skipSegments: { start: number; end: number }[] = []
+let lastPositionUpdate = 0
+let lastResumeSave = 0
+const links = new Map<string, { url: string; at: number }>()
+
+function el(): HTMLAudioElement {
+  if (audio) return audio
+  const a = new Audio()
+  a.preload = 'auto'
+  a.setAttribute('playsinline', '')
+  a.addEventListener('play', () => {
+    if (a.src === SILENT) return
+    set({ playing: true, needsTap: false })
+    // One thing at a time: pause any video that's playing
+    document.querySelectorAll('video').forEach(v => { if (!v.paused) v.pause() })
+    updatePositionState()
+  })
+  a.addEventListener('pause', () => {
+    if (a.src === SILENT) return
+    set({ playing: false, resumeAt: a.currentTime })
+    updatePositionState()
+  })
+  a.addEventListener('waiting', () => set({ loading: true }))
+  a.addEventListener('playing', () => set({ loading: false }))
+  a.addEventListener('canplay', () => set({ loading: false }))
+  a.addEventListener('durationchange', () => {
+    if (Number.isFinite(a.duration)) set({ duration: a.duration })
+    updatePositionState()
+  })
+  a.addEventListener('seeked', updatePositionState)
+  a.addEventListener('timeupdate', onTimeUpdate)
+  a.addEventListener('ended', () => { if (a.src !== SILENT) void next(true) })
+  a.addEventListener('error', onError)
+  audio = a
+  return a
+}
+
+/** Call at the very start of a tap that should start sound (see the iPhone notes) */
+function prime() {
+  if (primed) return
+  primed = true
+  const a = el()
+  if (!a.src) {
+    a.src = SILENT
+    a.play().catch(() => {})
+  }
+}
+
+function onTimeUpdate() {
+  const a = el()
+  const now = Date.now()
+  // Skip non-music parts of music videos (SponsorBlock "music_offtopic")
+  const t = a.currentTime
+  const segment = skipSegments.find(s => t >= s.start && t < s.end - 0.5)
+  if (segment) {
+    if (segment.end >= a.duration - 1) { void next(true); return }
+    a.currentTime = segment.end
+  }
+  if (now - lastPositionUpdate > 250) {
+    lastPositionUpdate = now
+    set({ position: t })
+  }
+  if (now - lastResumeSave > 5000) {
+    lastResumeSave = now
+    set({ resumeAt: t })
+  }
+}
+
+function onError() {
+  const a = el()
+  if (!a.src || a.src === SILENT || !loadedId) return
+  const track = selectCurrentTrack(get())
+  if (!track || track.id !== loadedId) return
+  // Most often an expired link: try once more with a fresh one
+  if (!retried) {
+    retried = true
+    links.delete(track.id)
+    void load(track, true, a.currentTime || get().resumeAt)
+    return
+  }
+  set({ error: "Couldn't play this song", loading: false, playing: false })
+  // Move on after a moment, like other music apps
+  setTimeout(() => {
+    if (selectCurrentTrack(get())?.id === track.id && get().error) void next(true)
+  }, 2500)
+}
+
+async function songLink(id: string): Promise<string> {
+  const cached = links.get(id)
+  if (cached && Date.now() - cached.at < LINK_MAX_AGE_MS) return cached.url
+  const stream = await extractorApi.getStreamById(id)
+  const audioStream = pickAudioStream(stream)
+  if (!audioStream) throw new Error('No audio')
+  const url = proxyMediaUrl(audioStream.url)
+  links.set(id, { url, at: Date.now() })
+  return url
+}
+
+/** Loads the song into the audio element, and starts it when `play` */
+async function load(track: MusicTrack, play: boolean, startAt = 0) {
+  const token = ++loadToken
+  loadedId = track.id
+  if (startAt === 0) retried = false
+  skipSegments = []
+  set({ loading: true, error: null, position: startAt, duration: track.duration || 0, needsTap: false })
+  setMetadata(track)
+  if (play) set(s => ({ recent: addRecent(s.recent, track) }))
+  try {
+    const url = await songLink(track.id)
+    if (token !== loadToken) return
+    const a = el()
+    a.src = url
+    if (startAt > 0) {
+      a.addEventListener('loadedmetadata', () => { a.currentTime = startAt }, { once: true })
+    }
+    if (play) await tryPlay()
+    else set({ loading: false })
+  } catch {
+    if (token !== loadToken) return
+    set({ error: "Couldn't load this song", loading: false, playing: false })
+    if (play) setTimeout(() => { if (loadToken === token) void next(true) }, 2500)
+    return
+  }
+  void loadSkipSegments(track.id, token)
+  void prefetchNext()
+  void extendWithRadioIfLast()
+}
+
+async function tryPlay() {
+  try {
+    await el().play()
+  } catch (e) {
+    // iPhone: no tap behind this play; wait for one
+    if ((e as DOMException)?.name === 'NotAllowedError') set({ needsTap: true, playing: false, loading: false })
+  }
+}
+
+async function loadSkipSegments(id: string, token: number) {
+  const prefs = useAppStore.getState()
+  if (!prefs.musicSkipNonMusic) return
+  const segments = await fetchSponsorSegments(id, ['music_offtopic'])
+  if (token !== loadToken) return
+  skipSegments = segments.map(s => ({ start: s.startTime, end: s.endTime }))
+}
+
+/** Fetches the next song's link ahead of time, so it starts right away */
+async function prefetchNext() {
+  const { queue, index, repeat } = get()
+  const n = nextIndex(queue.length, index, repeat, false)
+  if (n >= 0 && n !== index) await songLink(queue[n].id).catch(() => {})
+}
+
+/**
+ * With autoplay on (Settings → Player), when the last song of the queue
+ * starts, similar songs are added after it so the music never stops.
+ */
+async function extendWithRadioIfLast() {
+  const { queue, index, repeat, radioLoading } = get()
+  if (!useAppStore.getState().autoplay || repeat !== 'off' || radioLoading) return
+  if (index < 0 || index !== queue.length - 1) return
+  await addRadio(queue[index].id)
+}
+
+async function addRadio(seedId: string, replaceUpcoming = false): Promise<number> {
+  set({ radioLoading: true })
+  try {
+    const radio = await musicApi.radio(seedId)
+    let added = 0
+    set(s => {
+      const base = replaceUpcoming ? s.queue.slice(0, s.index + 1) : s.queue
+      const additions = radioAdditions(base, s.index, radio)
+      added = additions.length
+      return { queue: [...base, ...additions].slice(0, QUEUE_LIMIT) }
+    })
+    void prefetchNext()
+    return added
+  } catch {
+    return 0
+  } finally {
+    set({ radioLoading: false })
+  }
+}
+
+// ── Lock screen and Control Center ──────────────────────────
+
+function setMetadata(track: MusicTrack) {
+  if (!('mediaSession' in navigator)) return
+  try {
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: track.title,
+      artist: track.artist,
+      artwork: track.thumbnailUrl ? [{ src: track.thumbnailUrl, sizes: '544x544' }] : [],
+    })
+  } catch { /* old browsers */ }
+}
+
+function updatePositionState() {
+  if (!audio || !('mediaSession' in navigator) || !navigator.mediaSession.setPositionState) return
+  const duration = audio.duration
+  if (!Number.isFinite(duration) || duration <= 0) return
+  try {
+    navigator.mediaSession.setPositionState({
+      duration,
+      position: Math.min(audio.currentTime, duration),
+      playbackRate: audio.playbackRate || 1,
+    })
+  } catch { /* ignore */ }
+}
+
+let initialized = false
+
+/** Sets up the lock-screen buttons and the music/video hand-off; call once */
+export function initMusicPlayer() {
+  if (initialized) return
+  initialized = true
+  // A video started playing: pause the music
+  document.addEventListener('play', e => {
+    if (audio && e.target !== audio && e.target instanceof HTMLVideoElement && !audio.paused) audio.pause()
+  }, true)
+  if (!('mediaSession' in navigator)) return
+  const handlers: [MediaSessionAction, MediaSessionActionHandler][] = [
+    ['play', () => { void toggle(true) }],
+    ['pause', () => { el().pause() }],
+    ['nexttrack', () => { void next(false) }],
+    ['previoustrack', () => { void previous() }],
+    ['seekto', d => { if (d.seekTime != null) seek(d.seekTime) }],
+    ['seekforward', d => seek(el().currentTime + (d.seekOffset ?? 10))],
+    ['seekbackward', d => seek(el().currentTime - (d.seekOffset ?? 10))],
+  ]
+  for (const [action, handler] of handlers) {
+    try { navigator.mediaSession.setActionHandler(action, handler) } catch { /* unsupported */ }
+  }
+}
+
+// ── What the buttons call ───────────────────────────────────
+
+/** Plays these songs, starting at `start`; the queue becomes this list */
+export function playTracks(tracks: MusicTrack[], start = 0) {
+  if (tracks.length === 0) return
+  prime()
+  const index = Math.min(Math.max(start, 0), tracks.length - 1)
+  let queue = tracks.slice(0, QUEUE_LIMIT)
+  if (get().shuffle) queue = shuffleUpcoming(queue, index)
+  set({ queue, index, resumeAt: 0 })
+  void load(queue[index], true)
+}
+
+/** Plays one song (from search) followed by similar songs, like YouTube Music */
+export function playSong(track: MusicTrack) {
+  playTracks([track])
+  void addRadio(track.id, true)
+}
+
+/** Starts a radio from this song: it plays now, similar songs follow */
+export function startRadio(track: MusicTrack) {
+  const current = selectCurrentTrack(get())
+  if (current?.id === track.id) {
+    void addRadio(track.id, true)
+    return
+  }
+  playSong(track)
+}
+
+export function playNext(track: MusicTrack) {
+  const { queue, index } = get()
+  if (queue.length === 0 || index < 0) return playTracks([track])
+  set({ queue: insertAfter(queue, index, [track]) })
+  void prefetchNext()
+}
+
+export function addToQueue(track: MusicTrack) {
+  const { queue, index } = get()
+  if (queue.length === 0 || index < 0) return playTracks([track])
+  set({ queue: [...queue, track].slice(0, QUEUE_LIMIT) })
+}
+
+/** Play/pause; `forcePlay` only plays */
+export async function toggle(forcePlay = false) {
+  const track = selectCurrentTrack(get())
+  if (!track) return
+  prime()
+  const a = el()
+  if (loadedId !== track.id || !a.src || a.src === SILENT) {
+    await load(track, true, get().resumeAt)
+    return
+  }
+  if (a.paused || forcePlay) {
+    set({ error: null })
+    await tryPlay()
+  } else {
+    a.pause()
+  }
+}
+
+export async function next(auto = false) {
+  const { queue, index, repeat } = get()
+  let n = nextIndex(queue.length, index, repeat, auto)
+  if (n < 0 && auto && useAppStore.getState().autoplay && queue.length > 0) {
+    // Out of songs: add similar ones and keep going
+    const added = await addRadio(queue[queue.length - 1].id)
+    if (added > 0) n = index + 1
+  }
+  if (n < 0) {
+    // End of the queue: stop at the start of the last song
+    const a = el()
+    a.pause()
+    a.currentTime = 0
+    set({ playing: false, resumeAt: 0, position: 0 })
+    return
+  }
+  if (!auto) prime()
+  set({ index: n, resumeAt: 0 })
+  const track = get().queue[n]
+  if (n === index && loadedId === track.id) {
+    // Repeat one
+    el().currentTime = 0
+    await tryPlay()
+    return
+  }
+  await load(track, true)
+}
+
+export async function previous() {
+  const a = el()
+  if (loadedId && a.currentTime > RESTART_AFTER_S) {
+    seek(0)
+    return
+  }
+  const { queue, index, repeat } = get()
+  const p = previousIndex(queue.length, index, repeat)
+  if (p < 0) { seek(0); return }
+  prime()
+  set({ index: p, resumeAt: 0 })
+  await load(queue[p], true)
+}
+
+export function jumpTo(i: number) {
+  const { queue } = get()
+  if (i < 0 || i >= queue.length) return
+  prime()
+  set({ index: i, resumeAt: 0 })
+  void load(queue[i], true)
+}
+
+export function removeFromQueue(i: number) {
+  const { queue, index, playing } = get()
+  const removingCurrent = i === index
+  const result = removeAt(queue, index, i)
+  set({ queue: result.queue, index: result.index })
+  if (!removingCurrent) return
+  const track = selectCurrentTrack(get())
+  if (track) void load(track, playing)
+  else clearQueue()
+}
+
+export function clearQueue() {
+  loadToken++
+  loadedId = null
+  if (audio) {
+    audio.pause()
+    audio.removeAttribute('src')
+    audio.load()
+  }
+  set({ queue: [], index: -1, playing: false, position: 0, duration: 0, resumeAt: 0, error: null, loading: false })
+  if ('mediaSession' in navigator) navigator.mediaSession.metadata = null
+}
+
+export function seek(seconds: number) {
+  const a = el()
+  if (!loadedId) { set({ resumeAt: Math.max(0, seconds), position: Math.max(0, seconds) }); return }
+  const duration = Number.isFinite(a.duration) ? a.duration : get().duration
+  a.currentTime = Math.min(Math.max(0, seconds), Math.max(0, duration - 0.25))
+  set({ position: a.currentTime })
+}
+
+export function toggleShuffle() {
+  const { shuffle, queue, index } = get()
+  set(shuffle ? { shuffle: false } : { shuffle: true, queue: shuffleUpcoming(queue, index) })
+  void prefetchNext()
+}
+
+export function cycleRepeat() {
+  const order = { off: 'all', all: 'one', one: 'off' } as const
+  set(s => ({ repeat: order[s.repeat] }))
+}
+
+export function setNowPlayingOpen(open: boolean) {
+  set({ nowPlayingOpen: open })
+}

@@ -16,6 +16,7 @@ import type {
   CommentsModel, HistoryModel, WatchlistModel, PlaylistModel,
   PlaylistWithVideos, SubscriptionModel, DownloadModel, ServiceInfo,
   UserModel, AuthStatus, DownloadUsage,
+  MusicSearchResult, MusicSearchType, MusicCollectionDetails, MusicTrack,
 } from '../types'
 
 const api = axios.create({
@@ -411,4 +412,17 @@ export const queueApi = {
   next: (deviceId?: string) =>
     api.post<{ video: import('../connect/types').ConnectVideo } | ''>('/queue/next', { deviceId })
       .then(r => (r.status === 204 || !r.data ? null : r.data.video)),
+}
+
+// ─────────────────────────────────────────────
+// Music tab (YouTube Music)
+// ─────────────────────────────────────────────
+
+export const musicApi = {
+  search: (q: string, type: MusicSearchType) =>
+    api.get<MusicSearchResult>('/music/search', { params: { q, type } }).then(r => r.data),
+  collection: (url: string) =>
+    api.get<MusicCollectionDetails>('/music/collection', { params: { url } }).then(r => r.data),
+  radio: (id: string) =>
+    api.get<{ seedId: string; tracks: MusicTrack[] }>(`/music/radio/${encodeURIComponent(id)}`).then(r => r.data.tracks),
 }

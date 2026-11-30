@@ -126,6 +126,7 @@ export default function Settings() {
     recentSearches, removeRecentSearch, clearRecentSearches,
     hideShorts, setHideShorts,
     autoplay, setAutoplay,
+    musicSkipNonMusic, setMusicSkipNonMusic,
   } = useAppStore()
   const normalizedPreferredQuality = preferredQuality.toLowerCase() === 'auto'
     ? 'auto'
@@ -208,10 +209,22 @@ export default function Settings() {
             <div>
               <p className="text-sm font-medium">Autoplay</p>
               <p className="text-xs text-neutral-400 mt-0.5">
-                When a video ends and your queue is empty, play a related video you haven't watched
+                When a video ends and your queue is empty, play a related video you haven't watched.
+                In Music, similar songs keep playing after your queue.
               </p>
             </div>
             <ToggleSwitch checked={autoplay} onChange={() => setAutoplay(!autoplay)} />
+          </div>
+
+          {/* Music: skip non-music parts */}
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm font-medium">Music: skip talking parts</p>
+              <p className="text-xs text-neutral-400 mt-0.5">
+                In the Music tab, skip intros, outros and other non-music parts of music videos (SponsorBlock)
+              </p>
+            </div>
+            <ToggleSwitch checked={musicSkipNonMusic} onChange={() => setMusicSkipNonMusic(!musicSkipNonMusic)} />
           </div>
 
           {/* Preferred quality */}

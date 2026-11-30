@@ -266,3 +266,50 @@ export interface AuthStatus {
   needsSetup: boolean
   user: UserModel | null
 }
+
+// ─────────────────────────────────────────────
+// Music tab (YouTube Music)
+// ─────────────────────────────────────────────
+
+/** A song; plays as audio only */
+export interface MusicTrack {
+  id: string
+  title: string
+  artist: string
+  artistUrl?: string
+  duration: number        // seconds
+  thumbnailUrl: string
+}
+
+export interface MusicCollection {
+  kind: 'album' | 'playlist'
+  title: string
+  subtitle: string
+  url: string
+  thumbnailUrl: string
+  trackCount: number      // -1 if unknown
+}
+
+export interface MusicArtist {
+  name: string
+  url: string
+  thumbnailUrl: string
+}
+
+export type MusicSearchType = 'songs' | 'albums' | 'artists' | 'playlists' | 'videos'
+
+export interface MusicSearchResult {
+  query: string
+  type: MusicSearchType
+  tracks: MusicTrack[]
+  collections: MusicCollection[]
+  artists: MusicArtist[]
+}
+
+export interface MusicCollectionDetails {
+  title: string
+  author: string
+  thumbnailUrl: string
+  url: string
+  tracks: MusicTrack[]
+}

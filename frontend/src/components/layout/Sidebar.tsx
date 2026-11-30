@@ -8,7 +8,7 @@
 import { NavLink } from 'react-router-dom'
 import {
   Home, Flame, SquarePlay, UsersRound, Clock,
-  History, ListVideo, Download, Settings,
+  History, ListVideo, Download, Settings, Music,
 } from 'lucide-react'
 import clsx from 'clsx'
 import { useAuth } from '../auth/AuthGate'
@@ -17,6 +17,7 @@ import VersionButton from '../updates/VersionButton'
 const navItems = [
   { to: '/',              icon: Home,       label: 'Home'          },
   { to: '/popular',       icon: Flame,      label: 'Popular'       },
+  { to: '/music',         icon: Music,      label: 'Music'         },
   { to: '/feed',          icon: SquarePlay, label: 'Subscriptions' },
   { to: '/subscriptions', icon: UsersRound, label: 'Channels'      },
   { to: '/watchlist',     icon: Clock,      label: 'Watch later'   },

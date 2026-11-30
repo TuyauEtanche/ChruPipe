@@ -122,3 +122,32 @@ test('two devices connected, nothing playing', async ({ page }) => {
   await expect(page.getByRole('button', { name: /Chrome on Windows/ })).toBeEnabled()
   await shot(page, '16-pick-an-idle-device')
 })
+
+test('music', async ({ page }) => {
+  await mockApi(page)
+  await page.goto('/music?type=songs&q=neon%20coast')
+  await expect(page.getByTestId('track-row').first()).toBeVisible()
+  await shot(page, '17-music-search')
+
+  // Tap a song: it plays, similar songs follow, the mini player appears
+  await page.getByTestId('track-row').first().getByRole('button').first().click()
+  const mini = page.getByTestId('mini-player')
+  await expect(mini).toBeVisible()
+  await expect(mini.getByRole('button', { name: 'Pause' })).toBeVisible()
+  await shot(page, '18-music-playing')
+
+  await mini.getByRole('button', { name: /Open the player/ }).click()
+  await expect(page.getByTestId('now-playing')).toBeVisible()
+  await shot(page, '19-now-playing')
+  await page.getByRole('button', { name: 'Show the queue' }).click()
+  await expect(page.getByText(/Up next · \d+/)).toBeVisible()
+  await shot(page, '20-now-playing-queue')
+  await page.getByRole('button', { name: 'Close the player' }).click()
+
+  await page.getByRole('tab', { name: 'Albums' }).click()
+  await expect(page.getByTestId('music-collection').first()).toBeVisible()
+  await shot(page, '21-music-albums')
+  await page.getByTestId('music-collection').first().click()
+  await expect(page.getByRole('heading', { name: 'Afterglow' })).toBeVisible()
+  await shot(page, '22-music-album')
+})

@@ -47,6 +47,40 @@ export function video(i: number, extra: Record<string, unknown> = {}) {
   }
 }
 
+const songNames = [
+  ['Midnight Drive', 'Neon Coast'], ['Paper Lanterns', 'Juniper Hill'], ['Slow Tide', 'Harbor Lights'],
+  ['Golden Hour', 'The Wandering Keys'], ['Northern Static', 'Polar Radio'], ['Small Victories', 'Juniper Hill'],
+  ['Glass Garden', 'Mira Vale'], ['Run the Night', 'Neon Coast'], ['Everything In Its Place', 'Atlas & Oak'],
+]
+
+export function song(i: number) {
+  const [title, artist] = songNames[i % songNames.length]
+  return {
+    id: `song${String(i).padStart(7, '0')}`.slice(0, 11),
+    title, artist, artistUrl: '', duration: [214, 187, 251, 199, 305, 176][i % 6],
+    thumbnailUrl: `https://lh3.googleusercontent.com/cover${i}=w544-h544`,
+  }
+}
+
+const albums = [
+  ['Afterglow', 'Neon Coast'], ['Field Notes', 'Juniper Hill'], ['Low Light', 'Harbor Lights'], ['Open Water', 'Mira Vale'],
+].map(([title, artist], i) => ({
+  kind: 'album', title, subtitle: artist, trackCount: 9 + i,
+  url: `https://music.youtube.com/playlist?list=OLAK5uy_album${i}`,
+  thumbnailUrl: `https://lh3.googleusercontent.com/album${i}=w544-h544`,
+}))
+
+/** A few seconds of silence, so the audio element really plays in screenshots */
+function silentWav(seconds = 30): Buffer {
+  const rate = 8000, n = rate * seconds
+  const b = Buffer.alloc(44 + n)
+  b.write('RIFF', 0); b.writeUInt32LE(36 + n, 4); b.write('WAVE', 8); b.write('fmt ', 12)
+  b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(rate, 24)
+  b.writeUInt32LE(rate, 28); b.writeUInt16LE(1, 32); b.writeUInt16LE(8, 34); b.write('data', 36); b.writeUInt32LE(n, 40)
+  b.fill(128, 44)
+  return b
+}
+
 const admin = {
   id: 1, username: 'demo', isAdmin: true, createdAt: new Date(hours(500)).toISOString(),
   canDownload: true, downloadQuotaMb: null, passwordChangeRequired: false,
@@ -97,6 +131,9 @@ export async function mockApi(page: Page, opts: MockOptions = {}) {
     const path = url.pathname.replace(/^\/api/, '')
     const json = (body: unknown, status = 200) => route.fulfill({ status, json: body })
 
+    if (path === '/proxy' && (url.searchParams.get('url') ?? '').includes('audio')) {
+      return route.fulfill({ contentType: 'audio/wav', body: silentWav() })
+    }
     if (path === '/proxy') {
       return route.fulfill({ contentType: 'image/svg+xml', body: placeholder(url.search) })
     }
@@ -127,7 +164,32 @@ export async function mockApi(page: Page, opts: MockOptions = {}) {
     }
     if (!signedIn) return json({ error: 'Sign in first' }, 401)
 
+    if (path.startsWith('/stream/song')) {
+      const id = path.slice('/stream/'.length)
+      return json({
+        id, title: 'Song', uploader: 'Artist', duration: 214, videoStreams: [], subtitles: [], relatedVideos: [],
+        audioStreams: [{ url: `https://example.invalid/audio/${id}.m4a`, quality: '128kbps', format: 'M4A', isVideoOnly: false, bitrate: 128 }],
+      })
+    }
+    if (path.startsWith('/music/radio/')) return json({ seedId: path.split('/').pop(), tracks: [3, 4, 5, 6, 7, 8].map(song) })
+
     switch (path) {
+      case '/music/search': {
+        const type = url.searchParams.get('type') ?? 'songs'
+        return json({
+          query: url.searchParams.get('q'), type,
+          tracks: type === 'songs' || type === 'videos' ? [0, 1, 2, 3, 4, 5, 6, 7].map(song) : [],
+          collections: type === 'albums' || type === 'playlists' ? albums : [],
+          artists: type === 'artists' ? ['Neon Coast', 'Juniper Hill', 'Harbor Lights'].map((name, i) => ({
+            name, url: `https://www.youtube.com/channel/UCartist${i}`, thumbnailUrl: `https://lh3.googleusercontent.com/artist${i}`,
+          })) : [],
+        })
+      }
+      case '/music/collection':
+        return json({
+          title: 'Afterglow', author: 'Neon Coast', url: url.searchParams.get('url'),
+          thumbnailUrl: albums[0].thumbnailUrl, tracks: [0, 7, 2, 3, 4, 5, 6, 1, 8].map(song).map(t => ({ ...t, artist: 'Neon Coast' })),
+        })
       case '/services':
         return json([{ id: 'youtube', name: 'YouTube', baseUrl: 'https://www.youtube.com', supportsTrending: true, supportsComments: true }])
       case '/feed/home': {

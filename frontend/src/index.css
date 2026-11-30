@@ -92,3 +92,37 @@
            focus:border-red-500 transition-colors duration-200 w-full;
   }
 }
+
+/* Music player seek bar: thin track, filled up to --progress, round thumb */
+.music-seek {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 1.25rem;
+  background: transparent;
+  cursor: pointer;
+}
+.music-seek::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 9999px;
+  background: linear-gradient(to right, #fff var(--progress, 0%), rgb(255 255 255 / 0.2) var(--progress, 0%));
+}
+.music-seek::-moz-range-track {
+  height: 4px;
+  border-radius: 9999px;
+  background: linear-gradient(to right, #fff var(--progress, 0%), rgb(255 255 255 / 0.2) var(--progress, 0%));
+}
+.music-seek::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border-radius: 9999px;
+  background: #fff;
+}
+.music-seek::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 0;
+  border-radius: 9999px;
+  background: #fff;
+}

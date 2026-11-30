@@ -32,6 +32,11 @@ import AuthGate      from './components/auth/AuthGate'
 import UpdateBanner  from './components/updates/UpdateBanner'
 import ConnectProvider from './connect/ConnectProvider'
 import ConnectBar    from './connect/ConnectBar'
+import Music         from './pages/Music'
+import MusicCollection from './pages/MusicCollection'
+import MiniPlayer    from './music/MiniPlayer'
+import NowPlaying    from './music/NowPlaying'
+import { initMusicPlayer } from './music/player'
 
 export default function App() {
   const theme = useAppStore(s => s.theme)
@@ -40,6 +45,9 @@ export default function App() {
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark')
   }, [theme])
+
+  // Lock-screen controls for the Music tab, and pausing music when a video plays
+  useEffect(() => { initMusicPlayer() }, [])
 
   return (
     <>
@@ -61,6 +69,8 @@ export default function App() {
               <Routes>
                 <Route path="/"               element={<Home />}          />
                 <Route path="/popular"        element={<Popular />}       />
+                <Route path="/music"          element={<Music />}         />
+                <Route path="/music/collection" element={<MusicCollection />} />
                 <Route path="/watch"          element={<Watch />}         />
                 <Route path="/watch/:id"      element={<Watch />}         />
                 <Route path="/search"         element={<Search />}        />
@@ -79,9 +89,13 @@ export default function App() {
             </main>
           </div>
 
+          {/* Music keeps playing while you browse: its mini player */}
+          <MiniPlayer />
+
           {/* "Playing on …" bar while another of your devices plays */}
           <ConnectBar />
       </div>
+      <NowPlaying />
     </BrowserRouter>
     </AuthGate>
     </>

@@ -58,6 +58,7 @@ See the [CONTRIBUTING guide](./CONTRIBUTING.md) for setup, build checks, and cod
 | 🔍 Search | Search YouTube, SoundCloud, PeerTube without an account |
 | 📺 Watch | Play videos with quality selector (144p–2160p) |
 | 🎵 Audio only | Switch to background audio mode - saves bandwidth |
+| 🎧 Music | YouTube Music search, albums and radio; plays in the background with lock-screen controls |
 | 🖼️ Picture in Picture | Float video in a small window while browsing |
 | 💬 Comments | Read comments without signing in |
 | 🔤 Subtitles | Select subtitle language; auto-generated subtitles supported |

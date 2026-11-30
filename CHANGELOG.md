@@ -6,6 +6,23 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.11.0 — 2026-11-30
+
+Music tab (YouTube Music), first part:
+- Search songs, albums, artists, playlists and music videos.
+- Songs play as audio only (much lighter on your internet upload), and
+  keep playing while you browse the rest of ChruPipe, in a mini player above
+  the bottom of the screen. Tap it for Now Playing: big cover, seek bar,
+  shuffle, repeat and the queue.
+- Tapping a song plays it followed by similar songs (radio); any song's ⋮
+  menu has Play next, Add to queue, Start radio and Go to artist. Albums and
+  playlists open with Play and Shuffle.
+- With Autoplay on, similar songs keep coming after your queue ends.
+- Lock screen and Control Center controls, with the cover art.
+- Non-music parts of music videos are skipped (SponsorBlock; Settings →
+  Player turns it off). Playing a video pauses the music.
+- Recently played songs are listed on the Music tab (kept on each device).
+
 ## 2.10.0 — 2026-11-30
 
 Production and dev environments side by side:

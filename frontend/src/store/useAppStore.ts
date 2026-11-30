@@ -70,6 +70,9 @@ interface AppState {
   /** Play a related video when one ends and the queue is empty */
   autoplay: boolean
   setAutoplay: (on: boolean) => void
+  /** Music tab: skip the non-music parts of music videos (SponsorBlock) */
+  musicSkipNonMusic: boolean
+  setMusicSkipNonMusic: (on: boolean) => void
   setHideShorts: (hide: boolean) => void
 
   // ─── Current video ──────────────────────────────
@@ -185,6 +188,8 @@ export const useAppStore = create<AppState>()(
       // ─── Autoplay ───────────────────────────────
       autoplay: true,
       setAutoplay: (on) => set({ autoplay: on }),
+      musicSkipNonMusic: true,
+      setMusicSkipNonMusic: (on) => set({ musicSkipNonMusic: on }),
 
       // ─── Current video ──────────────────────────
       currentVideoId: null,
@@ -227,6 +232,7 @@ export const useAppStore = create<AppState>()(
         backgroundAudioMode:     state.backgroundAudioMode,
         hideShorts:              state.hideShorts,
         autoplay:                state.autoplay,
+        musicSkipNonMusic:       state.musicSkipNonMusic,
         recentSearches:          state.recentSearches,
       }),
     }
