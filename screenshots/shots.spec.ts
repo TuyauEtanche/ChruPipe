@@ -86,3 +86,27 @@ test("version check that can't reach the server", async ({ page }) => {
   await expect(version).toHaveAttribute('data-state', 'failed')
   await closeup(page, version, '10c-version-failed')
 })
+
+test('playing on another device', async ({ page }) => {
+  await mockApi(page, { remotePlaying: true })
+  await page.goto('/')
+  const bar = page.getByRole('button', { name: /Playing on Chrome on Windows/ })
+  await expect(bar).toBeVisible()
+  await shot(page, '11-playing-on-another-device')
+
+  await bar.click()
+  await expect(page.getByRole('dialog', { name: 'Remote' })).toBeVisible()
+  await shot(page, '12-remote')
+
+  await page.getByRole('dialog', { name: 'Remote' }).getByRole('button', { name: 'Devices' }).click()
+  await expect(page.getByRole('dialog', { name: 'Choose a device' })).toBeVisible()
+  await shot(page, '13-device-picker')
+})
+
+test('remote playback settings', async ({ page }) => {
+  await mockApi(page)
+  await page.goto('/settings')
+  const section = page.getByRole('heading', { name: 'Remote playback' })
+  await section.scrollIntoViewIfNeeded()
+  await shot(page, '14-remote-playback-settings')
+})

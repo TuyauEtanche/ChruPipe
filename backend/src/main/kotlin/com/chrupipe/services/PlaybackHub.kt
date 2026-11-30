@@ -43,10 +43,12 @@ object PlaybackHub {
     private var clock: () -> Long = System::currentTimeMillis
 
     /** For tests: start empty, optionally with a fake clock */
-    internal fun reset(now: (() -> Long)? = null) = synchronized(lock) {
-        profiles.values.flatMap { it.devices.values }.forEach { it.connection.events.close() }
-        profiles.clear()
-        clock = now ?: System::currentTimeMillis
+    internal fun reset(now: (() -> Long)? = null) {
+        synchronized(lock) {
+            profiles.values.flatMap { it.devices.values }.forEach { it.connection.events.close() }
+            profiles.clear()
+            clock = now ?: System::currentTimeMillis
+        }
     }
 
     // ── Devices ─────────────────────────────────────────────────
@@ -68,16 +70,18 @@ object PlaybackHub {
     }
 
     /** The device's stream ended (tab closed, network gone, or replaced) */
-    fun disconnect(connection: Connection) = synchronized(lock) {
-        connection.events.close()
-        val profile = profiles[connection.userId] ?: return
-        if (profile.devices[connection.deviceId]?.connection !== connection) return // already replaced
-        profile.devices.remove(connection.deviceId)
-        if (profile.activeDeviceId == connection.deviceId) {
-            profile.activeDeviceId = null
-            profile.state = profile.state?.copy(playing = false)
+    fun disconnect(connection: Connection) {
+        synchronized(lock) {
+            connection.events.close()
+            val profile = profiles[connection.userId] ?: return
+            if (profile.devices[connection.deviceId]?.connection !== connection) return // already replaced
+            profile.devices.remove(connection.deviceId)
+            if (profile.activeDeviceId == connection.deviceId) {
+                profile.activeDeviceId = null
+                profile.state = profile.state?.copy(playing = false)
+            }
+            if (profile.devices.isEmpty()) profiles.remove(connection.userId) else broadcast(profile)
         }
-        if (profile.devices.isEmpty()) profiles.remove(connection.userId) else broadcast(profile)
     }
 
     fun rename(userId: Int, deviceId: String, name: String): Boolean = synchronized(lock) {

@@ -6,7 +6,7 @@ name: Screenshots
 # always reports success and the problem shows in the log and on the branch.
 on:
   push:
-    branches: [my-changes]
+    branches: [my-changes, "wip-*"]
   workflow_dispatch:
 
 # Two jobs on purpose: the one that installs and runs third-party tools from

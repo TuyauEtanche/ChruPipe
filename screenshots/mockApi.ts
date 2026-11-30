@@ -69,6 +69,8 @@ export interface MockOptions {
   deployedBuild?: string
   /** /version.json fails, as when the server is restarting */
   versionUnreachable?: boolean
+  /** Another device of this profile is playing a video */
+  remotePlaying?: boolean
 }
 
 export async function mockApi(page: Page, opts: MockOptions = {}) {
@@ -97,6 +99,27 @@ export async function mockApi(page: Page, opts: MockOptions = {}) {
       return route.fulfill({ contentType: 'image/svg+xml', body: placeholder(url.search) })
     }
     if (path === '/auth/status') return json({ needsSetup: false, user: signedIn ? admin : null })
+    if (path === '/connect/events') {
+      const me = url.searchParams.get('deviceId') ?? 'me'
+      const devices = [{ id: me, name: url.searchParams.get('name') ?? 'This device', kind: url.searchParams.get('kind') ?? 'phone', isActive: false }]
+      let snapshot = { devices, activeDeviceId: null as string | null, state: null as unknown, serverTime: Date.now() }
+      if (opts.remotePlaying) {
+        const v = video(1)
+        devices.push({ id: 'laptop-0001', name: 'Chrome on Windows', kind: 'computer', isActive: true })
+        snapshot = {
+          devices, activeDeviceId: 'laptop-0001', serverTime: Date.now(),
+          state: {
+            video: { videoId: v.id, title: v.title, uploader: v.uploader, thumbnailUrl: v.thumbnailUrl, duration: v.duration },
+            position: 312, playing: true, volume: 0.8, muted: false, captions: true, blocked: false, updatedAt: Date.now(),
+          },
+        }
+      }
+      return route.fulfill({
+        status: 200,
+        headers: { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' },
+        body: `retry: 60000\nevent: snapshot\ndata: ${JSON.stringify(snapshot)}\n\n`,
+      })
+    }
     if (!signedIn) return json({ error: 'Sign in first' }, 401)
 
     switch (path) {
