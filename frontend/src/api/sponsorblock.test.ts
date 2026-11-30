@@ -4,7 +4,7 @@ import { fetchSponsorSegments } from './sponsorblock'
 afterEach(() => vi.unstubAllGlobals())
 
 function answer(body: unknown, status = 200) {
-  const fetchMock = vi.fn(async () => new Response(JSON.stringify(body), { status }))
+  const fetchMock = vi.fn(async (_url: string) => new Response(JSON.stringify(body), { status }))
   vi.stubGlobal('fetch', fetchMock)
   return fetchMock
 }
@@ -18,7 +18,7 @@ describe('fetchSponsorSegments', () => {
     const segments = await fetchSponsorSegments('abc', ['sponsor', 'selfpromo'])
     expect(segments).toEqual([{ startTime: 10, endTime: 20.5, category: 'sponsor', actionType: 'skip', UUID: 'u1' }])
 
-    const url = new URL(fetchMock.mock.calls[0][0] as unknown as string)
+    const url = new URL(fetchMock.mock.calls[0][0])
     expect(url.searchParams.get('videoID')).toBe('abc')
     expect(JSON.parse(url.searchParams.get('categories')!)).toEqual(['sponsor', 'selfpromo'])
   })

@@ -6,6 +6,7 @@ import com.chrupipe.database.repositories.UserRepository
 import com.chrupipe.models.VideoModel
 import com.chrupipe.services.DownloadNotAllowedException
 import com.chrupipe.services.DownloadQuota
+import io.ktor.client.call.body
 import io.ktor.client.request.*
 import io.ktor.client.statement.*
 import io.ktor.http.*
@@ -107,11 +108,11 @@ class FeedAndDownloadsTest {
         val whole = me.get("/downloads/$id/play")
         assertEquals(HttpStatusCode.OK, whole.status)
         assertEquals("video/webm", whole.contentType()?.withoutParameters()?.toString())
-        assertContentEquals(content, whole.readRawBytes())
+        assertContentEquals(content, whole.body<ByteArray>())
 
         val part = me.get("/downloads/$id/play") { header(HttpHeaders.Range, "bytes=100-199") }
         assertEquals(HttpStatusCode.PartialContent, part.status)
-        assertContentEquals(content.copyOfRange(100, 200), part.readRawBytes())
+        assertContentEquals(content.copyOfRange(100, 200), part.body<ByteArray>())
 
         assertEquals(HttpStatusCode.NotFound, kid.get("/downloads/$id/play").status)
         assertEquals(HttpStatusCode.NotFound, me.get("/downloads/999/play").status)
