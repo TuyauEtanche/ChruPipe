@@ -6,6 +6,22 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.5.0 — 2026-11-29
+
+Security hardening:
+- GitHub Actions: the screenshot job is split so the part that installs
+  tools from npm can only read the repository; only a git-only step can
+  write. Every other job is read-only too.
+- The API reference (/api/docs) now needs an admin sign-in instead of being
+  public on the Funnel address.
+- The server rebuilds at least weekly with the newest base images and OS
+  package updates, even without new commits.
+- Containers can't gain extra privileges; nginx no longer shows its version.
+- A browser security policy (only the app's own scripts, only talking to
+  ChruPipe and SponsorBlock) runs in report-only mode, to be enforced after
+  checking it against real use.
+- GitHub now checks the web server's config before anything deploys.
+
 ## 2.4.5 — 2026-11-29
 
 - Security fix: the sign-in lockout (5 minutes after 10 wrong passwords)

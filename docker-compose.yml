@@ -43,6 +43,11 @@ services:
     # Automatically restart unless explicitly stopped.
     restart: unless-stopped
 
+    # Nothing in the container may gain more privileges than it starts with
+    # (blocks setuid tricks if something inside were ever compromised).
+    security_opt:
+      - no-new-privileges:true
+
   # ====================================================
   # Frontend (React + Nginx)
   # ====================================================
@@ -75,3 +80,7 @@ services:
 
     # Automatically restart unless explicitly stopped.
     restart: unless-stopped
+
+    # See the backend
+    security_opt:
+      - no-new-privileges:true

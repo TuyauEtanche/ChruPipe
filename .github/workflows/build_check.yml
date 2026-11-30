@@ -9,6 +9,10 @@ on:
     branches: [my-changes]
   workflow_dispatch:
 
+# Building and testing only needs to read the code
+permissions:
+  contents: read
+
 jobs:
   backend:
     runs-on: ubuntu-latest
@@ -47,3 +51,10 @@ jobs:
         run: pnpm test
       - name: Build frontend
         run: pnpm run build
+      # A mistake in the web server's config would take the site down after
+      # deploying, so check it with the same nginx the server runs
+      - name: Check nginx config
+        run: |
+          image="$(grep -oE '^FROM nginx:[^ ]+' Dockerfile | cut -d' ' -f2)"
+          docker run --rm --add-host backend:127.0.0.1 \
+            -v "$PWD/nginx.conf:/etc/nginx/conf.d/default.conf:ro" "$image" nginx -t

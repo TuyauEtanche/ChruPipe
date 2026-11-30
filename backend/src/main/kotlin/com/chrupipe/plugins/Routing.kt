@@ -20,11 +20,15 @@ fun Application.configureRouting() {
 
         // ── Open to everyone ──────────────────────────────────
         authRoutes()         // /auth/* (sign in, first-time setup) and /users (admins)
-        docsRoutes()         // GET /docs and /openapi.yaml
         healthRoutes()       // GET / and /health
 
         // ── Everything else needs a signed-in profile ─────────
         authenticated {
+            // API reference for admins only: no need to show strangers on the
+            // Funnel address a map of the API (and the page loads its viewer
+            // from unpkg.com)
+            adminOnly { docsRoutes() }  // GET /docs and /openapi.yaml
+
             // NewPipeExtractor routes (online content)
             servicesRoutes()     // GET /services — list supported platforms
             searchRoutes()       // GET /search?q=&service=

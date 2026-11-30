@@ -306,4 +306,16 @@ class AccountSecurityTest {
         assertEquals(HttpStatusCode.OK, admin.get("/playlists/$pl").status)
         assertEquals(1, kid.get("/playlists").jsonArray().size) // the kid got their own copy
     }
+
+    @Test
+    fun `the API reference is only shown to signed-in admins`() = withApi {
+        val (admin, kid) = ownerAndKid()
+        for (path in listOf("/docs", "/openapi.yaml")) {
+            assertEquals(HttpStatusCode.Unauthorized, person().get(path).status, path)
+            assertEquals(HttpStatusCode.Forbidden, kid.get(path).status, path)
+            assertEquals(HttpStatusCode.OK, admin.get(path).status, path)
+        }
+        // The health check stays open (used by Docker and uptime checks)
+        assertEquals(HttpStatusCode.OK, person().get("/health").status)
+    }
 }

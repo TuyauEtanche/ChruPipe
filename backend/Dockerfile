@@ -33,6 +33,7 @@ FROM eclipse-temurin:22-jre
 WORKDIR /app
 
 RUN apt-get update \
+ && apt-get upgrade -y \
  && apt-get install -y --no-install-recommends ffmpeg \
  && rm -rf /var/lib/apt/lists/* \
  && mkdir -p /app/data /app/downloads

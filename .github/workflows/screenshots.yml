@@ -9,8 +9,12 @@ on:
     branches: [my-changes]
   workflow_dispatch:
 
+# Two jobs on purpose: the one that installs and runs third-party tools from
+# npm can only read the repository, and the one that can write (to publish
+# the screenshots branch) runs nothing but git. So a compromised npm package
+# could never push code that the server would then deploy.
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: screenshots
@@ -22,6 +26,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: pnpm/action-setup@v6
         with:
           version: 12.5.1
@@ -41,8 +47,9 @@ jobs:
         id: install
         continue-on-error: true
         working-directory: screenshots
+        # --ignore-scripts: no install scripts from npm packages get to run
         run: |
-          npm install --no-audit --no-fund
+          npm install --no-audit --no-fund --ignore-scripts
           npx playwright install --with-deps webkit chromium
 
       - name: Take screenshots
@@ -52,13 +59,12 @@ jobs:
         working-directory: screenshots
         run: npx playwright test
 
-      - name: Publish to the screenshots branch
+      - name: Collect screenshots
         if: always()
         env:
           SHA: ${{ github.sha }}
           RESULT: ${{ steps.shots.outcome }}
         run: |
-          set -e
           out="$RUNNER_TEMP/out"
           mkdir -p "$out"
           cp -r screenshots/shots/. "$out/" 2>/dev/null || true
@@ -73,10 +79,39 @@ jobs:
               echo "### ${f#./}"; echo; echo "<img src=\"${f#./}\" width=\"390\">"; echo
             done
           } > "$out/README.md"
-          cd "$out"
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screenshots
+          path: ${{ runner.temp }}/out
+          retention-days: 3
+
+  publish:
+    needs: screenshots
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          name: screenshots
+          path: out
+      - name: Publish to the screenshots branch
+        continue-on-error: true # never blocks a deploy
+        env:
+          SHA: ${{ github.sha }}
+          TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -e
+          cd out
           git init -q -b screenshots
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          git commit -q -m "Screenshots for ${SHA:0:7} (${RESULT:-not run})"
-          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" screenshots
+          git commit -q -m "Screenshots for ${SHA:0:7}"
+          git push -q -f "https://x-access-token:${TOKEN}@github.com/${REPO}.git" screenshots

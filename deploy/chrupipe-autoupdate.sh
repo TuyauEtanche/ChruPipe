@@ -80,13 +80,23 @@ main() {
   target="$(git rev-parse "$upstream")"
   [[ -f "$state_file" ]] && deployed="$(cat "$state_file")"
 
+  # Rebuild at least once a week even without new commits, so security
+  # updates to the base images (Java, nginx, Alpine/Debian packages) arrive.
+  local stamp="$repo_dir/.git/chrupipe-last-build" refresh=false
   if [[ "$target" == "$deployed" && "$force" == false ]]; then
-    return 0 # already running this commit
+    if [[ ! -f "$stamp" ]]; then
+      touch "$stamp" # first run with this feature: start the clock
+      return 0
+    fi
+    if (( $(date +%s) - $(stat -c %Y "$stamp") < 7 * 86400 )); then
+      return 0 # already running this commit, rebuilt recently
+    fi
+    refresh=true
   fi
 
   # Only deploy commits whose tests passed on GitHub (Actions "Build check").
   # Skipped with --force or CHRUPIPE_SKIP_CHECKS=1.
-  if [[ "$force" == false && "${CHRUPIPE_SKIP_CHECKS:-0}" != "1" ]]; then
+  if [[ "$force" == false && "$refresh" == false && "${CHRUPIPE_SKIP_CHECKS:-0}" != "1" ]]; then
     local verdict
     verdict="$(check_result "$(git remote get-url "$remote")" "$target")"
     case "$verdict" in
@@ -112,16 +122,24 @@ main() {
   fi
   local head="$target"
 
-  echo "Building $(git --no-pager log -1 --format='%h %s')"
+  # --pull: always start from the newest base images
+  local build_args=(build --pull)
+  if [[ "$refresh" == true ]]; then
+    echo "Weekly rebuild of $(git rev-parse --short HEAD) for security updates"
+    build_args+=(--no-cache) # also re-run the OS package updates inside the images
+  else
+    echo "Building $(git --no-pager log -1 --format='%h %s')"
+  fi
   # The app shows this commit next to its version number
   export GIT_SHA
   GIT_SHA="$(git rev-parse --short HEAD)"
-  if ! "${compose[@]}" build; then
+  if ! "${compose[@]}" "${build_args[@]}"; then
     echo "Build failed; the previous version keeps running. Will retry on the next run."
     return 1
   fi
   "${compose[@]}" up -d --remove-orphans
   echo "$head" > "$state_file"
+  touch "$stamp"
   docker image prune -f >/dev/null 2>&1 || true
   echo "Deployed $(git rev-parse --short HEAD)."
 }

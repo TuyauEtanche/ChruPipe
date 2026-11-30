@@ -168,6 +168,22 @@ fun Route.authenticated(build: Route.() -> Unit): Route {
     return route
 }
 
+/** Child route only admins get through (inside [authenticated]) */
+fun Route.adminOnly(build: Route.() -> Unit): Route {
+    val route = createChild(object : RouteSelector() {
+        override fun evaluate(context: RoutingResolveContext, segmentIndex: Int) = RouteSelectorEvaluation.Transparent
+        override fun toString() = "(admins)"
+    })
+    route.intercept(ApplicationCallPipeline.Call) {
+        if (!call.user.isAdmin) {
+            call.respond(HttpStatusCode.Forbidden, mapOf("error" to "Admins only"))
+            finish()
+        }
+    }
+    route.build()
+    return route
+}
+
 fun Route.authRoutes() {
     route("/auth") {
         get("/status") {
