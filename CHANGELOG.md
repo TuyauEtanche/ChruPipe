@@ -6,6 +6,22 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.6.0 — 2026-11-29
+
+Remote playback, like Spotify:
+- Every open ChruPipe tab signed in to your profile is a device. The one
+  playing is the active device; your other devices show a "Playing on …"
+  bar and can pause, play, seek, skip 10 s, change the volume and turn
+  captions on or off.
+- Pick a device under "Devices" to move the video there: it pauses where it
+  is and continues at the same spot on the other device.
+- While another device plays, opening a video plays it there (this device
+  becomes its remote). Starting playback on a device yourself takes over.
+- Settings → Remote playback: turn it off for a device, or rename it.
+- Profiles only ever see and control their own devices.
+
+Also: language menus in Settings were white-on-white in Safari.
+
 ## 2.5.0 — 2026-11-29
 
 Security hardening:
