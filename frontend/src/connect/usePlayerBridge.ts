@@ -43,13 +43,24 @@ export function usePlayerBridge({ videoRef, videoElementKey, video, captions }: 
     }, takeOver).catch(() => { /* offline: the next report catches up */ })
   }, [enabled, deviceId, videoRef])
 
+  /**
+   * Starts playback sent from another device. Browsers (Safari on iPhone in
+   * particular) only allow sound right after a tap on the page, and this
+   * comes from the server a moment after the tap on the other device. If
+   * sound is refused, play muted (always allowed) and ask for one tap, so
+   * the video still continues instead of sitting paused.
+   */
   const tryPlay = useCallback((element: HTMLVideoElement) => {
+    const notAllowed = (error: unknown) => (error as { name?: string })?.name === 'NotAllowedError'
     element.play().catch((error: unknown) => {
-      // Browsers won't start sound until someone has clicked on the page
-      if ((error as { name?: string })?.name === 'NotAllowedError') {
-        blockedRef.current = true
-        report(true)
-      }
+      if (!notAllowed(error)) return
+      element.muted = true
+      element.play()
+        .then(() => useConnectStore.getState().setNeedsTapForSound(true))
+        .catch(() => {
+          blockedRef.current = true
+          report(true)
+        })
     })
   }, [report])
 
@@ -60,7 +71,11 @@ export function usePlayerBridge({ videoRef, videoElementKey, video, captions }: 
     let volumeTimer: ReturnType<typeof setTimeout> | undefined
     const onPlay = () => { blockedRef.current = false; report(true) }
     const onChange = () => report(false)
-    const onVolume = () => { clearTimeout(volumeTimer); volumeTimer = setTimeout(onChange, 300) }
+    const onVolume = () => {
+      if (!element.muted && useConnectStore.getState().needsTapForSound) useConnectStore.getState().setNeedsTapForSound(false)
+      clearTimeout(volumeTimer)
+      volumeTimer = setTimeout(onChange, 300)
+    }
     element.addEventListener('play', onPlay)
     element.addEventListener('pause', onChange)
     element.addEventListener('seeked', onChange)
@@ -102,7 +117,8 @@ export function usePlayerBridge({ videoRef, videoElementKey, video, captions }: 
         case 'skip': element.currentTime = Math.max(0, element.currentTime + command.delta); break
         case 'volume':
           element.volume = Math.min(1, Math.max(0, command.volume))
-          element.muted = false
+          // Unmuting without a tap here would make the browser pause it
+          if (!useConnectStore.getState().needsTapForSound) element.muted = false
           break
         case 'captions': captionsRef.current?.set(command.captions); break
       }

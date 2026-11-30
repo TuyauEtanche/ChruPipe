@@ -37,6 +37,8 @@ interface ConnectState {
   serverOffset: number
   player: PlayerHandler | null
   pendingLoad: PendingLoad | null
+  /** Playing muted because the browser wouldn't start sound by itself */
+  needsTapForSound: boolean
 
   setEnabled: (enabled: boolean) => void
   setDeviceName: (name: string) => void
@@ -44,6 +46,7 @@ interface ConnectState {
   applySnapshot: (snapshot: ConnectSnapshot, receivedAt?: number) => void
   setPlayer: (handler: PlayerHandler | null) => void
   setPendingLoad: (load: PendingLoad | null) => void
+  setNeedsTapForSound: (needed: boolean) => void
 }
 
 export const useConnectStore = create<ConnectState>((set) => ({
@@ -58,6 +61,7 @@ export const useConnectStore = create<ConnectState>((set) => ({
   serverOffset: 0,
   player: null,
   pendingLoad: null,
+  needsTapForSound: false,
 
   setEnabled: (enabled) => {
     saveConnectEnabled(enabled)
@@ -76,6 +80,7 @@ export const useConnectStore = create<ConnectState>((set) => ({
   }),
   setPlayer: (player) => set({ player }),
   setPendingLoad: (pendingLoad) => set({ pendingLoad }),
+  setNeedsTapForSound: (needsTapForSound) => set({ needsTapForSound }),
 }))
 
 /** The device playing right now, if it's another one than this */

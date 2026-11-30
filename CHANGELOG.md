@@ -6,6 +6,13 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.6.1 — 2026-11-29
+
+- Fix: switching playback to another device (especially an iPhone) could
+  leave nothing playing: the browser refused to start sound without a tap on
+  that device, so the video sat paused there while the first device stopped.
+  It now starts muted and shows "Tap for sound".
+
 ## 2.6.0 — 2026-11-29
 
 Remote playback, like Spotify:

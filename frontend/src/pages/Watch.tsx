@@ -35,6 +35,7 @@ import { usePlayerBridge, hasPendingPosition } from '../connect/usePlayerBridge'
 import { selectRemoteActive, useConnectStore } from '../connect/useConnectStore'
 import RemotePlayerCard from '../connect/RemotePlayerCard'
 import DevicePicker from '../connect/DevicePicker'
+import TapForSound from '../connect/TapForSound'
 import type { ConnectVideo } from '../connect/types'
 import { LoadingSpinner, ErrorMessage } from '../components/common'
 import AddToPlaylistModal from '../components/playlist/AddToPlaylistModal'
@@ -180,6 +181,7 @@ export default function Watch() {
     }
   }, [connectVideo, contentKey])
   const showRemote = Boolean(remoteActive && remoteFor === contentKey && pendingLoadId !== contentKey)
+  useEffect(() => () => useConnectStore.getState().setNeedsTapForSound(false), [contentKey])
   const preferredQualityRef = useRef(preferredQuality)
   preferredQualityRef.current = preferredQuality
 
@@ -748,6 +750,7 @@ export default function Watch() {
             </div>
           )}
 
+          {effectivePlaybackUrl && !showRemote && <TapForSound videoRef={videoRef} />}
           {effectivePlaybackUrl && !showRemote && (
             <PlayerControls
               videoRef={videoRef}
