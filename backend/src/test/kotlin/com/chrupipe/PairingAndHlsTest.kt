@@ -32,9 +32,9 @@ class PairingAndHlsTest {
         }.json().jsonObject
         val code = start.str("code")
         assertTrue(Regex("^[A-Z2-9]{4}-[A-Z2-9]{4}$").matches(code), code)
-        val poll = { switch.post("/auth/pair/poll") {
+        suspend fun poll() = switch.post("/auth/pair/poll") {
             header("X-Requested-With", "ChruPipe"); contentType(ContentType.Application.Json); setBody("""{"pairId":"${start.str("pairId")}"}""")
-        } }
+        }
         assertEquals("waiting", poll().json().jsonObject.str("status"))
 
         // Typed in lower case with a space instead of the dash
@@ -76,7 +76,7 @@ class PairingAndHlsTest {
     }
 
     @Test
-    fun `approving needs a signed-in profile and the app's header; the device's secret id is never the code`() = withApi {
+    fun `approving needs a signed-in profile and the app's header, and the device's secret id is never the code`() = withApi {
         ownerAndKid()
         val started = PairingHub.start("TV")!!
         assertNotEquals(started.code, started.pairId)
