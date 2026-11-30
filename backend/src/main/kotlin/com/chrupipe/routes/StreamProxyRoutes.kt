@@ -29,6 +29,7 @@ private val proxyClient = HttpClient(CIO) {
 }
 
 private const val MAX_SUBTITLE_BYTES = 5L * 1024 * 1024
+private const val MAX_PLAYLIST_BYTES = 4L * 1024 * 1024
 
 private const val PROXY_USER_AGENT =
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
@@ -47,6 +48,49 @@ fun Route.streamProxyRoutes() {
      * Fetches a caption file and always answers with WebVTT (converting
      * TTML, YouTube's XML formats or SRT), since that's all browsers can show.
      */
+    /**
+     * GET /hls?url=https://…m3u8[&skipAv1=1][&maxHeight=1080]
+     * An HLS playlist with every link in it routed through ChruPipe (see
+     * HlsRewriter), for players that can't reach YouTube's links themselves.
+     */
+    get("/hls") {
+        val rawUrl = call.parameters["url"]?.trim()?.takeIf { it.isNotBlank() }
+            ?: return@get call.respond(HttpStatusCode.BadRequest, "Missing 'url' parameter")
+        if (!isAllowedProxyUrl(rawUrl)) return@get call.respond(HttpStatusCode.Forbidden, "URL not allowed")
+        val skipAv1 = call.parameters["skipAv1"] == "1"
+        val maxHeight = call.parameters["maxHeight"]?.toIntOrNull()?.takeIf { it in 144..4320 }
+        val forward = buildString {
+            if (skipAv1) append("&skipAv1=1")
+            if (maxHeight != null) append("&maxHeight=").append(maxHeight)
+        }
+        try {
+            val upstream = followCheckedRedirects(proxyClient.prepareGet(rawUrl) {
+                headers { append(HttpHeaders.UserAgent, PROXY_USER_AGENT) }
+            }, null) ?: return@get call.respond(HttpStatusCode.Forbidden, "URL not allowed")
+            if (!upstream.status.isSuccess()) {
+                return@get call.respond(HttpStatusCode.BadGateway, "Playlist unavailable (${upstream.status.value})")
+            }
+            val length = upstream.contentLength()
+            if (length != null && length > MAX_PLAYLIST_BYTES) return@get call.respond(HttpStatusCode.PayloadTooLarge, "Playlist too large")
+            val text = upstream.bodyAsText().take(MAX_PLAYLIST_BYTES.toInt())
+            if (!com.chrupipe.util.HlsRewriter.isPlaylist(text)) {
+                return@get call.respond(HttpStatusCode.UnprocessableEntity, "Not an HLS playlist")
+            }
+            val rewritten = com.chrupipe.util.HlsRewriter.rewrite(
+                text, upstream.request.url.toString(),
+                com.chrupipe.util.HlsRewriter.Options(skipAv1, maxHeight, forward)
+            )
+            call.response.headers.append("X-Content-Type-Options", "nosniff")
+            call.response.headers.append(HttpHeaders.CacheControl, "no-store")
+            call.respondText(rewritten, ContentType.parse("application/vnd.apple.mpegurl"))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            println("[ERROR] Playlist failed for $rawUrl: ${e.message}")
+            call.respond(HttpStatusCode.BadGateway, "Failed to fetch playlist")
+        }
+    }
+
     get("/subtitles") {
         val rawUrl = call.parameters["url"]?.trim()?.takeIf { it.isNotBlank() }
             ?: return@get call.respond(HttpStatusCode.BadRequest, "Missing 'url' parameter")

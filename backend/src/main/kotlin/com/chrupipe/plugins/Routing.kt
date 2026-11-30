@@ -20,6 +20,7 @@ fun Application.configureRouting() {
 
         // ── Open to everyone ──────────────────────────────────
         authRoutes()         // /auth/* (sign in, first-time setup) and /users (admins)
+        pairingDeviceRoutes() // /auth/pair/* — a TV or console asks for a pairing code
         healthRoutes()       // GET / and /health
 
         // ── Everything else needs a signed-in profile ─────────
@@ -48,6 +49,7 @@ fun Application.configureRouting() {
             downloadRoutes()     // GET/POST/DELETE /downloads
             storageSettingsRoutes()   // GET/POST /settings/storage
             connectRoutes()      // /connect — control playback across devices
+            pairingApproveRoutes() // POST /pair/approve — sign a TV or console in by its code
         }
     }
 }
