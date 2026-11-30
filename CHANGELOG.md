@@ -6,6 +6,19 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.4.5 — 2026-11-29
+
+- Security fix: the sign-in lockout (5 minutes after 10 wrong passwords)
+  could be dodged by adding spaces or changing capitals in the name, which
+  gave each spelling its own 10 tries. Now every spelling shares one count.
+- Security fix: profile names that only differ by accents' encoding, capital
+  letters outside A–Z or wide characters (e.g. "Éric" and "éric") count as
+  the same name, so nobody can create a look-alike profile.
+- 20 new security tests: sessions (cookie flags, sign-out, expiry, planted
+  session ids, hashed storage), password guessing, admin actions, forged
+  requests, download file names, private addresses in the proxy and caption
+  converter, and backups that reuse another profile's ids.
+
 ## 2.4.4 — 2026-11-29
 
 - Many more automatic tests (History, Watch later, playlists, subscriptions,
