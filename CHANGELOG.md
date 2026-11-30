@@ -6,6 +6,16 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.11.1 — 2026-11-30
+
+- Music with the screen locked (iPhone): seeking forward no longer goes
+  silent, and the next song starts instead of hanging. Each song is now
+  downloaded whole and played from memory, and the next one is downloaded
+  while the current one plays, so neither needs the network once the phone
+  is locked.
+- The lock screen's timer restarts at each new song instead of counting on
+  from the previous one.
+
 ## 2.11.0 — 2026-11-30
 
 Music tab (YouTube Music), first part:

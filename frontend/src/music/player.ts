@@ -7,6 +7,11 @@
  * first tap "primes" the audio element by starting it right away (on a tiny
  * silent sound); from then on the element may play songs by itself,
  * including the next song in the queue with the screen locked.
+ *
+ * With the screen locked, iOS keeps playing what the audio element already
+ * has but often won't fetch more, so a seek or the next song would hang in
+ * silence. So each song is downloaded whole into memory and played from
+ * there, and the next one is downloaded while the current one plays.
  */
 import { extractorApi, musicApi } from '../api/client'
 import { fetchSponsorSegments } from '../api/sponsorblock'
@@ -16,7 +21,7 @@ import type { MusicTrack } from '../types'
 import { selectCurrentTrack, useMusicStore } from './useMusicStore'
 import {
   addRecent, insertAfter, nextIndex, previousIndex, QUEUE_LIMIT,
-  radioAdditions, removeAt, shuffleUpcoming,
+  radioAdditions, removeAt, shuffleUpcoming, songsToKeep,
 } from './queue'
 
 /** 44-byte silent WAV, used to unlock the audio element on the first tap */
@@ -25,6 +30,8 @@ const SILENT = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AA
 const LINK_MAX_AGE_MS = 10 * 60_000
 /** "Previous" restarts the song instead after this many seconds */
 const RESTART_AFTER_S = 3
+/** Wait this long for a song's download before streaming it instead */
+const DOWNLOAD_WAIT_MS = 6000
 
 const get = useMusicStore.getState
 const set = useMusicStore.setState
@@ -38,6 +45,9 @@ let skipSegments: { start: number; end: number }[] = []
 let lastPositionUpdate = 0
 let lastResumeSave = 0
 const links = new Map<string, { url: string; at: number }>()
+/** Songs downloaded into memory: song id → blob: link */
+const downloaded = new Map<string, string>()
+const downloading = new Map<string, Promise<string>>()
 
 function el(): HTMLAudioElement {
   if (audio) return audio
@@ -111,6 +121,8 @@ function onError() {
   if (!retried) {
     retried = true
     links.delete(track.id)
+    const bad = downloaded.get(track.id)
+    if (bad) { URL.revokeObjectURL(bad); downloaded.delete(track.id) }
     void load(track, true, a.currentTime || get().resumeAt)
     return
   }
@@ -132,6 +144,60 @@ async function songLink(id: string): Promise<string> {
   return url
 }
 
+/** Downloads the whole song into memory; resolves to a blob: link */
+function download(id: string): Promise<string> {
+  const ready = downloaded.get(id)
+  if (ready) return Promise.resolve(ready)
+  const pending = downloading.get(id)
+  if (pending) return pending
+  const job = (async () => {
+    let lastError: unknown
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        if (attempt > 0) links.delete(id) // maybe an expired link
+        const response = await fetch(await songLink(id))
+        if (!response.ok) throw new Error(`HTTP ${response.status}`)
+        const blob = await response.blob()
+        if (blob.size < 16_000) throw new Error('Too small to be a song')
+        const url = URL.createObjectURL(blob)
+        downloaded.set(id, url)
+        freeOldSongs()
+        return url
+      } catch (e) {
+        lastError = e
+      }
+    }
+    throw lastError
+  })()
+  downloading.set(id, job)
+  job.then(() => downloading.delete(id), () => downloading.delete(id))
+  return job
+}
+
+/** Frees downloaded songs that aren't playing, next or previous */
+function freeOldSongs() {
+  const { queue, index, repeat } = get()
+  const keep = songsToKeep(queue, index, repeat, loadedId)
+  for (const [id, url] of downloaded) {
+    if (keep.has(id) || audio?.src === url) continue
+    URL.revokeObjectURL(url)
+    downloaded.delete(id)
+  }
+}
+
+/**
+ * Where to play a song from: its download when ready (or within a few
+ * seconds), otherwise straight from the server while the download goes on.
+ */
+async function songSource(id: string): Promise<string> {
+  const ready = downloaded.get(id)
+  if (ready) return ready
+  const job = download(id)
+  const timeout = new Promise<null>(resolve => setTimeout(() => resolve(null), DOWNLOAD_WAIT_MS))
+  const url = await Promise.race([job.catch(() => null), timeout])
+  return url ?? songLink(id)
+}
+
 /** Loads the song into the audio element, and starts it when `play` */
 async function load(track: MusicTrack, play: boolean, startAt = 0) {
   const token = ++loadToken
@@ -140,9 +206,12 @@ async function load(track: MusicTrack, play: boolean, startAt = 0) {
   skipSegments = []
   set({ loading: true, error: null, position: startAt, duration: track.duration || 0, needsTap: false })
   setMetadata(track)
+  // Restart the lock screen's timer now; otherwise it keeps counting on from
+  // the previous song until the new one has loaded
+  resetPositionState(track, startAt)
   if (play) set(s => ({ recent: addRecent(s.recent, track) }))
   try {
-    const url = await songLink(track.id)
+    const url = retried ? await songLink(track.id) : await songSource(track.id)
     if (token !== loadToken) return
     const a = el()
     a.src = url
@@ -183,7 +252,8 @@ async function loadSkipSegments(id: string, token: number) {
 async function prefetchNext() {
   const { queue, index, repeat } = get()
   const n = nextIndex(queue.length, index, repeat, false)
-  if (n >= 0 && n !== index) await songLink(queue[n].id).catch(() => {})
+  if (n >= 0 && n !== index) await download(queue[n].id).catch(() => {})
+  freeOldSongs()
 }
 
 /**
@@ -228,6 +298,17 @@ function setMetadata(track: MusicTrack) {
       artwork: track.thumbnailUrl ? [{ src: track.thumbnailUrl, sizes: '544x544' }] : [],
     })
   } catch { /* old browsers */ }
+}
+
+function resetPositionState(track: MusicTrack, position: number) {
+  if (!('mediaSession' in navigator) || !navigator.mediaSession.setPositionState) return
+  try {
+    if (track.duration > 0) {
+      navigator.mediaSession.setPositionState({ duration: track.duration, position: Math.min(position, track.duration), playbackRate: 1 })
+    } else {
+      navigator.mediaSession.setPositionState()
+    }
+  } catch { /* ignore */ }
 }
 
 function updatePositionState() {
@@ -398,6 +479,8 @@ export function clearQueue() {
     audio.load()
   }
   set({ queue: [], index: -1, playing: false, position: 0, duration: 0, resumeAt: 0, error: null, loading: false })
+  for (const url of downloaded.values()) URL.revokeObjectURL(url)
+  downloaded.clear()
   if ('mediaSession' in navigator) navigator.mediaSession.metadata = null
 }
 

@@ -83,3 +83,18 @@ export function formatTrackTime(seconds: number): string {
   const sec = String(s % 60).padStart(2, '0')
   return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`
 }
+
+/**
+ * Which downloaded songs to keep in memory: the playing one, the next one
+ * (so it starts instantly, even with the screen locked) and the one before
+ * (for Previous). Everything else is freed.
+ */
+export function songsToKeep(queue: MusicTrack[], index: number, repeat: RepeatMode, loadedId: string | null): Set<string> {
+  const keep = new Set<string>()
+  if (loadedId) keep.add(loadedId)
+  if (index >= 0 && index < queue.length) keep.add(queue[index].id)
+  const n = nextIndex(queue.length, index, repeat, false)
+  if (n >= 0) keep.add(queue[n].id)
+  if (index > 0) keep.add(queue[index - 1].id)
+  return keep
+}

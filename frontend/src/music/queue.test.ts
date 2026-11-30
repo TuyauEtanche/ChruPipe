@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import type { MusicTrack } from '../types'
 import {
   nextIndex, previousIndex, insertAfter, removeAt, shuffleUpcoming,
-  radioAdditions, addRecent, formatTrackTime, RECENT_LIMIT,
+  radioAdditions, addRecent, formatTrackTime, RECENT_LIMIT, songsToKeep,
 } from './queue'
 
 const t = (id: string): MusicTrack => ({ id, title: id, artist: 'A', duration: 100, thumbnailUrl: '' })
@@ -70,5 +70,15 @@ describe('music queue', () => {
     expect(formatTrackTime(185)).toBe('3:05')
     expect(formatTrackTime(3723)).toBe('1:02:03')
     expect(formatTrackTime(NaN)).toBe('0:00')
+  })
+
+  it('keeps the playing, next and previous songs downloaded, nothing else', () => {
+    const q = ['a', 'b', 'c', 'd', 'e'].map(t)
+    expect([...songsToKeep(q, 2, 'off', 'c')].sort()).toEqual(['b', 'c', 'd'])
+    // The last song with repeat all: the next one is the first
+    expect([...songsToKeep(q, 4, 'all', 'e')].sort()).toEqual(['a', 'd', 'e'])
+    // A song still loading stays even if the queue moved on
+    expect([...songsToKeep(q, 0, 'off', 'x')].sort()).toEqual(['a', 'b', 'x'])
+    expect(songsToKeep([], -1, 'off', null).size).toBe(0)
   })
 })
