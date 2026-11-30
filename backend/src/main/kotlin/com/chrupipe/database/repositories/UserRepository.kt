@@ -67,10 +67,21 @@ object UserRepository {
     }
 
     /** Case-insensitive lookup; returns the user and their password hash */
+    /**
+     * The form two names are compared in: spaces around it trimmed, accents
+     * written one way (é typed as one character or as e + ´ is the same),
+     * and capital letters ignored in every alphabet, not just A–Z. So
+     * "Éric", "éric" and " eric" with a combining accent are one name.
+     */
+    fun normalizeName(username: String): String =
+        java.text.Normalizer.normalize(username.trim(), java.text.Normalizer.Form.NFKC).lowercase(java.util.Locale.ROOT)
+
     fun findForLogin(username: String): Pair<UserModel, String>? = transaction {
+        // Compared here rather than in SQL, whose lower() only handles A–Z.
+        // There are only ever a handful of profiles, so reading them all is cheap.
+        val wanted = normalizeName(username)
         UsersTable.selectAll()
-            .where { UsersTable.username.lowerCase() eq username.trim().lowercase() }
-            .firstOrNull()
+            .firstOrNull { normalizeName(it[UsersTable.username]) == wanted }
             ?.let { it.toUser() to it[UsersTable.passwordHash] }
     }
 
@@ -85,7 +96,7 @@ object UserRepository {
         mustChangePassword: Boolean = false,
     ): UserModel = transaction {
         val id = UsersTable.insert {
-            it[UsersTable.username] = username.trim()
+            it[UsersTable.username] = java.text.Normalizer.normalize(username.trim(), java.text.Normalizer.Form.NFC)
             it[passwordHash] = hashPassword(password)
             it[UsersTable.isAdmin] = isAdmin
             it[UsersTable.canDownload] = canDownload

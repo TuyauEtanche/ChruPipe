@@ -27,6 +27,7 @@ fun tempDatabase(): File = Files.createTempDirectory("chrupipe-test").toFile()
  */
 fun withApi(dbFile: File = tempDatabase(), block: suspend ApplicationTestBuilder.() -> Unit) = testApplication {
     DatabaseFactory.init(dbFile)
+    com.chrupipe.routes.resetLoginFailures() // each test starts with no failed sign-ins
     application {
         configureSerialization()
         configureStatusPages()

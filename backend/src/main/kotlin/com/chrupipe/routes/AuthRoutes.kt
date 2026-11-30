@@ -53,7 +53,8 @@ private val dummyPasswordHash by lazy { UserRepository.hashPassword("not-a-real-
 // see "no users yet" and create two admins)
 private val setupLock = Any()
 
-private fun validUsername(name: String) = usernamePattern.matches(name.trim()) && name.isNotBlank()
+private fun validUsername(name: String) =
+    usernamePattern.matches(java.text.Normalizer.normalize(name.trim(), java.text.Normalizer.Form.NFC)) && name.isNotBlank()
 
 // ── Brute-force protection: per username, 10 failures → 5 minute lockout ──
 private data class Failures(val count: Int, val since: Long)
@@ -61,10 +62,18 @@ private val loginFailures = ConcurrentHashMap<String, Failures>()
 private const val MAX_FAILURES = 10
 private const val LOCKOUT_MS = 5 * 60 * 1000L
 
+/**
+ * Failed attempts are counted per name in the same form sign-in compares
+ * names in, so " Owner", "OWNER" and "owner" share one counter (otherwise
+ * each spelling would get its own 10 tries).
+ */
+private fun lockoutKey(username: String) = UserRepository.normalizeName(username.take(64))
+
 private fun isLockedOut(username: String): Boolean {
-    val f = loginFailures[username.lowercase()] ?: return false
+    val key = lockoutKey(username)
+    val f = loginFailures[key] ?: return false
     if (System.currentTimeMillis() - f.since > LOCKOUT_MS) {
-        loginFailures.remove(username.lowercase())
+        loginFailures.remove(key)
         return false
     }
     return f.count >= MAX_FAILURES
@@ -72,10 +81,15 @@ private fun isLockedOut(username: String): Boolean {
 
 private fun recordFailure(username: String) {
     val now = System.currentTimeMillis()
-    loginFailures.compute(username.lowercase()) { _, f ->
+    // Made-up names would otherwise pile up in memory forever
+    if (loginFailures.size > 10_000) loginFailures.entries.removeIf { now - it.value.since > LOCKOUT_MS }
+    loginFailures.compute(lockoutKey(username)) { _, f ->
         if (f == null || now - f.since > LOCKOUT_MS) Failures(1, now) else f.copy(count = f.count + 1)
     }
 }
+
+/** For tests: forget all failed attempts */
+internal fun resetLoginFailures() = loginFailures.clear()
 
 private fun ApplicationCall.sessionToken(): String? = request.cookies[SESSION_COOKIE]
 
@@ -202,7 +216,7 @@ fun Route.authRoutes() {
                 recordFailure(request.username)
                 return@post call.respond(HttpStatusCode.Unauthorized, mapOf("error" to "Wrong username or password"))
             }
-            loginFailures.remove(request.username.lowercase())
+            loginFailures.remove(lockoutKey(request.username))
             // A password from before the current rules: sign in, but ask for a new one first
             if (PasswordPolicy.problems(request.password, found.first.username).isNotEmpty()) {
                 UserRepository.requirePasswordChange(found.first.id)
