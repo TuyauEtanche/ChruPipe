@@ -6,7 +6,7 @@ on:
   # Also check every push to the personal deploy branch, so compile errors
   # show up on GitHub before the server's auto-update tries to build them.
   push:
-    branches: [my-changes]
+    branches: [my-changes, "wip-*"]
   workflow_dispatch:
 
 # Building and testing only needs to read the code
