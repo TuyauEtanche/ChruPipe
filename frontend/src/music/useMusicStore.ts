@@ -34,11 +34,11 @@ export interface MusicState {
 
 export const useMusicStore = create<MusicState>()(
   persist(
-    () => ({
+    (): MusicState => ({
       queue: [],
       index: -1,
       shuffle: false,
-      repeat: 'off' as RepeatMode,
+      repeat: 'off',
       recent: [],
       resumeAt: 0,
       playing: false,
