@@ -1,12 +1,12 @@
 /** Spotify-style device list: pick where the video plays */
-import { Laptop, Smartphone, Tablet, Volume2, X } from 'lucide-react'
+import { Laptop, Smartphone, Tablet, Tv, Volume2, X } from 'lucide-react'
 import clsx from 'clsx'
 import { useState } from 'react'
 import { apiErrorMessage, connectApi } from '../api/client'
 import { useConnectStore } from './useConnectStore'
 import type { ConnectDevice } from './types'
 
-const icons = { computer: Laptop, phone: Smartphone, tablet: Tablet }
+const icons = { computer: Laptop, phone: Smartphone, tablet: Tablet, tv: Tv }
 
 export function DeviceIcon({ kind, size = 18 }: { kind: ConnectDevice['kind']; size?: number }) {
   const Icon = icons[kind] ?? Laptop

@@ -2,6 +2,7 @@
 import { useState, type ReactElement } from 'react'
 import { MonitorSpeaker } from 'lucide-react'
 import { useConnectStore } from './useConnectStore'
+import PairDevice from './PairDevice'
 
 export default function ConnectSettings({ Toggle }: { Toggle: (p: { checked: boolean; onChange: () => void }) => ReactElement }) {
   const enabled = useConnectStore(s => s.enabled)
@@ -50,6 +51,7 @@ export default function ConnectSettings({ Toggle }: { Toggle: (p: { checked: boo
             />
           </div>
         )}
+        <PairDevice />
       </div>
     </section>
   )

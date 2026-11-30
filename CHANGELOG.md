@@ -6,6 +6,16 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.8.0 — 2026-11-30
+
+For the new ChruPipe app for Nintendo Switch (a remote-playback screen):
+- Pair a TV: the Switch shows a code; enter it in Settings → Remote playback
+  to sign it in to your profile. Codes work once, expire after 10 minutes,
+  and wrong guesses are limited.
+- The Switch appears as a TV in device lists.
+- The server can route a video's whole playlist through itself (needed for
+  players outside the browser), skipping formats the Switch can't decode.
+
 ## 2.7.0 — 2026-11-30
 
 - The connection bar shows whenever two or more of your devices are

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { defaultDeviceName, deviceKind } from './device'
+import { formatPairCode } from './PairDevice'
 import { clockTime, livePosition, skipTo } from './position'
 import { selectBarMode, selectRemoteActive, useConnectStore } from './useConnectStore'
 import type { ConnectSnapshot, PlaybackState } from './types'
@@ -124,5 +125,13 @@ describe('connection bar', () => {
     expect(selectBarMode({ ...base, activeDeviceId: 'me', playback: state() })).toBe('here')
     // The picked device went away
     expect(selectBarMode({ ...base, activeDeviceId: 'gone' })).toBe('idle')
+  })
+})
+
+describe('pairing codes', () => {
+  it('are tidied while typing', () => {
+    expect(formatPairCode('k7qm')).toBe('K7QM')
+    expect(formatPairCode('k7qm3xpa')).toBe('K7QM-3XPA')
+    expect(formatPairCode(' k7-qm 3x pa!! extra')).toBe('K7QM-3XPA')
   })
 })

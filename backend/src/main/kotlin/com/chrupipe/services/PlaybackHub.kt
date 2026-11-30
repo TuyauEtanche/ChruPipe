@@ -209,7 +209,7 @@ object PlaybackHub {
     private fun cleanName(name: String) =
         name.filter { !it.isISOControl() }.trim().take(40).ifEmpty { "Device" }
 
-    private fun cleanKind(kind: String) = kind.takeIf { it in setOf("computer", "phone", "tablet") } ?: "computer"
+    private fun cleanKind(kind: String) = kind.takeIf { it in setOf("computer", "phone", "tablet", "tv") } ?: "computer"
 }
 
 @Serializable

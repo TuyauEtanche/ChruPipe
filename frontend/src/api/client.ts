@@ -392,4 +392,7 @@ export const connectApi = {
     api.post('/connect/transfer', { deviceId, play }),
   rename: (deviceId: string, name: string) =>
     api.post('/connect/rename', { deviceId, name }),
+  /** Sign in a TV or console (the Switch app) by the code it shows */
+  pair: (code: string) =>
+    api.post<{ deviceName: string }>('/pair/approve', { code }).then(r => r.data),
 }

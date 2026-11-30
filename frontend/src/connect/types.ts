@@ -24,7 +24,7 @@ export interface PlaybackState {
 export interface ConnectDevice {
   id: string
   name: string
-  kind: 'computer' | 'phone' | 'tablet'
+  kind: 'computer' | 'phone' | 'tablet' | 'tv'
   isActive: boolean
 }
 

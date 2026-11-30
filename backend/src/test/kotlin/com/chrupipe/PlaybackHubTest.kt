@@ -201,7 +201,9 @@ class PlaybackHubTest {
         assertEquals(40, device.name.length)
         assertFalse(device.name.any { it.isISOControl() })
         assertEquals("computer", device.kind)
-        repeat(PlaybackHub.MAX_DEVICES_PER_PROFILE - 1) { PlaybackHub.connect(1, "device-$it-xxxx", "D", "phone")!! }
+        PlaybackHub.connect(1, "switch-0001", "Nintendo Switch", "tv")!!
+        assertEquals("tv", PlaybackHub.snapshot(1).devices.first { it.id == "switch-0001" }.kind)
+        repeat(PlaybackHub.MAX_DEVICES_PER_PROFILE - 2) { PlaybackHub.connect(1, "device-$it-xxxx", "D", "phone")!! }
         assertNull(PlaybackHub.connect(1, "one-too-many", "D", "phone"))
     }
 
