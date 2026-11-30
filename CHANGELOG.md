@@ -6,6 +6,14 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.11.4 — 2026-11-30
+
+- Music on iPhone: Safari reads YouTube's audio files as twice their real
+  length, then plays silence for the second half. The player now uses
+  YouTube's own song length for the timer, the lock-screen bar and seeking,
+  and moves to the next song when the real end is reached. This fixes the
+  silence after seeking, the doubled timer and the next song not starting.
+
 ## 2.11.3 — 2026-11-30
 
 - Music diagnostics (Settings → Player): a log of what the music player and

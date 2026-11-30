@@ -49,6 +49,11 @@ const links = new Map<string, { url: string; at: number }>()
 /** Songs downloaded into memory: song id → blob: link */
 const downloaded = new Map<string, string>()
 const downloading = new Map<string, Promise<string>>()
+/** Each song's exact length from YouTube (seconds), see realDuration() */
+const lengths = new Map<string, number>()
+/** The song whose real end was already handled (see onTimeUpdate) */
+let endedAtRealEnd: string | null = null
+
 /** A seek happened while the page was hidden (screen locked) */
 let seekedWhileHidden = false
 let lastTick = 0
@@ -88,7 +93,8 @@ function el(): HTMLAudioElement {
   a.addEventListener('playing', () => set({ loading: false }))
   a.addEventListener('canplay', () => set({ loading: false }))
   a.addEventListener('durationchange', () => {
-    if (Number.isFinite(a.duration)) set({ duration: a.duration })
+    const real = realDuration()
+    if (real > 0) set({ duration: real })
     updatePositionState()
   })
   a.addEventListener('seeked', updatePositionState)
@@ -115,9 +121,20 @@ function onTimeUpdate() {
   const now = Date.now()
   // Skip non-music parts of music videos (SponsorBlock "music_offtopic")
   const t = a.currentTime
+  const real = realDuration()
+  // The file says it's longer than the song really is (Safari doubles the
+  // length of YouTube's audio files): end the song at its real length
+  if (loadedId && real > 0 && Number.isFinite(a.duration) && a.duration > real + 2 && t >= real - 0.15) {
+    if (endedAtRealEnd !== loadedId) {
+      endedAtRealEnd = loadedId
+      musicLog('reached real end', { real, fileSays: a.duration })
+      void next(true)
+    }
+    return
+  }
   const segment = skipSegments.find(s => t >= s.start && t < s.end - 0.5)
   if (segment) {
-    if (segment.end >= a.duration - 1) { void next(true); return }
+    if (segment.end >= real - 1) { void next(true); return }
     a.currentTime = segment.end
   }
   if (now - lastPositionUpdate > 250) {
@@ -161,6 +178,9 @@ async function songLink(id: string): Promise<string> {
   const stream = await extractorApi.getStreamById(id)
   const audioStream = pickAudioStream(stream)
   if (!audioStream) throw new Error('No audio')
+  // YouTube's links carry the exact length (dur=226.413)
+  const exact = Number(new URL(audioStream.url, location.href).searchParams.get('dur'))
+  lengths.set(id, exact > 0 ? exact : stream.duration)
   const url = proxyMediaUrl(audioStream.url)
   links.set(id, { url, at: Date.now() })
   return url
@@ -255,6 +275,7 @@ async function songSource(id: string): Promise<string> {
 async function load(track: MusicTrack, play: boolean, startAt = 0) {
   const token = ++loadToken
   loadedId = track.id
+  endedAtRealEnd = null
   if (startAt === 0) retried = false
   skipSegments = []
   set({ loading: true, error: null, position: startAt, duration: track.duration || 0, needsTap: false })
@@ -368,9 +389,22 @@ function resetPositionState(track: MusicTrack, position: number) {
   } catch { /* ignore */ }
 }
 
+/**
+ * How long the playing song really is. YouTube's own length wins when the
+ * audio file reports something much longer: Safari reads YouTube's audio
+ * files as twice their length, then plays silence for the second half.
+ */
+function realDuration(): number {
+  const track = selectCurrentTrack(get())
+  const known = (loadedId && lengths.get(loadedId)) || (track && track.id === loadedId ? track.duration : 0) || 0
+  const reported = audio && Number.isFinite(audio.duration) ? audio.duration : 0
+  if (known > 0 && (reported <= 0 || reported > known + 2)) return known
+  return reported || known
+}
+
 function updatePositionState() {
   if (!audio || !('mediaSession' in navigator) || !navigator.mediaSession.setPositionState) return
-  const duration = audio.duration
+  const duration = realDuration()
   if (!Number.isFinite(duration) || duration <= 0) return
   try {
     navigator.mediaSession.setPositionState({
@@ -519,6 +553,7 @@ export async function next(auto = false) {
   const track = get().queue[n]
   if (n === index && loadedId === track.id) {
     // Repeat one
+    endedAtRealEnd = null
     el().currentTime = 0
     await tryPlay()
     return
@@ -576,7 +611,7 @@ export function clearQueue() {
 export function seek(seconds: number) {
   const a = el()
   if (!loadedId) { set({ resumeAt: Math.max(0, seconds), position: Math.max(0, seconds) }); return }
-  const duration = Number.isFinite(a.duration) ? a.duration : get().duration
+  const duration = realDuration() || get().duration
   if (document.hidden) seekedWhileHidden = true
   musicLog('seek', { to: seconds, hidden: document.hidden })
   a.currentTime = Math.min(Math.max(0, seconds), Math.max(0, duration - 0.25))
