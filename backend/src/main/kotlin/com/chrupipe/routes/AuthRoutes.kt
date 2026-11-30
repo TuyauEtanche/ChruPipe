@@ -88,13 +88,39 @@ private fun isLockedOut(username: String): Boolean {
     return f.count >= MAX_FAILURES
 }
 
-private fun recordFailure(username: String) {
+/** Counts a failed attempt; returns how many there have been in a row */
+private fun recordFailure(username: String): Int {
     val now = System.currentTimeMillis()
     // Made-up names would otherwise pile up in memory forever
     if (loginFailures.size > 10_000) loginFailures.entries.removeIf { now - it.value.since > LOCKOUT_MS }
-    loginFailures.compute(lockoutKey(username)) { _, f ->
+    return loginFailures.compute(lockoutKey(username)) { _, f ->
         if (f == null || now - f.since > LOCKOUT_MS) Failures(1, now) else f.copy(count = f.count + 1)
-    }
+    }!!.count
+}
+
+// ── Sign-in log ─────────────────────────────────────────────
+// One line per sign-in attempt in the server log (docker logs / journalctl),
+// so password guessing shows up. Passwords are never logged.
+
+/**
+ * Where a request came from: the chain of addresses the proxies recorded
+ * (Tailscale Funnel → nginx → here), first one being the visitor as the
+ * first proxy saw it. Only for reading logs: a visitor can add fake entries
+ * in front, so it's never used to decide anything.
+ */
+internal fun clientAddressForLog(forwardedFor: String?, realIp: String?, remote: String): String =
+    (forwardedFor?.takeIf { it.isNotBlank() } ?: realIp?.takeIf { it.isNotBlank() } ?: remote)
+        .let(::safeForLog)
+
+/** Keeps a value on one log line: no line breaks or control characters, 64 characters at most */
+internal fun safeForLog(value: String): String =
+    value.take(64).map { if (it.isISOControl() || it == '"') '?' else it }.joinToString("")
+
+private fun ApplicationCall.logSignIn(event: String, username: String, extra: String = "") {
+    val from = clientAddressForLog(
+        request.header("X-Forwarded-For"), request.header("X-Real-IP"), request.local.remoteAddress,
+    )
+    println("[AUTH] $event name=\"${safeForLog(username)}\" from=$from$extra")
 }
 
 /** For tests: forget all failed attempts */
@@ -227,10 +253,12 @@ fun Route.authRoutes() {
         post("/login") {
             val request = call.receive<LoginRequest>()
             if (isLockedOut(request.username)) {
+                call.logSignIn("sign-in refused (locked out)", request.username)
                 return@post call.respond(HttpStatusCode.TooManyRequests, mapOf("error" to "Too many attempts. Try again in a few minutes."))
             }
             if (request.password.length > MAX_PASSWORD_LENGTH || request.username.length > 64) {
-                recordFailure(request.username)
+                val count = recordFailure(request.username)
+                call.logSignIn("sign-in failed", request.username, " failures=$count/$MAX_FAILURES")
                 return@post call.respond(HttpStatusCode.Unauthorized, mapOf("error" to "Wrong username or password"))
             }
             val found = UserRepository.findForLogin(request.username)
@@ -238,10 +266,14 @@ fun Route.authRoutes() {
                 UserRepository.verifyPassword(request.password, found?.second ?: dummyPasswordHash)
             }
             if (found == null || !passwordOk) {
-                recordFailure(request.username)
+                val count = recordFailure(request.username)
+                val reason = if (found == null) " (no such profile)" else ""
+                call.logSignIn("sign-in failed$reason", request.username, " failures=$count/$MAX_FAILURES" +
+                    if (count >= MAX_FAILURES) " now locked for ${LOCKOUT_MS / 60_000} min" else "")
                 return@post call.respond(HttpStatusCode.Unauthorized, mapOf("error" to "Wrong username or password"))
             }
             loginFailures.remove(lockoutKey(request.username))
+            call.logSignIn("signed in", found.first.username)
             // A password from before the current rules: sign in, but ask for a new one first
             if (PasswordPolicy.problems(request.password, found.first.username).isNotEmpty()) {
                 UserRepository.requirePasswordChange(found.first.id)

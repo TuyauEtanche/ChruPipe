@@ -3,6 +3,8 @@ package com.chrupipe
 import com.chrupipe.plugins.isAllowedOrigin
 import com.chrupipe.routes.isAllowedProxyUrl
 import com.chrupipe.routes.sessionCookieName
+import com.chrupipe.routes.clientAddressForLog
+import com.chrupipe.routes.safeForLog
 import com.chrupipe.services.StreamExtractionErrorClassifier
 import com.chrupipe.services.SubscriptionImportParser
 import com.chrupipe.util.Watched
@@ -142,5 +144,16 @@ class HelpersTest {
         assertEquals("chrupipe_dev_session", sessionCookieName("  chrupipe_dev_session "))
         assertEquals("chrupipe_session", sessionCookieName("bad name; Path=/"))
         assertEquals("chrupipe_session", sessionCookieName("x".repeat(65)))
+    }
+
+    // ── Sign-in log lines ───────────────────────────────────────
+
+    @Test
+    fun `sign-in log values can't break onto a new line or fake another entry`() {
+        assertEquals("admin?[AUTH] signed in name=?x?", safeForLog("admin\n[AUTH] signed in name=\"x\""))
+        assertEquals(64, safeForLog("a".repeat(500)).length)
+        assertEquals("203.0.113.9, 172.18.0.1", clientAddressForLog("203.0.113.9, 172.18.0.1", "172.18.0.1", "10.0.0.2"))
+        assertEquals("172.18.0.1", clientAddressForLog(" ", "172.18.0.1", "10.0.0.2"))
+        assertEquals("10.0.0.2", clientAddressForLog(null, null, "10.0.0.2"))
     }
 }

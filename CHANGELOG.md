@@ -6,6 +6,17 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.11.5 — 2026-11-30
+
+Security housekeeping, after a review of the public (Funnel) traffic:
+- Every sign-in attempt is written to the server log: signed in, wrong
+  password (with the count toward the 5-minute lockout after 10), unknown
+  profile name, and refusals while locked out, with the visitor's address.
+  Passwords are never logged.
+- Logs go to the server's system journal, so they survive updates
+  (`journalctl CONTAINER_NAME=chrupipe-backend --since today`).
+- Search engines are asked not to index ChruPipe (robots.txt and noindex).
+
 ## 2.11.4 — 2026-11-30
 
 - Music on iPhone: Safari reads YouTube's audio files as twice their real

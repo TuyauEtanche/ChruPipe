@@ -55,6 +55,14 @@ services:
     security_opt:
       - no-new-privileges:true
 
+    # Logs go to the server's system journal, so they survive updates
+    # (each update starts fresh containers). Read them with:
+    #   journalctl CONTAINER_NAME=chrupipe-backend --since today
+    logging:
+      driver: journald
+      options:
+        tag: "{{.Name}}"
+
   # ====================================================
   # Frontend (React + Nginx)
   # ====================================================
@@ -94,3 +102,11 @@ services:
     # See the backend
     security_opt:
       - no-new-privileges:true
+
+    # Logs go to the server's system journal, so they survive updates
+    # (each update starts fresh containers). Read them with:
+    #   journalctl CONTAINER_NAME=chrupipe-backend --since today
+    logging:
+      driver: journald
+      options:
+        tag: "{{.Name}}"
