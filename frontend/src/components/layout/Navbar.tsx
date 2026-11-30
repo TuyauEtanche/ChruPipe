@@ -116,7 +116,7 @@ export default function Navbar({ onToggleSidebar }: NavbarProps) {
 
         {/* Service selector + search bar */}
         <form onSubmit={handleSearch} className="flex w-full gap-2 md:order-2 md:flex-1 md:max-w-2xl md:mx-auto">
-          <div className="w-28 sm:w-32 md:w-auto md:min-w-[140px] shrink-0">
+          <div className="w-36 md:w-auto md:min-w-[150px] shrink-0">
             <ServiceSelector value={service} onChange={setService} className="h-10 md:h-auto" />
           </div>
 
