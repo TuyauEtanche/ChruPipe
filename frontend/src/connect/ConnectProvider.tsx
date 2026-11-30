@@ -10,6 +10,7 @@ import type { ConnectCommand, ConnectSnapshot } from './types'
 import { watchPath } from '../utils/playback'
 
 const RETRY_MS = 10_000
+const OFFLINE_AFTER_MS = 15_000
 
 export default function ConnectProvider() {
   const enabled = useConnectStore(s => s.enabled)
@@ -28,15 +29,24 @@ export default function ConnectProvider() {
     const params = new URLSearchParams({ deviceId, name: deviceName, kind: deviceKind })
     const source = new EventSource(`/api/connect/events?${params}`)
     let retry: ReturnType<typeof setTimeout> | undefined
+    let offline: ReturnType<typeof setTimeout> | undefined
 
-    source.onopen = () => store().setConnected(true)
+    source.onopen = () => {
+      clearTimeout(offline)
+      store().setConnected(true)
+    }
     source.onerror = () => {
-      store().setConnected(false)
       // The browser retries by itself after a dropped connection, but not
       // after an error answer (e.g. the server restarting): try again later
       if (source.readyState === EventSource.CLOSED) {
+        store().setConnected(false)
         retry = setTimeout(() => setAttempt(n => n + 1), RETRY_MS)
+        return
       }
+      // A short blip shouldn't make the "Playing on…" bar flicker: only
+      // count as offline if it isn't back within 15 seconds
+      clearTimeout(offline)
+      offline = setTimeout(() => store().setConnected(false), OFFLINE_AFTER_MS)
     }
     source.addEventListener('snapshot', event => {
       store().applySnapshot(JSON.parse((event as MessageEvent).data) as ConnectSnapshot)
@@ -65,6 +75,7 @@ export default function ConnectProvider() {
 
     return () => {
       clearTimeout(retry)
+      clearTimeout(offline)
       document.removeEventListener('visibilitychange', onVisible)
       source.close()
       store().setConnected(false)
