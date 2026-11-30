@@ -144,6 +144,36 @@ async function songLink(id: string): Promise<string> {
   return url
 }
 
+/** Size of each piece a song is downloaded in */
+const PIECE_BYTES = 1024 * 1024
+
+/**
+ * Downloads a file in 1 MB pieces. YouTube answers requests for a range of
+ * bytes right away, but can leave a request for the whole file hanging.
+ */
+async function fetchInPieces(url: string): Promise<Blob> {
+  const parts: ArrayBuffer[] = []
+  let type = ''
+  let position = 0
+  let total = Infinity
+  while (position < total) {
+    const response = await fetch(url, { headers: { Range: `bytes=${position}-${position + PIECE_BYTES - 1}` } })
+    if (!response.ok) throw new Error(`HTTP ${response.status}`)
+    const part = await response.arrayBuffer()
+    type ||= response.headers.get('content-type') ?? ''
+    const range = response.headers.get('content-range')
+    // A server that ignores ranges sends everything at once
+    total = response.status === 206 && range ? Number(range.split('/')[1]) : part.byteLength
+    if (!Number.isFinite(total) || part.byteLength === 0) {
+      if (part.byteLength > 0) parts.push(part)
+      break
+    }
+    parts.push(part)
+    position += part.byteLength
+  }
+  return new Blob(parts, type ? { type } : undefined)
+}
+
 /** Downloads the whole song into memory; resolves to a blob: link */
 function download(id: string): Promise<string> {
   const ready = downloaded.get(id)
@@ -155,9 +185,7 @@ function download(id: string): Promise<string> {
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
         if (attempt > 0) links.delete(id) // maybe an expired link
-        const response = await fetch(await songLink(id))
-        if (!response.ok) throw new Error(`HTTP ${response.status}`)
-        const blob = await response.blob()
+        const blob = await fetchInPieces(await songLink(id))
         if (blob.size < 16_000) throw new Error('Too small to be a song')
         const url = URL.createObjectURL(blob)
         downloaded.set(id, url)

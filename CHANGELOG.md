@@ -6,6 +6,12 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.11.2 — 2026-11-30
+
+- Music: songs are downloaded in 1 MB pieces. YouTube left requests for a
+  whole song hanging, so 2.11.1 quietly fell back to streaming and the
+  locked-screen fix didn't take effect. A song now downloads in a second or two.
+
 ## 2.11.1 — 2026-11-30
 
 - Music with the screen locked (iPhone): seeking forward no longer goes
