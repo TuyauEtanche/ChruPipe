@@ -71,6 +71,8 @@ export interface MockOptions {
   versionUnreachable?: boolean
   /** Another device of this profile is playing a video */
   remotePlaying?: boolean
+  /** Another device of this profile is connected, nothing playing */
+  remoteIdle?: boolean
 }
 
 export async function mockApi(page: Page, opts: MockOptions = {}) {
@@ -103,6 +105,9 @@ export async function mockApi(page: Page, opts: MockOptions = {}) {
       const me = url.searchParams.get('deviceId') ?? 'me'
       const devices = [{ id: me, name: url.searchParams.get('name') ?? 'This device', kind: url.searchParams.get('kind') ?? 'phone', isActive: false }]
       let snapshot = { devices, activeDeviceId: null as string | null, state: null as unknown, serverTime: Date.now() }
+      if (opts.remoteIdle) {
+        devices.push({ id: 'laptop-0001', name: 'Chrome on Windows', kind: 'computer', isActive: false })
+      }
       if (opts.remotePlaying) {
         const v = video(1)
         devices.push({ id: 'laptop-0001', name: 'Chrome on Windows', kind: 'computer', isActive: true })

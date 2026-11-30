@@ -1,13 +1,14 @@
 /**
- * "Playing on Chrome on Windows" bar at the bottom of the app (like
- * Spotify's), shown while another of your devices plays. Tap it for the
- * full remote.
+ * Connection bar at the bottom of the app (like Spotify's), shown whenever
+ * two or more of your devices are connected: "Playing on Chrome on Windows"
+ * (tap for the full remote), "Connected to …", "Playing on this device" or
+ * "2 devices connected" (tap to pick a device). See selectBarMode.
  */
 import { useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { ChevronDown, MonitorSpeaker, Pause, Play } from 'lucide-react'
 import { connectApi } from '../api/client'
-import { selectRemoteActive, useConnectStore } from './useConnectStore'
+import { selectBarMode, selectRemoteActive, useConnectStore } from './useConnectStore'
 import RemoteControls from './RemoteControls'
 import DevicePicker, { DeviceIcon } from './DevicePicker'
 
@@ -20,17 +21,53 @@ export function BlockedNotice({ deviceName }: { deviceName: string }) {
 }
 
 export default function ConnectBar() {
+  const mode = useConnectStore(selectBarMode)
   const remote = useConnectStore(selectRemoteActive)
   const playback = useConnectStore(s => s.playback)
+  const devices = useConnectStore(s => s.devices)
+  const myId = useConnectStore(s => s.deviceId)
   const [open, setOpen] = useState(false)
   const [picker, setPicker] = useState(false)
   const location = useLocation()
 
+  if (!mode) return null
   const video = playback?.video
-  if (!remote || !video) return null
-  // The watch page of this same video already shows the remote
-  if (location.pathname === `/watch/${video.videoId}` ||
-      (video.url && new URLSearchParams(location.search).get('url') === video.url)) return null
+
+  // Another device is playing this very video and its watch page is open
+  // here: the page itself is the remote, so no bar
+  if (mode === 'remotePlaying' && video && (location.pathname === `/watch/${video.videoId}` ||
+      (video.url && new URLSearchParams(location.search).get('url') === video.url))) return null
+
+  if (mode !== 'remotePlaying' || !remote || !video) {
+    const others = devices.filter(d => d.id !== myId)
+    const label =
+      mode === 'remoteTarget' && remote ? `Connected to ${remote.name}` :
+      mode === 'here' ? (playback?.video ? 'Playing on this device' : 'This device is selected') :
+      `${devices.length} devices connected`
+    const detail =
+      mode === 'remoteTarget' ? 'Videos you open play there' :
+      others.length === 1 ? `${others[0].name} is also connected` :
+      `${others.length} other devices connected`
+    return (
+      <>
+        <button
+          onClick={() => setPicker(true)}
+          aria-label={`${label}. Choose a device`}
+          className="shrink-0 w-full flex items-center gap-3 border-t border-neutral-800 bg-neutral-900 px-4 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] text-left"
+        >
+          {mode === 'remoteTarget' && remote
+            ? <span className="text-red-400"><DeviceIcon kind={remote.kind} /></span>
+            : <MonitorSpeaker size={18} className={mode === 'here' ? 'text-red-400' : 'text-neutral-400'} />}
+          <span className="flex-1 min-w-0">
+            <span className={`block text-sm truncate ${mode === 'idle' ? 'text-neutral-200' : 'text-red-400'}`}>{label}</span>
+            <span className="block text-xs text-neutral-400 truncate">{detail}</span>
+          </span>
+          <span className="text-xs text-neutral-400 shrink-0">Devices</span>
+        </button>
+        {picker && <DevicePicker onClose={() => setPicker(false)} />}
+      </>
+    )
+  }
 
   const toggle = (e: React.MouseEvent) => {
     e.stopPropagation()

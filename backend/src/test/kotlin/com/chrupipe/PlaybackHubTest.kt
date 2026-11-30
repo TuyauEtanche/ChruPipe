@@ -100,7 +100,6 @@ class PlaybackHubTest {
     fun `switching devices resumes at the same spot`() {
         val laptop = PlaybackHub.connect(1, "laptop-0001", "Laptop", "computer")!!
         val phone = PlaybackHub.connect(1, "phone-00001", "Phone", "phone")!!
-        assertEquals(Result.NOTHING_PLAYING, PlaybackHub.transfer(1, "phone-00001", null))
         PlaybackHub.report(1, "laptop-0001", PlaybackState(video, 100.0, playing = true), takeOver = true)
         laptop.drain(); phone.drain()
 
@@ -112,6 +111,23 @@ class PlaybackHubTest {
         assertEquals(107.5, load["position"]!!.jsonPrimitive.double)
         assertTrue(load["play"]!!.jsonPrimitive.boolean)
         assertEquals("phone-00001", PlaybackHub.snapshot(1).activeDeviceId)
+    }
+
+    @Test
+    fun `with nothing playing, picking a device makes it the target for the next video`() {
+        val laptop = PlaybackHub.connect(1, "laptop-0001", "Laptop", "computer")!!
+        val phone = PlaybackHub.connect(1, "phone-00001", "Phone", "phone")!!
+        laptop.drain(); phone.drain()
+        assertEquals(Result.OK, PlaybackHub.transfer(1, "laptop-0001", null))
+        assertEquals("laptop-0001", PlaybackHub.snapshot(1).activeDeviceId)
+        assertNull(PlaybackHub.snapshot(1).state)
+        assertTrue(laptop.commands().isEmpty(), "nothing to load yet")
+        // Both devices hear about it, so the phone can show "Connected to Laptop"
+        assertTrue(phone.drain().any { it.first == "snapshot" })
+
+        // The phone opens a video: it goes to the laptop
+        PlaybackHub.command(1, null, ConnectCommand("load", video = video, position = 0.0, play = true))
+        assertEquals(listOf("load"), laptop.commands())
     }
 
     @Test

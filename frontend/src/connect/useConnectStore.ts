@@ -88,3 +88,20 @@ export function selectRemoteActive(s: ConnectState): ConnectDevice | null {
   if (!s.enabled || !s.connected || !s.activeDeviceId || s.activeDeviceId === s.deviceId) return null
   return s.devices.find(d => d.id === s.activeDeviceId) ?? null
 }
+
+/**
+ * What the connection bar shows. Nothing while this device is alone (or
+ * remote playback is off); with two or more devices connected, always one of:
+ *   remotePlaying  another device has a video ("Playing on …")
+ *   remoteTarget   another device is picked but idle ("Connected to …")
+ *   here           this device is the active one
+ *   idle           devices connected, none picked
+ */
+export type BarMode = 'remotePlaying' | 'remoteTarget' | 'here' | 'idle'
+
+export function selectBarMode(s: Pick<ConnectState, 'enabled' | 'connected' | 'devices' | 'activeDeviceId' | 'deviceId' | 'playback'>): BarMode | null {
+  if (!s.enabled || !s.connected || s.devices.length < 2) return null
+  if (!s.activeDeviceId || !s.devices.some(d => d.id === s.activeDeviceId)) return 'idle'
+  if (s.activeDeviceId === s.deviceId) return 'here'
+  return s.playback?.video ? 'remotePlaying' : 'remoteTarget'
+}

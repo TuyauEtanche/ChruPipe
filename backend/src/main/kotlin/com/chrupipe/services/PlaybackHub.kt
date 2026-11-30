@@ -143,7 +143,9 @@ object PlaybackHub {
     /**
      * Moves playback to [targetId]: pauses the active device and loads the
      * same video at the same spot on the target, playing if it was playing
-     * (or as [play] says).
+     * (or as [play] says). With nothing playing, the target just becomes the
+     * active device, so the next video opened on any device plays there
+     * (like picking a speaker in Spotify before pressing play).
      */
     fun transfer(userId: Int, targetId: String, play: Boolean?): Result = synchronized(lock) {
         val profile = profiles[userId] ?: return Result.UNKNOWN_DEVICE
@@ -154,7 +156,13 @@ object PlaybackHub {
             return Result.OK
         }
         val state = profile.state
-        val video = state?.video ?: return Result.NOTHING_PLAYING
+        val video = state?.video
+        if (state == null || video == null) {
+            previous?.let { send(profile, it, ConnectCommand(type = "pause")) }
+            profile.activeDeviceId = targetId
+            broadcast(profile)
+            return Result.OK
+        }
         val position = currentPosition(state)
         previous?.let { send(profile, it, ConnectCommand(type = "pause")) }
         val playing = play ?: state.playing

@@ -110,3 +110,15 @@ test('remote playback settings', async ({ page }) => {
   await section.scrollIntoViewIfNeeded()
   await shot(page, '14-remote-playback-settings')
 })
+
+test('two devices connected, nothing playing', async ({ page }) => {
+  await mockApi(page, { remoteIdle: true })
+  await page.goto('/')
+  const bar = page.getByRole('button', { name: /2 devices connected/ })
+  await expect(bar).toBeVisible()
+  await shot(page, '15-two-devices-connected')
+  await bar.click()
+  await expect(page.getByRole('dialog', { name: 'Choose a device' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /Chrome on Windows/ })).toBeEnabled()
+  await shot(page, '16-pick-an-idle-device')
+})

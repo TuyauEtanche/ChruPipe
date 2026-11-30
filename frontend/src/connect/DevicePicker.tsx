@@ -59,7 +59,7 @@ export default function DevicePicker({ onClose }: { onClose: () => void }) {
               <li key={device.id}>
                 <button
                   onClick={() => choose(device)}
-                  disabled={busy !== null || (!playback?.video && !active)}
+                  disabled={busy !== null}
                   className={clsx(
                     'w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors',
                     active ? 'bg-red-600/15 text-red-400' : 'hover:bg-neutral-800 disabled:opacity-50 disabled:hover:bg-transparent',
@@ -71,7 +71,7 @@ export default function DevicePicker({ onClose }: { onClose: () => void }) {
                       {device.id === myId ? 'This device' : device.name}
                     </span>
                     <span className="block text-xs text-neutral-400 truncate">
-                      {device.id === myId ? device.name : active ? 'Playing now' : 'Ready'}
+                      {device.id === myId ? device.name : active ? (playback?.video ? 'Playing now' : 'Selected') : 'Connected'}
                     </span>
                   </span>
                   {active && <Volume2 size={16} aria-label="Playing here" />}
@@ -81,9 +81,9 @@ export default function DevicePicker({ onClose }: { onClose: () => void }) {
             )
           })}
         </ul>
-        {!playback?.video && (
+        {!playback?.video && devices.length > 1 && (
           <p className="mt-3 text-xs text-neutral-400">
-            Start a video on any device, then pick where it plays.
+            Pick a device and the next video you open plays there.
           </p>
         )}
         {devices.length <= 1 && (

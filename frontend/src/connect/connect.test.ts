@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { defaultDeviceName, deviceKind } from './device'
 import { clockTime, livePosition, skipTo } from './position'
-import { selectRemoteActive, useConnectStore } from './useConnectStore'
+import { selectBarMode, selectRemoteActive, useConnectStore } from './useConnectStore'
 import type { ConnectSnapshot, PlaybackState } from './types'
 
 const UA = {
@@ -98,5 +98,31 @@ describe('connect store', () => {
     useConnectStore.getState().setEnabled(false)
     expect(selectRemoteActive(useConnectStore.getState())).toBeNull()
     expect(useConnectStore.getState().devices).toEqual([])
+  })
+})
+
+describe('connection bar', () => {
+  const devices = [
+    { id: 'me', name: 'Safari on iPhone', kind: 'phone' as const, isActive: false },
+    { id: 'pc', name: 'Chrome on Windows', kind: 'computer' as const, isActive: false },
+  ]
+  const base = { enabled: true, connected: true, deviceId: 'me', devices, activeDeviceId: null as string | null, playback: null as PlaybackState | null }
+
+  it('stays hidden while this device is alone, offline or switched off', () => {
+    expect(selectBarMode({ ...base, devices: devices.slice(0, 1) })).toBeNull()
+    expect(selectBarMode({ ...base, connected: false })).toBeNull()
+    expect(selectBarMode({ ...base, enabled: false })).toBeNull()
+  })
+
+  it('shows up as soon as a second device connects, even with nothing playing', () => {
+    expect(selectBarMode(base)).toBe('idle')
+  })
+
+  it('says where things play', () => {
+    expect(selectBarMode({ ...base, activeDeviceId: 'pc' })).toBe('remoteTarget')
+    expect(selectBarMode({ ...base, activeDeviceId: 'pc', playback: state() })).toBe('remotePlaying')
+    expect(selectBarMode({ ...base, activeDeviceId: 'me', playback: state() })).toBe('here')
+    // The picked device went away
+    expect(selectBarMode({ ...base, activeDeviceId: 'gone' })).toBe('idle')
   })
 })

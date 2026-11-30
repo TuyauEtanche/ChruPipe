@@ -6,6 +6,15 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.7.0 — 2026-11-30
+
+- The connection bar shows whenever two or more of your devices are
+  connected, not only while another one plays: "Playing on …",
+  "Connected to …", "Playing on this device" or "2 devices connected".
+  Tap it for the remote or the device list.
+- Idle devices can be picked too, like a speaker in Spotify: the next video
+  you open on any device plays there.
+
 ## 2.6.2 — 2026-11-29
 
 - Fix: moving playback to a device whose page had been open for a while
