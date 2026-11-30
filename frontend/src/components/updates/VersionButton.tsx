@@ -8,7 +8,7 @@
 import { useEffect, useState } from 'react'
 import { RefreshCw, CircleCheck, CircleArrowUp, CircleAlert } from 'lucide-react'
 import clsx from 'clsx'
-import { versionLabel } from '../../version'
+import { versionLabel, IS_DEV_ENV } from '../../version'
 import { useUpdateStore } from '../../store/useUpdateStore'
 import { manualCheckWait } from '../../utils/updates'
 
@@ -57,6 +57,14 @@ export default function VersionButton() {
       className="flex items-center gap-1.5 px-6 pt-2 text-xs text-neutral-500 font-mono
                  hover:text-neutral-300 disabled:hover:text-neutral-500 disabled:cursor-default"
     >
+      {IS_DEV_ENV && (
+        <span
+          data-testid="dev-badge"
+          className="rounded bg-amber-500/20 px-1 py-px text-[10px] font-bold tracking-wide text-amber-400"
+        >
+          DEV
+        </span>
+      )}
       <span>{versionLabel}</span>
       <Icon
         size={12}

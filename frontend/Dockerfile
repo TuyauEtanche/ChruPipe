@@ -34,6 +34,10 @@ COPY . .
 ARG GIT_SHA=""
 ENV GIT_SHA=${GIT_SHA}
 
+# "dev" for the development copy (DEV badge, "[DEV]" tab title); empty for production
+ARG APP_ENV=""
+ENV APP_ENV=${APP_ENV}
+
 # Build the production application.
 RUN pnpm build
 

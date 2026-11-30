@@ -358,6 +358,49 @@ Docker mounts two local directories as volumes:
 
 These persist across container restarts. Back them up to keep your data.
 
+### Production and dev environments
+
+You can run two copies on one machine: **production** (the stable one your
+users see) and **dev** (where new versions are tried first). Each copy lives in
+its own folder, with its own `.env`, `data/` and auto-update timer.
+
+| | Production | Dev |
+|---|---|---|
+| Branch | `stable` | `my-changes` |
+| Address | port 3000 (and Tailscale Funnel) | `192.168.1.43:3001`, home network only |
+| Updates | when `stable` is moved to a tested build | every push that passes the checks |
+
+**Dev `.env`** (in the dev folder):
+```env
+COMPOSE_PROJECT_NAME=chrupipe-dev
+CONTAINER_PREFIX=chrupipe-dev
+HTTP_PUBLISH=192.168.1.43:3001
+BACKEND_PORT=8081
+SESSION_COOKIE_NAME=chrupipe_dev_session
+APP_ENV=dev
+```
+
+- `SESSION_COOKIE_NAME` matters: browsers share cookies between ports on the
+  same address, so with the same name signing in to one copy signs you out of
+  the other.
+- `APP_ENV=dev` shows a **DEV** badge next to the version and `[DEV]` in the tab title.
+- `HTTP_PUBLISH` with an address serves dev only on that network address
+  (not on Tailscale). If the server's address changes, update it here.
+- Give the dev timer its own name:
+  `sudo deploy/install-autoupdate.sh 2 --name chrupipe-dev-autoupdate`
+
+**Releasing to production:** move `stable` to the build tested in dev
+(`git push origin <commit>:stable`); production's timer deploys it.
+
+**Backups and rollback:** before switching to a new commit, the update script
+saves `data/` to `backups/` (newest 10 kept). If a release goes wrong:
+```bash
+./deploy/chrupipe-rollback.sh              # previous version + its data backup
+./deploy/chrupipe-rollback.sh --keep-data  # previous version, keep current data
+```
+Rolling back pins the older commit and pauses auto-update; the script prints
+the `git switch` command that resumes it.
+
 ---
 
 ## Configuration
@@ -371,6 +414,11 @@ so re-run `docker compose up -d` after changing it (a plain `restart` will not p
 | `ALLOWED_ORIGINS` | No | Comma-separated list of full origins (e.g. `https://my.fqdn.tld`) to trust for CORS, in addition to `localhost` and private LAN IPs (`10.x`, `172.16–31.x`, `192.168.x`), which are always allowed. Needed if you access the app through a reverse proxy on a public domain. |
 | `DATA_DIR` | No | Directory for the SQLite database. Defaults to `/app/data` in Docker. |
 | `DOWNLOADS_DIR` | No | Directory for downloaded files. Defaults to `/app/downloads` in Docker. |
+| `SESSION_COOKIE_NAME` | No | Name of the sign-in cookie (default `chrupipe_session`). Use a different one for each copy on the same machine. |
+| `APP_ENV` | No | `dev` marks the development copy (DEV badge, `[DEV]` tab title). |
+| `HTTP_PUBLISH` | No | Where the web app is served (default `3000`; e.g. `192.168.1.43:3001`). |
+| `BACKEND_PORT` | No | Local-only backend port on the host (default `8080`). |
+| `CONTAINER_PREFIX` | No | Container name prefix (default `chrupipe`). |
 
 **Example `.env`:**
 ```env

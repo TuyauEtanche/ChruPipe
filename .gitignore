@@ -109,3 +109,7 @@ logs/
 # Docker Compose local overrides
 # ========================================
 docker-compose.override.yml
+
+# Data backups made by deploy/chrupipe-autoupdate.sh
+backups/
+*.tsbuildinfo

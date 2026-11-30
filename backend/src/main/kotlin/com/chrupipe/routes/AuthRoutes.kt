@@ -27,7 +27,16 @@ import java.util.concurrent.ConcurrentHashMap
  * available as [ApplicationCall.user] / [ApplicationCall.userId].
  */
 
-const val SESSION_COOKIE = "chrupipe_session"
+/**
+ * Name of the session cookie. Browsers share cookies between ports on the same
+ * address, so a second copy of ChruPipe on the same machine (dev on :3001 next
+ * to production on :3000) must use its own name, or signing in to one signs you
+ * out of the other. Set with SESSION_COOKIE_NAME; letters, digits, _ and - only.
+ */
+val SESSION_COOKIE: String = sessionCookieName(System.getenv("SESSION_COOKIE_NAME"))
+
+internal fun sessionCookieName(configured: String?): String =
+    configured?.trim()?.takeIf { Regex("^[A-Za-z0-9_-]{1,64}$").matches(it) } ?: "chrupipe_session"
 private val CurrentUserKey = AttributeKey<UserModel>("ChruPipeUser")
 
 val ApplicationCall.user: UserModel get() = attributes[CurrentUserKey]

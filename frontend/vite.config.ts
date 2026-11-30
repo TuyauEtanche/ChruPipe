@@ -6,6 +6,8 @@ import { readFileSync } from 'node:fs'
 // in by docker-compose / the auto-update script), shown under Settings in the menu
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string }
 const gitSha = (process.env.GIT_SHA ?? '').slice(0, 7)
+// "dev" for the development copy (shows a DEV badge and tab title), empty for production
+const appEnv = (process.env.APP_ENV ?? '').trim().toLowerCase() === 'dev' ? 'dev' : ''
 
 /** Writes dist/version.json, which open copies of the app check to spot a new deploy */
 function versionFile(): Plugin {
@@ -27,6 +29,7 @@ export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
     __GIT_SHA__: JSON.stringify(gitSha),
+    __APP_ENV__: JSON.stringify(appEnv),
   },
   server: {
     port: 5173,

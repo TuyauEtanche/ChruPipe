@@ -2,6 +2,7 @@ package com.chrupipe
 
 import com.chrupipe.plugins.isAllowedOrigin
 import com.chrupipe.routes.isAllowedProxyUrl
+import com.chrupipe.routes.sessionCookieName
 import com.chrupipe.services.StreamExtractionErrorClassifier
 import com.chrupipe.services.SubscriptionImportParser
 import com.chrupipe.util.Watched
@@ -129,5 +130,17 @@ class HelpersTest {
         assertFalse(isAllowedProxyUrl("http://0.0.0.0/"))
         assertFalse(isAllowedProxyUrl("http://100.101.102.103/")) // Tailscale addresses
         assertFalse(isAllowedProxyUrl("not a url"))
+    }
+
+    // ── Session cookie name (dev and production side by side) ───
+
+    @Test
+    fun `session cookie name defaults and only accepts safe names`() {
+        assertEquals("chrupipe_session", sessionCookieName(null))
+        assertEquals("chrupipe_session", sessionCookieName(""))
+        assertEquals("chrupipe_dev_session", sessionCookieName("chrupipe_dev_session"))
+        assertEquals("chrupipe_dev_session", sessionCookieName("  chrupipe_dev_session "))
+        assertEquals("chrupipe_session", sessionCookieName("bad name; Path=/"))
+        assertEquals("chrupipe_session", sessionCookieName("x".repeat(65)))
     }
 }

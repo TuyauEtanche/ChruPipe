@@ -4,6 +4,11 @@
 # Services:
 #   - backend  : Ktor API
 #   - frontend : React application served by Nginx
+#
+# Two copies can run side by side on one machine (production and a
+# development copy), each from its own folder with its own .env and data/.
+# The settings below default to production; see "Production and dev
+# environments" in the README for the dev .env.
 # ======================================================
 
 services:
@@ -17,14 +22,14 @@ services:
     build: ./backend
 
     # Give the container a predictable name.
-    container_name: chrupipe-backend
+    container_name: ${CONTAINER_PREFIX:-chrupipe}-backend
 
     # The backend is only reachable from this machine (127.0.0.1). Browsers
     # reach it through the frontend's nginx (/api), so it never needs to be
     # open to the network, and that keeps the frontend's security headers
     # and the Tailscale Funnel the only way in from outside.
     ports:
-      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:${BACKEND_PORT:-8080}:8080"
 
     # Persist application data on the host machine.
     #
@@ -39,6 +44,8 @@ services:
       - DATA_DIR=/app/data
       - DOWNLOADS_DIR=/app/downloads
       - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-}
+      # A different name per copy, so dev and production sign-ins don't clash
+      - SESSION_COOKIE_NAME=${SESSION_COOKIE_NAME:-chrupipe_session}
 
     # Automatically restart unless explicitly stopped.
     restart: unless-stopped
@@ -59,16 +66,19 @@ services:
       args:
         # Shown next to the version number (set by deploy/chrupipe-autoupdate.sh)
         GIT_SHA: ${GIT_SHA:-}
+        # "dev" shows a DEV badge and "[DEV]" tab title
+        APP_ENV: ${APP_ENV:-}
 
     # Give the container a predictable name.
-    container_name: chrupipe-frontend
+    container_name: ${CONTAINER_PREFIX:-chrupipe}-frontend
 
-    # Serve the React application on localhost:3000.
+    # Serve the React application on port 3000 (HTTP_PUBLISH in .env changes
+    # it, e.g. "192.168.1.43:3001" to serve only on that address and port).
     #
     # Host Port : Container Port
     #     3000  :      80 (Nginx)
     ports:
-      - "3000:80"
+      - "${HTTP_PUBLISH:-3000}:80"
 
     # Start the frontend after the backend container.
     #

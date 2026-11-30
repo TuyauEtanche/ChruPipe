@@ -12,6 +12,9 @@
 #     until a commit passes. Override with --force or CHRUPIPE_SKIP_CHECKS=1.
 #   - Skips the run if the working tree has uncommitted changes.
 #   - Only fast-forwards (never merges or overwrites local commits).
+#   - Backs up data/ (the database) to backups/ before switching to a new
+#     commit, keeping the newest 10. deploy/chrupipe-rollback.sh goes back to
+#     the previous commit and its backup.
 #   - Builds the new images before replacing containers, so a failed build
 #     leaves the running version untouched. A failed build is retried on the
 #     next run, and logged to the journal (journalctl -u chrupipe-autoupdate).
@@ -36,6 +39,20 @@ check_result() {
   if grep -qvx completed <<<"$statuses"; then echo "pending"; return; fi
   if grep -qvxE 'success|skipped|neutral' <<<"$conclusions"; then echo "failed"; return; fi
   echo "passed"
+}
+
+# Copies data/ into backups/$2 using the freshly built backend image (the files
+# in data/ belong to the container's root user). The backend is stopped first
+# so the SQLite database is copied in a consistent state.
+backup_data() {
+  local repo_dir="$1" name="$2"; shift 2
+  local compose=("$@")
+  mkdir -p "$repo_dir/backups"
+  "${compose[@]}" stop backend >/dev/null 2>&1 || true
+  "${compose[@]}" run --rm --no-deps -T -v "$repo_dir/backups:/backups" \
+    --entrypoint tar backend czf "/backups/$name" -C /app/data . || return 1
+  # Keep the newest 10 backups
+  ls -1t "$repo_dir"/backups/data-*.tar.gz 2>/dev/null | tail -n +11 | xargs -r rm -f
 }
 
 main() {
@@ -68,6 +85,14 @@ main() {
   # "origin": the deploy branch may live on a different remote.
   local branch upstream remote remote_branch
   branch="$(git rev-parse --abbrev-ref HEAD)"
+  if [[ "$branch" == "HEAD" ]]; then
+    # chrupipe-rollback.sh pins an older commit; stay there until undone
+    local from="the deploy branch"
+    [[ -f "$repo_dir/.git/chrupipe-pinned-from" ]] && from="$(cat "$repo_dir/.git/chrupipe-pinned-from")"
+    echo "Pinned to $(git rev-parse --short HEAD) by a rollback; auto-update is paused."
+    echo "Resume with: git switch $from"
+    return 0
+  fi
   if ! upstream="$(git rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null)"; then
     echo "Branch $branch has no upstream; set one with: git branch -u <remote>/$branch"
     return 1
@@ -137,7 +162,22 @@ main() {
     echo "Build failed; the previous version keeps running. Will retry on the next run."
     return 1
   fi
+  # New commit: back up the data first, so a bad release can be undone
+  local backup=""
+  if [[ "$refresh" == false && -n "$deployed" && "$deployed" != "$head" && -d "$repo_dir/data" ]]; then
+    backup="data-$(date +%Y%m%d-%H%M%S)-${deployed:0:7}.tar.gz"
+    echo "Backing up data to backups/$backup"
+    if ! backup_data "$repo_dir" "$backup" "${compose[@]}"; then
+      echo "Backup failed; not deploying. The previous version is being restarted."
+      "${compose[@]}" start backend || true
+      return 1
+    fi
+  fi
   "${compose[@]}" up -d --remove-orphans
+  if [[ -n "$backup" ]]; then
+    echo "$deployed" > "$repo_dir/.git/chrupipe-previous-commit"
+    echo "$backup" > "$repo_dir/.git/chrupipe-previous-backup"
+  fi
   echo "$head" > "$state_file"
   touch "$stamp"
   docker image prune -f >/dev/null 2>&1 || true

@@ -6,6 +6,17 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.10.0 — 2026-11-30
+
+Production and dev environments side by side:
+- A second copy can run on the same server with its own port, data,
+  containers and sign-in cookie (see "Production and dev environments" in
+  the README). The dev copy shows a DEV badge next to the version and
+  "[DEV]" in the tab title.
+- Updates back up the database first (newest 10 kept), and
+  `deploy/chrupipe-rollback.sh` returns to the previous version and its backup.
+- The update timer can be given its own name, one per copy.
+
 ## 2.9.0 — 2026-11-30
 
 - Queue: "Add to queue" on every video card. The queue belongs to your
