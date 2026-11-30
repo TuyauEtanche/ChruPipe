@@ -159,11 +159,11 @@ export const useAppStore = create<AppState>()(
       setAudioLanguages: (langs) => set({ audioLanguages: langs }),
 
       // ─── SponsorBlock ───────────────────────────
-      // Disabled by default — user must opt in from Settings
+      // On by default since 2.4 (see migratePrefs)
       sponsorBlockEnabled: true,
       setSponsorBlockEnabled: (enabled) => set({ sponsorBlockEnabled: enabled }),
 
-      // Default: only skip paid sponsor segments
+      // Default: sponsors, self-promotion and "like and subscribe" reminders
       sponsorBlockCategories: ['sponsor', 'selfpromo', 'interaction'],
       setSponsorBlockCategories: (cats) => set({ sponsorBlockCategories: cats }),
 
@@ -185,13 +185,17 @@ export const useAppStore = create<AppState>()(
 
       // ─── Recent searches ─────────────────────────
       recentSearches: [],
-      addRecentSearch: (query) =>
-        set((state) => ({
-          recentSearches: [
-            query,
-            ...state.recentSearches.filter((q) => q !== query),
-          ].slice(0, 10), // keep last 10 searches
-        })),
+      addRecentSearch: (raw) =>
+        set((state) => {
+          const query = raw.trim()
+          if (!query) return {}
+          return {
+            recentSearches: [
+              query,
+              ...state.recentSearches.filter((q) => q !== query),
+            ].slice(0, 10), // keep last 10 searches
+          }
+        }),
       removeRecentSearch: (query) =>
         set((state) => ({
           recentSearches: state.recentSearches.filter((q) => q !== query),

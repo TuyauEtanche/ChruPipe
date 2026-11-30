@@ -75,6 +75,7 @@ object HistoryRepository {
             if (existing == null) {
                 HistoryTable.insert {
                     it[HistoryTable.userId] = userId
+                    it[HistoryTable.url] = item.url
                     it[videoId] = item.videoId
                     it[title] = item.title
                     it[uploader] = item.uploader
@@ -97,6 +98,7 @@ object HistoryRepository {
                         it[HistoryTable.duration] = item.duration
                         it[HistoryTable.watchedAt] = parsedWatchedAt
                         it[HistoryTable.watchedSeconds] = maxOf(currentSeconds, item.watchedSeconds)
+                        if (item.url.isNotBlank()) it[HistoryTable.url] = item.url
                     }
                     updated += 1
                 } else {
@@ -353,10 +355,13 @@ object PlaylistRepository {
     /** Returns false if the playlist isn't this user's */
     fun addVideo(userId: Int, playlistId: Int, request: AddToPlaylistRequest): Boolean = transaction {
         if (!owns(userId, playlistId)) return@transaction false
+        // After the last one, even if videos were removed (a count would reuse
+        // a position that's still taken and scramble the order)
+        val last = PlaylistItemsTable.position.max()
         val position = PlaylistItemsTable
-            .select(PlaylistItemsTable.id)
+            .select(last)
             .where { PlaylistItemsTable.playlistId eq playlistId }
-            .count().toInt()
+            .firstOrNull()?.get(last)?.plus(1) ?: 0
 
         PlaylistItemsTable.insert {
             it[PlaylistItemsTable.playlistId] = playlistId

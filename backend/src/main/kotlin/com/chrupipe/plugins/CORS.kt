@@ -22,9 +22,7 @@ fun Application.configureCORS() {
 
         // Allow requests from any RFC-1918 private-network IP
         // (covers LAN access via 10.x, 172.16–31.x, 192.168.x)
-        allowOrigins { origin ->
-            origin in allowedOrigins || isPrivateNetworkOrigin(origin)
-        }
+        allowOrigins { origin -> isAllowedOrigin(origin, allowedOrigins) }
 
         // Allow all headers and methods needed by the frontend
         allowHeader(HttpHeaders.ContentType)
@@ -36,6 +34,10 @@ fun Application.configureCORS() {
         allowMethod(HttpMethod.Options)
     }
 }
+
+/** Origins listed in ALLOWED_ORIGINS, plus any private-network IP address */
+internal fun isAllowedOrigin(origin: String, allowedOrigins: Set<String>): Boolean =
+    origin in allowedOrigins || isPrivateNetworkOrigin(origin)
 
 /**
  * Returns true if [origin] (e.g. "http://192.168.1.50:80") has a host that is

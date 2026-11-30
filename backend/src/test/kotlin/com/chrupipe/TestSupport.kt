@@ -85,3 +85,15 @@ suspend fun ApplicationTestBuilder.firstSignIn(username: String): HttpClient {
     check(change.status == HttpStatusCode.NoContent) { "password change failed: ${change.status} ${change.bodyAsText()}" }
     return client
 }
+
+/** The server owner (admin) and a second profile, both signed in */
+suspend fun ApplicationTestBuilder.ownerAndKid(): Pair<HttpClient, HttpClient> {
+    val owner = person()
+    owner.postJson("/auth/setup", """{"username":"Parent","password":"$ADMIN_PASSWORD"}""")
+    owner.postJson("/users", """{"username":"Kid","password":"$TEMP_PASSWORD"}""")
+    return owner to firstSignIn("Kid")
+}
+
+/** The signed-in profile's id */
+suspend fun HttpClient.myId(): Int =
+    get("/auth/status").json().jsonObject["user"]!!.jsonObject["id"]!!.jsonPrimitive.int
