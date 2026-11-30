@@ -1,0 +1,75 @@
+/**
+ * Keeps this device connected for Spotify-style device playback: listens to
+ * the server's live events (other devices, what's playing, commands for
+ * this device) while remote playback is on in Settings.
+ */
+import { useEffect, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { useConnectStore } from './useConnectStore'
+import type { ConnectCommand, ConnectSnapshot } from './types'
+import { watchPath } from '../utils/playback'
+
+const RETRY_MS = 10_000
+
+export default function ConnectProvider() {
+  const enabled = useConnectStore(s => s.enabled)
+  const deviceId = useConnectStore(s => s.deviceId)
+  const deviceName = useConnectStore(s => s.deviceName)
+  const deviceKind = useConnectStore(s => s.deviceKind)
+  const navigate = useNavigate()
+  const navigateRef = useRef(navigate)
+  navigateRef.current = navigate
+  // Bumped to open a new connection after the browser gave up on one
+  const [attempt, setAttempt] = useState(0)
+
+  useEffect(() => {
+    if (!enabled || typeof EventSource === 'undefined') return
+    const store = useConnectStore.getState
+    const params = new URLSearchParams({ deviceId, name: deviceName, kind: deviceKind })
+    const source = new EventSource(`/api/connect/events?${params}`)
+    let retry: ReturnType<typeof setTimeout> | undefined
+
+    source.onopen = () => store().setConnected(true)
+    source.onerror = () => {
+      store().setConnected(false)
+      // The browser retries by itself after a dropped connection, but not
+      // after an error answer (e.g. the server restarting): try again later
+      if (source.readyState === EventSource.CLOSED) {
+        retry = setTimeout(() => setAttempt(n => n + 1), RETRY_MS)
+      }
+    }
+    source.addEventListener('snapshot', event => {
+      store().applySnapshot(JSON.parse((event as MessageEvent).data) as ConnectSnapshot)
+    })
+    source.addEventListener('command', event => {
+      handleCommand(JSON.parse((event as MessageEvent).data) as ConnectCommand)
+    })
+
+    function handleCommand(command: ConnectCommand) {
+      const { player, setPendingLoad } = store()
+      if (command.type === 'load') {
+        // The open watch page plays it if it's the same video; otherwise open it
+        if (player?.(command)) return
+        setPendingLoad({ videoId: command.video.videoId, position: command.position ?? null, play: command.play ?? true })
+        navigateRef.current(watchPath({ id: command.video.videoId, url: command.video.url }))
+        return
+      }
+      player?.(command)
+    }
+
+    // iPhones close the connection when you switch away; reconnect on return
+    const onVisible = () => {
+      if (document.visibilityState === 'visible' && source.readyState === EventSource.CLOSED) setAttempt(n => n + 1)
+    }
+    document.addEventListener('visibilitychange', onVisible)
+
+    return () => {
+      clearTimeout(retry)
+      document.removeEventListener('visibilitychange', onVisible)
+      source.close()
+      store().setConnected(false)
+    }
+  }, [enabled, deviceId, deviceName, deviceKind, attempt])
+
+  return null
+}

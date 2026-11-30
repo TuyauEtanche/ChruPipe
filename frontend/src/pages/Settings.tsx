@@ -26,6 +26,7 @@ import LanguageListEditor from '../components/common/LanguageListEditor'
 import { AccountSection, ProfilesSection } from '../components/settings/AccountSettings'
 import { useAuth } from '../components/auth/AuthGate'
 import { versionLabel } from '../version'
+import ConnectSettings from '../connect/ConnectSettings'
 
 /** All available SponsorBlock categories in display order */
 const ALL_CATEGORIES: SponsorCategory[] = [
@@ -281,6 +282,9 @@ export default function Settings() {
           </div>
         </div>
       </section>
+
+      {/* ── Remote playback ──────────────────────────────── */}
+      <ConnectSettings Toggle={ToggleSwitch} />
 
       {/* ── SponsorBlock ─────────────────────────────────── */}
       <section>

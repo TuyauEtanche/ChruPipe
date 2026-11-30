@@ -1,0 +1,138 @@
+/**
+ * Connects the watch page's <video> to device playback: reports what it
+ * plays (so other devices can show and control it) and carries out commands
+ * from other devices. Starting playback here makes this the active device.
+ */
+import { useCallback, useEffect, useRef, type RefObject } from 'react'
+import { connectApi } from '../api/client'
+import { useConnectStore } from './useConnectStore'
+import type { ConnectCommand, ConnectVideo } from './types'
+
+const REPORT_EVERY_MS = 5_000
+
+interface Options {
+  videoRef: RefObject<HTMLVideoElement>
+  /** Changes when the <video> element is replaced (quality/audio switch) */
+  videoElementKey: string | number | undefined
+  /** What's on this page, or null until it's loaded */
+  video: ConnectVideo | null
+  captions: { on: boolean; set: (on: boolean) => void } | null
+}
+
+export function usePlayerBridge({ videoRef, videoElementKey, video, captions }: Options) {
+  const enabled = useConnectStore(s => s.enabled)
+  const deviceId = useConnectStore(s => s.deviceId)
+  const blockedRef = useRef(false)
+  const videoInfo = useRef(video)
+  videoInfo.current = video
+  const captionsRef = useRef(captions)
+  captionsRef.current = captions
+
+  const report = useCallback((takeOver: boolean) => {
+    const element = videoRef.current
+    const info = videoInfo.current
+    if (!enabled || !element || !info) return
+    connectApi.report(deviceId, {
+      video: info,
+      position: Number.isFinite(element.currentTime) ? element.currentTime : 0,
+      playing: !element.paused && !element.ended,
+      volume: element.volume,
+      muted: element.muted,
+      captions: captionsRef.current?.on ?? false,
+      blocked: blockedRef.current,
+    }, takeOver).catch(() => { /* offline: the next report catches up */ })
+  }, [enabled, deviceId, videoRef])
+
+  const tryPlay = useCallback((element: HTMLVideoElement) => {
+    element.play().catch((error: unknown) => {
+      // Browsers won't start sound until someone has clicked on the page
+      if ((error as { name?: string })?.name === 'NotAllowedError') {
+        blockedRef.current = true
+        report(true)
+      }
+    })
+  }, [report])
+
+  // Report on every change, and every 5 s while playing
+  useEffect(() => {
+    const element = videoRef.current
+    if (!enabled || !element) return
+    let volumeTimer: ReturnType<typeof setTimeout> | undefined
+    const onPlay = () => { blockedRef.current = false; report(true) }
+    const onChange = () => report(false)
+    const onVolume = () => { clearTimeout(volumeTimer); volumeTimer = setTimeout(onChange, 300) }
+    element.addEventListener('play', onPlay)
+    element.addEventListener('pause', onChange)
+    element.addEventListener('seeked', onChange)
+    element.addEventListener('ended', onChange)
+    element.addEventListener('volumechange', onVolume)
+    const timer = setInterval(() => { if (!element.paused) report(false) }, REPORT_EVERY_MS)
+    if (!element.paused) report(true)
+    return () => {
+      clearTimeout(volumeTimer)
+      clearInterval(timer)
+      element.removeEventListener('play', onPlay)
+      element.removeEventListener('pause', onChange)
+      element.removeEventListener('seeked', onChange)
+      element.removeEventListener('ended', onChange)
+      element.removeEventListener('volumechange', onVolume)
+    }
+  }, [enabled, videoElementKey, report, videoRef])
+
+  useEffect(() => { report(false) }, [captions?.on, report])
+
+  // Carry out commands from other devices
+  useEffect(() => {
+    if (!enabled) return
+    const handler = (command: ConnectCommand): boolean => {
+      const element = videoRef.current
+      if (command.type === 'load') {
+        if (!element || command.video.videoId !== videoInfo.current?.videoId) return false
+        if (command.position != null) element.currentTime = command.position
+        if (command.play === false) element.pause()
+        else tryPlay(element)
+        return true
+      }
+      if (!element) return true
+      switch (command.type) {
+        case 'play': tryPlay(element); break
+        case 'pause':
+        case 'stop': element.pause(); break
+        case 'seek': element.currentTime = Math.max(0, command.position); break
+        case 'skip': element.currentTime = Math.max(0, element.currentTime + command.delta); break
+        case 'volume':
+          element.volume = Math.min(1, Math.max(0, command.volume))
+          element.muted = false
+          break
+        case 'captions': captionsRef.current?.set(command.captions); break
+      }
+      return true
+    }
+    useConnectStore.getState().setPlayer(handler)
+    return () => {
+      if (useConnectStore.getState().player === handler) useConnectStore.getState().setPlayer(null)
+    }
+  }, [enabled, tryPlay, videoRef])
+
+  /**
+   * A video sent here from another device: once the player has loaded it,
+   * go to the position it was at and play (or stay paused).
+   */
+  const applyPendingLoad = useCallback(() => {
+    const element = videoRef.current
+    const { pendingLoad, setPendingLoad } = useConnectStore.getState()
+    if (!element || !pendingLoad || pendingLoad.videoId !== videoInfo.current?.videoId) return
+    setPendingLoad(null)
+    if (pendingLoad.position != null) element.currentTime = pendingLoad.position
+    if (pendingLoad.play) tryPlay(element)
+    else element.pause()
+  }, [tryPlay, videoRef])
+
+  return { applyPendingLoad }
+}
+
+/** Whether a video sent from another device brings its own start position */
+export function hasPendingPosition(videoId: string): boolean {
+  const pending = useConnectStore.getState().pendingLoad
+  return Boolean(pending && pending.videoId === videoId && pending.position != null)
+}

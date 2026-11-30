@@ -30,7 +30,12 @@ import VideoCard from '../components/video/VideoCard'
 import SponsorBlockTrack from '../components/video/SponsorBlockTrack'
 import PlayerControls from '../components/video/PlayerControls'
 import { useAuth } from '../components/auth/AuthGate'
-import { apiErrorMessage } from '../api/client'
+import { apiErrorMessage, connectApi } from '../api/client'
+import { usePlayerBridge, hasPendingPosition } from '../connect/usePlayerBridge'
+import { selectRemoteActive, useConnectStore } from '../connect/useConnectStore'
+import RemotePlayerCard from '../connect/RemotePlayerCard'
+import DevicePicker from '../connect/DevicePicker'
+import type { ConnectVideo } from '../connect/types'
 import { LoadingSpinner, ErrorMessage } from '../components/common'
 import AddToPlaylistModal from '../components/playlist/AddToPlaylistModal'
 import { useAppStore } from '../store/useAppStore'
@@ -38,7 +43,7 @@ import { ORIGINAL, pickByLanguage } from '../utils/languages'
 import {
   ThumbsUp, Download, BookmarkPlus, BookmarkCheck,
   Bell, BellOff, ListVideo, PictureInPicture2,
-  Headphones, SkipForward,
+  Headphones, SkipForward, MonitorSpeaker,
 } from 'lucide-react'
 import type { StreamUrl, SubtitleTrack } from '../types'
 import {
@@ -139,6 +144,42 @@ export default function Watch() {
   const effectivePlaybackUrl = directPlaybackFallback ? playbackSourceUrl : playbackUrl
   const isYoutubeHls = stream?.service === 'youtube' && Boolean(hlsSourceUrl) && useHls
   const videoElementKey = useHls ? `hls-${contentKey}` : effectivePlaybackUrl
+
+  // ─── Device playback (Spotify-style) ──────────────────────
+  const connectVideo = useMemo<ConnectVideo | null>(() => stream ? {
+    videoId: contentKey,
+    url: stream.service === 'youtube' ? '' : contentUrl,
+    title: stream.title,
+    uploader: stream.uploader,
+    thumbnailUrl: stream.thumbnailUrl,
+    duration: stream.duration,
+  } : null, [stream, contentKey, contentUrl])
+  const { applyPendingLoad } = usePlayerBridge({
+    videoRef,
+    videoElementKey,
+    video: connectVideo,
+    captions: stream && stream.subtitles.length > 0 ? { on: subtitlesEnabled, set: setSubtitlesEnabled } : null,
+  })
+  const remoteActive = useConnectStore(selectRemoteActive)
+  const connectEnabled = useConnectStore(s => s.enabled)
+  const pendingLoadId = useConnectStore(s => s.pendingLoad?.videoId)
+  const [remoteFor, setRemoteFor] = useState<string | null>(null)
+  const [showDevicePicker, setShowDevicePicker] = useState(false)
+  const connectDecidedRef = useRef<string | null>(null)
+  // Like Spotify: while another of your devices is playing, opening a video
+  // plays it there, and this page becomes its remote
+  useEffect(() => {
+    if (!connectVideo || connectDecidedRef.current === contentKey) return
+    connectDecidedRef.current = contentKey
+    const connect = useConnectStore.getState()
+    const remote = selectRemoteActive(connect)
+    if (!remote || connect.pendingLoad?.videoId === contentKey) return
+    setRemoteFor(contentKey)
+    if (connect.playback?.video?.videoId !== contentKey) {
+      connectApi.command({ type: 'load', video: connectVideo, play: true }, remote.id).catch(() => setRemoteFor(null))
+    }
+  }, [connectVideo, contentKey])
+  const showRemote = Boolean(remoteActive && remoteFor === contentKey && pendingLoadId !== contentKey)
   const preferredQualityRef = useRef(preferredQuality)
   preferredQualityRef.current = preferredQuality
 
@@ -353,6 +394,8 @@ export default function Watch() {
     // (quality, audio only) keep their position via pendingPlaybackPositionRef.
     if (restoredHistoryForRef.current === contentKey) return
     restoredHistoryForRef.current = contentKey
+    // Sent from another device with its position: that wins over History
+    if (hasPendingPosition(contentKey)) return
 
     // Find the last watch position for this video from history
     const entry = history.find(h => h.videoId === contentKey)
@@ -656,7 +699,9 @@ export default function Watch() {
           ? 'relative h-full w-full bg-black'
           : 'aspect-video bg-black rounded-xl overflow-hidden relative'}
         >
-          {effectivePlaybackUrl ? (
+          {showRemote && remoteActive ? (
+            <RemotePlayerCard device={remoteActive} onPickDevice={() => setShowDevicePicker(true)} />
+          ) : effectivePlaybackUrl ? (
             <video
               ref={videoRef}
               key={videoElementKey}
@@ -674,6 +719,7 @@ export default function Watch() {
                   : pendingPosition
                 pendingPlaybackPositionRef.current = null
               }}
+              onCanPlay={applyPendingLoad}
               onVolumeChange={handleVolumeChange}
               onRateChange={handleRateChange}
               onError={() => {
@@ -702,7 +748,7 @@ export default function Watch() {
             </div>
           )}
 
-          {effectivePlaybackUrl && (
+          {effectivePlaybackUrl && !showRemote && (
             <PlayerControls
               videoRef={videoRef}
               videoKey={videoElementKey ?? ''}
@@ -724,7 +770,7 @@ export default function Watch() {
 
         </div>
 
-        {sponsorBlockEnabled && isYoutube && (
+        {sponsorBlockEnabled && isYoutube && !showRemote && (
           <SponsorBlockTrack
             videoRef={videoRef}
             videoKey={videoElementKey ?? ''}
@@ -757,6 +803,17 @@ export default function Watch() {
           )}
 
           {/* Background audio mode */}
+          {connectEnabled && (
+            <button
+              onClick={() => setShowDevicePicker(true)}
+              title="Play on another device"
+              className="p-2 rounded-lg transition-colors text-sm flex items-center gap-1.5 bg-neutral-800 text-neutral-300 hover:bg-neutral-700"
+            >
+              <MonitorSpeaker size={15} />
+              <span className="hidden sm:inline">Devices</span>
+            </button>
+          )}
+          {showDevicePicker && <DevicePicker onClose={() => setShowDevicePicker(false)} />}
           <button
             onClick={handleBackgroundAudio}
             title="Background audio only"

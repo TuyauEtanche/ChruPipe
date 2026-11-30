@@ -376,3 +376,20 @@ export const storageSettingsApi = {
   update: (payload: { downloadsDir?: string; dataDir?: string; trendingCountry?: string }) =>
     api.post('/settings/storage', payload),
 };
+
+// ─────────────────────────────────────────────
+// Device playback (Spotify-style "Connect")
+// ─────────────────────────────────────────────
+
+export const connectApi = {
+  snapshot: () =>
+    api.get<import('../connect/types').ConnectSnapshot>('/connect').then(r => r.data),
+  report: (deviceId: string, state: Omit<import('../connect/types').PlaybackState, 'updatedAt'>, takeOver: boolean) =>
+    api.post('/connect/state', { deviceId, state, takeOver }),
+  command: (command: import('../connect/types').ConnectCommand, deviceId?: string) =>
+    api.post('/connect/command', { deviceId, command }),
+  transfer: (deviceId: string, play?: boolean) =>
+    api.post('/connect/transfer', { deviceId, play }),
+  rename: (deviceId: string, name: string) =>
+    api.post('/connect/rename', { deviceId, name }),
+}

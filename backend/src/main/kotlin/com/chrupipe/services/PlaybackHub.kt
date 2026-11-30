@@ -1,0 +1,251 @@
+package com.chrupipe.services
+
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+
+/**
+ * Spotify-style device playback ("Connect"), per profile.
+ *
+ * Each open ChruPipe tab with remote playback turned on is a device and keeps
+ * a live event stream open (GET /connect/events). One device per profile is
+ * the active device: the one playing. It reports its playback state, which
+ * is shared with the profile's other devices, and any of them can send it
+ * commands or move playback to another device (pausing it on the first and
+ * resuming at the same spot on the second).
+ *
+ * Kept in memory only: nothing about devices is stored, and everything
+ * disappears when the server restarts (devices simply reconnect).
+ * Profiles never see each other's devices.
+ */
+object PlaybackHub {
+
+    const val MAX_DEVICES_PER_PROFILE = 20
+    private val json = Json { encodeDefaults = true; ignoreUnknownKeys = true }
+
+    class Connection internal constructor(val userId: Int, val deviceId: String) {
+        /** Server-sent events waiting to be written to this device */
+        val events = Channel<String>(capacity = 64, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    }
+
+    private class Device(var name: String, var kind: String, val connection: Connection)
+
+    private class Profile {
+        val devices = LinkedHashMap<String, Device>()
+        var activeDeviceId: String? = null
+        var state: PlaybackState? = null
+    }
+
+    private val profiles = HashMap<Int, Profile>()
+    private val lock = Any()
+    private var clock: () -> Long = System::currentTimeMillis
+
+    /** For tests: start empty, optionally with a fake clock */
+    internal fun reset(now: (() -> Long)? = null) = synchronized(lock) {
+        profiles.values.flatMap { it.devices.values }.forEach { it.connection.events.close() }
+        profiles.clear()
+        clock = now ?: System::currentTimeMillis
+    }
+
+    // ── Devices ─────────────────────────────────────────────────
+
+    /**
+     * Registers a device and returns its connection, or null if the profile
+     * already has too many. Reconnecting with the same id replaces the old
+     * connection (its stream ends).
+     */
+    fun connect(userId: Int, deviceId: String, name: String, kind: String): Connection? = synchronized(lock) {
+        val profile = profiles.getOrPut(userId) { Profile() }
+        val existing = profile.devices[deviceId]
+        if (existing == null && profile.devices.size >= MAX_DEVICES_PER_PROFILE) return null
+        existing?.connection?.events?.close()
+        val connection = Connection(userId, deviceId)
+        profile.devices[deviceId] = Device(cleanName(name), cleanKind(kind), connection)
+        broadcast(profile)
+        connection
+    }
+
+    /** The device's stream ended (tab closed, network gone, or replaced) */
+    fun disconnect(connection: Connection) = synchronized(lock) {
+        connection.events.close()
+        val profile = profiles[connection.userId] ?: return
+        if (profile.devices[connection.deviceId]?.connection !== connection) return // already replaced
+        profile.devices.remove(connection.deviceId)
+        if (profile.activeDeviceId == connection.deviceId) {
+            profile.activeDeviceId = null
+            profile.state = profile.state?.copy(playing = false)
+        }
+        if (profile.devices.isEmpty()) profiles.remove(connection.userId) else broadcast(profile)
+    }
+
+    fun rename(userId: Int, deviceId: String, name: String): Boolean = synchronized(lock) {
+        val profile = profiles[userId] ?: return false
+        val device = profile.devices[deviceId] ?: return false
+        device.name = cleanName(name)
+        broadcast(profile)
+        true
+    }
+
+    fun snapshot(userId: Int): ConnectSnapshot = synchronized(lock) {
+        profiles[userId]?.let(::snapshotOf) ?: ConnectSnapshot(emptyList(), null, null)
+    }
+
+    // ── Playback ────────────────────────────────────────────────
+
+    /**
+     * A device reports what it's playing. Reports from the active device
+     * update the shared state. [takeOver] means playback was started on that
+     * device itself: it becomes the active device and the previous one is
+     * paused, as in Spotify. Other reports are ignored.
+     */
+    fun report(userId: Int, deviceId: String, state: PlaybackState, takeOver: Boolean): Result = synchronized(lock) {
+        val profile = profiles[userId] ?: return Result.UNKNOWN_DEVICE
+        if (deviceId !in profile.devices) return Result.UNKNOWN_DEVICE
+        val previous = profile.activeDeviceId
+        if (previous != deviceId) {
+            if (!takeOver) return Result.OK
+            previous?.let { send(profile, it, ConnectCommand(type = "pause")) }
+            profile.activeDeviceId = deviceId
+        }
+        profile.state = state.copy(updatedAt = clock())
+        broadcast(profile)
+        Result.OK
+    }
+
+    /** Sends a command to [targetId], or to the active device when null */
+    fun command(userId: Int, targetId: String?, command: ConnectCommand): Result = synchronized(lock) {
+        val profile = profiles[userId] ?: return Result.UNKNOWN_DEVICE
+        val target = targetId ?: profile.activeDeviceId ?: return Result.NO_ACTIVE_DEVICE
+        if (target !in profile.devices) return Result.UNKNOWN_DEVICE
+        if (command.type !in COMMANDS) return Result.BAD_COMMAND
+        if (command.type == "load") {
+            // Playing a video on a device makes it the active one
+            if (command.video == null) return Result.BAD_COMMAND
+            val previous = profile.activeDeviceId
+            if (previous != null && previous != target) send(profile, previous, ConnectCommand(type = "pause"))
+            profile.activeDeviceId = target
+            profile.state = PlaybackState(
+                video = command.video, position = command.position ?: 0.0,
+                playing = command.play ?: true, updatedAt = clock()
+            )
+            broadcast(profile)
+        }
+        send(profile, target, command)
+        Result.OK
+    }
+
+    /**
+     * Moves playback to [targetId]: pauses the active device and loads the
+     * same video at the same spot on the target, playing if it was playing
+     * (or as [play] says).
+     */
+    fun transfer(userId: Int, targetId: String, play: Boolean?): Result = synchronized(lock) {
+        val profile = profiles[userId] ?: return Result.UNKNOWN_DEVICE
+        if (targetId !in profile.devices) return Result.UNKNOWN_DEVICE
+        val previous = profile.activeDeviceId
+        if (previous == targetId) {
+            play?.let { send(profile, targetId, ConnectCommand(type = if (it) "play" else "pause")) }
+            return Result.OK
+        }
+        val state = profile.state
+        val video = state?.video ?: return Result.NOTHING_PLAYING
+        val position = currentPosition(state)
+        previous?.let { send(profile, it, ConnectCommand(type = "pause")) }
+        val playing = play ?: state.playing
+        profile.activeDeviceId = targetId
+        profile.state = state.copy(position = position, playing = playing, blocked = false, updatedAt = clock())
+        send(profile, targetId, ConnectCommand(type = "load", video = video, position = position, play = playing))
+        broadcast(profile)
+        Result.OK
+    }
+
+    enum class Result { OK, UNKNOWN_DEVICE, NO_ACTIVE_DEVICE, NOTHING_PLAYING, BAD_COMMAND }
+
+    // ── Helpers ─────────────────────────────────────────────────
+
+    private val COMMANDS = setOf("load", "play", "pause", "seek", "skip", "volume", "captions", "stop")
+
+    /** Where a playing video is now, from its last report */
+    private fun currentPosition(state: PlaybackState): Double {
+        if (!state.playing) return state.position
+        val elapsed = (clock() - state.updatedAt).coerceAtLeast(0) / 1000.0
+        val position = state.position + elapsed
+        val duration = state.video?.duration ?: 0
+        return if (duration > 0) position.coerceAtMost(duration.toDouble()) else position
+    }
+
+    private fun snapshotOf(profile: Profile) = ConnectSnapshot(
+        devices = profile.devices.map { (id, d) -> ConnectDevice(id, d.name, d.kind, id == profile.activeDeviceId) },
+        activeDeviceId = profile.activeDeviceId,
+        state = profile.state,
+        serverTime = clock(),
+    )
+
+    private fun broadcast(profile: Profile) {
+        val event = sse("snapshot", json.encodeToString(snapshotOf(profile)))
+        profile.devices.values.forEach { it.connection.events.trySend(event) }
+    }
+
+    private fun send(profile: Profile, deviceId: String, command: ConnectCommand) {
+        profile.devices[deviceId]?.connection?.events?.trySend(sse("command", json.encodeToString(command)))
+    }
+
+    private fun sse(event: String, data: String) = "event: $event\ndata: $data\n\n"
+
+    private fun cleanName(name: String) =
+        name.filter { !it.isISOControl() }.trim().take(40).ifEmpty { "Device" }
+
+    private fun cleanKind(kind: String) = kind.takeIf { it in setOf("computer", "phone", "tablet") } ?: "computer"
+}
+
+@Serializable
+data class ConnectVideo(
+    val videoId: String,
+    val url: String = "",
+    val title: String = "",
+    val uploader: String = "",
+    val thumbnailUrl: String = "",
+    val duration: Long = 0,
+)
+
+@Serializable
+data class PlaybackState(
+    val video: ConnectVideo? = null,
+    val position: Double = 0.0,
+    val playing: Boolean = false,
+    val volume: Double = 1.0,
+    val muted: Boolean = false,
+    val captions: Boolean = false,
+    /** The browser wouldn't start sound until someone clicks on the page */
+    val blocked: Boolean = false,
+    /** Server time (ms) of this report */
+    val updatedAt: Long = 0,
+)
+
+@Serializable
+data class ConnectDevice(val id: String, val name: String, val kind: String, val isActive: Boolean)
+
+@Serializable
+data class ConnectSnapshot(
+    val devices: List<ConnectDevice>,
+    val activeDeviceId: String?,
+    val state: PlaybackState?,
+    val serverTime: Long = 0,
+)
+
+/**
+ * load (video, position, play) · play · pause · seek (position) ·
+ * skip (delta seconds) · volume (volume 0–1) · captions (captions) · stop
+ */
+@Serializable
+data class ConnectCommand(
+    val type: String,
+    val video: ConnectVideo? = null,
+    val position: Double? = null,
+    val delta: Double? = null,
+    val volume: Double? = null,
+    val captions: Boolean? = null,
+    val play: Boolean? = null,
+)

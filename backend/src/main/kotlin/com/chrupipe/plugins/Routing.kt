@@ -47,6 +47,7 @@ fun Application.configureRouting() {
             feedRoutes()         // GET /feed
             downloadRoutes()     // GET/POST/DELETE /downloads
             storageSettingsRoutes()   // GET/POST /settings/storage
+            connectRoutes()      // /connect — control playback across devices
         }
     }
 }

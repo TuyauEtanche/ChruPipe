@@ -30,6 +30,8 @@ import LocalPlayer   from './pages/LocalPlayer'
 import Settings      from './pages/Settings'
 import AuthGate      from './components/auth/AuthGate'
 import UpdateBanner  from './components/updates/UpdateBanner'
+import ConnectProvider from './connect/ConnectProvider'
+import ConnectBar    from './connect/ConnectBar'
 
 export default function App() {
   const theme = useAppStore(s => s.theme)
@@ -44,6 +46,7 @@ export default function App() {
     <UpdateBanner />
     <AuthGate>
     <BrowserRouter>
+      <ConnectProvider />
       <div className="flex flex-col h-screen bg-surface text-primary overflow-hidden">
 
           {/* Top navigation bar */}
@@ -75,6 +78,9 @@ export default function App() {
               </Routes>
             </main>
           </div>
+
+          {/* "Playing on …" bar while another of your devices plays */}
+          <ConnectBar />
       </div>
     </BrowserRouter>
     </AuthGate>
