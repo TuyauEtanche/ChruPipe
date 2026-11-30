@@ -6,6 +6,19 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.4.4 — 2026-11-29
+
+- Many more automatic tests (History, Watch later, playlists, subscriptions,
+  backups, the Subscriptions feed, offline playback, download limits, the
+  update checker, stream and quality picking, SponsorBlock).
+- Fix: in a playlist, a video added after removing another could end up in
+  the wrong place.
+- Fix: importing a History backup kept videos but lost their links (only
+  mattered for non-YouTube videos).
+- Recent searches ignore blank searches and extra spaces.
+- Faster builds on GitHub and on the server (downloaded libraries are kept
+  between builds).
+
 ## 2.4.3 — 2026-11-29
 
 - Removed the extra CC button under the player; use the CC button in the
