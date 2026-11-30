@@ -56,7 +56,8 @@ export default function Music() {
       >
         <Search size={18} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-neutral-500" />
         <input
-          type="search"
+          type="text"
+          inputMode="search"
           value={input}
           onChange={e => setInput(e.target.value)}
           placeholder="Songs, albums, artists"
