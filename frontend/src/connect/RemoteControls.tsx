@@ -1,8 +1,9 @@
 /** Controls for the video playing on another device */
 import { useEffect, useState } from 'react'
-import { Pause, Play, RotateCcw, RotateCw, Subtitles, Volume2, VolumeX } from 'lucide-react'
+import { Pause, Play, RotateCcw, RotateCw, SkipForward, Subtitles, Volume2, VolumeX } from 'lucide-react'
 import clsx from 'clsx'
-import { connectApi } from '../api/client'
+import { connectApi, queueApi } from '../api/client'
+import { useQueue } from './queue'
 import { useConnectStore } from './useConnectStore'
 import { clockTime, livePosition, skipTo } from './position'
 import type { ConnectCommand } from './types'
@@ -25,6 +26,8 @@ function useTicker(active: boolean) {
 export default function RemoteControls({ compact = false }: { compact?: boolean }) {
   const playback = useConnectStore(s => s.playback)
   const serverOffset = useConnectStore(s => s.serverOffset)
+  const activeDeviceId = useConnectStore(s => s.activeDeviceId)
+  const { data: queue = [] } = useQueue()
   const now = useTicker(Boolean(playback?.playing))
   const [dragging, setDragging] = useState<number | null>(null)
   if (!playback?.video) return null
@@ -69,6 +72,13 @@ export default function RemoteControls({ compact = false }: { compact?: boolean 
           className="p-2 rounded-full hover:bg-neutral-800">
           <RotateCw size={compact ? 20 : 24} />
         </button>
+        {queue.length > 0 && activeDeviceId && (
+          <button aria-label={`Next: ${queue[0].video.title}`} title={`Next: ${queue[0].video.title}`}
+            onClick={() => queueApi.next(activeDeviceId).catch(() => {})}
+            className="p-2 rounded-full hover:bg-neutral-800">
+            <SkipForward size={compact ? 20 : 24} />
+          </button>
+        )}
       </div>
 
       <div className="flex items-center gap-3">

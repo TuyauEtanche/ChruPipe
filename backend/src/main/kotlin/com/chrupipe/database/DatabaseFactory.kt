@@ -47,6 +47,7 @@ object DatabaseFactory {
         // Create all tables if they don't exist
         transaction {
             SchemaUtils.createMissingTablesAndColumns(
+                QueueTable,
                 UsersTable,
                 SessionsTable,
                 HistoryTable,

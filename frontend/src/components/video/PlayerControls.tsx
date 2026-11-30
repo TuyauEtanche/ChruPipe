@@ -28,6 +28,8 @@ import {
 } from 'lucide-react'
 import clsx from 'clsx'
 import type { SponsorSegment } from '../../api/sponsorblock'
+import type { Chapter } from '../../types'
+import { chapterAt } from '../../utils/chapters'
 import { SPONSOR_COLORS } from './SponsorBlockTrack'
 
 type WebKitVideo = HTMLVideoElement & {
@@ -48,6 +50,8 @@ interface Props {
   segments?: SponsorSegment[]
   /** CC button, shown when the video has subtitles */
   captions?: { on: boolean; toggle: () => void }
+  /** Chapters: marked on the progress bar, current one named next to the time */
+  chapters?: Chapter[]
 }
 
 const HIDE_AFTER_MS = 3000
@@ -67,7 +71,7 @@ const isIOS = typeof navigator !== 'undefined' &&
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1))
 
 export default function PlayerControls({
-  videoRef, videoKey, shellRef, fullscreen, onFullscreenChange, segments = [], captions,
+  videoRef, videoKey, shellRef, fullscreen, onFullscreenChange, segments = [], captions, chapters = [],
 }: Props) {
   const [paused, setPaused] = useState(true)
   const [time, setTime] = useState(0)
@@ -319,6 +323,7 @@ export default function PlayerControls({
   }
 
   const shownTime = scrubTime ?? time
+  const currentChapter = chapterAt(chapters, shownTime)
   const pct = (seconds: number) => (duration > 0 ? Math.min(100, Math.max(0, (seconds / duration) * 100)) : 0)
   const isLive = duration === 0 && !paused
 
@@ -393,6 +398,14 @@ export default function PlayerControls({
             >
               <div className="absolute inset-y-0 left-0 bg-white/40" style={{ width: `${pct(buffered)}%` }} />
               <div className="absolute inset-y-0 left-0 bg-red-600" style={{ width: `${pct(shownTime)}%` }} />
+              {/* Chapter boundaries: small gaps in the bar, as on YouTube */}
+              {chapters.slice(1).map(ch => (
+                <div
+                  key={ch.start}
+                  className="absolute inset-y-0 w-[3px] -translate-x-1/2 bg-black/70"
+                  style={{ left: `${pct(ch.start)}%` }}
+                />
+              ))}
               {/* SponsorBlock segments, on top so they stay visible once played */}
               {segments.map(seg => (
                 <div
@@ -458,6 +471,11 @@ export default function PlayerControls({
           <span className="ml-2 font-mono text-xs text-white/90 tabular-nums">
             {isLive ? 'LIVE' : `${formatTime(shownTime)} / ${formatTime(duration)}`}
           </span>
+          {currentChapter && (
+            <span className="ml-2 min-w-0 truncate text-xs text-white/80" title={currentChapter.title}>
+              · {currentChapter.title}
+            </span>
+          )}
 
           <div className="flex-1" />
 

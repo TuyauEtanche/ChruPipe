@@ -1,5 +1,7 @@
 package com.chrupipe.services
 
+import com.chrupipe.database.repositories.QueueItem
+import com.chrupipe.database.repositories.QueueRepository
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.serialization.Serializable
@@ -32,7 +34,7 @@ object PlaybackHub {
 
     private class Device(var name: String, var kind: String, val connection: Connection)
 
-    private class Profile {
+    private class Profile(val userId: Int) {
         val devices = LinkedHashMap<String, Device>()
         var activeDeviceId: String? = null
         var state: PlaybackState? = null
@@ -59,7 +61,7 @@ object PlaybackHub {
      * connection (its stream ends).
      */
     fun connect(userId: Int, deviceId: String, name: String, kind: String): Connection? = synchronized(lock) {
-        val profile = profiles.getOrPut(userId) { Profile() }
+        val profile = profiles.getOrPut(userId) { Profile(userId) }
         val existing = profile.devices[deviceId]
         if (existing == null && profile.devices.size >= MAX_DEVICES_PER_PROFILE) return null
         existing?.connection?.events?.close()
@@ -93,7 +95,12 @@ object PlaybackHub {
     }
 
     fun snapshot(userId: Int): ConnectSnapshot = synchronized(lock) {
-        profiles[userId]?.let(::snapshotOf) ?: ConnectSnapshot(emptyList(), null, null)
+        profiles[userId]?.let(::snapshotOf) ?: ConnectSnapshot(emptyList(), null, null, queue = queueOf(userId))
+    }
+
+    /** The queue changed: show it on all of the profile's devices */
+    fun queueChanged(userId: Int) {
+        synchronized(lock) { profiles[userId]?.let(::broadcast) }
     }
 
     // ── Playback ────────────────────────────────────────────────
@@ -113,7 +120,9 @@ object PlaybackHub {
             previous?.let { send(profile, it, ConnectCommand(type = "pause")) }
             profile.activeDeviceId = deviceId
         }
+        val previousVideo = profile.state?.video?.videoId
         profile.state = state.copy(updatedAt = clock())
+        state.video?.videoId?.takeIf { it != previousVideo }?.let { dequeue(userId, it) }
         broadcast(profile)
         Result.OK
     }
@@ -134,6 +143,7 @@ object PlaybackHub {
                 video = command.video, position = command.position ?: 0.0,
                 playing = command.play ?: true, updatedAt = clock()
             )
+            dequeue(userId, command.video.videoId)
             broadcast(profile)
         }
         send(profile, target, command)
@@ -193,7 +203,12 @@ object PlaybackHub {
         activeDeviceId = profile.activeDeviceId,
         state = profile.state,
         serverTime = clock(),
+        queue = queueOf(profile.userId),
     )
+
+    // The queue is stored in the database; without one (unit tests) it's just empty
+    private fun queueOf(userId: Int): List<QueueItem> = runCatching { QueueRepository.list(userId) }.getOrDefault(emptyList())
+    private fun dequeue(userId: Int, videoId: String) { runCatching { QueueRepository.removeVideo(userId, videoId) } }
 
     private fun broadcast(profile: Profile) {
         val event = sse("snapshot", json.encodeToString(snapshotOf(profile)))
@@ -245,6 +260,8 @@ data class ConnectSnapshot(
     val activeDeviceId: String?,
     val state: PlaybackState?,
     val serverTime: Long = 0,
+    /** The profile's play queue ("Up next") */
+    val queue: List<QueueItem> = emptyList(),
 )
 
 /**

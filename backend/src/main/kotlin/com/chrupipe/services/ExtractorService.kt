@@ -24,6 +24,8 @@
 
 package com.chrupipe.services
 
+import com.chrupipe.util.chaptersOf
+
 import com.chrupipe.models.*
 import com.chrupipe.util.StorageSettingsRepository
 import com.chrupipe.util.looksLikeShort
@@ -274,7 +276,8 @@ object ExtractorService {
             subtitles     = subtitles,
             relatedVideos = related,
             service       = serviceKeyFromExtractorId(service.serviceId),
-            thumbnailUrl  = streamInfo.thumbnails.lastOrNull()?.url ?: ""
+            thumbnailUrl  = streamInfo.thumbnails.lastOrNull()?.url ?: "",
+            chapters      = chaptersOf(streamInfo.streamSegments.map { it.title to it.startTimeSeconds }, streamInfo.duration)
         )
     }
 

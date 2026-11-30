@@ -10,6 +10,7 @@ import { ChevronDown, MonitorSpeaker, Pause, Play } from 'lucide-react'
 import { connectApi } from '../api/client'
 import { selectBarMode, selectRemoteActive, useConnectStore } from './useConnectStore'
 import RemoteControls from './RemoteControls'
+import QueuePanel from './QueuePanel'
 import DevicePicker, { DeviceIcon } from './DevicePicker'
 
 export function BlockedNotice({ deviceName }: { deviceName: string }) {
@@ -122,6 +123,7 @@ export default function ConnectBar() {
             </div>
             {playback.blocked && <BlockedNotice deviceName={remote.name} />}
             <RemoteControls />
+            <QueuePanel compact />
             <button onClick={() => setPicker(true)}
               className="w-full flex items-center justify-center gap-2 rounded-xl bg-neutral-800 hover:bg-neutral-700 py-2.5 text-sm">
               <MonitorSpeaker size={16} /> Devices

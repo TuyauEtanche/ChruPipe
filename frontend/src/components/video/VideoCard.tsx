@@ -15,6 +15,7 @@ import { watchPath, thumbnailUrl } from '../../utils/playback'
 import { formatRelativeTime, formatFullDate } from '../../utils/time'
 import type { VideoModel } from '../../types'
 import WatchedButton, { WatchProgressBar } from './WatchedButton'
+import QueueButton from './QueueButton'
 
 /** Format seconds as M:SS or H:MM:SS */
 function formatDuration(seconds: number): string {
@@ -128,7 +129,10 @@ export default function VideoCard({ video }: VideoCardProps) {
             {video.viewCount > 0 && video.uploadDate && <span className="mx-1.5">·</span>}
             {video.uploadDate && <span title={uploaded.title}>{uploaded.label}</span>}
           </p>
-          <WatchedButton video={video} className="-my-1 -mr-1.5 shrink-0" />
+          <span className="flex shrink-0 -my-1 -mr-1.5">
+            <QueueButton video={video} />
+            <WatchedButton video={video} />
+          </span>
         </div>
       </div>
     </div>

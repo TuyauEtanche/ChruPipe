@@ -67,6 +67,9 @@ interface AppState {
   // ─── Content ────────────────────────────────────
   // When true, YouTube Shorts are hidden from every video list in the app
   hideShorts: boolean
+  /** Play a related video when one ends and the queue is empty */
+  autoplay: boolean
+  setAutoplay: (on: boolean) => void
   setHideShorts: (hide: boolean) => void
 
   // ─── Current video ──────────────────────────────
@@ -179,6 +182,10 @@ export const useAppStore = create<AppState>()(
       hideShorts: true,
       setHideShorts: (hide) => set({ hideShorts: hide }),
 
+      // ─── Autoplay ───────────────────────────────
+      autoplay: true,
+      setAutoplay: (on) => set({ autoplay: on }),
+
       // ─── Current video ──────────────────────────
       currentVideoId: null,
       setCurrentVideoId: (id) => set({ currentVideoId: id }),
@@ -219,6 +226,7 @@ export const useAppStore = create<AppState>()(
         sponsorBlockCategories:  state.sponsorBlockCategories,
         backgroundAudioMode:     state.backgroundAudioMode,
         hideShorts:              state.hideShorts,
+        autoplay:                state.autoplay,
         recentSearches:          state.recentSearches,
       }),
     }

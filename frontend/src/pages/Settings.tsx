@@ -125,6 +125,7 @@ export default function Settings() {
     sponsorBlockCategories, setSponsorBlockCategories,
     recentSearches, removeRecentSearch, clearRecentSearches,
     hideShorts, setHideShorts,
+    autoplay, setAutoplay,
   } = useAppStore()
   const normalizedPreferredQuality = preferredQuality.toLowerCase() === 'auto'
     ? 'auto'
@@ -201,6 +202,17 @@ export default function Settings() {
       <section>
         <h2 className="text-lg font-semibold mb-4 text-neutral-200">Player</h2>
         <div className="bg-neutral-900 rounded-xl p-4 space-y-5">
+
+          {/* Autoplay */}
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm font-medium">Autoplay</p>
+              <p className="text-xs text-neutral-400 mt-0.5">
+                When a video ends and your queue is empty, play a related video you haven't watched
+              </p>
+            </div>
+            <ToggleSwitch checked={autoplay} onChange={() => setAutoplay(!autoplay)} />
+          </div>
 
           {/* Preferred quality */}
           <div className="flex items-center justify-between gap-4">

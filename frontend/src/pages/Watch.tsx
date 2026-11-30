@@ -16,7 +16,7 @@
  * - Related videos sidebar
  */
 
-import { useParams, useSearchParams, Link } from 'react-router-dom'
+import { useParams, useSearchParams, Link, useNavigate } from 'react-router-dom'
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react'
 import Hls from 'hls.js'
 import {
@@ -36,6 +36,12 @@ import { selectRemoteActive, useConnectStore } from '../connect/useConnectStore'
 import RemotePlayerCard from '../connect/RemotePlayerCard'
 import DevicePicker from '../connect/DevicePicker'
 import TapForSound from '../connect/TapForSound'
+import UpNextOverlay from '../connect/UpNextOverlay'
+import QueuePanel from '../connect/QueuePanel'
+import ChapterList from '../components/video/ChapterList'
+import { pickUpNext, useQueue, useQueueActions, type UpNext } from '../connect/queue'
+import { isWatched } from '../utils/watched'
+import { watchPath } from '../utils/playback'
 import type { ConnectVideo } from '../connect/types'
 import { LoadingSpinner, ErrorMessage } from '../components/common'
 import AddToPlaylistModal from '../components/playlist/AddToPlaylistModal'
@@ -200,6 +206,46 @@ export default function Watch() {
   }, [connectVideo, contentKey])
   const showRemote = Boolean(remoteActive && remoteFor === contentKey && pendingLoadId !== contentKey)
   useEffect(() => () => useConnectStore.getState().setNeedsTapForSound(false), [contentKey])
+
+  // ─── Up next (queue, then autoplay) and chapters ──────────
+  const navigate = useNavigate()
+  const { data: queue = [] } = useQueue()
+  const queueActions = useQueueActions()
+  const autoplay = useAppStore(s => s.autoplay)
+  const [upNext, setUpNext] = useState<UpNext | null>(null)
+  const [playheadSecond, setPlayheadSecond] = useState(0)
+  const upNextInputs = useRef({ queue, history, autoplay, hideShorts, stream, contentKey })
+  upNextInputs.current = { queue, history, autoplay, hideShorts, stream, contentKey }
+  useEffect(() => { setUpNext(null) }, [contentKey])
+  useEffect(() => {
+    const video = videoRef.current
+    if (!video) return
+    const onEnded = () => {
+      const { queue, history, autoplay, hideShorts, stream, contentKey } = upNextInputs.current
+      if (!stream) return
+      setUpNext(pickUpNext(queue, stream.relatedVideos, {
+        currentId: contentKey, autoplay, hideShorts,
+        isWatched: (id, duration) => isWatched(history?.find(h => h.videoId === id), duration),
+      }))
+    }
+    const onTime = () => setPlayheadSecond(Math.floor(video.currentTime))
+    // Seeking back or playing again dismisses "Up next"
+    const onPlay = () => setUpNext(null)
+    video.addEventListener('ended', onEnded)
+    video.addEventListener('timeupdate', onTime)
+    video.addEventListener('play', onPlay)
+    return () => {
+      video.removeEventListener('ended', onEnded)
+      video.removeEventListener('timeupdate', onTime)
+      video.removeEventListener('play', onPlay)
+    }
+  }, [videoElementKey])
+  const playUpNext = useCallback(() => {
+    if (!upNext) return
+    setUpNext(null)
+    if (upNext.itemId != null) queueActions.remove.mutate(upNext.itemId)
+    navigate(watchPath({ id: upNext.video.videoId, url: upNext.video.url || undefined }))
+  }, [upNext, navigate, queueActions.remove])
   const preferredQualityRef = useRef(preferredQuality)
   preferredQualityRef.current = preferredQuality
 
@@ -769,6 +815,9 @@ export default function Watch() {
           )}
 
           {effectivePlaybackUrl && !showRemote && <TapForSound videoRef={videoRef} />}
+          {upNext && !showRemote && (
+            <UpNextOverlay next={upNext} onPlay={playUpNext} onCancel={() => setUpNext(null)} />
+          )}
           {effectivePlaybackUrl && !showRemote && (
             <PlayerControls
               videoRef={videoRef}
@@ -780,6 +829,7 @@ export default function Watch() {
               captions={stream.subtitles.length > 0
                 ? { on: subtitlesEnabled, toggle: () => setSubtitlesEnabled(!subtitlesEnabled) }
                 : undefined}
+              chapters={stream.chapters}
             />
           )}
 
@@ -922,6 +972,14 @@ export default function Watch() {
         {/* ── Title and action buttons ───────────────────── */}
         <div className="mt-4">
           <h1 className="text-xl font-bold leading-snug">{stream.title}</h1>
+          <ChapterList
+            chapters={stream.chapters ?? []}
+            currentTime={playheadSecond}
+            onSeek={seconds => {
+              const video = videoRef.current
+              if (video) { video.currentTime = seconds; video.play().catch(() => {}) }
+            }}
+          />
 
           <div className="flex items-center justify-between mt-3 flex-wrap gap-3">
             {/* Channel link */}
@@ -1034,8 +1092,9 @@ export default function Watch() {
 
       {/* ── Right column: related videos ──────────────────── */}
       <div className="w-full lg:w-96 shrink-0">
+        <QueuePanel />
         <h3 className="text-sm font-semibold text-neutral-400 mb-3 uppercase tracking-wide">
-          Up Next
+          {queue.length > 0 ? 'Related' : 'Up Next'}
         </h3>
         <div className="space-y-3">
           {stream.relatedVideos.filter(video => !(hideShorts && video.isShort)).map(video => (

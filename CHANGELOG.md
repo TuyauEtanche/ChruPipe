@@ -6,6 +6,18 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.9.0 — 2026-11-30
+
+- Queue: "Add to queue" on every video card. The queue belongs to your
+  profile and is shared by all your devices (Switch included): queue on your
+  phone, watch on the TV. It's listed next to the video and in the remote,
+  where a Next button plays the next one on the playing device.
+- Autoplay: when a video ends, "Up next" counts down 5 seconds and plays the
+  next queued video, or if the queue is empty a related video you haven't
+  watched (Settings → Player → Autoplay turns that part off).
+- Chapters: marked on the progress bar, with the current chapter's name next
+  to the time and a chapter list under the video to jump between them.
+
 ## 2.8.0 — 2026-11-30
 
 For the new ChruPipe app for Nintendo Switch (a remote-playback screen):

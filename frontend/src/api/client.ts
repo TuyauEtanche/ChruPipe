@@ -396,3 +396,19 @@ export const connectApi = {
   pair: (code: string) =>
     api.post<{ deviceName: string }>('/pair/approve', { code }).then(r => r.data),
 }
+
+// ─────────────────────────────────────────────
+// Play queue ("Up next"), shared by all of a profile's devices
+// ─────────────────────────────────────────────
+
+export const queueApi = {
+  list: () => api.get<import('../connect/types').QueueItem[]>('/queue').then(r => r.data),
+  add: (video: import('../connect/types').ConnectVideo, next = false) =>
+    api.post<import('../connect/types').QueueItem[]>('/queue', { video, next }).then(r => r.data),
+  remove: (id: number) => api.delete(`/queue/${id}`),
+  clear: () => api.delete('/queue'),
+  /** Takes the first video off the queue; with a device id, that device plays it */
+  next: (deviceId?: string) =>
+    api.post<{ video: import('../connect/types').ConnectVideo } | ''>('/queue/next', { deviceId })
+      .then(r => (r.status === 204 || !r.data ? null : r.data.video)),
+}

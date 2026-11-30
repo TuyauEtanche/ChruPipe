@@ -159,6 +159,7 @@ object UserRepository {
         DownloadsTable.deleteWhere { DownloadsTable.userId eq userId }
         HistoryTable.deleteWhere { HistoryTable.userId eq userId }
         WatchlistTable.deleteWhere { WatchlistTable.userId eq userId }
+        QueueTable.deleteWhere { QueueTable.userId eq userId }
         val playlistIds = PlaylistsTable.select(PlaylistsTable.id)
             .where { PlaylistsTable.userId eq userId }
             .map { it[PlaylistsTable.id] }

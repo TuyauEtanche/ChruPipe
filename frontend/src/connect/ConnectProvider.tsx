@@ -5,6 +5,8 @@
  */
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useQueryClient } from '@tanstack/react-query'
+import { QUEUE_KEY } from './queue'
 import { useConnectStore } from './useConnectStore'
 import type { ConnectCommand, ConnectSnapshot } from './types'
 import { watchPath } from '../utils/playback'
@@ -18,6 +20,7 @@ export default function ConnectProvider() {
   const deviceName = useConnectStore(s => s.deviceName)
   const deviceKind = useConnectStore(s => s.deviceKind)
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const navigateRef = useRef(navigate)
   navigateRef.current = navigate
   // Bumped to open a new connection after the browser gave up on one
@@ -49,7 +52,10 @@ export default function ConnectProvider() {
       offline = setTimeout(() => store().setConnected(false), OFFLINE_AFTER_MS)
     }
     source.addEventListener('snapshot', event => {
-      store().applySnapshot(JSON.parse((event as MessageEvent).data) as ConnectSnapshot)
+      const snapshot = JSON.parse((event as MessageEvent).data) as ConnectSnapshot
+      store().applySnapshot(snapshot)
+      // The queue is shared: show changes made on other devices right away
+      if (snapshot.queue) queryClient.setQueryData(QUEUE_KEY, snapshot.queue)
     })
     source.addEventListener('command', event => {
       handleCommand(JSON.parse((event as MessageEvent).data) as ConnectCommand)
@@ -80,7 +86,7 @@ export default function ConnectProvider() {
       source.close()
       store().setConnected(false)
     }
-  }, [enabled, deviceId, deviceName, deviceKind, attempt])
+  }, [enabled, deviceId, deviceName, deviceKind, attempt, queryClient])
 
   return null
 }

@@ -151,3 +151,17 @@ object SessionsTable : Table("sessions") {
     val expiresAt = long("expires_at")
     override val primaryKey = PrimaryKey(tokenHash)
 }
+
+/** Each profile's play queue ("Up next"), shared by all its devices */
+object QueueTable : Table("queue") {
+    val id = integer("id").autoIncrement()
+    val userId = integer("user_id").index()
+    val position = integer("position")
+    val videoId = varchar("video_id", 500)
+    val url = varchar("url", 2000).default("")
+    val title = varchar("title", 500).default("")
+    val uploader = varchar("uploader", 500).default("")
+    val thumbnailUrl = varchar("thumbnail_url", 2000).default("")
+    val duration = long("duration").default(0)
+    override val primaryKey = PrimaryKey(id)
+}

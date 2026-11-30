@@ -82,6 +82,14 @@ export interface StreamModel {
   relatedVideos: VideoModel[]
   service: string
   thumbnailUrl: string
+  /** Named sections of the video (YouTube chapters) */
+  chapters?: Chapter[]
+}
+
+export interface Chapter {
+  title: string
+  /** seconds */
+  start: number
 }
 
 export interface SearchModel {

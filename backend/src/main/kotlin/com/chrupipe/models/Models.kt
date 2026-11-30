@@ -71,8 +71,13 @@ data class StreamModel(
     val subtitles: List<SubtitleTrack>,
     val relatedVideos: List<VideoModel>,
     val service: String = "youtube",
-    val thumbnailUrl: String = ""
+    val thumbnailUrl: String = "",
+    /** Named sections of the video (YouTube chapters), in order */
+    val chapters: List<Chapter> = emptyList()
 )
+
+@Serializable
+data class Chapter(val title: String, val start: Int)
 
 /** A single playable stream URL with quality metadata */
 @Serializable

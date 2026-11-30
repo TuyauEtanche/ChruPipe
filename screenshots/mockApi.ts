@@ -156,6 +156,11 @@ export async function mockApi(page: Page, opts: MockOptions = {}) {
             watchedSeconds: Math.round(v.duration * [0.3, 0.8, 1, 0.1][i]), service: 'youtube', url: v.url,
           }
         }))
+      case '/queue':
+        return json(opts.remotePlaying ? [2, 3].map((n, i) => {
+          const q = video(n)
+          return { id: i + 1, video: { videoId: q.id, title: q.title, uploader: q.uploader, thumbnailUrl: q.thumbnailUrl, duration: q.duration, url: '' } }
+        }) : [])
       case '/watchlist':
       case '/playlists':
       case '/downloads':

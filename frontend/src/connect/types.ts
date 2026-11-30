@@ -28,11 +28,18 @@ export interface ConnectDevice {
   isActive: boolean
 }
 
+export interface QueueItem {
+  id: number
+  video: ConnectVideo
+}
+
 export interface ConnectSnapshot {
   devices: ConnectDevice[]
   activeDeviceId: string | null
   state: PlaybackState | null
   serverTime: number
+  /** The profile's play queue ("Up next"), shared by its devices */
+  queue?: QueueItem[]
 }
 
 export type ConnectCommand =

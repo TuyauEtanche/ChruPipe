@@ -49,6 +49,7 @@ fun Application.configureRouting() {
             downloadRoutes()     // GET/POST/DELETE /downloads
             storageSettingsRoutes()   // GET/POST /settings/storage
             connectRoutes()      // /connect — control playback across devices
+            queueRoutes()        // /queue — each profile's Up next
             pairingApproveRoutes() // POST /pair/approve — sign a TV or console in by its code
         }
     }

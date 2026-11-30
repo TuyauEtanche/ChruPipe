@@ -1,0 +1,35 @@
+import { describe, expect, it } from 'vitest'
+import { pickUpNext, toConnectVideo } from './queue'
+import type { VideoModel } from '../types'
+
+const v = (id: string, over: Partial<VideoModel> = {}): VideoModel => ({
+  id, title: `T ${id}`, uploader: 'U', uploaderUrl: '', duration: 100, viewCount: 0, uploadDate: '',
+  thumbnailUrl: '', url: `https://www.youtube.com/watch?v=${id}`, service: 'youtube', ...over,
+} as VideoModel)
+const q = (...ids: string[]) => ids.map((id, i) => ({ id: i + 1, video: toConnectVideo(v(id)) }))
+const base = { currentId: 'now', autoplay: true, hideShorts: true, isWatched: () => false }
+
+describe('what plays next', () => {
+  it('takes the queue first', () => {
+    expect(pickUpNext(q('a', 'b'), [v('r')], base)).toMatchObject({ fromQueue: true, video: { videoId: 'a' } })
+    // The video that's playing isn't "next" even if it's still queued
+    expect(pickUpNext(q('now', 'b'), [], base)?.video.videoId).toBe('b')
+  })
+
+  it('then a related video, skipping watched videos, hidden Shorts, live streams and this one', () => {
+    const related = [v('now'), v('short', { isShort: true }), v('live', { duration: -1 }), v('seen'), v('good')]
+    const next = pickUpNext([], related, { ...base, isWatched: id => id === 'seen' })
+    expect(next).toMatchObject({ fromQueue: false, video: { videoId: 'good' } })
+    expect(pickUpNext([], [v('short', { isShort: true })], { ...base, hideShorts: false })?.video.videoId).toBe('short')
+  })
+
+  it('stops after the queue when autoplay is off', () => {
+    expect(pickUpNext([], [v('r')], { ...base, autoplay: false })).toBeNull()
+    expect(pickUpNext(q('a'), [v('r')], { ...base, autoplay: false })?.video.videoId).toBe('a')
+  })
+
+  it('keeps links only for videos from other services', () => {
+    expect(toConnectVideo(v('y')).url).toBe('')
+    expect(toConnectVideo(v('s', { service: 'soundcloud', url: 'https://soundcloud.com/a/b' })).url).toBe('https://soundcloud.com/a/b')
+  })
+})
