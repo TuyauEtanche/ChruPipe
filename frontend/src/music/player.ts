@@ -19,6 +19,7 @@ import { useAppStore } from '../store/useAppStore'
 import { pickAudioStream, proxyMediaUrl } from '../utils/playback'
 import type { MusicTrack } from '../types'
 import { selectCurrentTrack, useMusicStore } from './useMusicStore'
+import { musicLog } from './diagnostics'
 import {
   addRecent, insertAfter, nextIndex, previousIndex, QUEUE_LIMIT,
   radioAdditions, removeAt, shuffleUpcoming, songsToKeep,
@@ -48,12 +49,29 @@ const links = new Map<string, { url: string; at: number }>()
 /** Songs downloaded into memory: song id → blob: link */
 const downloaded = new Map<string, string>()
 const downloading = new Map<string, Promise<string>>()
+/** A seek happened while the page was hidden (screen locked) */
+let seekedWhileHidden = false
+let lastTick = 0
+
+/** Short description of the audio element's state, for the diagnostics log */
+function state(a: HTMLAudioElement): Record<string, unknown> {
+  const src = a.src.startsWith('blob:') ? 'memory' : a.src === SILENT ? 'silent' : a.src ? 'stream' : 'none'
+  return {
+    t: a.currentTime, d: a.duration, paused: a.paused, rs: a.readyState, ns: a.networkState,
+    src, hidden: document.hidden,
+  }
+}
 
 function el(): HTMLAudioElement {
   if (audio) return audio
   const a = new Audio()
   a.preload = 'auto'
   a.setAttribute('playsinline', '')
+  for (const name of ['play', 'playing', 'pause', 'waiting', 'stalled', 'seeking', 'seeked', 'ended',
+    'emptied', 'loadedmetadata', 'canplaythrough', 'abort'] as const) {
+    a.addEventListener(name, () => musicLog(name, state(a)))
+  }
+  a.addEventListener('error', () => musicLog('error', { code: a.error?.code ?? '?', message: a.error?.message ?? '', ...state(a) }))
   a.addEventListener('play', () => {
     if (a.src === SILENT) return
     set({ playing: true, needsTap: false })
@@ -109,6 +127,10 @@ function onTimeUpdate() {
   if (now - lastResumeSave > 5000) {
     lastResumeSave = now
     set({ resumeAt: t })
+  }
+  if (now - lastTick > 15_000) {
+    lastTick = now
+    musicLog('tick', state(a))
   }
 }
 
@@ -185,14 +207,17 @@ function download(id: string): Promise<string> {
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
         if (attempt > 0) links.delete(id) // maybe an expired link
+        const started = Date.now()
         const blob = await fetchInPieces(await songLink(id))
         if (blob.size < 16_000) throw new Error('Too small to be a song')
+        musicLog('downloaded', { song: id, MB: blob.size / 1e6, ms: Date.now() - started, type: blob.type })
         const url = URL.createObjectURL(blob)
         downloaded.set(id, url)
         freeOldSongs()
         return url
       } catch (e) {
         lastError = e
+        musicLog('download failed', { song: id, error: String(e) })
       }
     }
     throw lastError
@@ -238,8 +263,11 @@ async function load(track: MusicTrack, play: boolean, startAt = 0) {
   // the previous song until the new one has loaded
   resetPositionState(track, startAt)
   if (play) set(s => ({ recent: addRecent(s.recent, track) }))
+  musicLog('load', { song: track.id, play, startAt, hidden: document.hidden })
   try {
+    const started = Date.now()
     const url = retried ? await songLink(track.id) : await songSource(track.id)
+    musicLog('source', { song: track.id, from: url.startsWith('blob:') ? 'memory' : 'stream', ms: Date.now() - started })
     if (token !== loadToken) return
     const a = el()
     a.src = url
@@ -263,6 +291,7 @@ async function tryPlay() {
   try {
     await el().play()
   } catch (e) {
+    musicLog('play refused', { name: (e as DOMException)?.name ?? '?', message: (e as Error)?.message ?? '', hidden: document.hidden })
     // iPhone: no tap behind this play; wait for one
     if ((e as DOMException)?.name === 'NotAllowedError') set({ needsTap: true, playing: false, loading: false })
   }
@@ -352,12 +381,39 @@ function updatePositionState() {
   } catch { /* ignore */ }
 }
 
+/**
+ * Safety net: after a seek with the screen locked, iPhones have been seen to
+ * keep the time running with no sound, even once unlocked. Coming back to
+ * the page then reloads the song at the same spot.
+ */
+function healAfterHiddenSeek() {
+  if (!seekedWhileHidden || !audio || !loadedId) return
+  seekedWhileHidden = false
+  const a = audio
+  if (a.paused || !a.src || a.src === SILENT) return
+  const at = a.currentTime
+  const src = a.src
+  musicLog('reload after locked seek', { at })
+  a.addEventListener('loadedmetadata', () => { a.currentTime = at }, { once: true })
+  a.src = src
+  void tryPlay()
+}
+
 let initialized = false
 
 /** Sets up the lock-screen buttons and the music/video hand-off; call once */
 export function initMusicPlayer() {
   if (initialized) return
   initialized = true
+  musicLog('start', { ua: navigator.userAgent.slice(0, 120) })
+  document.addEventListener('visibilitychange', () => {
+    musicLog(document.hidden ? 'screen hidden' : 'screen visible', audio ? state(audio) : undefined)
+    if (!document.hidden) healAfterHiddenSeek()
+  })
+  window.addEventListener('pagehide', () => musicLog('pagehide'))
+  window.addEventListener('pageshow', () => musicLog('pageshow'))
+  document.addEventListener('freeze', () => musicLog('freeze'))
+  document.addEventListener('resume', () => musicLog('resume'))
   // A video started playing: pause the music
   document.addEventListener('play', e => {
     if (audio && e.target !== audio && e.target instanceof HTMLVideoElement && !audio.paused) audio.pause()
@@ -373,7 +429,11 @@ export function initMusicPlayer() {
     ['seekbackward', d => seek(el().currentTime - (d.seekOffset ?? 10))],
   ]
   for (const [action, handler] of handlers) {
-    try { navigator.mediaSession.setActionHandler(action, handler) } catch { /* unsupported */ }
+    const logged: MediaSessionActionHandler = d => {
+      musicLog(`lock screen: ${action}`, d.seekTime != null ? { to: d.seekTime, fast: d.fastSeek ?? false } : undefined)
+      handler(d)
+    }
+    try { navigator.mediaSession.setActionHandler(action, logged) } catch { /* unsupported */ }
   }
 }
 
@@ -440,6 +500,7 @@ export async function toggle(forcePlay = false) {
 export async function next(auto = false) {
   const { queue, index, repeat } = get()
   let n = nextIndex(queue.length, index, repeat, auto)
+  musicLog('next', { auto, from: index, to: n, length: queue.length, hidden: document.hidden })
   if (n < 0 && auto && useAppStore.getState().autoplay && queue.length > 0) {
     // Out of songs: add similar ones and keep going
     const added = await addRadio(queue[queue.length - 1].id)
@@ -516,6 +577,8 @@ export function seek(seconds: number) {
   const a = el()
   if (!loadedId) { set({ resumeAt: Math.max(0, seconds), position: Math.max(0, seconds) }); return }
   const duration = Number.isFinite(a.duration) ? a.duration : get().duration
+  if (document.hidden) seekedWhileHidden = true
+  musicLog('seek', { to: seconds, hidden: document.hidden })
   a.currentTime = Math.min(Math.max(0, seconds), Math.max(0, duration - 0.25))
   set({ position: a.currentTime })
 }

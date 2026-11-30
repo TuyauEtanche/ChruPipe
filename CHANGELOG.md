@@ -6,6 +6,14 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.11.3 — 2026-11-30
+
+- Music diagnostics (Settings → Player): a log of what the music player and
+  the phone did (play, pause, seeks, song changes, the screen locking), to
+  copy and send when something goes wrong.
+- Safety net: after seeking with the screen locked, coming back to the app
+  reloads the song at the same spot, in case the sound went missing.
+
 ## 2.11.2 — 2026-11-30
 
 - Music: songs are downloaded in 1 MB pieces. YouTube left requests for a

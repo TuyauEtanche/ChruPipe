@@ -11,6 +11,7 @@
  * - Privacy (clear history, clear searches)
  */
 
+import MusicDiagnostics from '../music/MusicDiagnostics'
 import React, { useEffect, useRef, useState } from 'react';
 // import { useNavigate } from 'react-router-dom' // Commented out to fix TS6133
 import { Trash2, SkipForward, Info, X, Download, Upload } from 'lucide-react'
@@ -226,6 +227,8 @@ export default function Settings() {
             </div>
             <ToggleSwitch checked={musicSkipNonMusic} onChange={() => setMusicSkipNonMusic(!musicSkipNonMusic)} />
           </div>
+
+          <MusicDiagnostics />
 
           {/* Preferred quality */}
           <div className="flex items-center justify-between gap-4">
