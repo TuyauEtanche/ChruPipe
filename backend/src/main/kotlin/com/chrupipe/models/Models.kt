@@ -441,3 +441,63 @@ data class ChangePasswordRequest(val currentPassword: String, val newPassword: S
 
 @Serializable
 data class SetPasswordRequest(val password: String)
+
+// ─────────────────────────────────────────────
+// Music tab (YouTube Music)
+// ─────────────────────────────────────────────
+
+/** A song: plays as audio only through /stream/{id} */
+@Serializable
+data class MusicTrack(
+    val id: String,
+    val title: String,
+    val artist: String,
+    val artistUrl: String = "",
+    val duration: Long,
+    val thumbnailUrl: String = "",
+)
+
+/** An album or playlist in search results */
+@Serializable
+data class MusicCollection(
+    val kind: String,          // "album" or "playlist"
+    val title: String,
+    val subtitle: String,      // the artist, or who made the playlist
+    val url: String,
+    val thumbnailUrl: String = "",
+    val trackCount: Long = -1,
+)
+
+@Serializable
+data class MusicArtist(
+    val name: String,
+    val url: String,
+    val thumbnailUrl: String = "",
+)
+
+/** GET /music/search: only the list matching `type` is filled */
+@Serializable
+data class MusicSearchModel(
+    val query: String,
+    val type: String,
+    val tracks: List<MusicTrack> = emptyList(),
+    val collections: List<MusicCollection> = emptyList(),
+    val artists: List<MusicArtist> = emptyList(),
+)
+
+/** GET /music/collection: an album or playlist with its songs */
+@Serializable
+data class MusicCollectionModel(
+    val title: String,
+    val author: String,
+    val thumbnailUrl: String,
+    val url: String,
+    val tracks: List<MusicTrack>,
+)
+
+/** GET /music/radio/{id}: similar songs */
+@Serializable
+data class MusicRadioModel(
+    val seedId: String,
+    val tracks: List<MusicTrack>,
+)

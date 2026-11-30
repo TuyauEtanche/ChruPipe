@@ -38,6 +38,7 @@ fun Application.configureRouting() {
             channelRoutes()      // GET /channel?url= or /channel/{youtubeId}
             trendingRoutes()     // GET /trending?service=
             commentRoutes()      // GET /comments?url= or /comments/{youtubeId}
+            musicRoutes()        // /music — YouTube Music search, albums, radio
 
             // Local database routes (each user's own data)
             historyRoutes()      // GET/POST/DELETE /history

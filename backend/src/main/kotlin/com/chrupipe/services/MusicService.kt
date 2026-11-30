@@ -1,0 +1,151 @@
+package com.chrupipe.services
+
+import com.chrupipe.models.MusicArtist
+import com.chrupipe.models.MusicCollection
+import com.chrupipe.models.MusicCollectionModel
+import com.chrupipe.models.MusicSearchModel
+import com.chrupipe.models.MusicTrack
+import org.schabi.newpipe.extractor.Image
+import org.schabi.newpipe.extractor.NewPipe
+import org.schabi.newpipe.extractor.channel.ChannelInfoItem
+import org.schabi.newpipe.extractor.playlist.PlaylistInfo
+import org.schabi.newpipe.extractor.playlist.PlaylistInfoItem
+import org.schabi.newpipe.extractor.search.SearchInfo
+import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQueryHandlerFactory
+import org.schabi.newpipe.extractor.stream.StreamInfoItem
+import org.schabi.newpipe.extractor.stream.StreamType
+
+/**
+ * The Music tab: YouTube Music search, albums and playlists, and radio
+ * (endless similar songs). Playback itself uses the normal /stream/{id}
+ * endpoint and plays only the audio.
+ */
+object MusicService {
+
+    /** Search types the Music tab offers, mapped to YouTube Music's filters */
+    val SEARCH_TYPES: Map<String, String> = mapOf(
+        "songs" to YoutubeSearchQueryHandlerFactory.MUSIC_SONGS,
+        "videos" to YoutubeSearchQueryHandlerFactory.MUSIC_VIDEOS,
+        "albums" to YoutubeSearchQueryHandlerFactory.MUSIC_ALBUMS,
+        "playlists" to YoutubeSearchQueryHandlerFactory.MUSIC_PLAYLISTS,
+        "artists" to YoutubeSearchQueryHandlerFactory.MUSIC_ARTISTS,
+    )
+
+    private val VIDEO_ID = Regex("^[A-Za-z0-9_-]{11}$")
+    private val LIST_ID = Regex("^[A-Za-z0-9_-]{2,64}$")
+
+    fun isVideoId(id: String): Boolean = VIDEO_ID.matches(id)
+
+    // ── Search ───────────────────────────────────────────────
+
+    fun search(query: String, type: String): MusicSearchModel {
+        val filter = SEARCH_TYPES[type] ?: throw IllegalArgumentException("Unknown search type")
+        val youtube = NewPipe.getService(0)
+        val info = SearchInfo.getInfo(youtube, youtube.searchQHFactory.fromQuery(query, listOf(filter), ""))
+        val items = info.relatedItems.filterNotNull()
+        return MusicSearchModel(
+            query = query,
+            type = type,
+            tracks = items.filterIsInstance<StreamInfoItem>().mapNotNull(::toTrack),
+            collections = items.filterIsInstance<PlaylistInfoItem>().mapNotNull { toCollection(it, type) },
+            artists = items.filterIsInstance<ChannelInfoItem>().mapNotNull(::toArtist),
+        )
+    }
+
+    // ── Albums and playlists ─────────────────────────────────
+
+    /** The YouTube playlist id in an album or playlist link, or null */
+    fun playlistIdOf(url: String): String? {
+        val id = Regex("[?&]list=([^&#]+)").find(url)?.groupValues?.get(1) ?: return null
+        if (!LIST_ID.matches(id)) return null
+        val host = Regex("^https://([^/]+)/").find(url)?.groupValues?.get(1)?.lowercase() ?: return null
+        return if (host == "youtube.com" || host.endsWith(".youtube.com")) id else null
+    }
+
+    fun collection(url: String): MusicCollectionModel {
+        val id = playlistIdOf(url) ?: throw IllegalArgumentException("Not a YouTube album or playlist link")
+        val canonical = "https://www.youtube.com/playlist?list=$id"
+        val info = PlaylistInfo.getInfo(NewPipe.getService(0), canonical)
+        val cover = bestImage(info.thumbnails)
+        val tracks = info.relatedItems.filterNotNull().mapNotNull(::toTrack)
+            .map { if (it.thumbnailUrl.isBlank()) it.copy(thumbnailUrl = cover) else it }
+        return MusicCollectionModel(
+            title = info.name ?: "",
+            author = cleanArtist(info.uploaderName),
+            thumbnailUrl = cover.ifBlank { tracks.firstOrNull()?.thumbnailUrl ?: "" },
+            url = canonical,
+            tracks = tracks,
+        )
+    }
+
+    // ── Radio ────────────────────────────────────────────────
+
+    /**
+     * Endless similar songs from a song: YouTube Music's mix for it, or the
+     * regular YouTube mix if that one isn't available. The song itself is left out.
+     */
+    fun radio(videoId: String): List<MusicTrack> {
+        require(isVideoId(videoId)) { "Invalid song id" }
+        val youtube = NewPipe.getService(0)
+        var lastError: Exception? = null
+        for (prefix in listOf("RDAMVM", "RD")) {
+            try {
+                val info = PlaylistInfo.getInfo(youtube, "https://www.youtube.com/watch?v=$videoId&list=$prefix$videoId")
+                val tracks = info.relatedItems.filterNotNull().mapNotNull(::toTrack)
+                    .filter { it.id != videoId }
+                    .distinctBy { it.id }
+                if (tracks.isNotEmpty()) return tracks
+            } catch (e: Exception) {
+                lastError = e
+            }
+        }
+        if (lastError != null) throw IllegalStateException("Couldn't load a radio for this song", lastError)
+        return emptyList()
+    }
+
+    // ── Mapping (pure; unit tested) ──────────────────────────
+
+    fun toTrack(item: StreamInfoItem): MusicTrack? {
+        if (item.streamType == StreamType.LIVE_STREAM || item.streamType == StreamType.AUDIO_LIVE_STREAM) return null
+        val id = ExtractorService.extractId(item.url)
+        if (!isVideoId(id)) return null
+        return MusicTrack(
+            id = id,
+            title = item.name ?: "Unknown",
+            artist = cleanArtist(item.uploaderName),
+            artistUrl = item.uploaderUrl ?: "",
+            duration = item.duration,
+            thumbnailUrl = bestImage(item.thumbnails),
+        )
+    }
+
+    fun toCollection(item: PlaylistInfoItem, searchType: String): MusicCollection? {
+        val url = item.url ?: return null
+        if (playlistIdOf(url) == null) return null
+        return MusicCollection(
+            kind = if (searchType == "albums") "album" else "playlist",
+            title = item.name ?: "",
+            subtitle = cleanArtist(item.uploaderName),
+            url = url,
+            thumbnailUrl = bestImage(item.thumbnails),
+            trackCount = item.streamCount,
+        )
+    }
+
+    fun toArtist(item: ChannelInfoItem): MusicArtist? {
+        val name = item.name?.takeIf { it.isNotBlank() } ?: return null
+        return MusicArtist(name = cleanArtist(name), url = item.url ?: "", thumbnailUrl = bestImage(item.thumbnails))
+    }
+
+    /** "Artist - Topic" (YouTube's auto-made music channels) becomes "Artist" */
+    fun cleanArtist(name: String?): String = name?.removeSuffix(" - Topic")?.trim() ?: ""
+
+    /**
+     * The largest image, upscaled when it's a Google image link with a size in
+     * it (YouTube Music covers come as small "=w60-h60" squares).
+     */
+    fun bestImage(images: List<Image>?): String {
+        val url = images.orEmpty().maxByOrNull { it.height }?.url ?: return ""
+        return url.replace(Regex("=w\\d+-h\\d+"), "=w544-h544")
+    }
+}
