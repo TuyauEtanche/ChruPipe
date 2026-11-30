@@ -9,6 +9,12 @@ import { useConnectStore } from './useConnectStore'
 import type { ConnectCommand, ConnectVideo } from './types'
 
 const REPORT_EVERY_MS = 5_000
+/** Handed-over playback that hasn't moved by then is reloaded */
+const STUCK_AFTER_MS = 8_000
+/** Links older than this are refreshed before playing a handed-over video */
+const STALE_STREAM_MS = 10 * 60_000
+/** At most one automatic reload per minute, so a broken video can't loop */
+const RELOAD_SPACING_MS = 60_000
 
 interface Options {
   videoRef: RefObject<HTMLVideoElement>
@@ -17,9 +23,13 @@ interface Options {
   /** What's on this page, or null until it's loaded */
   video: ConnectVideo | null
   captions: { on: boolean; set: (on: boolean) => void } | null
+  /** Rebuild the player from fresh links at a position */
+  reload?: (position: number, play: boolean) => void
+  /** How long ago this page fetched its video links */
+  streamAgeMs?: () => number
 }
 
-export function usePlayerBridge({ videoRef, videoElementKey, video, captions }: Options) {
+export function usePlayerBridge({ videoRef, videoElementKey, video, captions, reload, streamAgeMs }: Options) {
   const enabled = useConnectStore(s => s.enabled)
   const deviceId = useConnectStore(s => s.deviceId)
   const blockedRef = useRef(false)
@@ -27,6 +37,35 @@ export function usePlayerBridge({ videoRef, videoElementKey, video, captions }: 
   videoInfo.current = video
   const captionsRef = useRef(captions)
   captionsRef.current = captions
+  const reloadRef = useRef(reload)
+  reloadRef.current = reload
+  const ageRef = useRef(streamAgeMs)
+  ageRef.current = streamAgeMs
+  const watchdog = useRef<ReturnType<typeof setTimeout>>()
+  const lastReload = useRef(0)
+
+  /** Reload from fresh links, unless that was just tried */
+  const reloadAt = useCallback((position: number, play: boolean) => {
+    if (!reloadRef.current || Date.now() - lastReload.current < RELOAD_SPACING_MS) return false
+    lastReload.current = Date.now()
+    clearTimeout(watchdog.current)
+    reloadRef.current(position, play)
+    return true
+  }, [])
+
+  /**
+   * After a play sent from another device: if the video still hasn't moved
+   * on 8 s later (stuck loading), rebuild the player from fresh links.
+   */
+  const watchProgress = useCallback((target: number) => {
+    clearTimeout(watchdog.current)
+    watchdog.current = setTimeout(() => {
+      const element = videoRef.current
+      if (!element || element.paused) return
+      if (element.currentTime < target + 0.5) reloadAt(target, true)
+    }, STUCK_AFTER_MS)
+  }, [reloadAt, videoRef])
+  useEffect(() => () => clearTimeout(watchdog.current), [])
 
   const report = useCallback((takeOver: boolean) => {
     const element = videoRef.current
@@ -103,14 +142,17 @@ export function usePlayerBridge({ videoRef, videoElementKey, video, captions }: 
       const element = videoRef.current
       if (command.type === 'load') {
         if (!element || command.video.videoId !== videoInfo.current?.videoId) return false
-        if (command.position != null) element.currentTime = command.position
+        const target = command.position ?? element.currentTime
+        // This page has been open a while: its links may have expired
+        if ((ageRef.current?.() ?? 0) > STALE_STREAM_MS && reloadAt(target, command.play !== false)) return true
+        element.currentTime = target
         if (command.play === false) element.pause()
-        else tryPlay(element)
+        else { tryPlay(element); watchProgress(target) }
         return true
       }
       if (!element) return true
       switch (command.type) {
-        case 'play': tryPlay(element); break
+        case 'play': tryPlay(element); watchProgress(element.currentTime); break
         case 'pause':
         case 'stop': element.pause(); break
         case 'seek': element.currentTime = Math.max(0, command.position); break
@@ -128,7 +170,7 @@ export function usePlayerBridge({ videoRef, videoElementKey, video, captions }: 
     return () => {
       if (useConnectStore.getState().player === handler) useConnectStore.getState().setPlayer(null)
     }
-  }, [enabled, tryPlay, videoRef])
+  }, [enabled, tryPlay, videoRef, reloadAt, watchProgress])
 
   /**
    * A video sent here from another device: once the player has loaded it,
@@ -140,9 +182,11 @@ export function usePlayerBridge({ videoRef, videoElementKey, video, captions }: 
     if (!element || !pendingLoad || pendingLoad.videoId !== videoInfo.current?.videoId) return
     setPendingLoad(null)
     if (pendingLoad.position != null) element.currentTime = pendingLoad.position
-    if (pendingLoad.play) tryPlay(element)
-    else element.pause()
-  }, [tryPlay, videoRef])
+    if (pendingLoad.play) {
+      tryPlay(element)
+      watchProgress(pendingLoad.position ?? element.currentTime)
+    } else element.pause()
+  }, [tryPlay, videoRef, watchProgress])
 
   return { applyPendingLoad }
 }

@@ -74,7 +74,9 @@ export default function Watch() {
     ''
 
   // ─── Data fetching ────────────────────────────────────────
-  const { data: stream, isLoading, isError, refetch } = useStream(contentUrl)
+  const { data: stream, isLoading, isError, refetch, dataUpdatedAt } = useStream(contentUrl)
+  // Bumped to rebuild the player from freshly fetched links (see reloadStream)
+  const [reloadNonce, setReloadNonce] = useState(0)
   const { data: comments } = useComments(contentUrl)
   const { data: history, isFetchedAfterMount: historyFresh } = useHistory()
   const { data: watchlist } = useWatchlist()
@@ -144,7 +146,21 @@ export default function Watch() {
   const playbackUrl = playbackSourceUrl ? proxyMediaUrl(playbackSourceUrl, stream?.title) : ''
   const effectivePlaybackUrl = directPlaybackFallback ? playbackSourceUrl : playbackUrl
   const isYoutubeHls = stream?.service === 'youtube' && Boolean(hlsSourceUrl) && useHls
-  const videoElementKey = useHls ? `hls-${contentKey}` : effectivePlaybackUrl
+  const videoElementKey = `${useHls ? `hls-${contentKey}` : effectivePlaybackUrl}#${reloadNonce}`
+
+  /**
+   * Fetches fresh video links and rebuilds the player at [position]. Used
+   * when playback handed over from another device can't get going, usually
+   * because this page has been open long enough for its links to expire or
+   * its connection to go stale.
+   */
+  const reloadStream = useCallback(async (position: number, play: boolean) => {
+    useConnectStore.getState().setPendingLoad({ videoId: contentKey, position, play })
+    await refetch()
+    setReloadNonce(n => n + 1)
+  }, [contentKey, refetch])
+  const dataUpdatedAtRef = useRef(dataUpdatedAt)
+  dataUpdatedAtRef.current = dataUpdatedAt
 
   // ─── Device playback (Spotify-style) ──────────────────────
   const connectVideo = useMemo<ConnectVideo | null>(() => stream ? {
@@ -158,6 +174,8 @@ export default function Watch() {
   const { applyPendingLoad } = usePlayerBridge({
     videoRef,
     videoElementKey,
+    reload: reloadStream,
+    streamAgeMs: () => Date.now() - dataUpdatedAtRef.current,
     video: connectVideo,
     captions: stream && stream.subtitles.length > 0 ? { on: subtitlesEnabled, set: setSubtitlesEnabled } : null,
   })
@@ -239,7 +257,7 @@ export default function Watch() {
     setHlsAudioTracks([])
     setSelectedHlsAudioTrack(null)
     setHlsFallbackNotice(false)
-  }, [stream?.id, preferredQuality])
+  }, [stream?.id, preferredQuality, reloadNonce])
 
   // Subtitles: pick from the preferred languages in Settings. Kept separate
   // from stream selection so turning CC on/off doesn't reload the video.
@@ -381,7 +399,7 @@ export default function Watch() {
       if (hlsRef.current === hls) hlsRef.current = null
       hls.destroy()
     }
-  }, [playbackUrl, useHls, isYoutubeHls, stream?.title, fallbackFromHls])
+  }, [playbackUrl, useHls, isYoutubeHls, stream?.title, fallbackFromHls, reloadNonce])
 
   // ─────────────────────────────────────────────────────────
   // Restore resume position after video element loads

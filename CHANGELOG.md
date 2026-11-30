@@ -6,6 +6,14 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.6.2 — 2026-11-29
+
+- Fix: moving playback to a device whose page had been open for a while
+  could leave it loading forever (its video links had gone stale). Such a
+  page now fetches fresh links first, and if handed-over playback still
+  hasn't started after 8 seconds, the page reloads the video at the right
+  spot by itself.
+
 ## 2.6.1 — 2026-11-29
 
 - Fix: switching playback to another device (especially an iPhone) could
