@@ -61,6 +61,20 @@ class MusicTest {
     }
 
     @Test
+    fun `album titles and artists are tidied`() {
+        assertEquals("Discovery", MusicService.cleanCollectionTitle("Album – Discovery"))
+        assertEquals("Get Lucky", MusicService.cleanCollectionTitle("Single - Get Lucky"))
+        assertEquals("Album Leaf Covers", MusicService.cleanCollectionTitle("Album Leaf Covers"))
+        assertEquals("", MusicService.cleanCollectionTitle(null))
+        assertTrue(MusicService.isAlbumId("OLAK5uy_abc"))
+        assertFalse(MusicService.isAlbumId("PLabc"))
+        val tracks = listOf("Daft Punk", "Daft Punk", "Pharrell Williams").map {
+            MusicService.toTrack(song())!!.copy(artist = it)
+        }
+        assertEquals("Daft Punk", MusicService.mainArtist(tracks))
+    }
+
+    @Test
     fun `only YouTube album and playlist links are accepted`() {
         assertEquals("OLAK5uy_abc", MusicService.playlistIdOf("https://music.youtube.com/playlist?list=OLAK5uy_abc"))
         assertEquals("PLx-1_y", MusicService.playlistIdOf("https://www.youtube.com/watch?v=abc&list=PLx-1_y&index=2"))

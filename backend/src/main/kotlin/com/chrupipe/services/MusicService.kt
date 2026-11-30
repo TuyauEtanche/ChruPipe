@@ -67,11 +67,13 @@ object MusicService {
         val canonical = "https://www.youtube.com/playlist?list=$id"
         val info = PlaylistInfo.getInfo(NewPipe.getService(0), canonical)
         val cover = bestImage(info.thumbnails)
+        val album = isAlbumId(id)
         val tracks = info.relatedItems.filterNotNull().mapNotNull(::toTrack)
-            .map { if (it.thumbnailUrl.isBlank()) it.copy(thumbnailUrl = cover) else it }
+            // An album's songs show the album cover (YouTube gives video stills)
+            .map { if (it.thumbnailUrl.isBlank() || (album && cover.isNotBlank())) it.copy(thumbnailUrl = cover) else it }
         return MusicCollectionModel(
-            title = info.name ?: "",
-            author = cleanArtist(info.uploaderName),
+            title = cleanCollectionTitle(info.name),
+            author = cleanArtist(info.uploaderName).ifBlank { if (album) mainArtist(tracks) else "" },
             thumbnailUrl = cover.ifBlank { tracks.firstOrNull()?.thumbnailUrl ?: "" },
             url = canonical,
             tracks = tracks,
@@ -136,6 +138,17 @@ object MusicService {
         val name = item.name?.takeIf { it.isNotBlank() } ?: return null
         return MusicArtist(name = cleanArtist(name), url = item.url ?: "", thumbnailUrl = bestImage(item.thumbnails))
     }
+
+    /** Album playlists on YouTube have ids starting with OLAK5uy_ */
+    fun isAlbumId(id: String): Boolean = id.startsWith("OLAK5uy_")
+
+    /** YouTube names album playlists "Album – Discovery"; keep just "Discovery" */
+    fun cleanCollectionTitle(name: String?): String =
+        name.orEmpty().replace(Regex("^(Album|EP|Single)\\s+[–-]\\s+"), "").trim()
+
+    /** The artist on most of the songs */
+    fun mainArtist(tracks: List<MusicTrack>): String =
+        tracks.map { it.artist }.filter { it.isNotBlank() }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key ?: ""
 
     /** "Artist - Topic" (YouTube's auto-made music channels) becomes "Artist" */
     fun cleanArtist(name: String?): String = name?.removeSuffix(" - Topic")?.trim() ?: ""
