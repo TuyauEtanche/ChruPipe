@@ -6,6 +6,11 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.11.6 — 2026-11-30
+
+- Music: the iPhone lock screen shows previous/next song buttons instead of
+  ±10 seconds (dragging its seek bar still works).
+
 ## 2.11.5 — 2026-11-30
 
 Security housekeeping, after a review of the public (Funnel) traffic:

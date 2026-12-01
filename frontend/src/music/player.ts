@@ -459,8 +459,8 @@ export function initMusicPlayer() {
     ['nexttrack', () => { void next(false) }],
     ['previoustrack', () => { void previous() }],
     ['seekto', d => { if (d.seekTime != null) seek(d.seekTime) }],
-    ['seekforward', d => seek(el().currentTime + (d.seekOffset ?? 10))],
-    ['seekbackward', d => seek(el().currentTime - (d.seekOffset ?? 10))],
+    // No seekforward/seekbackward: iPhones show ±10 s buttons instead of
+    // previous/next song whenever a page offers them
   ]
   for (const [action, handler] of handlers) {
     const logged: MediaSessionActionHandler = d => {
