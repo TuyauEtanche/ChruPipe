@@ -7,7 +7,7 @@ import { useEffect, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { MonitorPlay, Music } from 'lucide-react'
 import clsx from 'clsx'
-import { MODE_HOME, MODE_NAMES, switchTarget, useModeStore, type AppMode } from './appMode'
+import { MODE_NAMES, openingRedirect, switchTarget, useModeStore, type AppMode } from './appMode'
 
 const OPTIONS: { mode: AppMode; icon: typeof Music }[] = [
   { mode: 'videos', icon: MonitorPlay },
@@ -63,8 +63,9 @@ export function ModeSync() {
     const store = useModeStore.getState()
     if (!opened.current) {
       opened.current = true
-      if (store.mode === 'music' && location.pathname === '/') {
-        navigate(MODE_HOME.music, { replace: true })
+      const redirect = openingRedirect(store.mode, location.pathname)
+      if (redirect) {
+        navigate(redirect, { replace: true })
         return
       }
     }

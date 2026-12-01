@@ -72,3 +72,8 @@ export function switchTarget(state: Pick<ModeState, 'lastPath'>, mode: AppMode):
   // A remembered shared page (Settings…) would not look like a switch
   return path && modeForPath(path.split(/[?#]/)[0]) === mode ? path : MODE_HOME[mode]
 }
+
+/** On opening the app: where to go instead of `pathname`, or null to stay */
+export function openingRedirect(mode: AppMode, pathname: string): string | null {
+  return mode === 'music' && pathname === MODE_HOME.videos ? MODE_HOME.music : null
+}
