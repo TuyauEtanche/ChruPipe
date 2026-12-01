@@ -87,8 +87,11 @@ export function pickSongAudio(
     .sort((a, b) => rate(a) - rate(b))[0] ?? best
 }
 
-/** Rough size of a song at each quality, for the choice on "On this phone" */
-export const SONG_MB_PER_MINUTE: Record<SongQuality, number> = { normal: 1, saver: 0.4 }
+/** What each song quality is, for the choice on "On this phone" */
+export const SONG_QUALITY_INFO: Record<SongQuality, { name: string; kbps: number; mbPerMinute: number }> = {
+  normal: { name: 'High', kbps: 128, mbPerMinute: 1 },
+  saver: { name: 'Low', kbps: 48, mbPerMinute: 0.4 },
+}
 
 export function formatBytes(bytes: number): string {
   if (bytes >= 1e9) return `${(bytes / 1e9).toFixed(1)} GB`
@@ -152,14 +155,28 @@ export function listProgress(list: OfflineList, items: Record<string, OfflineIte
 /**
  * The space line on "On this phone". `quota` is what the browser says this
  * app may use in all (on iPhone, iOS sets it: up to about 60% of the phone's
- * storage, less as the phone fills up).
+ * storage, less as the phone fills up). Browsers only say so on a secure
+ * (https) address: on plain http there's no number, and `why` says so.
  */
-export function spaceSummary(savedBytes: number, estimate: { usage?: number; quota?: number } | null) {
-  if (!estimate?.quota) return { text: `Using ${formatBytes(savedBytes)}`, share: null }
+export function spaceSummary(
+  savedBytes: number,
+  estimate: { usage?: number; quota?: number } | null,
+  secure = true,
+): { text: string; share: number | null; why: string | null } {
+  if (!estimate?.quota) {
+    return {
+      text: `Using ${formatBytes(savedBytes)} · limit not shown here`,
+      share: null,
+      why: secure
+        ? "This browser doesn't say how much it lets ChruPipe use."
+        : "The phone only says how much ChruPipe may use on its secure (https) address. This address isn't secure, so the limit can't be shown here.",
+    }
+  }
   const used = Math.max(savedBytes, estimate.usage ?? 0)
   return {
     text: `Using ${formatBytes(savedBytes)} of about ${formatBytes(estimate.quota)} this app may use`,
     share: Math.min(1, used / estimate.quota),
+    why: null,
   }
 }
 

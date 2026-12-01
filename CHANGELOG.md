@@ -6,6 +6,16 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.16.1 — 2026-12-01
+
+- On this phone: when the phone won't say how much space ChruPipe may use,
+  the space line now says "limit not shown here", and the ⓘ explains why:
+  iPhones only report the limit on ChruPipe's secure (https) address, not
+  on a plain http one such as the dev address.
+- "Song quality" is now "Song audio quality" with the real numbers: High
+  (128 kbps) or Low (48 kbps), with the size per minute shown below.
+- Unit tests for both.
+
 ## 2.16.0 — 2026-12-01
 
 On this phone:

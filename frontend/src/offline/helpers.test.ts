@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { StreamUrl } from '../types'
 import {
-  exactLength, fitsOnPhone, formatBytes, isAppleMobile, pickPhoneStreams, pieceRange, batchProgress, listProgress, pickSongAudio, progressOf, savedSongsOf, sections, spaceSummary, totalSize,
+  exactLength, fitsOnPhone, formatBytes, isAppleMobile, pickPhoneStreams, pieceRange, batchProgress, listProgress, pickSongAudio, progressOf, savedSongsOf, sections, SONG_QUALITY_INFO, spaceSummary, totalSize,
 } from './helpers'
 import { listKey, offlineKey, type OfflineItem } from './types'
 
@@ -174,12 +174,25 @@ describe('download progress', () => {
 describe('space on the phone', () => {
   it('shows what the phone lets this app use', () => {
     expect(spaceSummary(190e6, { usage: 200e6, quota: 10.9e9 })).toEqual({
-      text: 'Using 190 MB of about 10.9 GB this app may use', share: 200e6 / 10.9e9,
+      text: 'Using 190 MB of about 10.9 GB this app may use', share: 200e6 / 10.9e9, why: null,
     })
   })
 
-  it("just shows what's used when the browser doesn't say", () => {
-    expect(spaceSummary(5e6, null)).toEqual({ text: 'Using 5 MB', share: null })
-    expect(spaceSummary(5e6, { usage: 1 })).toEqual({ text: 'Using 5 MB', share: null })
+  it("says why there's no limit on an address that isn't https (the phone won't tell)", () => {
+    const summary = spaceSummary(5e6, null, false)
+    expect(summary.text).toBe('Using 5 MB · limit not shown here')
+    expect(summary.share).toBeNull()
+    expect(summary.why).toMatch(/secure \(https\) address/)
+  })
+
+  it("says the browser doesn't tell when it's https but there's still no number", () => {
+    expect(spaceSummary(5e6, { usage: 1 }, true).why).toMatch(/doesn't say/)
+  })
+})
+
+describe('song audio quality labels', () => {
+  it('names each choice by its real audio quality', () => {
+    expect(SONG_QUALITY_INFO.normal).toEqual({ name: 'High', kbps: 128, mbPerMinute: 1 })
+    expect(SONG_QUALITY_INFO.saver).toEqual({ name: 'Low', kbps: 48, mbPerMinute: 0.4 })
   })
 })

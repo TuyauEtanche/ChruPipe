@@ -305,15 +305,15 @@ test('downloads in progress, song quality and the space limit', async ({ page })
   // Downloads are folded away: no songs listed until tapped
   await expect(page.getByTestId('saving')).toHaveCount(0)
   await expect(page.getByTestId('saved-list').getByRole('progressbar')).toBeVisible()
-  await expect(page.getByRole('radio', { name: /^Normal/ })).toHaveAttribute('aria-checked', 'true')
+  await expect(page.getByRole('radio', { name: /^High, 128 kbps/ })).toHaveAttribute('aria-checked', 'true')
   await still('39-downloading')
 
   await card.click()
   await expect(page.getByTestId('saving')).toHaveCount(5)
 
-  // Song quality is remembered
-  await page.getByRole('radio', { name: /^Data saver/ }).click()
-  await expect(page.getByRole('radio', { name: /^Data saver/ })).toHaveAttribute('aria-checked', 'true')
+  // Song audio quality is remembered
+  await page.getByRole('radio', { name: /^Low, 48 kbps/ }).click()
+  await expect(page.getByRole('radio', { name: /^Low, 48 kbps/ })).toHaveAttribute('aria-checked', 'true')
 
   // The ⓘ opens with a tap (iPhones have no hover) and closes with a tap elsewhere
   await page.getByRole('button', { name: 'How much can be saved?' }).click()

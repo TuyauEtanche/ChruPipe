@@ -15,7 +15,7 @@ import { setSongQuality, useOfflineStore } from '../offline/useOfflineStore'
 import { removeSaved, retrySaved } from '../offline/downloader'
 import {
   batchProgress, bytesUsed, formatBytes, isAppleMobile, isHomeScreenApp, listProgress, progressOf, savedSongsOf, sections,
-  SONG_MB_PER_MINUTE, spaceSummary,
+  SONG_QUALITY_INFO, spaceSummary,
 } from '../offline/helpers'
 import type { OfflineItem, OfflineList, SongQuality } from '../offline/types'
 import { formatTrackTime } from '../music/queue'
@@ -310,33 +310,37 @@ function DownloadingCard({ items, all }: { items: OfflineItem[]; all: Record<str
   )
 }
 
-const SONG_QUALITIES: { value: SongQuality; name: string }[] = [
-  { value: 'normal', name: 'Normal' },
-  { value: 'saver', name: 'Data saver' },
-]
+const SONG_QUALITIES: SongQuality[] = ['normal', 'saver']
 
 /** Size of songs downloaded from now on */
 function SongQualityChoice() {
   const quality = useOfflineStore(s => s.songQuality)
   return (
     <div className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
-      <span className="text-neutral-400">Song quality</span>
-      <div role="radiogroup" aria-label="Song quality" className="flex rounded-full bg-neutral-900 p-1">
-        {SONG_QUALITIES.map(q => (
-          <button key={q.value} type="button" role="radio" aria-checked={quality === q.value}
-            onClick={() => setSongQuality(q.value)}
-            className={`rounded-full px-3 py-1 text-xs font-medium ${quality === q.value ? 'bg-neutral-700 text-white' : 'text-neutral-400 hover:text-white'}`}>
-            {q.name} · {SONG_MB_PER_MINUTE[q.value]} MB/min
-          </button>
-        ))}
+      <span className="text-neutral-400">Song audio quality</span>
+      <div role="radiogroup" aria-label="Song audio quality" className="flex rounded-full bg-neutral-900 p-1">
+        {SONG_QUALITIES.map(q => {
+          const info = SONG_QUALITY_INFO[q]
+          return (
+            <button key={q} type="button" role="radio" aria-checked={quality === q}
+              aria-label={`${info.name}, ${info.kbps} kbps, about ${info.mbPerMinute} MB a minute`}
+              onClick={() => setSongQuality(q)}
+              className={`rounded-full px-3 py-1 text-xs font-medium ${quality === q ? 'bg-neutral-700 text-white' : 'text-neutral-400 hover:text-white'}`}>
+              {info.name} · {info.kbps} kbps
+            </button>
+          )
+        })}
       </div>
+      <span className="w-full text-xs text-neutral-500">
+        About {SONG_QUALITY_INFO[quality].mbPerMinute} MB a minute of music. For songs downloaded from now on.
+      </span>
     </div>
   )
 }
 
 function SpaceLine({ used }: { used: number }) {
   const estimate = useOfflineStore(s => s.estimate)
-  const { text, share } = spaceSummary(used, estimate)
+  const { text, share, why } = spaceSummary(used, estimate, window.isSecureContext)
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   // Closes with a tap anywhere else (iPhones have no hover)
@@ -363,6 +367,7 @@ function SpaceLine({ used }: { used: number }) {
       {open && (
         <div role="note" data-testid="space-info"
           className="mt-2 max-w-md space-y-2 rounded-xl bg-neutral-800 p-3 text-xs leading-relaxed text-neutral-200">
+          {why && <p className="font-medium text-amber-300">{why}</p>}
           <p>
             The phone, not ChruPipe, sets this limit. iPhones let a web app use a share of the phone's space,
             up to about 60% of it, and the limit shrinks as the phone fills up with other things.
