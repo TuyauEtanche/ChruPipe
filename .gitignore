@@ -113,3 +113,6 @@ docker-compose.override.yml
 # Data backups made by deploy/chrupipe-autoupdate.sh
 backups/
 *.tsbuildinfo
+
+# Python bytecode
+__pycache__/
