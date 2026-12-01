@@ -33,6 +33,7 @@ import UpdateBanner  from './components/updates/UpdateBanner'
 import ConnectProvider from './connect/ConnectProvider'
 import ConnectBar    from './connect/ConnectBar'
 import Music         from './pages/Music'
+import MusicSearch   from './pages/MusicSearch'
 import MusicCollection from './pages/MusicCollection'
 import MusicLibrary  from './pages/MusicLibrary'
 import MusicLiked    from './pages/MusicLiked'
@@ -41,6 +42,7 @@ import MusicArtist   from './pages/MusicArtist'
 import PlaylistPicker from './music/PlaylistPicker'
 import MusicSubpage  from './music/BackButton'
 import MiniPlayer    from './music/MiniPlayer'
+import MusicTabBar   from './music/MusicTabBar'
 import NowPlaying    from './music/NowPlaying'
 import { initMusicPlayer } from './music/player'
 import OnThisPhone   from './pages/OnThisPhone'
@@ -85,9 +87,10 @@ export default function App() {
                 <Route path="/"               element={<Home />}          />
                 <Route path="/popular"        element={<Popular />}       />
                 <Route path="/music"          element={<Music />}         />
+                <Route path="/music/search"   element={<MusicSearch />}   />
+                <Route path="/music/library"  element={<MusicLibrary />}  />
                 <Route element={<MusicSubpage />}>
                   <Route path="/music/collection" element={<MusicCollection />} />
-                  <Route path="/music/library"  element={<MusicLibrary />}  />
                   <Route path="/music/liked"    element={<MusicLiked />}    />
                   <Route path="/music/playlist/:id" element={<MusicPlaylist />} />
                   <Route path="/music/artist/:id"   element={<MusicArtist />}   />
@@ -118,6 +121,9 @@ export default function App() {
 
           {/* "Playing on …" bar while another of your devices plays */}
           <ConnectBar />
+
+          {/* ChruPipe Music on phones: Home, Search, Your Library, Create */}
+          <MusicTabBar />
       </div>
       <NowPlaying />
       <PlaylistPicker />

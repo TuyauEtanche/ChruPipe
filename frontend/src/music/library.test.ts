@@ -24,7 +24,7 @@ describe('music library helpers', () => {
       .toBe(`/music/artist/${channel}`)
     expect(artistPath({ name: 'Rick Astley', url: `https://music.youtube.com/channel/${channel}` }))
       .toBe(`/music/artist/${channel}`)
-    expect(artistPath({ artist: 'AC/DC & Co', artistUrl: '' })).toBe('/music?type=songs&q=AC%2FDC%20%26%20Co')
+    expect(artistPath({ artist: 'AC/DC & Co', artistUrl: '' })).toBe('/music/search?type=songs&q=AC%2FDC%20%26%20Co')
   })
 
   it('knows followed artists by channel or by name', () => {

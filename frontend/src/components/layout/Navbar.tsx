@@ -71,15 +71,28 @@ export default function Navbar({ onToggleSidebar }: NavbarProps) {
             search and actions sit in one row with the actions at the far right. */}
         <div className="flex items-center justify-between gap-2 md:contents">
           <div className="flex items-center gap-2 md:order-1">
-            <button
-              type="button"
-              onClick={onToggleSidebar}
-              className="md:hidden p-2 rounded-lg hover:bg-neutral-800 transition-colors"
-              aria-label="Toggle sidebar"
-              title="Open menu"
-            >
-              <Menu size={20} className="text-neutral-300" />
-            </button>
+            {mode === 'music' ? (
+              // ChruPipe Music on phones: your profile circle opens the menu
+              <button
+                type="button"
+                onClick={onToggleSidebar}
+                className="md:hidden flex h-8 w-8 items-center justify-center rounded-full bg-red-600 text-sm font-semibold text-white"
+                aria-label="Toggle sidebar"
+                title={`Menu · signed in as ${user.username}`}
+              >
+                {user.username.trim().charAt(0).toUpperCase()}
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={onToggleSidebar}
+                className="md:hidden p-2 rounded-lg hover:bg-neutral-800 transition-colors"
+                aria-label="Toggle sidebar"
+                title="Open menu"
+              >
+                <Menu size={20} className="text-neutral-300" />
+              </button>
+            )}
 
             {/* Logo / home button */}
             <button
@@ -110,7 +123,8 @@ export default function Navbar({ onToggleSidebar }: NavbarProps) {
             {/* Signed-in profile → account settings */}
             <button
               onClick={() => navigate('/settings#account')}
-              className="ml-1 flex h-8 w-8 items-center justify-center rounded-full bg-neutral-700 text-sm font-semibold text-neutral-100 hover:bg-neutral-600"
+              className={clsx('ml-1 h-8 w-8 items-center', mode === 'music' ? 'hidden md:flex' : 'flex',
+                'justify-center rounded-full bg-neutral-700 text-sm font-semibold text-neutral-100 hover:bg-neutral-600')}
               title={`Signed in as ${user.username}`}
               aria-label={`Account: ${user.username}`}
             >

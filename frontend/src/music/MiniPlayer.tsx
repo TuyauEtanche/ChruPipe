@@ -1,11 +1,22 @@
 /**
- * The bar above the bottom of the app while music is loaded: cover, song,
- * play/pause and next. Tap it for the full Now Playing screen.
+ * The player above the bottom of the app while music is loaded: cover, song,
+ * like and play/pause (and next on computers). Tap it for the full Now
+ * Playing screen. On phones in ChruPipe Music it floats as a rounded card
+ * just above the tab bar, with a thin progress line along its bottom edge.
  */
-import { Loader2, Pause, Play, SkipForward } from 'lucide-react'
+import { Heart, Loader2, Pause, Play, SkipForward } from 'lucide-react'
+import clsx from 'clsx'
 import { thumbnailUrl } from '../utils/playback'
 import { next, setNowPlayingOpen, toggle } from './player'
 import { selectCurrentTrack, useMusicStore } from './useMusicStore'
+import { useIsLiked, useToggleLike } from './library'
+import { useModeStore } from '../mode/appMode'
+
+/** How far through the song, 0–100 */
+export function progressPercent(position: number, duration: number): number {
+  if (!(duration > 0) || !(position > 0)) return 0
+  return Math.min(100, (position / duration) * 100)
+}
 
 export default function MiniPlayer() {
   const track = useMusicStore(selectCurrentTrack)
@@ -16,47 +27,70 @@ export default function MiniPlayer() {
   const error = useMusicStore(s => s.error)
   const needsTap = useMusicStore(s => s.needsTap)
   const open = useMusicStore(s => s.nowPlayingOpen)
+  const floating = useModeStore(s => s.mode) === 'music'
+  const liked = useIsLiked(track?.id)
+  const toggleLike = useToggleLike()
 
   if (!track || open) return null
-  const progress = duration > 0 ? Math.min(100, (position / duration) * 100) : 0
+  const progress = progressPercent(position, duration)
 
   return (
-    <div className="relative shrink-0 border-t border-neutral-800 bg-neutral-900" data-testid="mini-player">
-      <div className="absolute inset-x-0 top-0 h-0.5 bg-neutral-800">
-        <div className="h-full bg-red-500" style={{ width: `${progress}%` }} />
-      </div>
-      <div className="flex items-center gap-3 px-3 py-2">
-        <button
-          type="button"
-          onClick={() => setNowPlayingOpen(true)}
-          aria-label={`Now playing: ${track.title} by ${track.artist}. Open the player`}
-          className="flex min-w-0 flex-1 items-center gap-3 text-left"
-        >
-          <img src={thumbnailUrl(track.thumbnailUrl)} alt="" className="h-10 w-10 shrink-0 rounded object-cover bg-neutral-800" />
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm text-primary">{track.title}</span>
-            <span className={`block truncate text-xs ${error ? 'text-amber-400' : 'text-neutral-400'}`}>
-              {error ?? (needsTap ? 'Tap play to start' : track.artist)}
+    <div
+      data-testid="mini-player"
+      className={clsx('shrink-0 md:p-0', floating ? 'px-2 pb-1' : 'pb-[env(safe-area-inset-bottom)] md:pb-0')}
+    >
+      <div className={clsx(
+        'relative overflow-hidden md:rounded-none md:border-t md:border-neutral-800 md:bg-neutral-900 md:shadow-none',
+        floating ? 'rounded-lg bg-neutral-800 shadow-lg' : 'border-t border-neutral-800 bg-neutral-900',
+      )}>
+        <div className={clsx(
+          'absolute h-0.5 bg-neutral-700/60 md:inset-x-0 md:top-0 md:bottom-auto',
+          floating ? 'inset-x-2 bottom-0' : 'inset-x-0 top-0',
+        )}>
+          <div className="h-full rounded-full bg-red-500 md:rounded-none" style={{ width: `${progress}%` }} />
+        </div>
+        <div className="flex items-center gap-1 py-1.5 pl-1.5 pr-1 md:gap-3 md:px-3 md:py-2">
+          <button
+            type="button"
+            onClick={() => setNowPlayingOpen(true)}
+            aria-label={`Now playing: ${track.title} by ${track.artist}. Open the player`}
+            className="flex min-w-0 flex-1 items-center gap-3 text-left"
+          >
+            <img src={thumbnailUrl(track.thumbnailUrl)} alt="" className="h-10 w-10 shrink-0 rounded object-cover bg-neutral-700" />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-medium text-primary">{track.title}</span>
+              <span className={`block truncate text-xs ${error ? 'text-amber-400' : 'text-neutral-400'}`}>
+                {error ?? (needsTap ? 'Tap play to start' : track.artist)}
+              </span>
             </span>
-          </span>
-        </button>
-        <button
-          type="button"
-          onClick={() => { void toggle() }}
-          aria-label={playing ? 'Pause' : 'Play'}
-          className="rounded-full p-2 text-primary hover:bg-neutral-800"
-        >
-          {loading ? <Loader2 size={22} className="animate-spin" />
-            : playing ? <Pause size={22} fill="currentColor" /> : <Play size={22} fill="currentColor" />}
-        </button>
-        <button
-          type="button"
-          onClick={() => { void next(false) }}
-          aria-label="Next song"
-          className="rounded-full p-2 text-primary hover:bg-neutral-800"
-        >
-          <SkipForward size={20} fill="currentColor" />
-        </button>
+          </button>
+          <button
+            type="button"
+            onClick={() => toggleLike.mutate({ track, liked: !liked })}
+            aria-label={liked ? 'Remove from liked songs' : 'Like'}
+            aria-pressed={liked}
+            className={clsx('rounded-full p-2 hover:bg-neutral-700/60', liked ? 'text-red-500' : 'text-neutral-300')}
+          >
+            <Heart size={20} fill={liked ? 'currentColor' : 'none'} />
+          </button>
+          <button
+            type="button"
+            onClick={() => { void toggle() }}
+            aria-label={playing ? 'Pause' : 'Play'}
+            className="rounded-full p-2 text-primary hover:bg-neutral-700/60"
+          >
+            {loading ? <Loader2 size={22} className="animate-spin" />
+              : playing ? <Pause size={22} fill="currentColor" /> : <Play size={22} fill="currentColor" />}
+          </button>
+          <button
+            type="button"
+            onClick={() => { void next(false) }}
+            aria-label="Next song"
+            className={clsx('rounded-full p-2 text-primary hover:bg-neutral-700/60', floating && 'hidden md:inline-flex')}
+          >
+            <SkipForward size={20} fill="currentColor" />
+          </button>
+        </div>
       </div>
     </div>
   )

@@ -10,7 +10,7 @@
 import { NavLink } from 'react-router-dom'
 import {
   Home, Flame, SquarePlay, UsersRound, Clock,
-  History, ListVideo, Settings, Heart, Library, MonitorSmartphone,
+  History, ListVideo, Settings, Heart, Library, MonitorSmartphone, Search,
 } from 'lucide-react'
 import clsx from 'clsx'
 import VersionButton from '../updates/VersionButton'
@@ -30,6 +30,7 @@ export const videoNavItems = [
 
 export const musicNavItems = [
   { to: '/music',         icon: Home,       label: 'Home'          },
+  { to: '/music/search',  icon: Search,     label: 'Search'        },
   { to: '/music/liked',   icon: Heart,      label: 'Liked songs'   },
   { to: '/music/library', icon: Library,    label: 'Library'       },
   { to: '/offline',       icon: MonitorSmartphone, label: 'On this device' },

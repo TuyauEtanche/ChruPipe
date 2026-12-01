@@ -24,7 +24,7 @@ export function isChannelId(id: string): boolean {
 
 /** A search for the artist's songs: used when there's no link to their page */
 export function artistSearchPath(name: string): string {
-  return `/music?type=songs&q=${encodeURIComponent(name)}`
+  return `/music/search?type=songs&q=${encodeURIComponent(name)}`
 }
 
 /** The artist's page when the link is known, otherwise a search for their name */

@@ -6,6 +6,23 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.18.0 — 2026-12-01
+
+ChruPipe Music starts to look and feel like a familiar music app (phase 1 of
+the redesign: the bottom of the screen on phones):
+- On phones, Music has tabs at the bottom: **Home**, **Search**, **Your
+  Library** and **Create**. The ☰ button is replaced by your profile circle
+  at the top left, which opens the menu (Videos/Music switch, Settings).
+- The mini player floats as a rounded card just above the tabs, with a thin
+  progress line, a like button and play/pause. Next stays on the lock screen
+  and in the full player; on computers the bar is unchanged.
+- **Create** makes a new playlist and opens it.
+- Search has its own page (also in the menu on computers). Older search
+  links and artist-name links open it.
+- Computers keep the menu on the left for now.
+- Tests: which tab lights up on each page, the tab bar itself, old search
+  links moving to Search, and the mini player's progress line.
+
 ## 2.17.1 — 2026-12-01
 
 - "On this phone" is now "On this device", since downloads work on

@@ -153,7 +153,9 @@ test('two devices connected, nothing playing', async ({ page }) => {
 
 test('music', async ({ page }) => {
   await mockApi(page)
+  // Older links (/music?q=…) open the Search tab
   await page.goto('/music?type=songs&q=neon%20coast')
+  await expect(page).toHaveURL(/\/music\/search\?/)
   await expect(page.getByTestId('track-row').first()).toBeVisible()
   await shot(page, '17-music-search')
 
@@ -163,6 +165,25 @@ test('music', async ({ page }) => {
   await expect(mini).toBeVisible()
   await expect(mini.getByRole('button', { name: 'Pause' })).toBeVisible()
   await shot(page, '18-music-playing')
+
+  if (isPhone()) {
+    // Phones: the mini player floats above the Home / Search / Your Library / Create tabs
+    const tabs = page.getByRole('navigation', { name: 'Music tabs' })
+    await expect(tabs.getByRole('link', { name: 'Search' })).toHaveAttribute('aria-current', 'page')
+    await expect(mini.getByRole('button', { name: 'Next song' })).toBeHidden()
+    const top = (await mini.boundingBox())!.y
+    const box = (await tabs.boundingBox())!
+    await page.screenshot({
+      path: `shots/${test.info().project.name}/18b-music-tab-bar.png`,
+      clip: { x: 0, y: top - 8, width: box.width, height: box.y + box.height - top + 8 },
+    })
+    await tabs.getByRole('button', { name: 'Create' }).click()
+    const create = page.getByRole('dialog', { name: 'Create' })
+    await create.getByRole('button', { name: /Playlist/ }).click()
+    await expect(create.getByRole('textbox', { name: 'Playlist name' })).toBeVisible()
+    await shot(page, '18c-music-create')
+    await create.getByRole('button', { name: 'Close' }).click()
+  }
 
   await mini.getByRole('button', { name: /Open the player/ }).click()
   await expect(page.getByTestId('now-playing')).toBeVisible()
@@ -188,7 +209,8 @@ test('music library', async ({ page }) => {
   await expect(main.getByRole('link', { name: /Liked songs/ })).toBeVisible()
   await shot(page, '23-music-home')
 
-  await main.getByRole('link', { name: 'Library', exact: true }).click()
+  if (isPhone()) await page.getByRole('navigation', { name: 'Music tabs' }).getByRole('link', { name: 'Your Library' }).click()
+  else await page.locator('aside:visible').getByRole('link', { name: 'Library', exact: true }).click()
   await expect(page.getByTestId('music-playlist').first()).toBeVisible()
   await shot(page, '24-music-library')
 
