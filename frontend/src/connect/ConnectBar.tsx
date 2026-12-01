@@ -8,7 +8,8 @@ import { useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { ChevronDown, MonitorSpeaker, Pause, Play } from 'lucide-react'
 import { connectApi } from '../api/client'
-import { selectBarMode, selectRemoteActive, useConnectStore } from './useConnectStore'
+import { selectBarMode, selectRemoteActive, useConnectStore, type BarMode } from './useConnectStore'
+import { useModeStore, type AppMode } from '../mode/appMode'
 import RemoteControls from './RemoteControls'
 import QueuePanel from './QueuePanel'
 import DevicePicker, { DeviceIcon } from './DevicePicker'
@@ -21,8 +22,15 @@ export function BlockedNotice({ deviceName }: { deviceName: string }) {
   )
 }
 
+/** ChruPipe Music has no bar: its devices button opens the Connect sheet */
+export function showsConnectBar(appMode: AppMode, barMode: BarMode | null): boolean {
+  return barMode !== null && appMode !== 'music'
+}
+
 export default function ConnectBar() {
-  const mode = useConnectStore(selectBarMode)
+  const barMode = useConnectStore(selectBarMode)
+  const appMode = useModeStore(s => s.mode)
+  const mode = showsConnectBar(appMode, barMode) ? barMode : null
   const remote = useConnectStore(selectRemoteActive)
   const playback = useConnectStore(s => s.playback)
   const devices = useConnectStore(s => s.devices)

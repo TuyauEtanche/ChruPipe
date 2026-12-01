@@ -1,6 +1,6 @@
 /**
  * The player above the bottom of the app while music is loaded: cover, song,
- * like and play/pause (and next on computers). Tap it for the full Now
+ * devices, like and play/pause (and next on computers). Tap it for the full Now
  * Playing screen. On phones in ChruPipe Music it floats as a rounded card
  * just above the tab bar, with a thin progress line along its bottom edge.
  */
@@ -8,6 +8,7 @@ import { Heart, Loader2, Pause, Play, SkipForward } from 'lucide-react'
 import clsx from 'clsx'
 import { thumbnailUrl } from '../utils/playback'
 import { next, setNowPlayingOpen, toggle } from './player'
+import { DevicesButton } from './DevicesButton'
 import { selectCurrentTrack, useMusicStore } from './useMusicStore'
 import { useIsLiked, useToggleLike } from './library'
 import { useModeStore } from '../mode/appMode'
@@ -64,6 +65,7 @@ export default function MiniPlayer() {
               </span>
             </span>
           </button>
+          <DevicesButton className="rounded-full p-2 hover:bg-neutral-700/60" size={20} />
           <button
             type="button"
             onClick={() => toggleLike.mutate({ track, liked: !liked })}

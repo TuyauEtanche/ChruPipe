@@ -183,6 +183,13 @@ test('music', async ({ page }) => {
     await expect(create.getByRole('textbox', { name: 'Playlist name' })).toBeVisible()
     await shot(page, '18c-music-create')
     await create.getByRole('button', { name: 'Close' }).click()
+
+    // The devices button opens Connect (no "devices connected" bar on the Music side)
+    await mini.getByRole('button', { name: 'Devices' }).click()
+    const connect = page.getByRole('dialog', { name: 'Connect' })
+    await expect(connect.getByTestId('this-device')).toContainText('Midnight Drive')
+    await shot(page, '18d-music-connect')
+    await connect.getByRole('button', { name: 'Close' }).click()
   }
 
   await mini.getByRole('button', { name: /Open the player/ }).click()

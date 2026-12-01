@@ -6,6 +6,18 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.19.0 — 2026-12-01
+
+- ChruPipe Music: the "devices connected" / "Playing on…" bar at the bottom
+  is gone on the Music side. Instead, a **devices button** on the mini player
+  and the full player opens **Connect**: this iPhone (or device) and the song
+  it's playing, your other devices (with play/pause when one is playing a
+  video), and on iPhone/Safari a **Bluetooth & AirPlay** button to pick a
+  speaker. The button turns red while another device is connected.
+- The videos side keeps its bar as before.
+- Tests: what the Connect sheet lists, when the button lights up, and that
+  the bar only shows on the videos side.
+
 ## 2.18.0 — 2026-12-01
 
 ChruPipe Music starts to look and feel like a familiar music app (phase 1 of

@@ -666,3 +666,20 @@ export function cycleRepeat() {
 export function setNowPlayingOpen(open: boolean) {
   set({ nowPlayingOpen: open })
 }
+
+export function setConnectOpen(open: boolean) {
+  set({ connectOpen: open })
+}
+
+type AirPlayAudio = HTMLAudioElement & { webkitShowPlaybackTargetPicker?: () => void }
+
+/** Safari (iPhone, Mac) can send sound to AirPlay and Bluetooth speakers */
+export function canPickSpeaker(): boolean {
+  return typeof window !== 'undefined' && 'WebKitPlaybackTargetAvailabilityEvent' in window
+}
+
+/** Opens Safari's own speaker list (AirPlay, Bluetooth) for the music */
+export function pickSpeaker() {
+  const a = audio as AirPlayAudio | null
+  a?.webkitShowPlaybackTargetPicker?.()
+}

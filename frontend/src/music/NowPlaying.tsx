@@ -16,6 +16,7 @@ import {
 import { formatTrackTime } from './queue'
 import { selectCurrentTrack, useMusicStore } from './useMusicStore'
 import TrackRow from './TrackRow'
+import { DevicesButton } from './DevicesButton'
 import { addToMusicPlaylist, artistPath, useIsLiked, useToggleLike } from './library'
 
 export default function NowPlaying() {
@@ -208,6 +209,9 @@ export default function NowPlaying() {
               className={clsx('rounded-full p-2', repeat !== 'off' ? 'text-red-400' : 'text-neutral-400 hover:text-primary')}>
               <RepeatIcon size={20} />
             </button>
+          </div>
+          <div className="mt-2 flex items-center justify-between">
+            <DevicesButton className="rounded-full p-2 hover:bg-white/10" size={20} />
           </div>
         </div>
       </div>

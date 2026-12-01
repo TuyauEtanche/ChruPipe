@@ -28,6 +28,8 @@ export interface MusicState {
   /** The browser refused to start sound without a tap (iPhone) */
   needsTap: boolean
   nowPlayingOpen: boolean
+  /** The Connect sheet (devices and speakers) is open */
+  connectOpen: boolean
   /** Adding radio songs right now */
   radioLoading: boolean
 }
@@ -48,6 +50,7 @@ export const useMusicStore = create<MusicState>()(
       duration: 0,
       needsTap: false,
       nowPlayingOpen: false,
+      connectOpen: false,
       radioLoading: false,
     }),
     {

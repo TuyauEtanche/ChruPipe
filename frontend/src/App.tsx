@@ -44,6 +44,7 @@ import MusicSubpage  from './music/BackButton'
 import MiniPlayer    from './music/MiniPlayer'
 import MusicTabBar   from './music/MusicTabBar'
 import NowPlaying    from './music/NowPlaying'
+import ConnectSheet  from './music/ConnectSheet'
 import { initMusicPlayer } from './music/player'
 import OnThisPhone   from './pages/OnThisPhone'
 import OfflineVideo  from './pages/OfflineVideo'
@@ -126,6 +127,7 @@ export default function App() {
           <MusicTabBar />
       </div>
       <NowPlaying />
+      <ConnectSheet />
       <PlaylistPicker />
     </BrowserRouter>
     </AuthGate>
