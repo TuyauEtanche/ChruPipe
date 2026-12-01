@@ -20,9 +20,9 @@
  */
 import { downloadApi, extractorApi } from '../api/client'
 import type { MusicTrack } from '../types'
-import { pickAudioStream, proxyMediaUrl } from '../utils/playback'
+import { proxyMediaUrl } from '../utils/playback'
 import { deleteItem, deleteList, getItem, listItems, putItem, putList, resetItem, savePiece } from './db'
-import { exactLength, fitsOnPhone, pickPhoneStreams, pieceRange, totalSize } from './helpers'
+import { exactLength, fitsOnPhone, pickPhoneStreams, pickSongAudio, pieceRange, totalSize } from './helpers'
 import { hideItem, hideList, refreshEstimate, refreshOffline, showItem, showList, useOfflineStore } from './useOfflineStore'
 import { isActive, listKey, offlineKey, type OfflineItem, type OfflineList, type VideoQuality } from './types'
 
@@ -51,7 +51,7 @@ class HttpError extends Error {
 const working = new Map<string, AbortController>()
 /** Worker loops running (see run()) */
 let workers = 0
-/** Song links looked up ahead of time: song id → link */
+/** Song links looked up ahead of time: `${song id}:${quality}` → link */
 const links = new Map<string, { at: number; link: Promise<SongLink> }>()
 let retryTimer: ReturnType<typeof setTimeout> | undefined
 interface WakeLock {
@@ -119,7 +119,7 @@ function newItem(base: Pick<OfflineItem, 'kind' | 'id' | 'title' | 'artist' | 'd
  * playlist, so removing that list keeps them.
  */
 export async function saveSongs(tracks: MusicTrack[], { alone = true } = {}): Promise<number> {
-  const { owner, items } = useOfflineStore.getState()
+  const { owner, items, songQuality } = useOfflineStore.getState()
   if (owner == null) return 0
   let added = 0
   let at = Date.now()
@@ -135,7 +135,7 @@ export async function saveSongs(tracks: MusicTrack[], { alone = true } = {}): Pr
     }
     const item = newItem({
       kind: 'song', id: track.id, title: track.title, artist: track.artist,
-      duration: track.duration, thumbnailUrl: track.thumbnailUrl, track, alone,
+      duration: track.duration, thumbnailUrl: track.thumbnailUrl, track, alone, songQuality,
       addedAt: at++, // keeps the list's order
     }, owner)
     await resetItem(item)
@@ -293,7 +293,7 @@ async function work(start: OfflineItem, abort: AbortController, list: OfflineIte
     if (start.kind === 'song') {
       // Look up the song after this one meanwhile
       const after = list.find(i => i.kind === 'song' && isActive(i.status) && i.key !== start.key && !working.has(i.key))
-      item = await fetchSong(item, abort.signal, () => { if (after) void lookUp(after.id).catch(() => {}) })
+      item = await fetchSong(item, abort.signal, () => { if (after) void lookUp(after).catch(() => {}) })
     } else {
       item = await fetchVideo(item, abort.signal)
     }
@@ -358,17 +358,19 @@ interface SongLink {
 }
 
 /** A song's link through ChruPipe's proxy; reuses one looked up ahead of time */
-function lookUp(id: string, fresh = false): Promise<SongLink> {
-  const cached = links.get(id)
+function lookUp(song: Pick<OfflineItem, 'id' | 'songQuality'>, fresh = false): Promise<SongLink> {
+  const quality = song.songQuality ?? 'normal'
+  const cacheKey = `${song.id}:${quality}`
+  const cached = links.get(cacheKey)
   if (!fresh && cached && Date.now() - cached.at < LINK_MAX_AGE_MS) return cached.link
   const link = (async () => {
-    const stream = await extractorApi.getStreamById(id)
-    const audio = pickAudioStream(stream)
+    const stream = await extractorApi.getStreamById(song.id)
+    const audio = pickSongAudio(stream, quality)
     if (!audio) throw new GiveUp('This song has no sound to save')
     return { url: proxyMediaUrl(audio.url), exact: exactLength(audio.url) }
   })()
-  links.set(id, { at: Date.now(), link })
-  link.catch(() => { if (links.get(id)?.link === link) links.delete(id) })
+  links.set(cacheKey, { at: Date.now(), link })
+  link.catch(() => { if (links.get(cacheKey)?.link === link) links.delete(cacheKey) })
   return link
 }
 
@@ -377,10 +379,10 @@ async function fetchSong(item: OfflineItem, signal: AbortSignal, whileDownloadin
     if (found.exact > 0) item = { ...item, duration: found.exact }
     return found.url
   }
-  const [url] = await Promise.all([lookUp(item.id).then(use), saveCover(item).then(c => { item = { ...item, cover: c.cover } })])
-  links.delete(item.id)
+  const [url] = await Promise.all([lookUp(item).then(use), saveCover(item).then(c => { item = { ...item, cover: c.cover } })])
+  links.delete(`${item.id}:${item.songQuality ?? 'normal'}`)
   whileDownloading()
-  return fetchPieces(item, url, SONG_PIECE_BYTES, signal, async () => use(await lookUp(item.id, true)))
+  return fetchPieces(item, url, SONG_PIECE_BYTES, signal, async () => use(await lookUp(item, true)))
 }
 
 async function fetchVideo(item: OfflineItem, signal: AbortSignal): Promise<OfflineItem> {

@@ -23,7 +23,7 @@ import {
   useStream, useComments, useAddToHistory,
   useSubscribe, useSubscriptions, useUnsubscribe,
   useHistory, useAddToWatchlist, useWatchlist,
-  useRemoveFromWatchlist, useStartDownload
+  useRemoveFromWatchlist,
 } from '../hooks'
 import { useSponsorBlock } from '../hooks/useSponsorBlock'
 import VideoCard from '../components/video/VideoCard'
@@ -31,7 +31,7 @@ import SponsorBlockTrack from '../components/video/SponsorBlockTrack'
 import PlayerControls from '../components/video/PlayerControls'
 import { SaveVideoButton } from '../offline/SaveButtons'
 import { useAuth } from '../components/auth/AuthGate'
-import { apiErrorMessage, connectApi } from '../api/client'
+import { connectApi } from '../api/client'
 import { usePlayerBridge, hasPendingPosition } from '../connect/usePlayerBridge'
 import { selectRemoteActive, useConnectStore } from '../connect/useConnectStore'
 import RemotePlayerCard from '../connect/RemotePlayerCard'
@@ -49,14 +49,14 @@ import AddToPlaylistModal from '../components/playlist/AddToPlaylistModal'
 import { useAppStore } from '../store/useAppStore'
 import { ORIGINAL, pickByLanguage } from '../utils/languages'
 import {
-  ThumbsUp, Download, BookmarkPlus, BookmarkCheck,
+  ThumbsUp, BookmarkPlus, BookmarkCheck,
   Bell, BellOff, ListVideo, PictureInPicture2,
   Headphones, SkipForward, MonitorSpeaker,
 } from 'lucide-react'
 import type { StreamUrl, SubtitleTrack } from '../types'
 import {
   getPlayableHlsQualities, pickDefaultStream,
-  pickPreferredHlsLevel, pickProgressiveFallback, pickDownloadStreams, pickAudioStream, pickSubtitle,
+  pickPreferredHlsLevel, pickProgressiveFallback, pickAudioStream, pickSubtitle,
   proxyMediaUrl, isHlsSource, normalizePreferredQuality,
 } from '../utils/playback'
 import type { HlsQualityOption } from '../utils/playback'
@@ -95,7 +95,6 @@ export default function Watch() {
   const removeFromWatchlist = useRemoveFromWatchlist()
   const subscribe = useSubscribe()
   const unsubscribe = useUnsubscribe()
-  const startDownload = useStartDownload()
   const { user } = useAuth()
 
   // ─── Global preferences from store ────────────────────────
@@ -663,43 +662,6 @@ export default function Watch() {
   }
 
   // ─────────────────────────────────────────────────────────
-  // Download handler
-  // ─────────────────────────────────────────────────────────
-  const handleDownload = async () => {
-    if (!stream) return
-
-    const chosenPreference = normalizePreferredQuality(preferredQuality)
-    const downloadStreams = backgroundAudioMode
-      ? { video: selectedStream, audio: null }
-      : pickDownloadStreams(stream, chosenPreference)
-    const downloadStream = downloadStreams.video ?? selectedStream
-
-    if (!downloadStream) return
-    // Subtitles in your preferred language (Settings), if the video has any
-    const downloadSubtitle = pickSubtitle(stream.subtitles, subtitleLanguages)
-
-    try {
-      await startDownload.mutateAsync({
-      videoId: stream.id,
-      title: stream.title,
-      uploader: stream.uploader,
-      thumbnailUrl: stream.thumbnailUrl,
-      streamUrl: downloadStream.url,
-      audioStreamUrl: downloadStreams.video?.isVideoOnly ? downloadStreams.audio?.url : undefined,
-      subtitleUrl: backgroundAudioMode ? undefined : downloadSubtitle?.url,
-      subtitleLanguage: backgroundAudioMode ? undefined : downloadSubtitle?.languageCode,
-      quality: downloadStream.quality,
-      isAudioOnly: backgroundAudioMode,
-      })
-    } catch (error) {
-      // e.g. over the download limit, or downloads turned off for this profile
-      alert(apiErrorMessage(error, "Couldn't start the download"))
-      return
-    }
-    alert('Download started! Check the Downloads page.')
-  }
-
-  // ─────────────────────────────────────────────────────────
   // Watchlist toggle
   // ─────────────────────────────────────────────────────────
   const watchlistEntry = watchlist?.find(w => w.videoId === contentKey)
@@ -1027,14 +989,6 @@ export default function Watch() {
                 <ListVideo size={14} className="inline mr-1" />
                 Playlist
               </button>
-
-              {/* Download */}
-              {user.canDownload && (
-              <button onClick={handleDownload} className="btn-secondary">
-                <Download size={14} className="inline mr-1" />
-                Download
-              </button>
-              )}
 
               {/* Save on this phone, to watch with no connection */}
               {user.canDownload && stream.service === 'youtube' && (

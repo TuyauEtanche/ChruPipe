@@ -15,6 +15,12 @@ export type OfflineStatus = 'queued' | 'preparing' | 'downloading' | 'done' | 'f
 /** Video sizes offered; smaller takes less space */
 export type VideoQuality = '720p' | '480p'
 
+/**
+ * Song sizes offered: normal is YouTube's usual AAC (about 128 kbps, 1 MB a
+ * minute); saver its smallest AAC (about 48 kbps) when it has one
+ */
+export type SongQuality = 'normal' | 'saver'
+
 export interface OfflineItem {
   /** `${owner}:${kind}:${id}`, see offlineKey() */
   key: string
@@ -33,6 +39,8 @@ export interface OfflineItem {
   track?: MusicTrack
   /** Videos: size asked for */
   quality?: VideoQuality
+  /** Songs: size asked for (normal when missing) */
+  songQuality?: SongQuality
   status: OfflineStatus
   /** Why it failed, in everyday words */
   error?: string

@@ -4,7 +4,17 @@
  */
 import { create } from 'zustand'
 import { listItems, listLists } from './db'
-import { offlineKey, type OfflineItem, type OfflineKind, type OfflineList } from './types'
+import { offlineKey, type OfflineItem, type OfflineKind, type OfflineList, type SongQuality } from './types'
+
+const SONG_QUALITY_KEY = 'chrupipe:song-quality'
+
+function storedSongQuality(): SongQuality {
+  try {
+    return localStorage.getItem(SONG_QUALITY_KEY) === 'saver' ? 'saver' : 'normal'
+  } catch {
+    return 'normal'
+  }
+}
 
 interface OfflineState {
   /** Signed-in profile; null before sign-in */
@@ -19,6 +29,8 @@ interface OfflineState {
   estimate: { usage?: number; quota?: number } | null
   /** iOS promised not to clear downloads when space runs low */
   persisted: boolean | null
+  /** Size of songs saved from now on (remembered on this phone) */
+  songQuality: SongQuality
 }
 
 export const useOfflineStore = create<OfflineState>(() => ({
@@ -29,7 +41,14 @@ export const useOfflineStore = create<OfflineState>(() => ({
   loaded: false,
   estimate: null,
   persisted: null,
+  songQuality: storedSongQuality(),
 }))
+
+/** Changes the size of songs saved from now on (songs already saved stay) */
+export function setSongQuality(songQuality: SongQuality) {
+  try { localStorage.setItem(SONG_QUALITY_KEY, songQuality) } catch { /* private window */ }
+  useOfflineStore.setState({ songQuality })
+}
 
 /** Reads everything again from the database */
 export async function refreshOffline(): Promise<void> {

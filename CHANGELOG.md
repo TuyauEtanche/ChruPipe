@@ -6,6 +6,25 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.16.0 — 2026-12-01
+
+On this phone:
+
+- Downloads in progress are folded into one "Downloading" card with a
+  ring showing how far they've got all together; tap it to see each song.
+  They no longer push your saved songs down the page. Albums and playlists
+  being saved show their own ring too.
+- Song quality: choose Normal (about 1 MB a minute) or Data saver (about
+  0.4 MB a minute, YouTube's smallest AAC when it has one). Applies to songs
+  downloaded from then on, and is remembered on the phone.
+- The space line now says how much the phone lets ChruPipe use, with a bar
+  and an ⓘ to tap that explains how iPhone's limit works.
+- The old server "Downloads" tab and the Download button under videos are
+  gone (Save to phone replaces them). Nothing was deleted: if a profile still
+  has downloads on the server, On this phone links to them.
+- Unit tests for the quality choice, the progress numbers and the space
+  line; screenshot tests for the new card, the ⓘ and the menu.
+
 ## 2.14.0 — 2026-12-01
 
 - Saving an album or playlist on the phone now remembers it as an album or

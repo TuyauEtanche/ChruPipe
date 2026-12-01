@@ -4,7 +4,9 @@
  */
 import type { StreamModel, StreamUrl } from '../types'
 import { isHlsSource, pickAudioStream } from '../utils/playback'
-import { isActive, offlineKey, type OfflineItem, type OfflineList, type VideoQuality } from './types'
+import {
+  isActive, offlineKey, type OfflineItem, type OfflineList, type SongQuality, type VideoQuality,
+} from './types'
 
 /** The Range header for the piece starting at `position` */
 export function pieceRange(position: number, pieceBytes: number): string {
@@ -65,6 +67,29 @@ export function pickPhoneStreams(
   return progressive ? { video: progressive, audio: null } : null
 }
 
+/**
+ * The sound to save for a song: AAC (every iPhone plays it) in your
+ * preferred language; for "saver", the smallest AAC in that language.
+ * Falls back to whatever plays when there's no AAC.
+ */
+export function pickSongAudio(
+  stream: Pick<StreamModel, 'audioStreams'>,
+  quality: SongQuality = 'normal',
+  audioLanguages?: string[],
+): StreamUrl | null {
+  const aac = stream.audioStreams.filter(s => !isHlsSource(s.url, s.format) && isAac(s))
+  if (aac.length === 0) return pickAudioStream(stream, audioLanguages)
+  const best = pickAudioStream({ audioStreams: aac }, audioLanguages)
+  if (quality === 'normal' || !best) return best
+  const rate = (s: StreamUrl) => s.bitrate ?? (Number.parseInt(s.quality, 10) || 0)
+  return aac
+    .filter(s => s.audioLanguage === best.audioLanguage && s.audioTrackType === best.audioTrackType && rate(s) > 0)
+    .sort((a, b) => rate(a) - rate(b))[0] ?? best
+}
+
+/** Rough size of a song at each quality, for the choice on "On this phone" */
+export const SONG_MB_PER_MINUTE: Record<SongQuality, number> = { normal: 1, saver: 0.4 }
+
 export function formatBytes(bytes: number): string {
   if (bytes >= 1e9) return `${(bytes / 1e9).toFixed(1)} GB`
   if (bytes >= 1e6) return `${Math.round(bytes / 1e6)} MB`
@@ -97,6 +122,45 @@ export function progressOf(item: OfflineItem): number {
   if (item.status === 'preparing') return 0
   if (item.total <= 0) return 0
   return Math.min(1, item.bytes / item.total)
+}
+
+/**
+ * How far along the current downloads are, as one number (0–1): counts the
+ * ones that finished since they started, so it never goes backwards as
+ * finished ones leave the list. Failed ones aren't counted.
+ */
+export function batchProgress(items: OfflineItem[]): { active: number; finished: number; progress: number } {
+  const active = items.filter(i => isActive(i.status))
+  if (active.length === 0) return { active: 0, finished: 0, progress: 1 }
+  // Finished since the oldest download still going was asked for
+  const since = Math.min(...active.map(i => i.addedAt))
+  const finished = items.filter(i => i.status === 'done' && (i.finishedAt ?? 0) >= since).length
+  const sum = finished + active.reduce((total, i) => total + progressOf(i), 0)
+  return { active: active.length, finished, progress: sum / (finished + active.length) }
+}
+
+/** An album or playlist's songs: saved, still coming, and how far along (0–1) */
+export function listProgress(list: OfflineList, items: Record<string, OfflineItem>) {
+  const songs = list.trackIds.map(id => items[offlineKey(list.owner, 'song', id)]).filter(Boolean)
+  const saved = songs.filter(i => i.status === 'done').length
+  const coming = songs.filter(i => isActive(i.status)).length
+  const counted = saved + coming
+  const progress = counted === 0 ? 0 : (saved + songs.filter(i => isActive(i.status)).reduce((t, i) => t + progressOf(i), 0)) / counted
+  return { saved, coming, progress }
+}
+
+/**
+ * The space line on "On this phone". `quota` is what the browser says this
+ * app may use in all (on iPhone, iOS sets it: up to about 60% of the phone's
+ * storage, less as the phone fills up).
+ */
+export function spaceSummary(savedBytes: number, estimate: { usage?: number; quota?: number } | null) {
+  if (!estimate?.quota) return { text: `Using ${formatBytes(savedBytes)}`, share: null }
+  const used = Math.max(savedBytes, estimate.usage ?? 0)
+  return {
+    text: `Using ${formatBytes(savedBytes)} of about ${formatBytes(estimate.quota)} this app may use`,
+    share: Math.min(1, used / estimate.quota),
+  }
 }
 
 /** Room to leave free on the phone, on top of the file itself */

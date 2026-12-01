@@ -327,10 +327,11 @@ export function useDownload(id: number) {
   })
 }
 
-export function useDownloads() {
+export function useDownloads(enabled = true) {
   return useQuery({
     queryKey: ['downloads'],
     queryFn: downloadApi.getAll,
+    enabled,
     refetchInterval: (query) => {
       // Poll every 2 seconds if any downloads are in progress
       const hasActive = query.state.data?.some(

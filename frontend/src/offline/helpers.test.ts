@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { StreamUrl } from '../types'
 import {
-  exactLength, fitsOnPhone, formatBytes, isAppleMobile, pickPhoneStreams, pieceRange, progressOf, savedSongsOf, sections, totalSize,
+  exactLength, fitsOnPhone, formatBytes, isAppleMobile, pickPhoneStreams, pieceRange, batchProgress, listProgress, pickSongAudio, progressOf, savedSongsOf, sections, spaceSummary, totalSize,
 } from './helpers'
 import { listKey, offlineKey, type OfflineItem } from './types'
 
@@ -112,5 +112,74 @@ describe('saved albums and playlists', () => {
     expect(savedSongsOf(list, items).map(i => i.id)).toEqual(['a', 'c'])
     // Another profile's copy of the same song doesn't count
     expect(savedSongsOf({ ...list, owner: 2 }, items)).toEqual([])
+  })
+})
+
+describe('song quality', () => {
+  const m4a = (bitrate: number, extra: Partial<StreamUrl> = {}): StreamUrl =>
+    ({ url: `https://a/${bitrate}`, quality: `${bitrate}kbps`, format: 'M4A', isVideoOnly: false, codec: 'mp4a.40.2', bitrate, ...extra })
+
+  it('normal picks the best AAC, never Opus even when bigger', () => {
+    expect(pickSongAudio({ audioStreams: [opus, m4a(48), m4a(128)] }, 'normal', [])?.bitrate).toBe(128)
+  })
+
+  it('data saver picks the smallest AAC', () => {
+    expect(pickSongAudio({ audioStreams: [m4a(128), opus, m4a(48)] }, 'saver', [])?.bitrate).toBe(48)
+  })
+
+  it('data saver keeps your language on dubbed videos', () => {
+    const streams = [
+      m4a(128, { audioLanguage: 'fr', audioTrackType: 'DUBBED' }), m4a(48, { audioLanguage: 'fr', audioTrackType: 'DUBBED' }),
+      m4a(128, { audioLanguage: 'en', audioTrackType: 'ORIGINAL' }), m4a(30, { audioLanguage: 'en', audioTrackType: 'ORIGINAL' }),
+    ]
+    const saver = pickSongAudio({ audioStreams: streams }, 'saver', ['fr'])
+    expect([saver?.audioLanguage, saver?.bitrate]).toEqual(['fr', 48])
+  })
+
+  it('falls back to what YouTube has: normal when there is no smaller one, Opus when there is no AAC', () => {
+    expect(pickSongAudio({ audioStreams: [m4a(128)] }, 'saver', [])?.bitrate).toBe(128)
+    expect(pickSongAudio({ audioStreams: [opus] }, 'saver', [])?.codec).toBe('opus')
+  })
+})
+
+describe('download progress', () => {
+  const song = (id: string, extra: Partial<OfflineItem>) => item({ key: offlineKey(1, 'song', id), id, ...extra })
+
+  it("shows the downloads as one number that doesn't go backwards as songs finish", () => {
+    const before = [
+      song('old', { status: 'done', addedAt: 1, finishedAt: 5 }), // saved earlier: not part of this batch
+      song('a', { status: 'downloading', addedAt: 10, bytes: 50, total: 100 }),
+      song('b', { status: 'queued', addedAt: 11 }),
+    ]
+    expect(batchProgress(before)).toEqual({ active: 2, finished: 0, progress: 0.25 })
+    const after = [before[0], song('a', { status: 'done', addedAt: 10, finishedAt: 20 }), song('b', { status: 'queued', addedAt: 11 })]
+    expect(batchProgress(after)).toEqual({ active: 1, finished: 1, progress: 0.5 })
+  })
+
+  it('leaves out failed downloads, and is done when nothing is left', () => {
+    const items = [song('a', { status: 'failed', addedAt: 1 }), song('b', { status: 'downloading', addedAt: 2, bytes: 1, total: 4 })]
+    expect(batchProgress(items).progress).toBe(0.25)
+    expect(batchProgress([song('a', { status: 'failed' })])).toEqual({ active: 0, finished: 0, progress: 1 })
+  })
+
+  it("shows how far a playlist's download is", () => {
+    const items = Object.fromEntries([
+      song('a', { status: 'done' }), song('b', { status: 'downloading', bytes: 1, total: 2 }), song('c', { status: 'failed' }),
+    ].map(i => [i.key, i]))
+    const list = { key: listKey(1, '/p'), owner: 1, id: '/p', label: 'Playlist', title: 'P', trackIds: ['a', 'b', 'c', 'd'], addedAt: 0 }
+    expect(listProgress(list, items)).toEqual({ saved: 1, coming: 1, progress: 0.75 })
+  })
+})
+
+describe('space on the phone', () => {
+  it('shows what the phone lets this app use', () => {
+    expect(spaceSummary(190e6, { usage: 200e6, quota: 10.9e9 })).toEqual({
+      text: 'Using 190 MB of about 10.9 GB this app may use', share: 200e6 / 10.9e9,
+    })
+  })
+
+  it("just shows what's used when the browser doesn't say", () => {
+    expect(spaceSummary(5e6, null)).toEqual({ text: 'Using 5 MB', share: null })
+    expect(spaceSummary(5e6, { usage: 1 })).toEqual({ text: 'Using 5 MB', share: null })
   })
 })

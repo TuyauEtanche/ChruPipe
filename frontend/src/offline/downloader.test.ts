@@ -23,7 +23,7 @@ import {
   pickNext, removeList, removeSaved, retrySaved, saveList, saveSongs, saveVideo, songsOnlyIn, testing,
 } from './downloader'
 import { getItem, listLists, readFile, resetDatabaseForTests } from './db'
-import { useOfflineStore } from './useOfflineStore'
+import { setSongQuality, useOfflineStore } from './useOfflineStore'
 import { listKey, offlineKey, type OfflineItem, type OfflineList } from './types'
 
 const OWNER = 7
@@ -59,7 +59,7 @@ async function isWholeFile(blob: Blob) {
 beforeEach(async () => {
   await resetDatabaseForTests()
   vi.stubGlobal('document', { hidden: true, addEventListener: () => {} })
-  useOfflineStore.setState({ owner: OWNER, canSaveVideos: true, items: {}, lists: {}, loaded: true })
+  useOfflineStore.setState({ owner: OWNER, canSaveVideos: true, items: {}, lists: {}, loaded: true, songQuality: 'normal' })
   api.getStreamById.mockResolvedValue({
     audioStreams: [{ url: 'https://rr.googlevideo.com/videoplayback?itag=140&dur=201.5', quality: '128kbps', format: 'M4A', isVideoOnly: false, codec: 'mp4a.40.2' }],
     videoStreams: [{ url: 'https://rr.googlevideo.com/v720', quality: '720p', format: 'MPEG_4', isVideoOnly: true, codec: 'avc1.4d401f' }],
@@ -332,5 +332,31 @@ describe('saving albums and playlists on the phone', () => {
     const items = Object.fromEntries([done('a', false), done('b', true), done('c', false)].map(i => [i.key, i]))
     expect(songsOnlyIn(one, [one, two], items)).toEqual([key('a')])
     expect(songsOnlyIn(one, [one], items)).toEqual([key('a'), key('c')])
+  })
+})
+
+describe('song quality', () => {
+  it('data saver downloads the smaller sound and remembers the choice', async () => {
+    const saved = new Map<string, string>()
+    vi.stubGlobal('localStorage', { getItem: (k: string) => saved.get(k) ?? null, setItem: (k: string, v: string) => saved.set(k, v) })
+    api.getStreamById.mockResolvedValue({
+      audioStreams: [
+        { url: 'https://rr.googlevideo.com/videoplayback?itag=140&dur=201.5', quality: '128kbps', format: 'M4A', isVideoOnly: false, codec: 'mp4a.40.2', bitrate: 128 },
+        { url: 'https://rr.googlevideo.com/videoplayback?itag=139&dur=201.5', quality: '48kbps', format: 'M4A', isVideoOnly: false, codec: 'mp4a.40.5', bitrate: 48 },
+      ],
+      videoStreams: [],
+    })
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => rangeResponse(url, init, new Uint8Array(20_000)))
+    vi.stubGlobal('fetch', fetchMock)
+
+    setSongQuality('saver')
+    expect(saved.get('chrupipe:song-quality')).toBe('saver')
+    await saveSongs([song])
+    await settle()
+
+    expect((await getItem(songKey))?.songQuality).toBe('saver')
+    const audioCalls = fetchMock.mock.calls.map(([url]) => decodeURIComponent(String(url))).filter(u => u.includes('itag='))
+    expect(audioCalls.length).toBeGreaterThan(0)
+    expect(audioCalls.every(u => u.includes('itag=139'))).toBe(true)
   })
 })

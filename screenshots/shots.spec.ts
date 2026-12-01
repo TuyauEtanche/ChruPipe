@@ -264,6 +264,7 @@ test('saving music and videos on the phone', async ({ page }) => {
   await page.goto('/offline')
   // 4 liked songs and the playlist's 5, one of them in both
   await expect(page.getByRole('heading', { name: 'Songs · 8' })).toBeVisible()
+  await expect(page.getByTestId('downloading-card')).toContainText("Couldn't download 1")
   // Liked songs counts as a list too
   await expect(page.getByTestId('saved-list')).toHaveText([/^Liked songs/, /^Road trip/])
   await expect(page.getByTestId('saved-video')).toBeVisible()
@@ -282,6 +283,51 @@ test('saving music and videos on the phone', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Road trip' })).toBeVisible()
   await expect(page.getByTestId('track-row')).toHaveCount(5)
   await shot(page, '38-saved-playlist-offline')
+})
+
+test('downloads in progress, song quality and the space limit', async ({ page }) => {
+  logWarnings(page)
+  await mockApi(page)
+  // Songs never finish coming, so they stay "downloading"
+  await page.route(url => url.pathname === '/api/proxy' && (url.searchParams.get('url') ?? '').includes('audio'), () => {})
+  const still = async (name: string) => {
+    await page.waitForTimeout(600) // (no "network idle" while songs are held)
+    await page.screenshot({ path: `shots/${test.info().project.name}/${name}.png` })
+  }
+  await page.goto('/music/playlist/1')
+  await page.getByRole('button', { name: 'Download to this phone' }).click()
+  await expect(page.getByLabel(/^Downloading to this phone/).first()).toBeVisible()
+  await page.goto('/offline')
+
+  const card = page.getByTestId('downloading-card')
+  await expect(card).toContainText('Downloading 5 songs')
+  await expect(card.getByRole('progressbar')).toBeVisible()
+  // Downloads are folded away: no songs listed until tapped
+  await expect(page.getByTestId('saving')).toHaveCount(0)
+  await expect(page.getByTestId('saved-list').getByRole('progressbar')).toBeVisible()
+  await expect(page.getByRole('radio', { name: /^Normal/ })).toHaveAttribute('aria-checked', 'true')
+  await still('39-downloading')
+
+  await card.click()
+  await expect(page.getByTestId('saving')).toHaveCount(5)
+
+  // Song quality is remembered
+  await page.getByRole('radio', { name: /^Data saver/ }).click()
+  await expect(page.getByRole('radio', { name: /^Data saver/ })).toHaveAttribute('aria-checked', 'true')
+
+  // The ⓘ opens with a tap (iPhones have no hover) and closes with a tap elsewhere
+  await page.getByRole('button', { name: 'How much can be saved?' }).click()
+  await expect(page.getByTestId('space-info')).toContainText('up to about 60%')
+  await still('40-space-limit')
+  await page.getByRole('heading', { name: 'On this phone' }).click()
+  await expect(page.getByTestId('space-info')).toHaveCount(0)
+})
+
+test("the old server Downloads tab is gone from the menu", async ({ page }) => {
+  await mockApi(page)
+  await page.goto('/feed')
+  await expect(page.getByRole('link', { name: 'On this phone' }).first()).toBeAttached()
+  await expect(page.getByRole('link', { name: 'Downloads', exact: true })).toHaveCount(0)
 })
 
 test.describe('opening the app with no connection', () => {

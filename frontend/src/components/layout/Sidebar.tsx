@@ -8,10 +8,9 @@
 import { NavLink } from 'react-router-dom'
 import {
   Home, Flame, SquarePlay, UsersRound, Clock,
-  History, ListVideo, Download, Settings, Music, Smartphone,
+  History, ListVideo, Settings, Music, Smartphone,
 } from 'lucide-react'
 import clsx from 'clsx'
-import { useAuth } from '../auth/AuthGate'
 import VersionButton from '../updates/VersionButton'
 
 const navItems = [
@@ -23,7 +22,6 @@ const navItems = [
   { to: '/watchlist',     icon: Clock,      label: 'Watch later'   },
   { to: '/history',       icon: History,    label: 'History'       },
   { to: '/library',       icon: ListVideo,  label: 'Playlists'     },
-  { to: '/downloads',     icon: Download,   label: 'Downloads'     },
   { to: '/offline',       icon: Smartphone, label: 'On this phone' },
 ]
 
@@ -33,9 +31,9 @@ interface SidebarProps {
 }
 
 export default function Sidebar({ isOpen, onClose }: SidebarProps) {
-  const { user } = useAuth()
-  // Downloads only shows for profiles allowed to download
-  const items = navItems.filter(item => item.to !== '/downloads' || user.canDownload)
+  // Server downloads (/downloads) are no longer in the menu: "On this phone"
+  // replaced them; older ones are reached from that page
+  const items = navItems
 
   const navLinkClassName = ({ isActive }: { isActive: boolean }) =>
     clsx(

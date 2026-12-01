@@ -2,18 +2,25 @@
  * "On this phone": songs and videos saved to play with no connection, what's
  * still downloading, and the space they take.
  */
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { AlertCircle, ChevronRight, Loader, Play, PlayCircle, RotateCw, Shuffle, Smartphone, Trash2, X } from 'lucide-react'
+import {
+  AlertCircle, ChevronDown, ChevronRight, Info, Loader, Play, PlayCircle, RotateCw, Shuffle, Smartphone, Trash2, X,
+} from 'lucide-react'
 import TrackRow from '../music/TrackRow'
 import { playTracks } from '../music/player'
 import { playShuffled } from '../music/ListHeader'
 import type { MusicTrack } from '../types'
-import { useOfflineStore } from '../offline/useOfflineStore'
+import { setSongQuality, useOfflineStore } from '../offline/useOfflineStore'
 import { removeSaved, retrySaved } from '../offline/downloader'
-import { bytesUsed, formatBytes, savedSongsOf, isAppleMobile, isHomeScreenApp, progressOf, sections } from '../offline/helpers'
-import type { OfflineItem, OfflineList } from '../offline/types'
+import {
+  batchProgress, bytesUsed, formatBytes, isAppleMobile, isHomeScreenApp, listProgress, progressOf, savedSongsOf, sections,
+  SONG_MB_PER_MINUTE, spaceSummary,
+} from '../offline/helpers'
+import type { OfflineItem, OfflineList, SongQuality } from '../offline/types'
 import { formatTrackTime } from '../music/queue'
+import { useAuth } from '../components/auth/AuthGate'
+import { useDownloads } from '../hooks'
 
 /** A blob: link for a saved cover, freed when no longer shown */
 export function useCoverUrl(item: Pick<OfflineItem, 'cover' | 'thumbnailUrl'>): string {
@@ -39,7 +46,6 @@ export default function OnThisPhone() {
   const lists = useOfflineStore(s => s.lists)
   const savedLists = useMemo(() => Object.values(lists).sort((a, b) => a.addedAt - b.addedAt), [lists])
   const tracks = useMemo(() => songs.map(trackOf), [songs])
-  const stillGoing = inProgress.some(i => i.status !== 'failed')
 
   return (
     <div className="mx-auto max-w-3xl p-4 md:p-6">
@@ -49,6 +55,7 @@ export default function OnThisPhone() {
       </div>
       <SpaceLine used={bytesUsed(Object.values(items))} />
       <Tips />
+      <SongQualityChoice />
 
       {!loaded ? (
         <p className="py-10 text-center text-sm text-neutral-400">Loading…</p>
@@ -64,22 +71,7 @@ export default function OnThisPhone() {
         </div>
       ) : null}
 
-      {inProgress.length > 0 && (
-        <section className="mb-6" aria-label="Downloading">
-          <h2 className="mb-2 text-lg font-semibold text-neutral-200">
-            {stillGoing ? 'Downloading' : "Couldn't download"}
-          </h2>
-          {stillGoing && (
-            <p className="mb-2 text-xs text-neutral-400">
-              Keep ChruPipe open: iPhones pause downloads when the app is closed or the screen locks.
-              They carry on when you come back.
-            </p>
-          )}
-          <div className="space-y-2">
-            {inProgress.map(item => <ProgressRow key={item.key} item={item} />)}
-          </div>
-        </section>
-      )}
+      {inProgress.length > 0 && <DownloadingCard items={inProgress} all={items} />}
 
       {savedLists.length > 0 && (
         <section className="mb-6" aria-label="Albums and playlists">
@@ -117,7 +109,28 @@ export default function OnThisPhone() {
           </div>
         </section>
       )}
+      <ServerDownloadsLink />
     </div>
+  )
+}
+
+/**
+ * Downloads saved on the server before "On this phone" existed: no longer in
+ * the menu, so linked here while a profile still has some
+ */
+function ServerDownloadsLink() {
+  const { user } = useAuth()
+  const { data } = useDownloads(user.canDownload && navigator.onLine !== false)
+  if (!data?.length) return null
+  return (
+    <Link to="/downloads" data-testid="server-downloads"
+      className="mt-6 flex items-center gap-3 rounded-xl bg-neutral-900 p-3 text-sm text-neutral-300 hover:bg-neutral-800">
+      <span className="min-w-0 flex-1">
+        <span className="block font-medium">Older downloads on the server · {data.length}</span>
+        <span className="block text-xs text-neutral-400">Saved on the ChruPipe server before this page existed. They only play with a connection.</span>
+      </span>
+      <ChevronRight size={18} className="text-neutral-500" />
+    </Link>
   )
 }
 
@@ -127,6 +140,7 @@ export const offlineListPath = (list: Pick<OfflineList, 'id'>) => `/offline/list
 function ListCard({ list }: { list: OfflineList }) {
   const items = useOfflineStore(s => s.items)
   const songs = useMemo(() => savedSongsOf(list, items), [list, items])
+  const { saved, coming, progress } = useMemo(() => listProgress(list, items), [list, items])
   return (
     <Link to={offlineListPath(list)} data-testid="saved-list"
       className="flex items-center gap-3 rounded-xl bg-neutral-900 p-2 pr-3 hover:bg-neutral-800">
@@ -134,10 +148,14 @@ function ListCard({ list }: { list: OfflineList }) {
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-medium">{list.title}</span>
         <span className="block truncate text-xs text-neutral-400">
-          {list.label} · {songs.length === list.trackIds.length ? songCount(songs.length) : `${songs.length} of ${songCount(list.trackIds.length)}`}
+          {coming > 0
+            ? `Downloading · ${saved} of ${songCount(saved + coming)}`
+            : `${list.label} · ${songs.length === list.trackIds.length ? songCount(songs.length) : `${songs.length} of ${songCount(list.trackIds.length)}`}`}
         </span>
       </span>
-      <ChevronRight size={18} className="text-neutral-500" />
+      {coming > 0
+        ? <ProgressRing progress={progress} label={`${list.title}: ${Math.round(progress * 100)}% downloaded`} />
+        : <ChevronRight size={18} className="text-neutral-500" />}
     </Link>
   )
 }
@@ -231,28 +249,141 @@ function ProgressRow({ item }: { item: OfflineItem }) {
   )
 }
 
+/** A circle that fills as a download goes, with the percentage inside */
+export function ProgressRing({ progress, label, size = 36 }: { progress: number; label: string; size?: number }) {
+  const r = 15
+  const around = 2 * Math.PI * r
+  const percent = Math.round(Math.min(1, Math.max(0, progress)) * 100)
+  return (
+    <span role="progressbar" aria-label={label} aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}
+      className="relative inline-flex shrink-0 items-center justify-center" style={{ width: size, height: size }}>
+      <svg viewBox="0 0 36 36" className="absolute inset-0 -rotate-90">
+        <circle cx="18" cy="18" r={r} fill="none" strokeWidth="3" className="stroke-neutral-700" />
+        <circle cx="18" cy="18" r={r} fill="none" strokeWidth="3" strokeLinecap="round" className="stroke-red-600 transition-all"
+          strokeDasharray={around} strokeDashoffset={around * (1 - percent / 100)} />
+      </svg>
+      <span className="text-[10px] font-semibold tabular-nums">{percent}%</span>
+    </span>
+  )
+}
+
+/**
+ * Everything still downloading, folded into one card with one progress ring
+ * (so it doesn't push the saved songs down); tap to see each one
+ */
+function DownloadingCard({ items, all }: { items: OfflineItem[]; all: Record<string, OfflineItem> }) {
+  const [open, setOpen] = useState(false)
+  const { active, finished, progress } = useMemo(() => batchProgress(Object.values(all)), [all])
+  const failed = items.filter(i => i.status === 'failed').length
+  const songs = items.filter(i => i.kind === 'song' && i.status !== 'failed').length
+  const videos = active - songs
+  const what = [songs > 0 && songCount(songs), videos > 0 && `${videos} video${videos === 1 ? '' : 's'}`].filter(Boolean).join(' and ')
+  return (
+    <section className="mb-6" aria-label="Downloading">
+      <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} data-testid="downloading-card"
+        className="flex w-full items-center gap-3 rounded-xl bg-neutral-900 p-3 text-left hover:bg-neutral-800">
+        {active > 0
+          ? <ProgressRing progress={progress} label={`Downloads ${Math.round(progress * 100)}% done`} size={44} />
+          : <AlertCircle size={28} className="mx-2 text-red-400" />}
+        <span className="min-w-0 flex-1">
+          <span className="block text-base font-semibold">
+            {active > 0 ? `Downloading ${what}` : `Couldn't download ${failed}`}
+          </span>
+          <span className="block text-xs text-neutral-400">
+            {active > 0 ? (finished > 0 ? `${finished} done so far` : 'Starting') : 'Tap to see why and try again'}
+            {active > 0 && failed > 0 && <span className="text-red-400"> · {failed} couldn't download</span>}
+          </span>
+          {active > 0 && (
+            <span className="mt-0.5 block text-xs text-neutral-500">
+              Keep ChruPipe open: iPhones pause downloads when the app is closed or the screen locks.
+            </span>
+          )}
+        </span>
+        <ChevronDown size={18} className={`shrink-0 text-neutral-500 transition-transform ${open ? 'rotate-180' : ''}`} />
+      </button>
+      {open && (
+        <div className="mt-2 space-y-2">
+          {items.map(item => <ProgressRow key={item.key} item={item} />)}
+        </div>
+      )}
+    </section>
+  )
+}
+
+const SONG_QUALITIES: { value: SongQuality; name: string }[] = [
+  { value: 'normal', name: 'Normal' },
+  { value: 'saver', name: 'Data saver' },
+]
+
+/** Size of songs downloaded from now on */
+function SongQualityChoice() {
+  const quality = useOfflineStore(s => s.songQuality)
+  return (
+    <div className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
+      <span className="text-neutral-400">Song quality</span>
+      <div role="radiogroup" aria-label="Song quality" className="flex rounded-full bg-neutral-900 p-1">
+        {SONG_QUALITIES.map(q => (
+          <button key={q.value} type="button" role="radio" aria-checked={quality === q.value}
+            onClick={() => setSongQuality(q.value)}
+            className={`rounded-full px-3 py-1 text-xs font-medium ${quality === q.value ? 'bg-neutral-700 text-white' : 'text-neutral-400 hover:text-white'}`}>
+            {q.name} · {SONG_MB_PER_MINUTE[q.value]} MB/min
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 function SpaceLine({ used }: { used: number }) {
   const estimate = useOfflineStore(s => s.estimate)
-  const free = estimate?.quota != null ? Math.max(0, estimate.quota - (estimate.usage ?? 0)) : null
+  const { text, share } = spaceSummary(used, estimate)
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+  // Closes with a tap anywhere else (iPhones have no hover)
+  useEffect(() => {
+    if (!open) return
+    const close = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false) }
+    document.addEventListener('pointerdown', close)
+    return () => document.removeEventListener('pointerdown', close)
+  }, [open])
   return (
-    <p className="mb-4 text-sm text-neutral-400">
-      Using {formatBytes(used)}
-      {free != null && ` · about ${formatBytes(free)} more fits`}
-    </p>
+    <div className="mb-4" ref={ref}>
+      <p className="flex items-center gap-1 text-sm text-neutral-400">
+        <span>{text}</span>
+        <button type="button" aria-label="How much can be saved?" aria-expanded={open} onClick={() => setOpen(o => !o)}
+          className={`shrink-0 rounded-full p-1.5 hover:text-white ${open ? 'text-white' : 'text-neutral-400'}`}>
+          <Info size={15} />
+        </button>
+      </p>
+      {share != null && (
+        <div className="mt-1 h-1.5 max-w-sm rounded-full bg-neutral-800" aria-hidden>
+          <div className="h-1.5 rounded-full bg-red-600" style={{ width: `${Math.max(1, share * 100)}%` }} />
+        </div>
+      )}
+      {open && (
+        <div role="note" data-testid="space-info"
+          className="mt-2 max-w-md space-y-2 rounded-xl bg-neutral-800 p-3 text-xs leading-relaxed text-neutral-200">
+          <p>
+            The phone, not ChruPipe, sets this limit. iPhones let a web app use a share of the phone's space,
+            up to about 60% of it, and the limit shrinks as the phone fills up with other things.
+          </p>
+          <p>
+            Downloads made in the Home Screen app are the safest: Safari can clear what a website saved if it
+            isn't opened for a few weeks, and iOS may remove downloads if the phone runs very low on space.
+          </p>
+        </div>
+      )}
+    </div>
   )
 }
 
 function Tips() {
-  const persisted = useOfflineStore(s => s.persisted)
   const tips: string[] = []
   if (isAppleMobile() && !isHomeScreenApp()) {
     tips.push('Tip: open ChruPipe from your Home Screen and download there. Safari and the Home Screen app keep separate downloads, and Safari may clear its own after a few weeks without use.')
   }
   if (!window.isSecureContext) {
     tips.push('This address isn\'t secure (https), so the app can\'t open with no connection here. Downloads still play while the app is open.')
-  }
-  if (persisted === false && tips.length === 0) {
-    tips.push('If the phone runs very low on space, iOS may remove downloads to make room.')
   }
   if (tips.length === 0) return null
   return (
