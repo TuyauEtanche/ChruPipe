@@ -126,13 +126,13 @@ export default function App() {
             {/* ChruPipe Music on computers: the song, or the queue */}
             {musicMode && <SidePanel />}
 
-            {/* ChruPipe Music on computers: full screen covers the panels, not the player bar */}
+            {/* ChruPipe Music on computers: full screen covers everything but the player bar */}
             {musicMode && <FullScreenPlayer />}
           </div>
 
           {/* Music keeps playing while you browse: its mini player */}
           <MiniPlayer />
-          {musicMode && <div className="hidden bg-neutral-950 md:block"><PlayerBar /></div>}
+          {musicMode && <div className="relative z-[70] hidden bg-neutral-950 md:block"><PlayerBar /></div>}
 
           {/* "Playing on …" bar while another of your devices plays */}
           <ConnectBar />

@@ -1,7 +1,8 @@
 /**
  * Computers, ChruPipe Music: the full-screen view (the player bar's full
  * screen button). A big cover over a tinted background, the artist and
- * what's next underneath; the player bar stays at the bottom. The browser
+ * what's next underneath, on a solid background that hides the whole
+ * page (top bar and panels too); only the player bar stays, at the bottom. The browser
  * also goes full screen when it allows it; Escape or the button leaves.
  */
 import { useEffect } from 'react'
@@ -42,7 +43,8 @@ export default function FullScreenPlayer() {
   if (!open || !track) return null
   return (
     <div data-testid="full-screen-player" role="region" aria-label="Full screen player"
-      className="absolute inset-0 z-30 hidden overflow-y-auto overscroll-y-contain rounded-lg bg-gradient-to-b from-neutral-700 via-neutral-900 to-neutral-950 md:block md:m-2 md:mb-0">
+      className="fixed inset-0 z-[60] hidden overflow-y-auto overscroll-y-contain bg-neutral-950 pb-24 md:block"
+      style={{ backgroundImage: 'linear-gradient(to bottom, rgba(80, 80, 80, 0.55), rgba(10, 10, 10, 0) 70%)' }}>
       <div className="sticky top-0 flex items-center justify-between px-6 py-4">
         <p className="truncate font-bold">Now playing</p>
         <button type="button" onClick={leaveFullScreen} aria-label="Exit full screen" title="Exit full screen"
@@ -55,8 +57,8 @@ export default function FullScreenPlayer() {
           className="aspect-square w-full max-w-[min(36rem,60vh)] rounded-xl object-cover bg-neutral-800 shadow-2xl" />
       </div>
       <div className="mx-auto grid max-w-5xl gap-4 px-6 pb-6 pt-4 md:grid-cols-2">
-        <ArtistCard className="bg-neutral-900/80" />
-        <NextInQueueCard className="bg-neutral-900/80" onOpenQueue={() => { leaveFullScreen(); useMusicStore.setState({ panel: 'queue' }) }} />
+        <ArtistCard className="bg-neutral-900" />
+        <NextInQueueCard className="bg-neutral-900" onOpenQueue={() => { leaveFullScreen(); useMusicStore.setState({ panel: 'queue' }) }} />
       </div>
     </div>
   )

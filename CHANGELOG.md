@@ -6,6 +6,12 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.21.4 — 2026-12-01
+
+- ChruPipe Music on computers: the full-screen view now covers the whole
+  window on a solid dark background (the top bar, Library and side panel
+  no longer show through it); only the player bar stays at the bottom.
+
 ## 2.21.3 — 2026-12-01
 
 - Videos side: Settings and the version are no longer at the bottom of the
