@@ -71,12 +71,13 @@ private fun Application.launchDownload(
     subtitleUrl: String?,
     subtitleLanguage: String?,
     filePath: String,
-    resume: Boolean
+    resume: Boolean,
+    forPhone: Boolean = false
 ): Job = launch(Dispatchers.IO, start = CoroutineStart.LAZY) {
     try {
         val outputFile = File(filePath)
         if (audioStreamUrl != null || subtitleUrl != null) {
-            muxDownload(downloadId, streamUrl, audioStreamUrl, subtitleUrl, subtitleLanguage, outputFile)
+            muxDownload(downloadId, streamUrl, audioStreamUrl, subtitleUrl, subtitleLanguage, outputFile, forPhone)
             DownloadRepository.markCompleted(downloadId, outputFile.length())
             return@launch
         }
@@ -144,7 +145,8 @@ private suspend fun muxDownload(
     audioUrl: String?,
     subtitleUrl: String?,
     subtitleLanguage: String?,
-    outputFile: File
+    outputFile: File,
+    forPhone: Boolean
 ) {
     outputFile.delete()
     val videoFile = File.createTempFile("newpipe-video-", ".stream", outputFile.parentFile)
@@ -160,7 +162,7 @@ private suspend fun muxDownload(
         if (subtitleUrl != null && subtitleFile != null) {
             downloadMuxInput(subtitleUrl, subtitleFile, downloadId, videoBytes + audioBytes)
         }
-        muxLocalTracks(downloadId, videoFile, audioFile, subtitleFile, subtitleLanguage, outputFile)
+        muxLocalTracks(downloadId, videoFile, audioFile, subtitleFile, subtitleLanguage, outputFile, forPhone)
     } finally {
         videoFile.delete()
         audioFile?.delete()
@@ -242,31 +244,11 @@ private suspend fun muxLocalTracks(
     audioFile: File?,
     subtitleFile: File?,
     subtitleLanguage: String?,
-    outputFile: File
+    outputFile: File,
+    forPhone: Boolean
 ) {
     val ffmpeg = System.getenv("FFMPEG_PATH") ?: "ffmpeg"
-    val command = mutableListOf(
-        ffmpeg,
-        "-y", "-loglevel", "error", "-stats_period", "0.5", "-progress", "pipe:1",
-        "-i", videoFile.absolutePath
-    )
-    var nextInputIndex = 1
-    val audioInputIndex = if (audioFile != null) nextInputIndex++ else null
-    if (audioFile != null) command.addAll(listOf("-i", audioFile.absolutePath))
-    val subtitleInputIndex = if (subtitleFile != null) nextInputIndex else null
-    if (subtitleFile != null) command.addAll(listOf("-i", subtitleFile.absolutePath))
-
-    command.addAll(listOf("-map", "0:v:0"))
-    command.addAll(if (audioInputIndex != null) {
-        listOf("-map", "$audioInputIndex:a:0")
-    } else {
-        listOf("-map", "0:a?")
-    })
-    if (subtitleInputIndex != null) {
-        command.addAll(listOf("-map", "$subtitleInputIndex:0", "-c:s", "srt"))
-        subtitleLanguage?.let { command.addAll(listOf("-metadata:s:s:0", "language=$it")) }
-    }
-    command.addAll(listOf("-c:v", "copy", "-c:a", "copy", "-f", "matroska", outputFile.absolutePath))
+    val command = muxCommand(ffmpeg, videoFile, audioFile, subtitleFile, subtitleLanguage, outputFile, forPhone)
 
     val process = ProcessBuilder(command).redirectErrorStream(true).start()
     val outputLines = LinkedBlockingQueue<String>()
@@ -313,6 +295,62 @@ private suspend fun muxLocalTracks(
     }
 }
 
+/**
+ * The ffmpeg command that puts the downloaded video, audio and subtitles into
+ * one file, without re-encoding. Normally a Matroska (.mkv) file, which holds
+ * any codec and subtitles. For a phone, an MP4 with the index at the start
+ * ("faststart"), which iPhones play; it has no subtitles.
+ */
+internal fun muxCommand(
+    ffmpeg: String,
+    videoFile: File,
+    audioFile: File?,
+    subtitleFile: File?,
+    subtitleLanguage: String?,
+    outputFile: File,
+    forPhone: Boolean
+): List<String> {
+    val command = mutableListOf(
+        ffmpeg,
+        "-y", "-loglevel", "error", "-stats_period", "0.5", "-progress", "pipe:1",
+        "-i", videoFile.absolutePath
+    )
+    var nextInputIndex = 1
+    val audioInputIndex = if (audioFile != null) nextInputIndex++ else null
+    if (audioFile != null) command.addAll(listOf("-i", audioFile.absolutePath))
+    val withSubtitles = subtitleFile != null && !forPhone
+    val subtitleInputIndex = if (withSubtitles) nextInputIndex else null
+    if (withSubtitles) command.addAll(listOf("-i", subtitleFile!!.absolutePath))
+
+    command.addAll(listOf("-map", "0:v:0"))
+    command.addAll(if (audioInputIndex != null) {
+        listOf("-map", "$audioInputIndex:a:0")
+    } else {
+        listOf("-map", "0:a?")
+    })
+    if (subtitleInputIndex != null) {
+        command.addAll(listOf("-map", "$subtitleInputIndex:0", "-c:s", "srt"))
+        subtitleLanguage?.let { command.addAll(listOf("-metadata:s:s:0", "language=$it")) }
+    }
+    command.addAll(listOf("-c:v", "copy", "-c:a", "copy"))
+    command.addAll(if (forPhone) listOf("-movflags", "+faststart", "-f", "mp4") else listOf("-f", "matroska"))
+    command.add(outputFile.absolutePath)
+    return command
+}
+
+/** How long a video made for a phone may wait on the server for the phone to fetch it */
+private const val PHONE_COPY_KEEP_HOURS = 24L
+
+/** Deletes this user's videos made for a phone that were never fetched (or deleted) in time */
+internal fun deleteLeftoverPhoneCopies(userId: Int) {
+    val cutoff = java.time.LocalDateTime.now().minusHours(PHONE_COPY_KEEP_HOURS)
+    for (download in DownloadRepository.phoneDownloadsStartedBefore(userId, cutoff)) {
+        downloadJobs.remove(download.id)?.cancel()
+        File(download.filePath).delete()
+        DownloadRepository.delete(download.id)
+    }
+}
+
 fun Route.downloadRoutes() {
     route("/downloads") {
         get {
@@ -326,15 +364,22 @@ fun Route.downloadRoutes() {
             // same video don't share (or delete) one file
             val downloadsDir = DownloadQuota.userFolder(call.userId)
             downloadsDir.mkdirs()
+            // A phone saves its videos itself: copies made for it are deleted
+            // once it has them, and any left behind after a day
+            deleteLeftoverPhoneCopies(call.userId)
+            // Phones get no subtitles (an MP4 can't carry the same kind)
+            val subtitleUrl = request.subtitleUrl.takeUnless { request.forPhone }
 
             val ext = when {
+                request.forPhone -> "mp4"
                 request.isAudioOnly -> "m4a"
-                request.audioStreamUrl != null || request.subtitleUrl != null -> "mkv"
+                request.audioStreamUrl != null || subtitleUrl != null -> "mkv"
                 else -> "mp4"
             }
             val safeTitle = request.title.replace(Regex("[^a-zA-Z0-9._-]"), "_").take(100)
             val safeVideoId = request.videoId.replace(Regex("[^a-zA-Z0-9._-]"), "_").take(50)
-            val filePath = "${downloadsDir.absolutePath}/${safeTitle}_${safeVideoId}.$ext"
+            val phoneSuffix = if (request.forPhone) "_phone_${System.currentTimeMillis()}" else ""
+            val filePath = "${downloadsDir.absolutePath}/${safeTitle}_${safeVideoId}$phoneSuffix.$ext"
 
             val downloadId = DownloadRepository.create(
                 userId = call.userId,
@@ -347,18 +392,20 @@ fun Route.downloadRoutes() {
                 isAudioOnly = request.isAudioOnly,
                 streamUrl = request.streamUrl,
                 audioStreamUrl = request.audioStreamUrl,
-                subtitleUrl = request.subtitleUrl,
-                subtitleLanguage = request.subtitleLanguage
+                subtitleUrl = subtitleUrl,
+                subtitleLanguage = request.subtitleLanguage,
+                forPhone = request.forPhone
             )
 
             val downloadJob = call.application.launchDownload(
                 downloadId,
                 request.streamUrl,
                 request.audioStreamUrl,
-                request.subtitleUrl,
+                subtitleUrl,
                 request.subtitleLanguage,
                 filePath,
-                resume = false
+                resume = false,
+                forPhone = request.forPhone
             )
             downloadJobs[downloadId] = downloadJob
             downloadJob.start()
@@ -412,7 +459,8 @@ fun Route.downloadRoutes() {
                 download.subtitleUrl,
                 download.subtitleLanguage,
                 download.filePath,
-                resume = download.audioStreamUrl == null
+                resume = download.audioStreamUrl == null,
+                forPhone = download.forPhone
             )
             downloadJobs[id] = downloadJob
             downloadJob.start()
@@ -456,7 +504,8 @@ fun Route.downloadRoutes() {
                 download.subtitleUrl,
                 download.subtitleLanguage,
                 download.filePath,
-                resume = false
+                resume = false,
+                forPhone = download.forPhone
             )
             downloadJobs[id] = downloadJob
             downloadJob.start()

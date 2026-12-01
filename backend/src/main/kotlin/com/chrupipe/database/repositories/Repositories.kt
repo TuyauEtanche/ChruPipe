@@ -530,9 +530,10 @@ object SubscriptionRepository {
 
 object DownloadRepository {
 
+    /** The Downloads page: this user's downloads, without the ones being made for a phone */
     fun getAll(userId: Int): List<DownloadModel> = transaction {
         DownloadsTable.selectAll()
-            .where { DownloadsTable.userId eq userId }
+            .where { (DownloadsTable.userId eq userId) and (DownloadsTable.forPhone eq false) }
             .orderBy(DownloadsTable.createdAt, SortOrder.DESC)
             .map { it.toDownloadModel() }
     }
@@ -573,7 +574,8 @@ object DownloadRepository {
         thumbnailUrl: String, filePath: String,
         quality: String, isAudioOnly: Boolean,
         streamUrl: String?, audioStreamUrl: String?,
-        subtitleUrl: String?, subtitleLanguage: String?
+        subtitleUrl: String?, subtitleLanguage: String?,
+        forPhone: Boolean = false
     ): Int = transaction {
         DownloadsTable.insert {
             it[DownloadsTable.userId] = userId
@@ -588,6 +590,7 @@ object DownloadRepository {
             it[DownloadsTable.audioStreamUrl] = audioStreamUrl
             it[DownloadsTable.subtitleUrl] = subtitleUrl
             it[DownloadsTable.subtitleLanguage] = subtitleLanguage
+            it[DownloadsTable.forPhone] = forPhone
             it[status] = "PENDING"
             it[createdAt] = LocalDateTime.now()
         }[DownloadsTable.id]
@@ -631,6 +634,16 @@ object DownloadRepository {
         DownloadsTable.deleteWhere { DownloadsTable.id eq id }
     }
 
+    /** This user's videos made for a phone that were started before [before] (left behind) */
+    fun phoneDownloadsStartedBefore(userId: Int, before: LocalDateTime): List<DownloadModel> = transaction {
+        DownloadsTable.selectAll()
+            .where {
+                (DownloadsTable.userId eq userId) and (DownloadsTable.forPhone eq true) and
+                    (DownloadsTable.createdAt less before)
+            }
+            .map { it.toDownloadModel() }
+    }
+
     /**
      * Resets a FAILED download back to PENDING so it can be re-queued.
      * Returns the streamUrl needed to restart the background job, or null if
@@ -666,7 +679,8 @@ object DownloadRepository {
         streamUrl = this[DownloadsTable.streamUrl],
         audioStreamUrl = this[DownloadsTable.audioStreamUrl],
         subtitleUrl = this[DownloadsTable.subtitleUrl],
-        subtitleLanguage = this[DownloadsTable.subtitleLanguage]
+        subtitleLanguage = this[DownloadsTable.subtitleLanguage],
+        forPhone = this[DownloadsTable.forPhone]
     )
 }
 

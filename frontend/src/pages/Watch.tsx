@@ -29,6 +29,7 @@ import { useSponsorBlock } from '../hooks/useSponsorBlock'
 import VideoCard from '../components/video/VideoCard'
 import SponsorBlockTrack from '../components/video/SponsorBlockTrack'
 import PlayerControls from '../components/video/PlayerControls'
+import { SaveVideoButton } from '../offline/SaveButtons'
 import { useAuth } from '../components/auth/AuthGate'
 import { apiErrorMessage, connectApi } from '../api/client'
 import { usePlayerBridge, hasPendingPosition } from '../connect/usePlayerBridge'
@@ -1033,6 +1034,14 @@ export default function Watch() {
                 <Download size={14} className="inline mr-1" />
                 Download
               </button>
+              )}
+
+              {/* Save on this phone, to watch with no connection */}
+              {user.canDownload && stream.service === 'youtube' && (
+                <SaveVideoButton video={{
+                  id: stream.id, title: stream.title, uploader: stream.uploader,
+                  duration: stream.duration, thumbnailUrl: stream.thumbnailUrl,
+                }} />
               )}
             </div>
           </div>

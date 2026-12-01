@@ -90,7 +90,10 @@ data class StreamUrl(
     val audioLanguage: String? = null,   // BCP-47 tag, e.g. "en-US"
     val audioTrackName: String? = null,  // e.g. "English (United States) original"
     val audioTrackType: String? = null,  // ORIGINAL, DUBBED, DESCRIPTIVE, SECONDARY
-    val bitrate: Int = 0                 // kbps
+    val bitrate: Int = 0,                // kbps
+    // e.g. "avc1.4d401f" (H.264), "av01…", "vp9", "mp4a.40.2" (AAC); null when unknown.
+    // iPhones only play H.264 + AAC everywhere, so saving a video to a phone needs it.
+    val codec: String? = null
 )
 
 /** A subtitle/caption track with language info */
@@ -304,7 +307,9 @@ data class DownloadModel(
     val streamUrl: String? = null,  // stored for retry; null on legacy records
     val audioStreamUrl: String? = null,
     val subtitleUrl: String? = null,
-    val subtitleLanguage: String? = null
+    val subtitleLanguage: String? = null,
+    // Prepared only so a phone can save it (see DownloadRoutes); not listed on the Downloads page
+    val forPhone: Boolean = false
 )
 
 // ─────────────────────────────────────────────
@@ -383,7 +388,9 @@ data class StartDownloadRequest(
     val audioStreamUrl: String? = null,
     val subtitleUrl: String? = null,
     val subtitleLanguage: String? = null,
-    val service: String = "youtube"
+    val service: String = "youtube",
+    // Make an MP4 (H.264 + AAC) for a phone to save, then delete it (see DownloadRoutes)
+    val forPhone: Boolean = false
 )
 
 @Serializable

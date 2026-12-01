@@ -208,3 +208,78 @@ test('music artist from search, and back', async ({ page }) => {
   await expect(page.getByRole('tab', { name: 'Artists' })).toHaveAttribute('aria-selected', 'true')
   await expect(page.getByRole('button', { name: /Juniper Hill/ })).toBeVisible()
 })
+
+test('saving music and videos on the phone', async ({ page }) => {
+  await mockApi(page)
+  await page.goto('/music/liked')
+  await expect(page.getByRole('heading', { name: 'Liked songs' })).toBeVisible()
+
+  // One song from its menu…
+  const first = page.getByTestId('track-row').first()
+  await first.getByRole('button', { name: /^More for/ }).click()
+  await page.getByRole('menuitem', { name: 'Download to phone' }).click()
+  await expect(first.getByLabel('On this phone')).toBeVisible()
+  // …then the rest with the button at the top
+  await page.getByRole('button', { name: /Download the other 3 songs to this phone/ }).click()
+  await expect(page.getByRole('button', { name: /^On this phone\. Tap to remove/ })).toBeVisible()
+  await shot(page, '34-liked-songs-saved')
+
+  // A saved video, and one that couldn't be saved, as they'd look
+  await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const r = indexedDB.open('chrupipe-offline', 1)
+      r.onsuccess = () => resolve(r.result)
+      r.onerror = () => reject(r.error)
+    })
+    const tx = db.transaction('items', 'readwrite')
+    const base = { kind: 'video', owner: 1, pieces: 0, mimeType: 'video/mp4', attempts: 0, quality: '720p' }
+    tx.objectStore('items').put({
+      ...base, key: '1:video:vid2', id: 'vid2', title: 'Dishwashers are amazing and here is why',
+      artist: 'Technology Connections', duration: 754, thumbnailUrl: 'https://i.ytimg.com/vi/vid2/hqdefault.jpg',
+      status: 'done', bytes: 188_000_000, total: 188_000_000, addedAt: Date.now(),
+    })
+    tx.objectStore('items').put({
+      ...base, key: '1:video:vid5', id: 'vid5', title: 'Why Trains Are So Hard to Stop',
+      artist: 'Real Engineering', duration: 1312, thumbnailUrl: 'https://i.ytimg.com/vi/vid5/hqdefault.jpg',
+      status: 'failed', error: 'Not enough space on this phone. Remove some downloads and try again.',
+      bytes: 0, total: 0, addedAt: Date.now() + 1,
+    })
+    await new Promise(resolve => { tx.oncomplete = resolve })
+    db.close()
+  })
+
+  await page.goto('/offline')
+  await expect(page.getByRole('heading', { name: 'Songs · 4' })).toBeVisible()
+  await expect(page.getByTestId('saved-video')).toBeVisible()
+  await shot(page, '35-on-this-phone')
+
+  // No connection at all: the saved songs still play
+  await page.context().setOffline(true)
+  await page.getByRole('button', { name: 'Play', exact: true }).click()
+  const mini = page.getByTestId('mini-player')
+  await expect(mini.getByRole('button', { name: 'Pause' })).toBeVisible()
+  await expect(page.getByText("You're offline.")).toBeVisible()
+  await shot(page, '36-playing-offline')
+})
+
+test.describe('opening the app with no connection', () => {
+  // Uses the app's real service worker, which keeps a copy of the app
+  test.use({ serviceWorkers: 'allow' })
+
+  test('opens on what is saved on the phone', async ({ page, context }) => {
+    await mockApi(page)
+    await page.goto('/music/liked')
+    await page.getByRole('button', { name: 'Download to this phone' }).click()
+    await expect(page.getByRole('button', { name: /^On this phone\. Tap to remove/ })).toBeVisible()
+    await page.evaluate(async () => { await navigator.serviceWorker.ready })
+    await page.waitForTimeout(1500) // the app's files are saved
+
+    await context.setOffline(true)
+    await page.goto('/')
+    await expect(page).toHaveURL(/\/offline$/)
+    await expect(page.getByText("You're offline.")).toBeVisible()
+    await page.getByRole('button', { name: 'Play', exact: true }).click()
+    await expect(page.getByTestId('mini-player').getByRole('button', { name: 'Pause' })).toBeVisible()
+    await shot(page, '37-opened-with-no-connection')
+  })
+})

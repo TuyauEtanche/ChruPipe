@@ -59,6 +59,8 @@ export interface StreamUrl {
   audioTrackName?: string | null
   audioTrackType?: 'ORIGINAL' | 'DUBBED' | 'DESCRIPTIVE' | 'SECONDARY' | null
   bitrate?: number
+  /** e.g. "avc1.4d401f" (H.264), "av01…", "mp4a.40.2" (AAC); missing when unknown */
+  codec?: string | null
 }
 
 export interface SubtitleTrack {
@@ -240,6 +242,8 @@ export interface DownloadModel {
   streamUrl?: string | null  // stored for retry; null on legacy records
   subtitleUrl?: string | null
   subtitleLanguage?: string | null
+  /** Made for a phone to save (see src/offline); never listed on the Downloads page */
+  forPhone?: boolean
 }
 
 // ─────────────────────────────────────────────

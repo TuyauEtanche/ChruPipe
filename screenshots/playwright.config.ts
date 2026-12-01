@@ -9,6 +9,8 @@ export default defineConfig({
   use: {
     baseURL: 'http://localhost:4173',
     colorScheme: 'dark',
+    // The app's service worker (offline copy) would hide requests from the mock API
+    serviceWorkers: 'block',
   },
   projects: [
     // iPhone uses Safari's engine (WebKit) for every browser

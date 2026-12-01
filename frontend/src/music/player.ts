@@ -12,6 +12,9 @@
  * has but often won't fetch more, so a seek or the next song would hang in
  * silence. So each song is downloaded whole into memory and played from
  * there, and the next one is downloaded while the current one plays.
+ *
+ * Songs saved on the phone (src/offline) play from there instead, with no
+ * connection needed.
  */
 import { extractorApi, musicApi } from '../api/client'
 import { fetchSponsorSegments } from '../api/sponsorblock'
@@ -20,6 +23,7 @@ import { pickAudioStream, proxyMediaUrl } from '../utils/playback'
 import type { MusicTrack } from '../types'
 import { selectCurrentTrack, useMusicStore } from './useMusicStore'
 import { musicLog } from './diagnostics'
+import { savedSongFile } from '../offline/files'
 import {
   addRecent, insertAfter, nextIndex, previousIndex, QUEUE_LIMIT,
   radioAdditions, removeAt, shuffleUpcoming, songsToKeep,
@@ -224,6 +228,14 @@ function download(id: string): Promise<string> {
   const pending = downloading.get(id)
   if (pending) return pending
   const job = (async () => {
+    const saved = await savedSongFile(id).catch(() => null)
+    if (saved) {
+      if (saved.duration > 0) lengths.set(id, saved.duration)
+      musicLog('from phone', { song: id })
+      downloaded.set(id, saved.url)
+      freeOldSongs()
+      return saved.url
+    }
     let lastError: unknown
     for (let attempt = 0; attempt < 2; attempt++) {
       try {

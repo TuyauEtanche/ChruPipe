@@ -6,6 +6,30 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.13.0 — 2026-12-01
+
+Save songs and videos on your phone, to play with no connection (airplane
+mode, out of range, abroad):
+- Songs: "Download to phone" in any song's ⋮ menu, or the download button at
+  the top of an album, playlist, your liked songs or an artist's page.
+  Every profile can save songs.
+- Videos: "Save to phone" under a video, at 720p or 480p (smaller). The
+  server first makes a file iPhones can play, the phone copies it, and the
+  server deletes its copy (or after a day if the phone never took it). Only
+  profiles allowed to download can save videos.
+- "On this phone" (in the menu and on the Music page) lists what's saved,
+  what's still downloading, and the space used. Saved songs play with the
+  lock-screen controls like any other song.
+- With no connection, ChruPipe opens straight to "On this phone" and shows
+  "You're offline". This needs the https address (the Funnel one): on the
+  http home-network address, saved songs and videos play while the app is
+  open, but the app can't open with no connection.
+- Downloads only move while ChruPipe is open on screen (iPhones pause web
+  apps in the background); they carry on where they stopped when you come
+  back. The screen stays on while downloading.
+- Safari and the Home Screen app keep separate downloads: download from the
+  Home Screen app.
+
 ## 2.12.1 — 2026-12-01
 
 - Music: artist, album, playlist and library pages have a Back button at

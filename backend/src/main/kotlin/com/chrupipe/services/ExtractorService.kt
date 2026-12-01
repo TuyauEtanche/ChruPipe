@@ -213,9 +213,9 @@ object ExtractorService {
 
         // Combine regular + video-only streams
         val videoStreams = streamInfo.videoStreams.map { s ->
-            StreamUrl(url = s.content, quality = s.resolution, format = s.format?.name ?: "UNKNOWN", isVideoOnly = false)
+            StreamUrl(url = s.content, quality = s.resolution, format = s.format?.name ?: "UNKNOWN", isVideoOnly = false, codec = s.codec)
         } + streamInfo.videoOnlyStreams.map { s ->
-            StreamUrl(url = s.content, quality = s.resolution, format = s.format?.name ?: "UNKNOWN", isVideoOnly = true)
+            StreamUrl(url = s.content, quality = s.resolution, format = s.format?.name ?: "UNKNOWN", isVideoOnly = true, codec = s.codec)
         }
 
         val audioStreams = streamInfo.audioStreams.map { s ->
@@ -224,7 +224,8 @@ object ExtractorService {
                 audioLanguage = s.audioLocale?.toLanguageTag(),
                 audioTrackName = s.audioTrackName,
                 audioTrackType = s.audioTrackType?.name,
-                bitrate = s.averageBitrate
+                bitrate = s.averageBitrate,
+                codec = s.codec
             )
         }
 

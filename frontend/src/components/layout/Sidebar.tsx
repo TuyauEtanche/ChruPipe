@@ -8,7 +8,7 @@
 import { NavLink } from 'react-router-dom'
 import {
   Home, Flame, SquarePlay, UsersRound, Clock,
-  History, ListVideo, Download, Settings, Music,
+  History, ListVideo, Download, Settings, Music, Smartphone,
 } from 'lucide-react'
 import clsx from 'clsx'
 import { useAuth } from '../auth/AuthGate'
@@ -24,6 +24,7 @@ const navItems = [
   { to: '/history',       icon: History,    label: 'History'       },
   { to: '/library',       icon: ListVideo,  label: 'Playlists'     },
   { to: '/downloads',     icon: Download,   label: 'Downloads'     },
+  { to: '/offline',       icon: Smartphone, label: 'On this phone' },
 ]
 
 interface SidebarProps {

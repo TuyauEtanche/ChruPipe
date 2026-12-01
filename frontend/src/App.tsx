@@ -43,6 +43,9 @@ import MusicSubpage  from './music/BackButton'
 import MiniPlayer    from './music/MiniPlayer'
 import NowPlaying    from './music/NowPlaying'
 import { initMusicPlayer } from './music/player'
+import OnThisPhone   from './pages/OnThisPhone'
+import OfflineVideo  from './pages/OfflineVideo'
+import OfflineBanner from './offline/OfflineBanner'
 
 export default function App() {
   const theme = useAppStore(s => s.theme)
@@ -65,6 +68,9 @@ export default function App() {
 
           {/* Top navigation bar */}
           <Navbar onToggleSidebar={() => setSidebarOpen(open => !open)} />
+
+          {/* "You're offline": what still works */}
+          <OfflineBanner />
 
           <div className="flex flex-1 overflow-hidden">
             {/* Left sidebar */}
@@ -96,6 +102,8 @@ export default function App() {
                 <Route path="/feed"           element={<Feed />}          />
                 <Route path="/downloads"      element={<Downloads />}     />
                 <Route path="/downloads/:id/play" element={<LocalPlayer />} />
+                <Route path="/offline"        element={<OnThisPhone />}   />
+                <Route path="/offline/video/:id" element={<OfflineVideo />} />
                 <Route path="/settings"       element={<Settings />}      />
               </Routes>
             </main>

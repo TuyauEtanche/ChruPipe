@@ -3,7 +3,10 @@ package com.chrupipe
 import com.chrupipe.database.repositories.DownloadRepository
 import com.chrupipe.database.repositories.FeedRepository
 import com.chrupipe.database.repositories.UserRepository
+import com.chrupipe.database.tables.DownloadsTable
 import com.chrupipe.models.VideoModel
+import com.chrupipe.routes.deleteLeftoverPhoneCopies
+import com.chrupipe.routes.muxCommand
 import com.chrupipe.services.DownloadNotAllowedException
 import com.chrupipe.services.DownloadQuota
 import io.ktor.client.call.body
@@ -11,6 +14,9 @@ import io.ktor.client.request.*
 import io.ktor.client.statement.*
 import io.ktor.http.*
 import kotlinx.serialization.json.*
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
+import org.jetbrains.exposed.sql.transactions.transaction
+import org.jetbrains.exposed.sql.update
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.*
@@ -140,6 +146,83 @@ class FeedAndDownloadsTest {
         DownloadRepository.markFailed(id)
         // No stream link was stored, so it can't be restarted from here
         assertEquals(HttpStatusCode.UnprocessableEntity, me.post("/downloads/$id/retry").status)
+    }
+
+    // ── Videos made for a phone to save ─────────────────────────
+
+    @Test
+    fun `a video made for a phone is not listed, but its owner can fetch and delete it`() = withApi {
+        val (me, kid) = ownerAndKid()
+        val content = ByteArray(500) { (it % 7).toByte() }
+        val file = downloadedFile("for-phone.mp4", content)
+        val id = DownloadRepository.create(
+            me.myId(), "v", "T", "U", "", file.absolutePath, "720p", false, null, null, null, null, forPhone = true
+        )
+        DownloadRepository.markCompleted(id, content.size.toLong())
+
+        assertTrue(me.get("/downloads").jsonArray().isEmpty())
+        val status = me.get("/downloads/$id").json().jsonObject
+        assertEquals("COMPLETED", status["status"]!!.jsonPrimitive.content)
+        assertTrue(status["forPhone"]!!.jsonPrimitive.boolean)
+
+        val piece = me.get("/downloads/$id/play") { header(HttpHeaders.Range, "bytes=0-99") }
+        assertEquals(HttpStatusCode.PartialContent, piece.status)
+        assertEquals("video/mp4", piece.contentType()?.withoutParameters()?.toString())
+        assertContentEquals(content.copyOfRange(0, 100), piece.body<ByteArray>())
+        assertEquals(HttpStatusCode.NotFound, kid.get("/downloads/$id/play").status)
+
+        assertEquals(HttpStatusCode.NoContent, me.delete("/downloads/$id").status)
+        assertFalse(file.exists())
+    }
+
+    @Test
+    fun `copies made for a phone are deleted after a day if the phone never took them`() = withApi {
+        val (me, _) = ownerAndKid()
+        val userId = me.myId()
+        val old = downloadedFile("old.mp4", ByteArray(10))
+        val recent = downloadedFile("recent.mp4", ByteArray(10))
+        val kept = downloadedFile("kept.mkv", ByteArray(10))
+        val oldId = DownloadRepository.create(userId, "o", "T", "U", "", old.absolutePath, "720p", false, null, null, null, null, forPhone = true)
+        val recentId = DownloadRepository.create(userId, "r", "T", "U", "", recent.absolutePath, "720p", false, null, null, null, null, forPhone = true)
+        val keptId = DownloadRepository.create(userId, "k", "T", "U", "", kept.absolutePath, "720p", false, null, null, null, null)
+        transaction {
+            for (id in listOf(oldId, keptId)) {
+                DownloadsTable.update({ DownloadsTable.id eq id }) {
+                    it[createdAt] = java.time.LocalDateTime.now().minusHours(25)
+                }
+            }
+        }
+
+        deleteLeftoverPhoneCopies(userId)
+
+        assertNull(DownloadRepository.getById(oldId))
+        assertFalse(old.exists())
+        assertNotNull(DownloadRepository.getById(recentId))
+        assertTrue(recent.exists())
+        // Normal downloads stay, however old
+        assertNotNull(DownloadRepository.getById(keptId))
+        assertTrue(kept.exists())
+    }
+
+    @Test
+    fun `phones get an MP4 without subtitles, the Downloads page an MKV with them`() {
+        val video = File("/tmp/v.stream")
+        val audio = File("/tmp/a.stream")
+        val subs = File("/tmp/s.vtt")
+
+        val phone = muxCommand("ffmpeg", video, audio, subs, "en", File("/tmp/out.mp4"), forPhone = true)
+        assertEquals("/tmp/out.mp4", phone.last())
+        assertEquals("mp4", phone[phone.indexOf("-f") + 1])
+        assertTrue("+faststart" in phone)
+        assertFalse(subs.absolutePath in phone)
+        assertFalse("-c:s" in phone)
+        assertEquals(listOf("-c:v", "copy", "-c:a", "copy"), phone.subList(phone.indexOf("-c:v"), phone.indexOf("-c:v") + 4))
+
+        val normal = muxCommand("ffmpeg", video, audio, subs, "en", File("/tmp/out.mkv"), forPhone = false)
+        assertEquals("matroska", normal[normal.indexOf("-f") + 1])
+        assertTrue(subs.absolutePath in normal)
+        assertEquals("srt", normal[normal.indexOf("-c:s") + 1])
+        assertTrue("language=en" in normal)
     }
 
     // ── Download limits ─────────────────────────────────────────

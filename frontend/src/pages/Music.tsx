@@ -6,7 +6,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { ChevronRight, Heart, Library, ListMusic, Music as MusicIcon, Search, X } from 'lucide-react'
+import { ChevronRight, Heart, Library, ListMusic, Music as MusicIcon, Search, Smartphone, X } from 'lucide-react'
 import clsx from 'clsx'
 import { apiErrorMessage, musicApi } from '../api/client'
 import type { MusicSearchType } from '../types'
@@ -17,6 +17,7 @@ import CollectionGrid from '../music/CollectionGrid'
 import { artistPath, songCount, useFollowed, useLikes, useMusicPlaylists, useSaved } from '../music/library'
 import { playSong, playTracks, setNowPlayingOpen } from '../music/player'
 import { selectCurrentTrack, useMusicStore } from '../music/useMusicStore'
+import { useOfflineStore } from '../offline/useOfflineStore'
 
 const TYPES: { id: MusicSearchType; label: string }[] = [
   { id: 'songs', label: 'Songs' },
@@ -204,6 +205,7 @@ function LibraryShortcuts() {
   const { data: playlists } = useMusicPlaylists()
   const { data: artists } = useFollowed()
   const { data: saved } = useSaved()
+  const savedSongs = useOfflineStore(s => Object.values(s.items).filter(i => i.kind === 'song' && i.status === 'done').length)
   const others = [
     playlists?.length ? `${playlists.length} playlist${playlists.length === 1 ? '' : 's'}` : '',
     artists?.length ? `${artists.length} artist${artists.length === 1 ? '' : 's'}` : '',
@@ -229,6 +231,16 @@ function LibraryShortcuts() {
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-medium">Your library</span>
           <span className="block truncate text-xs text-neutral-400">{others || 'Playlists, artists and saved albums'}</span>
+        </span>
+        <ChevronRight size={18} className="text-neutral-500" />
+      </Link>
+      <Link to="/offline" className="flex items-center gap-3 rounded-xl bg-neutral-900 p-3 hover:bg-neutral-800">
+        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-neutral-800">
+          <Smartphone size={22} className="text-neutral-300" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-medium">On this phone</span>
+          <span className="block truncate text-xs text-neutral-400">{savedSongs > 0 ? songCount(savedSongs) : 'Songs to play with no connection'}</span>
         </span>
         <ChevronRight size={18} className="text-neutral-500" />
       </Link>

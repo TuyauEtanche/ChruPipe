@@ -1,6 +1,7 @@
 /**
  * The top of an album, playlist, liked songs or artist page: cover, title,
- * a line under it, Play and Shuffle, and room for more buttons.
+ * a line under it, Play and Shuffle, room for more buttons, and Download to
+ * this phone.
  */
 import { Play, Shuffle } from 'lucide-react'
 import type { MusicTrack } from '../types'
@@ -8,6 +9,7 @@ import { thumbnailUrl } from '../utils/playback'
 import { playTracks } from './player'
 import { shuffleUpcoming } from './queue'
 import { useMusicStore } from './useMusicStore'
+import { SaveAllButton } from '../offline/SaveButtons'
 
 /** Plays the whole list in a random order, without turning shuffle on for later */
 export function playShuffled(tracks: MusicTrack[]) {
@@ -60,6 +62,7 @@ export default function ListHeader({ label, title, subtitle, cover, tracks, acti
             <Shuffle size={18} /> Shuffle
           </button>
           {actions}
+          <SaveAllButton tracks={tracks} />
         </div>
       </div>
     </div>

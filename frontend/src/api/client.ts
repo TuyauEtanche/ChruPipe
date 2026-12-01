@@ -340,6 +340,8 @@ export const downloadApi = {
     thumbnailUrl: string; streamUrl: string
     audioStreamUrl?: string; subtitleUrl?: string; subtitleLanguage?: string
     quality: string; isAudioOnly?: boolean; service?: string
+    /** Make an MP4 for a phone to save; the phone deletes it once it has it */
+    forPhone?: boolean
   }) => api.post<{ id: number }>('/downloads', data).then(r => r.data),
 
   /** Re-queue a FAILED download using its stored stream URL */

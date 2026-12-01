@@ -1,0 +1,206 @@
+import 'fake-indexeddb/auto'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { MusicTrack } from '../types'
+
+const api = vi.hoisted(() => ({
+  getStreamById: vi.fn(),
+  start: vi.fn(),
+  getById: vi.fn(),
+  remove: vi.fn(),
+}))
+
+vi.mock('../api/client', () => ({
+  extractorApi: { getStreamById: api.getStreamById },
+  downloadApi: {
+    start: api.start,
+    getById: api.getById,
+    delete: api.remove,
+    getPlayUrl: (id: number) => `/api/downloads/${id}/play`,
+  },
+}))
+
+import { removeSaved, retrySaved, saveSongs, saveVideo, testing } from './downloader'
+import { getItem, readFile, resetDatabaseForTests } from './db'
+import { useOfflineStore } from './useOfflineStore'
+import { offlineKey } from './types'
+
+const OWNER = 7
+const song: MusicTrack = { id: 'song1', title: 'Song', artist: 'Band', duration: 200, thumbnailUrl: '' }
+const songKey = offlineKey(OWNER, 'song', 'song1')
+const videoKey = offlineKey(OWNER, 'video', 'vid1')
+
+/** A pretend file the fake server serves in ranges */
+const FILE = new Uint8Array(2_500_000).map((_, i) => i % 251)
+
+function rangeResponse(_url: string, init?: RequestInit, file = FILE): Response {
+  const range = new Headers(init?.headers).get('Range') ?? ''
+  const [, from, to] = /bytes=(\d+)-(\d+)/.exec(range) ?? []
+  const start = Number(from)
+  const end = Math.min(Number(to), file.length - 1)
+  return new Response(file.slice(start, end + 1), {
+    status: 206,
+    headers: { 'content-range': `bytes ${start}-${end}/${file.length}`, 'content-type': 'audio/mp4' },
+  })
+}
+
+/** Waits for the background work to finish */
+async function settle() {
+  await vi.waitFor(() => { if (testing.busy()) throw new Error('still working') }, { timeout: 4000, interval: 5 })
+}
+
+/** Same bytes as the pretend file (comparing in expect() is slow for this size) */
+async function isWholeFile(blob: Blob) {
+  const bytes = new Uint8Array(await blob.arrayBuffer())
+  return bytes.length === FILE.length && bytes.every((b, i) => b === FILE[i])
+}
+
+beforeEach(async () => {
+  await resetDatabaseForTests()
+  vi.stubGlobal('document', { hidden: true, addEventListener: () => {} })
+  useOfflineStore.setState({ owner: OWNER, canSaveVideos: true, items: {}, loaded: true })
+  api.getStreamById.mockResolvedValue({
+    audioStreams: [{ url: 'https://rr.googlevideo.com/videoplayback?itag=140&dur=201.5', quality: '128kbps', format: 'M4A', isVideoOnly: false, codec: 'mp4a.40.2' }],
+    videoStreams: [{ url: 'https://rr.googlevideo.com/v720', quality: '720p', format: 'MPEG_4', isVideoOnly: true, codec: 'avc1.4d401f' }],
+  })
+  api.remove.mockResolvedValue({})
+})
+
+afterEach(async () => {
+  testing.stop()
+  await settle()
+  vi.unstubAllGlobals()
+  vi.clearAllMocks()
+})
+
+describe('saving songs on the phone', () => {
+  it('saves a song in pieces with its exact length', async () => {
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.includes('hqdefault')) return new Response('', { status: 404 })
+      return rangeResponse(url, init)
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    expect(await saveSongs([song])).toBe(1)
+    await settle()
+
+    const saved = await getItem(songKey)
+    expect(saved?.status).toBe('done')
+    expect(saved?.pieces).toBe(3) // 1 MB pieces
+    expect(saved?.duration).toBe(201.5)
+    expect(useOfflineStore.getState().items[songKey]?.status).toBe('done')
+    expect(await isWholeFile(await readFile(saved!))).toBe(true)
+    // Through ChruPipe's proxy, never straight to YouTube
+    expect(fetchMock.mock.calls.every(([url]) => String(url).startsWith('/api/proxy?url='))).toBe(true)
+
+    // Already there: not saved twice
+    expect(await saveSongs([song])).toBe(0)
+  })
+
+  it('carries on from the last piece after the connection drops', async () => {
+    let calls = 0
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      calls++
+      if (calls === 2) throw new TypeError('Load failed') // no connection
+      return rangeResponse(url, init)
+    }))
+    await saveSongs([song])
+    await settle()
+    let saved = await getItem(songKey)
+    expect(saved?.status).toBe('downloading')
+    expect(saved?.pieces).toBe(1)
+
+    await testing.run()
+    await settle()
+    saved = await getItem(songKey)
+    expect(saved?.status).toBe('done')
+    expect(await isWholeFile(await readFile(saved!))).toBe(true)
+  })
+
+  it('gets a fresh link when the old one expired', async () => {
+    let first = true
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      if (first) { first = false; return new Response('', { status: 403 }) }
+      return rangeResponse(url, init)
+    }))
+    await saveSongs([song])
+    await settle()
+    expect((await getItem(songKey))?.status).toBe('done')
+    expect(api.getStreamById).toHaveBeenCalledTimes(2)
+  })
+
+  it('gives up after three tries, keeps nothing, and can try again', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 500 })))
+    await saveSongs([song])
+    await settle()
+    let saved = await getItem(songKey)
+    expect(saved?.status).toBe('failed')
+    expect(saved?.error).toBe("Couldn't download this song")
+    expect(saved?.bytes).toBe(0)
+
+    vi.stubGlobal('fetch', vi.fn(rangeResponse))
+    await retrySaved(songKey)
+    await settle()
+    saved = await getItem(songKey)
+    expect(saved?.status).toBe('done')
+  })
+
+  it('removing a song deletes it from the phone', async () => {
+    vi.stubGlobal('fetch', vi.fn(rangeResponse))
+    await saveSongs([song])
+    await settle()
+    await removeSaved(songKey)
+    expect(await getItem(songKey)).toBeUndefined()
+    expect(useOfflineStore.getState().items[songKey]).toBeUndefined()
+  })
+})
+
+describe('saving videos on the phone', () => {
+  const video = { id: 'vid1', title: 'Video', uploader: 'Channel', duration: 600, thumbnailUrl: '' }
+
+  it('has the server make an MP4, copies it, then deletes the server copy', async () => {
+    api.start.mockResolvedValue({ id: 42 })
+    api.getById
+      .mockResolvedValueOnce({ status: 'DOWNLOADING', downloadedBytes: 1000 })
+      .mockResolvedValue({ status: 'COMPLETED', downloadedBytes: FILE.length })
+    const fetchMock = vi.fn(rangeResponse)
+    vi.stubGlobal('fetch', fetchMock)
+    vi.useFakeTimers({ toFake: ['setTimeout'] })
+    try {
+      await saveVideo(video, '720p')
+      await vi.runAllTimersAsync()
+      await vi.runAllTimersAsync()
+    } finally {
+      vi.useRealTimers()
+    }
+    await settle()
+
+    expect(api.start).toHaveBeenCalledWith(expect.objectContaining({
+      videoId: 'vid1', forPhone: true,
+      streamUrl: 'https://rr.googlevideo.com/v720',
+      audioStreamUrl: 'https://rr.googlevideo.com/videoplayback?itag=140&dur=201.5',
+    }))
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/downloads/42/play')
+    const saved = await getItem(videoKey)
+    expect(saved?.status).toBe('done')
+    expect(saved?.pieces).toBe(1) // 4 MB pieces
+    expect(api.remove).toHaveBeenCalledWith(42)
+  })
+
+  it("can't save videos without permission to download", async () => {
+    useOfflineStore.setState({ canSaveVideos: false })
+    vi.stubGlobal('fetch', vi.fn(rangeResponse))
+    await saveVideo(video, '480p')
+    await settle()
+    const saved = await getItem(videoKey)
+    expect(saved?.status).toBe('failed')
+    expect(saved?.error).toBe('Downloads are turned off for your profile')
+    expect(api.start).not.toHaveBeenCalled()
+  })
+
+  it('treats a server that is down as no connection, not as a failure', () => {
+    expect(testing.isConnectionProblem(new TypeError('Load failed'))).toBe(true)
+    expect(testing.isConnectionProblem({ isAxiosError: true })).toBe(true)
+    expect(testing.isConnectionProblem({ isAxiosError: true, response: { status: 502 } })).toBe(true)
+    expect(testing.isConnectionProblem({ isAxiosError: true, response: { status: 500 } })).toBe(false)
+  })
+})

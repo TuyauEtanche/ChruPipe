@@ -7,6 +7,10 @@
  * Each profile's data lives on the server. Its on-device preferences (theme,
  * languages, recent searches, …) are kept separately per profile too: the
  * preference store is switched to a per-user storage key on sign-in.
+ *
+ * With no connection to the server (airplane mode, out of range), the last
+ * profile signed in on this device opens in offline mode, so what's saved on
+ * the phone (src/offline) can still be played.
  */
 
 import { createContext, useCallback, useContext, useEffect, useState, type FormEvent, type ReactNode } from 'react'
@@ -16,12 +20,15 @@ import { useAppStore } from '../../store/useAppStore'
 import type { UserModel } from '../../types'
 import PasswordChecklist from './PasswordChecklist'
 import { passwordLooksOk } from '../../utils/password'
+import { setOfflineProfile } from '../../offline/downloader'
 
 const LEGACY_PREFS_KEY = 'newpipe-web-store'
 
 interface AuthContextValue {
   user: UserModel
   signOut: () => Promise<void>
+  /** No connection to the server: only what's saved on this phone works */
+  offline: boolean
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
@@ -31,6 +38,25 @@ export function useAuth(): AuthContextValue {
   const value = useContext(AuthContext)
   if (!value) throw new Error('useAuth used outside AuthGate')
   return value
+}
+
+const LAST_USER_KEY = 'chrupipe:last-user'
+
+/** The profile last signed in on this device, for offline mode */
+export function rememberedUser(): UserModel | null {
+  try {
+    const saved = JSON.parse(localStorage.getItem(LAST_USER_KEY) ?? 'null') as UserModel | null
+    return saved && typeof saved.id === 'number' && typeof saved.username === 'string' ? saved : null
+  } catch {
+    return null
+  }
+}
+
+function rememberUser(user: UserModel | null) {
+  try {
+    if (user) localStorage.setItem(LAST_USER_KEY, JSON.stringify(user))
+    else localStorage.removeItem(LAST_USER_KEY)
+  } catch { /* storage unavailable */ }
 }
 
 /** Point the preference store at this profile's own storage */
@@ -61,10 +87,32 @@ export default function AuthGate({ children }: { children: ReactNode }) {
     // downloads on) show up without signing out
     staleTime: 60_000,
     refetchOnWindowFocus: true,
-    retry: 2,
+    // With no connection, go straight to offline mode
+    retry: count => navigator.onLine !== false && count < 2,
   })
   const [prefsFor, setPrefsFor] = useState<number | null>(null)
-  const user = status?.user ?? null
+  const remembered = rememberedUser()
+  const offline = (isError || (!isLoading && !status)) && remembered != null
+  const user = offline ? remembered : status?.user ?? null
+
+  // Remember who signed in, for offline mode; forget on sign-out
+  useEffect(() => {
+    if (status) rememberUser(status.user ?? null)
+  }, [status])
+
+  // Downloads on this phone belong to the signed-in profile
+  useEffect(() => {
+    setOfflineProfile(user ? { id: user.id, canDownload: user.canDownload } : null)
+  }, [user?.id, user?.canDownload])
+
+  // Back online: check the server again
+  useEffect(() => {
+    if (!offline) return
+    const retry = () => { void refetch() }
+    window.addEventListener('online', retry)
+    const timer = setInterval(() => { if (navigator.onLine !== false) retry() }, 60_000)
+    return () => { window.removeEventListener('online', retry); clearInterval(timer) }
+  }, [offline, refetch])
 
   // Load this profile's on-device preferences before showing the app
   useEffect(() => {
@@ -81,6 +129,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     try { await authApi.logout() } catch { /* already signed out */ }
+    rememberUser(null)
     queryClient.clear()
     setPrefsFor(null)
     await refetch()
@@ -98,6 +147,14 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   }, [queryClient, refetch])
 
   if (isLoading) return <Splash />
+  if (offline && user) {
+    if (prefsFor !== user.id) return <Splash />
+    return (
+      <AuthContext.Provider value={{ user, signOut, offline: true }}>
+        {children}
+      </AuthContext.Provider>
+    )
+  }
   if (isError || !status) {
     return (
       <Splash>
@@ -112,7 +169,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   if (prefsFor !== user.id) return <Splash />
 
   return (
-    <AuthContext.Provider value={{ user, signOut }}>
+    <AuthContext.Provider value={{ user, signOut, offline: false }}>
       {children}
     </AuthContext.Provider>
   )

@@ -94,6 +94,8 @@ object DownloadsTable : Table("downloads") {
     val audioStreamUrl = varchar("audio_stream_url", 4000).nullable()
     val subtitleUrl = varchar("subtitle_url", 4000).nullable()
     val subtitleLanguage = varchar("subtitle_language", 100).nullable()
+    // An MP4 made for a phone to save; deleted once the phone has it (or after a day)
+    val forPhone = bool("for_phone").default(false)
     override val primaryKey = PrimaryKey(id)
 }
 

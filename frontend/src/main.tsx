@@ -17,6 +17,14 @@ const queryClient = new QueryClient({
   },
 })
 
+// Keep a copy of the app on the device so it opens with no connection (see
+// public/sw.js). Browsers only allow this on https addresses.
+if ('serviceWorker' in navigator && import.meta.env.PROD && window.isSecureContext) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => { /* the app works without it */ })
+  })
+}
+
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <QueryClientProvider client={queryClient}>

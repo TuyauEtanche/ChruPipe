@@ -1,10 +1,10 @@
 /**
  * One song in a list: tap to play, ⋮ for Play next, Add to queue, Start radio,
- * Like, Add to playlist and Go to artist.
+ * Like, Add to playlist, Download to phone and Go to artist.
  */
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Heart, HeartOff, ListEnd, ListPlus, ListStart, MoreVertical, Radio, User } from 'lucide-react'
+import { ArrowDownToLine, CircleArrowDown, Heart, HeartOff, ListEnd, ListPlus, ListStart, Loader, MoreVertical, Radio, Trash2, User } from 'lucide-react'
 import clsx from 'clsx'
 import type { MusicTrack } from '../types'
 import { thumbnailUrl } from '../utils/playback'
@@ -12,6 +12,9 @@ import { addToQueue, playNext, setNowPlayingOpen, startRadio } from './player'
 import { addToMusicPlaylist, artistPath, useIsLiked, useToggleLike } from './library'
 import { formatTrackTime } from './queue'
 import { selectCurrentTrack, useMusicStore } from './useMusicStore'
+import { useSaved } from '../offline/useOfflineStore'
+import { removeSaved, saveSongs } from '../offline/downloader'
+import { isActive } from '../offline/types'
 
 export interface TrackMenuItem {
   label: string
@@ -28,9 +31,11 @@ interface Props {
   trailing?: React.ReactNode
   /** Extra ⋮ menu entries, e.g. remove from a playlist */
   menuExtra?: TrackMenuItem[]
+  /** Cover to show instead of the online one (saved on the phone) */
+  coverUrl?: string
 }
 
-export default function TrackRow({ track, onPlay, number, trailing, menuExtra }: Props) {
+export default function TrackRow({ track, onPlay, number, trailing, menuExtra, coverUrl }: Props) {
   const isCurrent = useMusicStore(s => selectCurrentTrack(s)?.id === track.id)
   const [menuOpen, setMenuOpen] = useState(false)
   // Open the menu upwards when the song is near the bottom of the screen
@@ -39,6 +44,9 @@ export default function TrackRow({ track, onPlay, number, trailing, menuExtra }:
   const navigate = useNavigate()
   const liked = useIsLiked(track.id)
   const toggleLike = useToggleLike()
+  const saved = useSaved('song', track.id)
+  const savedDone = saved?.status === 'done'
+  const saving = saved != null && isActive(saved.status)
 
   useEffect(() => {
     if (!menuOpen) return
@@ -69,7 +77,7 @@ export default function TrackRow({ track, onPlay, number, trailing, menuExtra }:
           </span>
         ) : (
           <img
-            src={thumbnailUrl(track.thumbnailUrl)}
+            src={coverUrl ?? thumbnailUrl(track.thumbnailUrl)}
             alt=""
             loading="lazy"
             className="h-12 w-12 shrink-0 rounded object-cover bg-neutral-800"
@@ -77,8 +85,10 @@ export default function TrackRow({ track, onPlay, number, trailing, menuExtra }:
         )}
         <span className="min-w-0 flex-1">
           <span className={clsx('block truncate text-sm', isCurrent ? 'text-red-400' : 'text-primary')}>{track.title}</span>
-          <span className="block truncate text-xs text-neutral-400">
-            {track.artist}{track.duration > 0 ? ` · ${formatTrackTime(track.duration)}` : ''}
+          <span className="flex items-center gap-1 text-xs text-neutral-400">
+            {savedDone && <CircleArrowDown size={13} className="shrink-0 text-green-500" aria-label="On this phone" />}
+            {saving && <Loader size={13} className="shrink-0 animate-spin text-neutral-400" aria-label="Downloading to this phone" />}
+            <span className="truncate">{track.artist}{track.duration > 0 ? ` · ${formatTrackTime(track.duration)}` : ''}</span>
           </span>
         </span>
       </button>
@@ -91,7 +101,7 @@ export default function TrackRow({ track, onPlay, number, trailing, menuExtra }:
           aria-expanded={menuOpen}
           onClick={e => {
             const rect = e.currentTarget.getBoundingClientRect()
-            setMenuUp(rect.bottom > window.innerHeight - 330 && rect.top > 330)
+            setMenuUp(rect.bottom > window.innerHeight - 370 && rect.top > 370)
             setMenuOpen(o => !o)
           }}
           className="rounded-full p-2 text-neutral-400 hover:bg-neutral-700 hover:text-primary"
@@ -107,6 +117,9 @@ export default function TrackRow({ track, onPlay, number, trailing, menuExtra }:
               ? menuItem('Remove from liked songs', HeartOff, () => toggleLike.mutate({ track, liked: false }))
               : menuItem('Like', Heart, () => toggleLike.mutate({ track, liked: true }))}
             {menuItem('Add to playlist', ListPlus, () => addToMusicPlaylist([track]))}
+            {saved && saved.status !== 'failed'
+              ? menuItem(savedDone ? 'Remove from phone' : 'Stop downloading', Trash2, () => { void removeSaved(saved.key) })
+              : menuItem('Download to phone', ArrowDownToLine, () => { void saveSongs([track]) })}
             {track.artist && menuItem('Go to artist', User, () => { setNowPlayingOpen(false); navigate(artistPath(track)) })}
             {menuExtra?.map(m => <div key={m.label}>{menuItem(m.label, m.icon, m.action)}</div>)}
           </div>
