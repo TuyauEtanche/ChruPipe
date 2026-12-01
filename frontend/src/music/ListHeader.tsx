@@ -1,7 +1,7 @@
 /**
  * The top of an album, playlist, liked songs or artist page: cover, title,
  * a line under it, Play and Shuffle, room for more buttons, and Download to
- * this phone.
+ * this device.
  */
 import { useLocation } from 'react-router-dom'
 import { Play, Shuffle } from 'lucide-react'

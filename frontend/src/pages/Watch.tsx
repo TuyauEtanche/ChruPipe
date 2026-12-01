@@ -990,7 +990,7 @@ export default function Watch() {
                 Playlist
               </button>
 
-              {/* Save on this phone, to watch with no connection */}
+              {/* Save on this device, to watch with no connection */}
               {user.canDownload && stream.service === 'youtube' && (
                 <SaveVideoButton video={{
                   id: stream.id, title: stream.title, uploader: stream.uploader,

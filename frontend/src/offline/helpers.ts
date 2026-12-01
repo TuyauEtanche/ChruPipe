@@ -87,7 +87,7 @@ export function pickSongAudio(
     .sort((a, b) => rate(a) - rate(b))[0] ?? best
 }
 
-/** What each song quality is, for the choice on "On this phone" */
+/** What each song quality is, for the choice on "On this device" */
 export const SONG_QUALITY_INFO: Record<SongQuality, { name: string; kbps: number; mbPerMinute: number }> = {
   normal: { name: 'High', kbps: 128, mbPerMinute: 1 },
   saver: { name: 'Low', kbps: 48, mbPerMinute: 0.4 },
@@ -130,7 +130,7 @@ export function countOf(n: number, kind: 'song' | 'video'): string {
   return `${n} ${kind}${n === 1 ? '' : 's'}`
 }
 
-/** What the "On this phone" page shows, each part in the order things were saved */
+/** What the "On this device" page shows, each part in the order things were saved */
 export function sections(items: OfflineItem[]) {
   const sorted = [...items].sort((a, b) => a.addedAt - b.addedAt)
   return {
@@ -179,7 +179,7 @@ export function listProgress(list: OfflineList, items: Record<string, OfflineIte
 }
 
 /**
- * The space line on "On this phone". `quota` is what the browser says this
+ * The space line on "On this device". `quota` is what the browser says this
  * app may use in all (on iPhone, iOS sets it: up to about 60% of the phone's
  * storage, less as the phone fills up). Browsers only say so on a secure
  * (https) address: on plain http there's no number, and `why` says so.
@@ -195,7 +195,7 @@ export function spaceSummary(
       share: null,
       why: secure
         ? "This browser doesn't say how much it lets ChruPipe use."
-        : "The phone only says how much ChruPipe may use on its secure (https) address. This address isn't secure, so the limit can't be shown here.",
+        : "Your device only says how much ChruPipe may use on its secure (https) address. This address isn't secure, so the limit can't be shown here.",
     }
   }
   const used = Math.max(savedBytes, estimate.usage ?? 0)

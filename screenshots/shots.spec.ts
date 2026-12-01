@@ -253,19 +253,19 @@ test('saving music and videos on the phone', async ({ page }) => {
   // One song from its menu…
   const first = page.getByTestId('track-row').first()
   await first.getByRole('button', { name: /^More for/ }).click()
-  await page.getByRole('menuitem', { name: 'Download to phone' }).click()
-  await expect(first.getByLabel('On this phone')).toBeVisible()
+  await page.getByRole('menuitem', { name: 'Download to device' }).click()
+  await expect(first.getByLabel('On this device')).toBeVisible()
   // …then the rest with the button at the top
-  await page.getByRole('button', { name: /Download the other 3 songs to this phone/ }).click()
-  await expect(page.getByRole('button', { name: /^On this phone\. Tap to remove/ })).toBeVisible()
+  await page.getByRole('button', { name: /Download the other 3 songs to this device/ }).click()
+  await expect(page.getByRole('button', { name: /^On this device\. Tap to remove/ })).toBeVisible()
   await shot(page, '34-liked-songs-saved')
 
   // A whole playlist, remembered as a playlist
   await page.goto('/music/playlist/1')
   await expect(page.getByRole('heading', { name: 'Road trip' })).toBeVisible()
   // One of its songs is liked, so already saved
-  await page.getByRole('button', { name: 'Download the other 4 songs to this phone' }).click()
-  await expect(page.getByRole('button', { name: 'On this phone. Tap to remove Road trip from the phone' })).toBeVisible()
+  await page.getByRole('button', { name: 'Download the other 4 songs to this device' }).click()
+  await expect(page.getByRole('button', { name: 'On this device. Tap to remove Road trip from this device' })).toBeVisible()
 
   // A saved video, and one that couldn't be saved, as they'd look
   await page.evaluate(async () => {
@@ -284,7 +284,7 @@ test('saving music and videos on the phone', async ({ page }) => {
     tx.objectStore('items').put({
       ...base, key: '1:video:vid5', id: 'vid5', title: 'Why Trains Are So Hard to Stop',
       artist: 'Real Engineering', duration: 1312, thumbnailUrl: 'https://i.ytimg.com/vi/vid5/hqdefault.jpg',
-      status: 'failed', error: 'Not enough space on this phone. Remove some downloads and try again.',
+      status: 'failed', error: 'Not enough space on this device. Remove some downloads and try again.',
       bytes: 0, total: 0, addedAt: Date.now() + 1,
     })
     await new Promise(resolve => { tx.oncomplete = resolve })
@@ -328,8 +328,8 @@ test('downloads in progress, song quality and the space limit', async ({ page })
     await page.screenshot({ path: `shots/${test.info().project.name}/${name}.png` })
   }
   await page.goto('/music/playlist/1')
-  await page.getByRole('button', { name: 'Download to this phone' }).click()
-  await expect(page.getByLabel(/^Downloading to this phone/).first()).toBeVisible()
+  await page.getByRole('button', { name: 'Download to this device' }).click()
+  await expect(page.getByLabel(/^Downloading to this device/).first()).toBeVisible()
   // Moves inside the app rather than reloading: a reload could land before
   // all 5 songs were stored, and show 4
   await page.evaluate(() => {
@@ -357,14 +357,14 @@ test('downloads in progress, song quality and the space limit', async ({ page })
   await page.getByRole('button', { name: 'How much can be saved?' }).click()
   await expect(page.getByTestId('space-info')).toContainText('up to about 60%')
   await still('40-space-limit')
-  await page.getByRole('heading', { name: 'On this phone' }).click()
+  await page.getByRole('heading', { name: 'On this device' }).click()
   await expect(page.getByTestId('space-info')).toHaveCount(0)
 })
 
 test("the old server Downloads tab is gone from the menu", async ({ page }) => {
   await mockApi(page)
   await page.goto('/feed')
-  await expect(page.getByRole('link', { name: 'On this phone' }).first()).toBeAttached()
+  await expect(page.getByRole('link', { name: 'On this device' }).first()).toBeAttached()
   await expect(page.getByRole('link', { name: 'Downloads', exact: true })).toHaveCount(0)
 })
 
@@ -379,8 +379,8 @@ test.describe('opening the app with no connection', () => {
     logWarnings(page)
     await mockApi(page)
     await page.goto('/music/liked')
-    await page.getByRole('button', { name: 'Download to this phone' }).click()
-    await expect(page.getByRole('button', { name: /^On this phone\. Tap to remove/ })).toBeVisible()
+    await page.getByRole('button', { name: 'Download to this device' }).click()
+    await expect(page.getByRole('button', { name: /^On this device\. Tap to remove/ })).toBeVisible()
     await page.evaluate(async () => { await navigator.serviceWorker.ready })
     await page.waitForTimeout(1500) // the app's files are saved
 

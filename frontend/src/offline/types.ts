@@ -1,5 +1,5 @@
 /**
- * Songs and videos saved on this phone, to play with no connection.
+ * Songs and videos saved on this device, to play with no connection.
  * See ./downloader.ts for how they get here and ./db.ts for where they're kept.
  */
 import type { MusicTrack } from '../types'
@@ -53,7 +53,7 @@ export interface OfflineItem {
   mimeType: string
   addedAt: number
   finishedAt?: number
-  /** Videos: the server's copy being made for this phone */
+  /** Videos: the server's copy being made for this device */
   serverDownloadId?: number
   /** Videos: how far the server got making the file */
   preparedBytes?: number

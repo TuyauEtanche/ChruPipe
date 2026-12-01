@@ -304,7 +304,7 @@ async function work(start: OfflineItem, abort: AbortController, list: OfflineIte
     return true
   } catch (e) {
     if (abort.signal.aborted) return true // removed, or the profile changed
-    console.warn(`Couldn't save ${start.key} on this phone:`, e)
+    console.warn(`Couldn't save ${start.key} on this device:`, e)
     // Removed while a request was on its way
     const latest = await getItem(item.key).catch(() => undefined)
     if (!latest) return true
@@ -469,7 +469,7 @@ async function fetchPieces(
     if (item.total === 0 && total > 0) {
       const estimate = await navigator.storage?.estimate?.().catch(() => null)
       if (!fitsOnPhone(total - item.bytes, estimate ?? null)) {
-        throw new GiveUp('Not enough space on this phone. Remove some downloads and try again.')
+        throw new GiveUp('Not enough space on this device. Remove some downloads and try again.')
       }
     }
     const data = await response.blob()

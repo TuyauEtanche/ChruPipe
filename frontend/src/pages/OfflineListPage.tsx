@@ -1,5 +1,5 @@
 /**
- * An album or playlist saved on this phone: its saved songs, in order.
+ * An album or playlist saved on this device: its saved songs, in order.
  * Works with no connection.
  */
 import { useMemo } from 'react'
@@ -27,18 +27,18 @@ export default function OfflineListPage() {
   return (
     <div className="mx-auto max-w-3xl p-4 md:p-6">
       <Link to="/offline" className="mb-3 flex items-center gap-1.5 text-sm text-neutral-400 hover:text-primary">
-        <ArrowLeft size={16} /> On this phone
+        <ArrowLeft size={16} /> On this device
       </Link>
       {!list ? (
         <p className="py-10 text-center text-sm text-neutral-400">
-          {loaded ? "This list isn't on this phone (any more)." : 'Loading…'}
+          {loaded ? "This list isn't on this device (any more)." : 'Loading…'}
         </p>
       ) : (
         <>
           <div className="flex flex-col items-center gap-4 text-center sm:flex-row sm:items-end sm:text-left">
             <SavedCovers items={songs} className="aspect-square w-48 shrink-0 rounded-xl shadow-xl sm:w-56" />
             <div className="min-w-0 max-w-full">
-              <p className="text-xs uppercase tracking-widest text-neutral-400">{list.label} · on this phone</p>
+              <p className="text-xs uppercase tracking-widest text-neutral-400">{list.label} · on this device</p>
               <h1 className="mt-1 break-words text-2xl font-bold md:text-3xl">{list.title}</h1>
               <p className="mt-1 text-sm text-neutral-400">
                 {songs.length === list.trackIds.length
@@ -54,9 +54,9 @@ export default function OfflineListPage() {
                   className="flex items-center gap-2 rounded-full bg-neutral-800 px-6 py-2.5 text-sm font-semibold hover:bg-neutral-700 disabled:opacity-50">
                   <Shuffle size={18} /> Shuffle
                 </button>
-                <button type="button" aria-label={`Remove ${list.title} from this phone`} title="Remove from this phone"
+                <button type="button" aria-label={`Remove ${list.title} from this device`} title="Remove from this device"
                   onClick={() => {
-                    if (!window.confirm(`Remove "${list.title}" from this phone? Songs you saved on their own, or that are in another saved list, stay.`)) return
+                    if (!window.confirm(`Remove "${list.title}" from this device? Songs you saved on their own, or that are in another saved list, stay.`)) return
                     void removeList(list.key).then(() => navigate('/offline'))
                   }}
                   className="rounded-full bg-neutral-800 p-2.5 text-neutral-200 hover:bg-neutral-700">

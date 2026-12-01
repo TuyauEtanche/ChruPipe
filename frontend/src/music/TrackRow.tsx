@@ -1,6 +1,6 @@
 /**
  * One song in a list: tap to play, ⋮ for Play next, Add to queue, Start radio,
- * Like, Add to playlist, Download to phone and Go to artist.
+ * Like, Add to playlist, Download to device and Go to artist.
  */
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -86,8 +86,8 @@ export default function TrackRow({ track, onPlay, number, trailing, menuExtra, c
         <span className="min-w-0 flex-1">
           <span className={clsx('block truncate text-sm', isCurrent ? 'text-red-400' : 'text-primary')}>{track.title}</span>
           <span className="flex items-center gap-1 text-xs text-neutral-400">
-            {savedDone && <CircleArrowDown size={13} className="shrink-0 text-green-500" aria-label="On this phone" />}
-            {saving && <Loader size={13} className="shrink-0 animate-spin text-neutral-400" aria-label="Downloading to this phone" />}
+            {savedDone && <CircleArrowDown size={13} className="shrink-0 text-green-500" aria-label="On this device" />}
+            {saving && <Loader size={13} className="shrink-0 animate-spin text-neutral-400" aria-label="Downloading to this device" />}
             <span className="truncate">{track.artist}{track.duration > 0 ? ` · ${formatTrackTime(track.duration)}` : ''}</span>
           </span>
         </span>
@@ -118,8 +118,8 @@ export default function TrackRow({ track, onPlay, number, trailing, menuExtra, c
               : menuItem('Like', Heart, () => toggleLike.mutate({ track, liked: true }))}
             {menuItem('Add to playlist', ListPlus, () => addToMusicPlaylist([track]))}
             {saved && saved.status !== 'failed'
-              ? menuItem(savedDone ? 'Remove from phone' : 'Stop downloading', Trash2, () => { void removeSaved(saved.key) })
-              : menuItem('Download to phone', ArrowDownToLine, () => { void saveSongs([track]) })}
+              ? menuItem(savedDone ? 'Remove from device' : 'Stop downloading', Trash2, () => { void removeSaved(saved.key) })
+              : menuItem('Download to device', ArrowDownToLine, () => { void saveSongs([track]) })}
             {track.artist && menuItem('Go to artist', User, () => { setNowPlayingOpen(false); navigate(artistPath(track)) })}
             {menuExtra?.map(m => <div key={m.label}>{menuItem(m.label, m.icon, m.action)}</div>)}
           </div>

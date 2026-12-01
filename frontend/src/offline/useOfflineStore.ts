@@ -1,5 +1,5 @@
 /**
- * What's saved on this phone, for the screens to show. The database (db.ts)
+ * What's saved on this device, for the screens to show. The database (db.ts)
  * is the source of truth; this is a copy that updates as downloads progress.
  */
 import { create } from 'zustand'
@@ -29,7 +29,7 @@ interface OfflineState {
   estimate: { usage?: number; quota?: number } | null
   /** iOS promised not to clear downloads when space runs low */
   persisted: boolean | null
-  /** Size of songs saved from now on (remembered on this phone) */
+  /** Size of songs saved from now on (remembered on this device) */
   songQuality: SongQuality
 }
 

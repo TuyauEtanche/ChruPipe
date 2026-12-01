@@ -27,7 +27,7 @@ const LEGACY_PREFS_KEY = 'newpipe-web-store'
 interface AuthContextValue {
   user: UserModel
   signOut: () => Promise<void>
-  /** No connection to the server: only what's saved on this phone works */
+  /** No connection to the server: only what's saved on this device works */
   offline: boolean
 }
 
@@ -100,7 +100,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
     if (status) rememberUser(status.user ?? null)
   }, [status])
 
-  // Downloads on this phone belong to the signed-in profile
+  // Downloads on this device belong to the signed-in profile
   useEffect(() => {
     setOfflineProfile(user ? { id: user.id, canDownload: user.canDownload } : null)
   }, [user?.id, user?.canDownload])

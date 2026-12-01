@@ -41,17 +41,17 @@ export function SaveAllButton({ tracks, list }: { tracks: MusicTrack[]; list: Pi
   if (active > 0) {
     return (
       <span className={`${roundButton} flex items-center gap-1.5 px-3 text-xs`} role="status"
-        aria-label={`Downloading to this phone: ${done} of ${tracks.length}`}>
+        aria-label={`Downloading to this device: ${done} of ${tracks.length}`}>
         <Loader size={16} className="animate-spin" /> {done}/{tracks.length}
       </span>
     )
   }
   if (done === tracks.length && saved) {
     return (
-      <button type="button" aria-label={`On this phone. Tap to remove ${list.title} from the phone`} title="On this phone"
+      <button type="button" aria-label={`On this device. Tap to remove ${list.title} from this device`} title="On this device"
         className={roundButton}
         onClick={() => {
-          if (!window.confirm(`Remove "${list.title}" from this phone? Songs you saved on their own, or that are in another saved list, stay.`)) return
+          if (!window.confirm(`Remove "${list.title}" from this device? Songs you saved on their own, or that are in another saved list, stay.`)) return
           void removeList(saved.key)
         }}>
         <CircleArrowDown size={20} className="text-green-500" />
@@ -61,8 +61,8 @@ export function SaveAllButton({ tracks, list }: { tracks: MusicTrack[]; list: Pi
   const missing = tracks.length - done
   return (
     <button type="button" className={roundButton}
-      aria-label={done > 0 && missing > 0 ? `Download the other ${countOf(missing, 'song')} to this phone` : 'Download to this phone'}
-      title="Download to this phone"
+      aria-label={done > 0 && missing > 0 ? `Download the other ${countOf(missing, 'song')} to this device` : 'Download to this device'}
+      title="Download to this device"
       onClick={() => { void saveList(list, tracks) }}>
       <ArrowDownToLine size={20} />
     </button>
@@ -93,7 +93,7 @@ export function SaveVideoButton({ video }: { video: VideoInfo }) {
     return (
       <Link to={`/offline/video/${encodeURIComponent(video.id)}`} className="btn-secondary">
         <CircleArrowDown size={14} className="inline mr-1 text-green-500" />
-        On this phone
+        On this device
       </Link>
     )
   }
@@ -117,7 +117,7 @@ export function SaveVideoButton({ video }: { video: VideoInfo }) {
     <div ref={ref} className="relative inline-block">
       <button type="button" onClick={() => setOpen(o => !o)} className="btn-secondary" aria-haspopup="menu" aria-expanded={open}>
         <Smartphone size={14} className="inline mr-1" />
-        {saved?.status === 'failed' ? 'Try saving again' : 'Save to phone'}
+        {saved?.status === 'failed' ? 'Try saving again' : 'Save to device'}
       </button>
       {open && (
         <div role="menu" className="absolute left-0 top-full z-30 mt-1 w-56 overflow-hidden rounded-lg border border-neutral-700 bg-neutral-800 shadow-xl">

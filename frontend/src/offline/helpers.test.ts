@@ -65,7 +65,7 @@ describe('videos for an iPhone', () => {
   })
 })
 
-describe('the "On this phone" page', () => {
+describe('the "On this device" page', () => {
   it('sorts saved things into songs, videos and in progress', () => {
     const items = [
       item({ key: '1', kind: 'song', addedAt: 2 }),

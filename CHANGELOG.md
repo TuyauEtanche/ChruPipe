@@ -6,6 +6,14 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.17.1 — 2026-12-01
+
+- "On this phone" is now "On this device", since downloads work on
+  computers too (menu, page, buttons such as "Download to device" and
+  "Save to device", and messages). iPhone-only tips stay as they were; on a
+  computer the downloading card says to keep ChruPipe open in a tab.
+- A unit test makes sure the old "phone" wording doesn't come back.
+
 ## 2.17.0 — 2026-12-01
 
 Videos and music are now two sides of the app, so the menu is less crowded:

@@ -1,11 +1,11 @@
 /**
- * "On this phone": songs and videos saved to play with no connection, what's
+ * "On this device": songs and videos saved to play with no connection, what's
  * still downloading, and the space they take.
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
-  AlertCircle, ChevronDown, ChevronRight, Info, Loader, Play, PlayCircle, RotateCw, Shuffle, Smartphone, Trash2, X,
+  AlertCircle, ChevronDown, ChevronRight, Info, Loader, Play, PlayCircle, RotateCw, Shuffle, MonitorSmartphone, Trash2, X,
 } from 'lucide-react'
 import TrackRow from '../music/TrackRow'
 import { playTracks } from '../music/player'
@@ -50,8 +50,8 @@ export default function OnThisPhone() {
   return (
     <div className="mx-auto max-w-3xl p-4 md:p-6">
       <div className="mb-1 flex items-center gap-2">
-        <Smartphone className="text-red-500" size={24} />
-        <h1 className="text-2xl font-bold">On this phone</h1>
+        <MonitorSmartphone className="text-red-500" size={24} />
+        <h1 className="text-2xl font-bold">On this device</h1>
       </div>
       <SpaceLine used={bytesUsed(Object.values(items))} />
       <Tips />
@@ -63,10 +63,10 @@ export default function OnThisPhone() {
         <div className="rounded-xl bg-neutral-900 p-5 text-sm text-neutral-300">
           <p className="font-medium text-primary">Nothing saved yet</p>
           <p className="mt-2">
-            Songs: tap ⋮ next to a song and choose <b>Download to phone</b>, or use the download button
+            Songs: tap ⋮ next to a song and choose <b>Download to device</b>, or use the download button
             at the top of an album, playlist or your liked songs.
           </p>
-          <p className="mt-2">Videos: <b>Save to phone</b> under a video.</p>
+          <p className="mt-2">Videos: <b>Save to device</b> under a video.</p>
           <p className="mt-2 text-neutral-400">They then play here with no connection, even in airplane mode.</p>
         </div>
       ) : null}
@@ -115,7 +115,7 @@ export default function OnThisPhone() {
 }
 
 /**
- * Downloads saved on the server before "On this phone" existed: no longer in
+ * Downloads saved on the server before "On this device" existed: no longer in
  * the menu, so linked here while a profile still has some
  */
 function ServerDownloadsLink() {
@@ -198,8 +198,8 @@ function VideoRow({ item }: { item: OfflineItem }) {
           {item.duration > 0 ? ` · ${formatTrackTime(item.duration)}` : ''}
         </p>
       </Link>
-      <button type="button" aria-label={`Remove ${item.title} from this phone`}
-        onClick={() => { if (window.confirm(`Remove "${item.title}" from this phone?`)) void removeSaved(item.key) }}
+      <button type="button" aria-label={`Remove ${item.title} from this device`}
+        onClick={() => { if (window.confirm(`Remove "${item.title}" from this device?`)) void removeSaved(item.key) }}
         className="rounded-lg p-2 text-neutral-400 hover:bg-neutral-700 hover:text-primary">
         <Trash2 size={16} />
       </button>
@@ -295,7 +295,9 @@ function DownloadingCard({ items, all }: { items: OfflineItem[]; all: Record<str
           </span>
           {active > 0 && (
             <span className="mt-0.5 block text-xs text-neutral-500">
-              Keep ChruPipe open: iPhones pause downloads when the app is closed or the screen locks.
+              {isAppleMobile()
+                ? 'Keep ChruPipe open: iPhones pause downloads when the app is closed or the screen locks.'
+                : 'Keep ChruPipe open in a tab until downloads finish.'}
             </span>
           )}
         </span>
@@ -382,8 +384,9 @@ function SpaceLine({ used }: { used: number }) {
           className="mt-2 max-w-md space-y-2 rounded-xl bg-neutral-800 p-3 text-xs leading-relaxed text-neutral-200">
           {why && <p className="font-medium text-amber-300">{why}</p>}
           <p>
-            The phone, not ChruPipe, sets this limit. iPhones let a web app use a share of the phone's space,
-            up to about 60% of it, and the limit shrinks as the phone fills up with other things.
+            Your device, not ChruPipe, sets this limit: browsers let a web app use a share of the device's
+            free space, and the limit shrinks as the device fills up with other things. On iPhone it's up to
+            about 60% of the phone's storage.
           </p>
           <p>
             Downloads made in the Home Screen app are the safest: Safari can clear what a website saved if it

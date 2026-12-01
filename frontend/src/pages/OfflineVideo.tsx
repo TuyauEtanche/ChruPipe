@@ -1,5 +1,5 @@
 /**
- * Plays a video saved on this phone. Needs no connection at all.
+ * Plays a video saved on this device. Needs no connection at all.
  */
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
@@ -69,13 +69,13 @@ export default function OfflineVideo() {
   return (
     <div className="mx-auto max-w-5xl p-0 md:p-6">
       <Link to="/offline" className="flex items-center gap-1.5 px-4 py-3 text-sm text-neutral-400 hover:text-primary md:px-0">
-        <ArrowLeft size={16} /> On this phone
+        <ArrowLeft size={16} /> On this device
       </Link>
       {file === undefined ? (
         <LoadingSpinner />
       ) : file === null ? (
         <p className="px-4 py-10 text-center text-sm text-neutral-400">
-          This video isn't on this phone (any more). <Link to="/offline" className="text-red-400">See what is</Link>.
+          This video isn't on this device (any more). <Link to="/offline" className="text-red-400">See what is</Link>.
         </p>
       ) : (
         <>

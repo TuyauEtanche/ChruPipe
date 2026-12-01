@@ -6,7 +6,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { ChevronRight, Heart, Library, ListMusic, Music as MusicIcon, Search, Smartphone, X } from 'lucide-react'
+import { ChevronRight, Heart, Library, ListMusic, Music as MusicIcon, Search, MonitorSmartphone, X } from 'lucide-react'
 import clsx from 'clsx'
 import { apiErrorMessage, musicApi } from '../api/client'
 import type { MusicSearchType } from '../types'
@@ -236,10 +236,10 @@ function LibraryShortcuts() {
       </Link>
       <Link to="/offline" className="flex items-center gap-3 rounded-xl bg-neutral-900 p-3 hover:bg-neutral-800">
         <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-neutral-800">
-          <Smartphone size={22} className="text-neutral-300" />
+          <MonitorSmartphone size={22} className="text-neutral-300" />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block text-sm font-medium">On this phone</span>
+          <span className="block text-sm font-medium">On this device</span>
           <span className="block truncate text-xs text-neutral-400">{savedSongs > 0 ? songCount(savedSongs) : 'Songs to play with no connection'}</span>
         </span>
         <ChevronRight size={18} className="text-neutral-500" />

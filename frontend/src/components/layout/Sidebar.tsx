@@ -10,7 +10,7 @@
 import { NavLink } from 'react-router-dom'
 import {
   Home, Flame, SquarePlay, UsersRound, Clock,
-  History, ListVideo, Settings, Heart, Library, Smartphone,
+  History, ListVideo, Settings, Heart, Library, MonitorSmartphone,
 } from 'lucide-react'
 import clsx from 'clsx'
 import VersionButton from '../updates/VersionButton'
@@ -25,14 +25,14 @@ export const videoNavItems = [
   { to: '/watchlist',     icon: Clock,      label: 'Watch later'   },
   { to: '/history',       icon: History,    label: 'History'       },
   { to: '/library',       icon: ListVideo,  label: 'Playlists'     },
-  { to: '/offline',       icon: Smartphone, label: 'On this phone' },
+  { to: '/offline',       icon: MonitorSmartphone, label: 'On this device' },
 ]
 
 export const musicNavItems = [
   { to: '/music',         icon: Home,       label: 'Home'          },
   { to: '/music/liked',   icon: Heart,      label: 'Liked songs'   },
   { to: '/music/library', icon: Library,    label: 'Library'       },
-  { to: '/offline',       icon: Smartphone, label: 'On this phone' },
+  { to: '/offline',       icon: MonitorSmartphone, label: 'On this device' },
 ]
 
 /** Links that light up only on their exact page (not on pages below them) */
@@ -44,7 +44,7 @@ interface SidebarProps {
 }
 
 export default function Sidebar({ isOpen, onClose }: SidebarProps) {
-  // Server downloads (/downloads) are no longer in the menu: "On this phone"
+  // Server downloads (/downloads) are no longer in the menu: "On this device"
   // replaced them; older ones are reached from that page
   const mode = useModeStore(s => s.mode)
   const items = mode === 'music' ? musicNavItems : videoNavItems

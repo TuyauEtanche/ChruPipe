@@ -5,7 +5,7 @@
  *
  * The mode is remembered (so the app reopens where you left it) and follows
  * the page you are on: opening a /music link switches to Music, opening a
- * video switches to Videos. Pages both sides share (On this phone, Settings)
+ * video switches to Videos. Pages both sides share (On this device, Settings)
  * keep the current mode.
  */
 import { create } from 'zustand'
@@ -75,7 +75,7 @@ export function switchTarget(state: Pick<ModeState, 'lastPath'>, mode: AppMode):
 
 /**
  * On opening the app: where to go instead of `pathname`, or null to stay.
- * With no connection the app opens on "On this phone" instead (OfflineBanner).
+ * With no connection the app opens on "On this device" instead (OfflineBanner).
  */
 export function openingRedirect(mode: AppMode, pathname: string, offline = false): string | null {
   if (offline) return null
