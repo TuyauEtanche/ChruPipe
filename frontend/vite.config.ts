@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { readFileSync, writeFileSync, existsSync } from 'node:fs'
@@ -47,6 +48,8 @@ function devAppName(): Plugin {
 }
 
 export default defineConfig({
+  // Tests read index.css as text (pageScroll.test.ts); vitest blanks CSS otherwise
+  test: { css: { include: [/index\.css/] } },
   plugins: [react(), versionFile(), devAppName()],
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),

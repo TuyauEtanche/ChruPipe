@@ -100,7 +100,7 @@ export default function AddToPlaylistModal({
         </div>
 
         {/* Playlist list */}
-        <div className="p-2 max-h-72 overflow-y-auto">
+        <div className="p-2 max-h-72 overflow-y-auto overscroll-y-contain">
           {isLoading && (
             <p className="text-sm text-neutral-400 text-center py-4">Loading playlists...</p>
           )}

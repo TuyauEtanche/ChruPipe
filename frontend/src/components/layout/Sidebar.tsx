@@ -49,7 +49,7 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
   return (
     <>
       <aside className="w-56 shrink-0 bg-neutral-900 border-r border-neutral-800
-                        flex-col py-4 overflow-y-auto hidden md:flex">
+                        flex-col py-4 overflow-y-auto overscroll-y-contain hidden md:flex">
 
         {/* Main navigation items */}
         <nav className="flex-1">
@@ -95,7 +95,7 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
         )}
         aria-label="Sidebar navigation"
       >
-        <div className="flex flex-col h-full py-4 overflow-y-auto">
+        <div className="flex flex-col h-full py-4 overflow-y-auto overscroll-y-contain">
           <nav className="flex-1">
             {items.map(({ to, icon: Icon, label }) => (
               <NavLink

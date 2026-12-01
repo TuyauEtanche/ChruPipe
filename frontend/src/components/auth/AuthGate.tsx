@@ -177,7 +177,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
 
 function Splash({ children }: { children?: ReactNode }) {
   return (
-    <div className="flex h-screen flex-col items-center justify-center bg-surface p-6 text-primary">
+    <div className="flex h-app flex-col items-center justify-center bg-surface p-6 text-primary">
       <img src="/icon.svg" alt="" className="h-16 w-16" />
       {children && <div className="mt-6 text-center">{children}</div>}
     </div>
@@ -213,7 +213,7 @@ function AuthForm({ mode, onDone }: { mode: 'setup' | 'login'; onDone: () => Pro
   const input = 'w-full rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2.5 text-base text-primary outline-none focus:border-red-500'
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-surface p-6 text-primary">
+    <div className="flex min-h-app items-center justify-center bg-surface p-6 text-primary">
       <form onSubmit={submit} className="w-full max-w-sm space-y-4" noValidate>
         <div className="flex flex-col items-center gap-3 pb-2 text-center">
           <img src="/icon.svg" alt="" className="h-14 w-14" />
@@ -311,7 +311,7 @@ function ChooseNewPassword({ user, onDone, onSignOut }: {
   const input = 'w-full rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2.5 text-base text-primary outline-none focus:border-red-500'
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-surface p-6 text-primary">
+    <div className="flex min-h-app items-center justify-center bg-surface p-6 text-primary">
       <form onSubmit={submit} className="w-full max-w-sm space-y-4" noValidate>
         <div className="flex flex-col items-center gap-3 pb-2 text-center">
           <img src="/icon.svg" alt="" className="h-14 w-14" />

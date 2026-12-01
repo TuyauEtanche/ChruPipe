@@ -25,7 +25,7 @@ export default function ChapterList({ chapters, currentTime, onSeek }: { chapter
         <ChevronDown size={16} className={clsx('ml-auto shrink-0 transition-transform', open && 'rotate-180')} />
       </button>
       {open && (
-        <ol className="max-h-72 overflow-y-auto px-1 pb-2">
+        <ol className="max-h-72 overflow-y-auto overscroll-y-contain px-1 pb-2">
           {chapters.map(chapter => (
             <li key={chapter.start}>
               <button onClick={() => onSeek(chapter.start)}

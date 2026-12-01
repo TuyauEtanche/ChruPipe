@@ -83,7 +83,7 @@ export default function NowPlaying() {
 
       <div className="mx-auto flex w-full max-w-md flex-1 flex-col overflow-hidden px-6">
         {showQueue ? (
-          <div className="flex-1 overflow-y-auto -mx-2 pb-4">
+          <div className="flex-1 overflow-y-auto overscroll-y-contain -mx-2 pb-4">
             <p className="px-2 pb-1 text-xs uppercase tracking-wide text-neutral-500">Playing</p>
             <TrackRow track={track} onPlay={() => setShowQueue(false)} />
             <div className="flex items-center justify-between px-2 pb-1 pt-4">

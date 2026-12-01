@@ -64,7 +64,7 @@ export default function App() {
     <AuthGate>
     <BrowserRouter>
       <ConnectProvider />
-      <div className="flex flex-col h-screen bg-surface text-primary overflow-hidden">
+      <div className="flex flex-col h-app bg-surface text-primary overflow-hidden">
 
           {/* Top navigation bar */}
           <Navbar onToggleSidebar={() => setSidebarOpen(open => !open)} />
@@ -77,7 +77,7 @@ export default function App() {
             <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
             {/* Main scrollable content area */}
-            <main className="flex-1 overflow-y-auto pb-20 md:pb-0">
+            <main className="flex-1 overflow-y-auto overscroll-y-contain pb-20 md:pb-0">
               <Routes>
                 <Route path="/"               element={<Home />}          />
                 <Route path="/popular"        element={<Popular />}       />

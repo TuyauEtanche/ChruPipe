@@ -71,7 +71,7 @@ export default function PlaylistPicker() {
         role="dialog"
         aria-label="Add to playlist"
         onClick={e => e.stopPropagation()}
-        className="flex max-h-[80vh] w-full max-w-md flex-col rounded-t-2xl bg-neutral-900 pb-[env(safe-area-inset-bottom)] shadow-2xl sm:rounded-2xl"
+        className="flex max-h-sheet w-full max-w-md flex-col rounded-t-2xl bg-neutral-900 pb-[env(safe-area-inset-bottom)] shadow-2xl sm:rounded-2xl"
       >
         <div className="flex items-center gap-3 border-b border-neutral-800 px-4 py-3">
           <div className="min-w-0 flex-1">
@@ -109,7 +109,7 @@ export default function PlaylistPicker() {
               </button>
             </form>
             {error && <p className="px-4 pt-2 text-xs text-amber-400">{error}</p>}
-            <div className="mt-2 min-h-0 flex-1 overflow-y-auto px-2 pb-3">
+            <div className="mt-2 min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-2 pb-3">
               {isLoading && <Loader2 className="mx-auto my-6 animate-spin text-neutral-500" />}
               {playlists?.length === 0 && (
                 <p className="px-2 py-6 text-center text-sm text-neutral-400">No playlists yet. Name one above.</p>

@@ -17,7 +17,7 @@ export default function QueuePanel({ compact = false }: { compact?: boolean }) {
           <ListX size={14} /> Clear
         </button>
       </div>
-      <ol className={`space-y-1 ${compact ? 'max-h-44 overflow-y-auto' : ''}`}>
+      <ol className={`space-y-1 ${compact ? 'max-h-44 overflow-y-auto overscroll-y-contain' : ''}`}>
         {queue.map((item, index) => (
           <li key={item.id} className="flex items-center gap-2 rounded-lg hover:bg-neutral-800/60 pr-1">
             <Link to={watchPath({ id: item.video.videoId, url: item.video.url || undefined })} className="flex min-w-0 flex-1 items-center gap-2 p-1">

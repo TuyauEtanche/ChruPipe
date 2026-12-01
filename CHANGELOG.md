@@ -6,6 +6,17 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.13.1 — 2026-12-01
+
+- iPhone: the page around the app no longer scrolls or bounces like an
+  outer window. The app is now exactly the height of the visible screen
+  (it was the height with Safari's toolbars hidden, so a little taller),
+  and when a list reaches its top or bottom, the bounce stays in that list
+  instead of dragging the whole app. Same for the player, the queue, the
+  menu and the "Add to playlist" sheets.
+- Side effect: pulling down at the very top no longer reloads the page in
+  Safari (the home-screen app never did).
+
 ## 2.13.0 — 2026-12-01
 
 Save songs and videos on your phone, to play with no connection (airplane

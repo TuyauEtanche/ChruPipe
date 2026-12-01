@@ -293,3 +293,27 @@ test.describe('opening the app with no connection', () => {
     await shot(page, '37-opened-with-no-connection')
   })
 })
+
+test("the page around the app doesn't scroll or bounce", async ({ page }) => {
+  await mockApi(page)
+  await page.goto('/feed')
+  await expect(page.locator('main')).toBeVisible()
+  await page.waitForLoadState('networkidle').catch(() => {})
+  const layout = await page.evaluate(() => {
+    const root = document.scrollingElement as HTMLElement
+    const main = document.querySelector('main') as HTMLElement
+    main.scrollTop = 200 // scrolling inside the app leaves the page still
+    return {
+      pageScrollable: root.scrollHeight - root.clientHeight,
+      pageScrollY: window.scrollY,
+      html: getComputedStyle(document.documentElement).overscrollBehaviorY,
+      body: getComputedStyle(document.body).overscrollBehaviorY,
+      main: getComputedStyle(main).overscrollBehaviorY,
+    }
+  })
+  expect(layout.pageScrollable).toBeLessThanOrEqual(0)
+  expect(layout.pageScrollY).toBe(0)
+  expect(layout.html).toBe('none')
+  expect(layout.body).toBe('none')
+  expect(layout.main).toBe('contain')
+})
