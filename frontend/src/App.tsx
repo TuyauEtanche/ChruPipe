@@ -47,6 +47,7 @@ import OnThisPhone   from './pages/OnThisPhone'
 import OfflineVideo  from './pages/OfflineVideo'
 import OfflineListPage from './pages/OfflineListPage'
 import OfflineBanner from './offline/OfflineBanner'
+import { ModeSync } from './mode/ModeSwitch'
 
 export default function App() {
   const theme = useAppStore(s => s.theme)
@@ -65,6 +66,7 @@ export default function App() {
     <AuthGate>
     <BrowserRouter>
       <ConnectProvider />
+      <ModeSync />
       <div className="flex flex-col h-app bg-surface text-primary overflow-hidden">
 
           {/* Top navigation bar */}

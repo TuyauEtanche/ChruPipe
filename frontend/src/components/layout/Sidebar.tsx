@@ -2,21 +2,24 @@
  * Sidebar.tsx
  *
  * Left navigation sidebar. Highlights the active route automatically.
- * Hidden on mobile (< md breakpoint) — mobile nav can be added later.
+ * At the top, the selector between "ChruPipe" (videos) and "ChruPipe Music";
+ * the list below shows only the pages of the chosen side.
+ * On phones it slides in from the menu button.
  */
 
 import { NavLink } from 'react-router-dom'
 import {
   Home, Flame, SquarePlay, UsersRound, Clock,
-  History, ListVideo, Settings, Music, Smartphone,
+  History, ListVideo, Settings, Heart, Library, Smartphone,
 } from 'lucide-react'
 import clsx from 'clsx'
 import VersionButton from '../updates/VersionButton'
+import ModeSwitch from '../../mode/ModeSwitch'
+import { useModeStore } from '../../mode/appMode'
 
-const navItems = [
+export const videoNavItems = [
   { to: '/',              icon: Home,       label: 'Home'          },
   { to: '/popular',       icon: Flame,      label: 'Popular'       },
-  { to: '/music',         icon: Music,      label: 'Music'         },
   { to: '/feed',          icon: SquarePlay, label: 'Subscriptions' },
   { to: '/subscriptions', icon: UsersRound, label: 'Channels'      },
   { to: '/watchlist',     icon: Clock,      label: 'Watch later'   },
@@ -24,6 +27,16 @@ const navItems = [
   { to: '/library',       icon: ListVideo,  label: 'Playlists'     },
   { to: '/offline',       icon: Smartphone, label: 'On this phone' },
 ]
+
+export const musicNavItems = [
+  { to: '/music',         icon: Home,       label: 'Home'          },
+  { to: '/music/liked',   icon: Heart,      label: 'Liked songs'   },
+  { to: '/music/library', icon: Library,    label: 'Library'       },
+  { to: '/offline',       icon: Smartphone, label: 'On this phone' },
+]
+
+/** Links that light up only on their exact page (not on pages below them) */
+const EXACT = new Set(['/', '/music'])
 
 interface SidebarProps {
   isOpen: boolean
@@ -33,7 +46,8 @@ interface SidebarProps {
 export default function Sidebar({ isOpen, onClose }: SidebarProps) {
   // Server downloads (/downloads) are no longer in the menu: "On this phone"
   // replaced them; older ones are reached from that page
-  const items = navItems
+  const mode = useModeStore(s => s.mode)
+  const items = mode === 'music' ? musicNavItems : videoNavItems
 
   const navLinkClassName = ({ isActive }: { isActive: boolean }) =>
     clsx(
@@ -49,13 +63,15 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
       <aside className="w-56 shrink-0 bg-neutral-900 border-r border-neutral-800
                         flex-col py-4 overflow-y-auto overscroll-y-contain hidden md:flex">
 
+        <ModeSwitch />
+
         {/* Main navigation items */}
         <nav className="flex-1">
           {items.map(({ to, icon: Icon, label }) => (
             <NavLink
               key={to}
               to={to}
-              end={to === '/'}
+              end={EXACT.has(to)}
               className={navLinkClassName}
             >
               <Icon size={18} />
@@ -94,12 +110,14 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
         aria-label="Sidebar navigation"
       >
         <div className="flex flex-col h-full py-4 overflow-y-auto overscroll-y-contain">
+          <ModeSwitch onSwitched={onClose} />
+
           <nav className="flex-1">
             {items.map(({ to, icon: Icon, label }) => (
               <NavLink
                 key={to}
                 to={to}
-                end={to === '/'}
+                end={EXACT.has(to)}
                 onClick={onClose}
                 className={navLinkClassName}
               >

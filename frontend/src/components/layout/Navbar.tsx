@@ -17,6 +17,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Search, Sun, Moon, Menu, Clock3, X } from 'lucide-react'
 import { useAppStore } from '../../store/useAppStore'
 import ServiceSelector from '../common/ServiceSelector'
+import { MODE_HOME, MODE_NAMES, useModeStore } from '../../mode/appMode'
 
 interface NavbarProps {
   onToggleSidebar: () => void
@@ -35,6 +36,8 @@ export default function Navbar({ onToggleSidebar }: NavbarProps) {
     removeRecentSearch,
   } = useAppStore()
   const [showSearchHistory, setShowSearchHistory] = useState(false)
+  // ChruPipe Music has its own search on its home page
+  const mode = useModeStore(s => s.mode)
 
   // Preserve the currently selected service across searches
   const [service, setService] = useState(
@@ -79,12 +82,12 @@ export default function Navbar({ onToggleSidebar }: NavbarProps) {
 
             {/* Logo / home button */}
             <button
-              onClick={() => navigate('/')}
+              onClick={() => navigate(MODE_HOME[mode])}
               className="flex items-center gap-2 shrink-0"
               aria-label="Go home"
             >
               <img src="/icon.svg" alt="" className="w-8 h-8" />
-              <span className="font-bold text-lg hidden sm:block">ChruPipe</span>
+              <span className="font-bold text-lg">{MODE_NAMES[mode]}</span>
             </button>
           </div>
 
@@ -114,8 +117,8 @@ export default function Navbar({ onToggleSidebar }: NavbarProps) {
           </div>
         </div>
 
-        {/* Service selector + search bar */}
-        <form onSubmit={handleSearch} className="flex w-full gap-2 md:order-2 md:flex-1 md:max-w-2xl md:mx-auto">
+        {/* Service selector + search bar (videos only) */}
+        {mode === 'videos' && <form onSubmit={handleSearch} className="flex w-full gap-2 md:order-2 md:flex-1 md:max-w-2xl md:mx-auto">
           <div className="w-36 md:w-auto md:min-w-[150px] shrink-0">
             <ServiceSelector value={service} onChange={setService} className="h-10 md:h-auto" />
           </div>
@@ -173,7 +176,7 @@ export default function Navbar({ onToggleSidebar }: NavbarProps) {
               <Search size={18} className="text-neutral-400" />
             </button>
           </div>
-        </form>
+        </form>}
       </div>
     </nav>
   )

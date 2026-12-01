@@ -64,6 +64,34 @@ test('menu and version check', async ({ page }) => {
   await closeup(page, version, '09b-version-up-to-date')
 })
 
+test('switching between ChruPipe and ChruPipe Music', async ({ page }) => {
+  await mockApi(page)
+  await page.goto('/')
+  await openMenu(page)
+  const menu = page.locator('aside:visible')
+  await expect(menu.getByRole('button', { name: 'ChruPipe', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await closeup(page, menu.getByRole('group', { name: 'Videos or music' }), '08c-mode-selector')
+
+  await menu.getByRole('button', { name: 'ChruPipe Music' }).click()
+  await expect(page).toHaveURL(/\/music$/)
+  await expect(page.getByRole('button', { name: 'Go home' })).toContainText('ChruPipe Music')
+  await openMenu(page)
+  await expect(menu.getByRole('link', { name: 'Liked songs' })).toBeVisible()
+  await expect(menu.getByRole('link', { name: 'Popular' })).toHaveCount(0)
+  await shot(page, '08d-menu-music')
+
+  // Reopening the app goes back to Music
+  await page.goto('/')
+  await expect(page).toHaveURL(/\/music$/)
+
+  await openMenu(page)
+  await menu.getByRole('button', { name: 'ChruPipe', exact: true }).click()
+  await expect(page).toHaveURL(/\/$/)
+  await openMenu(page)
+  await expect(menu.getByRole('link', { name: 'Popular' })).toBeVisible()
+  await expect(menu.getByRole('link', { name: 'Music', exact: true })).toHaveCount(0)
+})
+
 test('update banner', async ({ page }) => {
   await mockApi(page, { deployedBuild: 'fffffff' })
   await page.goto('/')
@@ -155,10 +183,12 @@ test('music', async ({ page }) => {
 test('music library', async ({ page }) => {
   await mockApi(page)
   await page.goto('/music')
-  await expect(page.getByRole('link', { name: /Liked songs/ })).toBeVisible()
+  // The menu has Liked songs and Library links too: use the page's own
+  const main = page.getByRole('main')
+  await expect(main.getByRole('link', { name: /Liked songs/ })).toBeVisible()
   await shot(page, '23-music-home')
 
-  await page.getByRole('link', { name: 'Library', exact: true }).click()
+  await main.getByRole('link', { name: 'Library', exact: true }).click()
   await expect(page.getByTestId('music-playlist').first()).toBeVisible()
   await shot(page, '24-music-library')
 

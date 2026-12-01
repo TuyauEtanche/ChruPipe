@@ -6,6 +6,20 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.17.0 — 2026-12-01
+
+Videos and music are now two sides of the app, so the menu is less crowded:
+- At the top of the menu, choose **ChruPipe** (videos) or **ChruPipe
+  Music**. The menu then only shows that side's pages: Home, Popular,
+  Subscriptions… for videos; Home, Liked songs, Library for music. "On this
+  phone" and Settings are on both.
+- The name at the top of the screen says which side you're on, and the video
+  search bar only shows on the videos side (Music has its own search).
+- Switching takes you back to the page you last had open on that side.
+  Music keeps playing when you switch, and on the lock screen.
+- The app reopens on the side you used last.
+- Same login, settings, likes and downloads on both sides.
+
 ## 2.16.2 — 2026-12-01
 
 - On this phone: under "Song audio quality", a plain estimate of what Low
