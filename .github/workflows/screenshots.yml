@@ -16,8 +16,11 @@ on:
 permissions:
   contents: read
 
+# A new push stops older runs on the same branch only. (One shared group let
+# a push to a wip branch cancel the dev run, and the server doesn't
+# deploy a commit with a cancelled check.)
 concurrency:
-  group: screenshots
+  group: screenshots-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -106,12 +109,38 @@ jobs:
           SHA: ${{ github.sha }}
           TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
+          BRANCH: ${{ github.ref_name }}
+        # main (dev) goes at the top of the branch, as my-changes did; every other
+        # branch gets its own folder under branches/, so runs on different
+        # branches don't replace each other's pictures.
         run: |
           set -e
-          cd out
-          git init -q -b screenshots
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
-          git commit -q -m "Screenshots for ${SHA:0:7}"
-          git push -q -f "https://x-access-token:${TOKEN}@github.com/${REPO}.git" screenshots
+          if [ "$BRANCH" = "main" ]; then dest="."; else dest="branches/${BRANCH//[^A-Za-z0-9._-]/-}"; fi
+          url="https://x-access-token:${TOKEN}@github.com/${REPO}.git"
+          for attempt in 1 2 3 4 5; do
+            rm -rf site
+            if ! git clone -q --depth 1 --branch screenshots "$url" site 2>/dev/null; then
+              mkdir site && git -C site init -q -b screenshots
+            fi
+            cd site
+            base="$(git rev-parse -q --verify HEAD || true)"
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            if [ "$dest" = "." ]; then
+              find . -mindepth 1 -maxdepth 1 ! -name .git ! -name branches -exec rm -rf {} +
+            else
+              rm -rf "$dest"
+            fi
+            mkdir -p "$dest"
+            cp -r ../out/. "$dest/" 2>/dev/null || true
+            # One commit with no history keeps the branch small; the lease
+            # refuses the push if another run published since the clone
+            git checkout -q --orphan fresh
+            git add -A
+            git commit -q -m "Screenshots for ${SHA:0:7} ($BRANCH)"
+            if git push -q --force-with-lease="screenshots:${base}" "$url" fresh:screenshots; then exit 0; fi
+            echo "Another run published at the same time; trying again ($attempt)"
+            cd ..
+            sleep $((attempt * 5))
+          done
+          exit 1
