@@ -38,7 +38,8 @@ export default function MiniPlayer() {
   return (
     <div
       data-testid="mini-player"
-      className={clsx('shrink-0 md:p-0', floating ? 'px-2 pb-1' : 'pb-[env(safe-area-inset-bottom)] md:pb-0')}
+      // Computers in ChruPipe Music use the full player bar instead
+      className={clsx('shrink-0 md:p-0', floating ? 'px-2 pb-1 md:hidden' : 'pb-[env(safe-area-inset-bottom)] md:pb-0')}
     >
       <div className={clsx(
         'relative overflow-hidden md:rounded-none md:border-t md:border-neutral-800 md:bg-neutral-900 md:shadow-none',
@@ -88,7 +89,7 @@ export default function MiniPlayer() {
             type="button"
             onClick={() => { void next(false) }}
             aria-label="Next song"
-            className={clsx('rounded-full p-2 text-primary hover:bg-neutral-700/60', floating && 'hidden md:inline-flex')}
+            className={clsx('rounded-full p-2 text-primary hover:bg-neutral-700/60', floating && 'hidden')}
           >
             <SkipForward size={20} fill="currentColor" />
           </button>

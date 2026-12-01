@@ -16,6 +16,7 @@ import clsx from 'clsx'
 import VersionButton from '../updates/VersionButton'
 import ModeSwitch from '../../mode/ModeSwitch'
 import { useModeStore } from '../../mode/appMode'
+import LibraryPanel from '../../music/desktop/LibraryPanel'
 
 export const videoNavItems = [
   { to: '/',              icon: Home,       label: 'Home'          },
@@ -61,7 +62,8 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
 
   return (
     <>
-      <aside className="w-56 shrink-0 bg-neutral-900 border-r border-neutral-800
+      {/* Computers, ChruPipe Music: Your Library instead of the menu */}
+      {mode === 'music' ? <LibraryPanel /> : <aside className="w-56 shrink-0 bg-neutral-900 border-r border-neutral-800
                         flex-col py-4 overflow-y-auto overscroll-y-contain hidden md:flex">
 
         <ModeSwitch />
@@ -92,7 +94,7 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
           </NavLink>
           <VersionButton />
         </div>
-      </aside>
+      </aside>}
 
       <div
         className={clsx(
