@@ -18,7 +18,8 @@ const PIECES = 'pieces'
 interface Piece {
   key: string
   index: number
-  data: Blob
+  /** An ArrayBuffer where the browser can't store files (see savePiece) */
+  data: Blob | ArrayBuffer
 }
 
 let opening: Promise<IDBDatabase> | null = null
@@ -94,14 +95,32 @@ export async function savePiece(item: OfflineItem, data: Blob): Promise<OfflineI
     pieces: item.pieces + 1,
     bytes: item.bytes + data.size,
   }
-  const db = await openDb()
-  const tx = db.transaction([ITEMS, PIECES], 'readwrite')
-  const piece: Piece = { key: item.key, index: item.pieces, data }
-  tx.objectStore(PIECES).put(piece)
-  tx.objectStore(ITEMS).put(updated)
-  await finished(tx)
+  const write = async (stored: Blob | ArrayBuffer) => {
+    const db = await openDb()
+    const tx = db.transaction([ITEMS, PIECES], 'readwrite')
+    const piece: Piece = { key: item.key, index: item.pieces, data: stored }
+    tx.objectStore(PIECES).put(piece)
+    tx.objectStore(ITEMS).put(updated)
+    await finished(tx)
+  }
+  if (blobsRefused) {
+    await write(await data.arrayBuffer())
+    return updated
+  }
+  try {
+    await write(data)
+  } catch (e) {
+    // Safari can't keep files in the database of a private window (nor in
+    // test browsers); plain bytes work everywhere, they just take memory
+    // when played
+    blobsRefused = true
+    console.warn('Saving files as bytes instead:', e)
+    await write(await data.arrayBuffer())
+  }
   return updated
 }
+
+let blobsRefused = false
 
 /** The whole saved file, ready to play (nothing is copied into memory) */
 export async function readFile(item: OfflineItem): Promise<Blob> {

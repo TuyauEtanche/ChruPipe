@@ -208,6 +208,7 @@ async function work(start: OfflineItem): Promise<boolean> {
     return true
   } catch (e) {
     if (abort.signal.aborted) return true // removed, or the profile changed
+    console.warn(`Couldn't save ${start.key} on this phone:`, e)
     // Removed while a request was on its way
     const latest = await getItem(item.key).catch(() => undefined)
     if (!latest) return true

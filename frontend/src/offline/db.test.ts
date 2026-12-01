@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { deleteItem, getItem, listItems, putItem, readFile, resetDatabaseForTests, resetItem, savePiece } from './db'
 import { offlineKey, type OfflineItem } from './types'
 
@@ -50,5 +50,23 @@ describe('saved files on the phone', () => {
     await resetItem({ ...a, bytes: 0, pieces: 0, status: 'queued' })
     expect(await (await readFile(a)).text()).toBe('')
     expect((await getItem(a.key))?.status).toBe('queued')
+  })
+
+  it("keeps plain bytes where the browser can't store files (Safari private windows)", async () => {
+    const put = IDBObjectStore.prototype.put
+    const spy = vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(function (this: IDBObjectStore, value: unknown, key?: IDBValidKey) {
+      if ((value as { data?: unknown })?.data instanceof Blob) throw new DOMException('Blobs not supported', 'DataCloneError')
+      return put.call(this, value, key)
+    })
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      let song = item(1, 'p')
+      song = await savePiece(song, new Blob(['abc']))
+      song = await savePiece(song, new Blob(['def']))
+      expect(song.bytes).toBe(6)
+      expect(await (await readFile(song)).text()).toBe('abcdef')
+    } finally {
+      spy.mockRestore()
+    }
   })
 })

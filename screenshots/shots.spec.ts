@@ -209,7 +209,13 @@ test('music artist from search, and back', async ({ page }) => {
   await expect(page.getByRole('button', { name: /Juniper Hill/ })).toBeVisible()
 })
 
+/** Shows the app's warnings in the log, to see why a download failed */
+function logWarnings(page: Page) {
+  page.on('console', m => { if (m.type() === 'warning' || m.type() === 'error') console.log(`[${m.type()}] ${m.text()}`) })
+}
+
 test('saving music and videos on the phone', async ({ page }) => {
+  logWarnings(page)
   await mockApi(page)
   await page.goto('/music/liked')
   await expect(page.getByRole('heading', { name: 'Liked songs' })).toBeVisible()
@@ -267,6 +273,7 @@ test.describe('opening the app with no connection', () => {
   test.use({ serviceWorkers: 'allow' })
 
   test('opens on what is saved on the phone', async ({ page, context }) => {
+    logWarnings(page)
     await mockApi(page)
     await page.goto('/music/liked')
     await page.getByRole('button', { name: 'Download to this phone' }).click()
