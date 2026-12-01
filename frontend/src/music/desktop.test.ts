@@ -43,3 +43,11 @@ describe('player bar', () => {
     expect(clampVolume(NaN)).toBe(1)
   })
 })
+
+describe('clicking the cover in the player bar', () => {
+  it('shows the song in the panel on wide screens, full screen otherwise', async () => {
+    const { coverClickOpens } = await import('./desktop')
+    expect(coverClickOpens(true)).toBe('panel')
+    expect(coverClickOpens(false)).toBe('fullScreen')
+  })
+})

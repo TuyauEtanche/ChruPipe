@@ -38,15 +38,8 @@ function Header({ children }: { children: React.ReactNode }) {
 
 function PlayingView() {
   const track = useMusicStore(selectCurrentTrack)!
-  const queue = useMusicStore(s => s.queue)
-  const index = useMusicStore(s => s.index)
-  const upNext = queue[index + 1]
   const liked = useIsLiked(track.id)
   const toggleLike = useToggleLike()
-  const { data: followed } = useFollowed()
-  const toggleFollow = useToggleFollow()
-  const channelId = artistIdOf(track.artistUrl)
-  const following = !!channelId && isFollowing(followed ?? [], channelId, track.artist)
 
   return (
     <>
@@ -65,33 +58,8 @@ function PlayingView() {
           </button>
         </div>
 
-        <section className="rounded-lg bg-neutral-800 p-4">
-          <h3 className="mb-3 font-bold">About the artist</h3>
-          <div className="flex items-center justify-between gap-2">
-            <Link to={artistPath(track)} className="min-w-0 truncate hover:underline">{track.artist}</Link>
-            {channelId && (
-              <button type="button" disabled={toggleFollow.isPending}
-                onClick={() => toggleFollow.mutate({
-                  artist: { name: track.artist, url: track.artistUrl ?? '', thumbnailUrl: '' }, channelId, follow: !following,
-                })}
-                className="shrink-0 rounded-full border border-neutral-500 px-4 py-1 text-sm font-semibold hover:border-white disabled:opacity-50">
-                {following ? 'Following' : 'Follow'}
-              </button>
-            )}
-          </div>
-        </section>
-
-        <section className="rounded-lg bg-neutral-800 p-4">
-          <div className="mb-2 flex items-center justify-between">
-            <h3 className="font-bold">Next in queue</h3>
-            <button type="button" onClick={() => showPanel('queue')} className="text-xs font-semibold text-neutral-400 hover:text-primary hover:underline">
-              Open queue
-            </button>
-          </div>
-          {upNext
-            ? <div className="-mx-2"><TrackRow track={upNext} onPlay={() => jumpTo(index + 1)} /></div>
-            : <p className="text-sm text-neutral-400">Nothing queued after this song.</p>}
-        </section>
+        <ArtistCard />
+        <NextInQueueCard onOpenQueue={() => showPanel('queue')} />
       </div>
     </>
   )
@@ -129,5 +97,52 @@ function QueueView() {
         )}
       </div>
     </>
+  )
+}
+
+/** The artist of the playing song, with Follow (when their page is known) */
+export function ArtistCard({ className = 'bg-neutral-800' }: { className?: string }) {
+  const track = useMusicStore(selectCurrentTrack)
+  const { data: followed } = useFollowed()
+  const toggleFollow = useToggleFollow()
+  if (!track) return null
+  const channelId = artistIdOf(track.artistUrl)
+  const following = !!channelId && isFollowing(followed ?? [], channelId, track.artist)
+  return (
+    <section className={`rounded-lg p-4 ${className}`}>
+      <h3 className="mb-3 font-bold">About the artist</h3>
+      <div className="flex items-center justify-between gap-2">
+        <Link to={artistPath(track)} className="min-w-0 truncate hover:underline">{track.artist}</Link>
+        {channelId && (
+          <button type="button" disabled={toggleFollow.isPending}
+            onClick={() => toggleFollow.mutate({
+              artist: { name: track.artist, url: track.artistUrl ?? '', thumbnailUrl: '' }, channelId, follow: !following,
+            })}
+            className="shrink-0 rounded-full border border-neutral-500 px-4 py-1 text-sm font-semibold hover:border-white disabled:opacity-50">
+            {following ? 'Following' : 'Follow'}
+          </button>
+        )}
+      </div>
+    </section>
+  )
+}
+
+/** The next song in the queue, and a way to the whole queue */
+export function NextInQueueCard({ onOpenQueue, className = 'bg-neutral-800' }: { onOpenQueue: () => void; className?: string }) {
+  const queue = useMusicStore(s => s.queue)
+  const index = useMusicStore(s => s.index)
+  const upNext = queue[index + 1]
+  return (
+    <section className={`rounded-lg p-4 ${className}`}>
+      <div className="mb-2 flex items-center justify-between">
+        <h3 className="font-bold">Next in queue</h3>
+        <button type="button" onClick={onOpenQueue} className="text-xs font-semibold text-neutral-400 hover:text-primary hover:underline">
+          Open queue
+        </button>
+      </div>
+      {upNext
+        ? <div className="-mx-2"><TrackRow track={upNext} onPlay={() => jumpTo(index + 1)} /></div>
+        : <p className="text-sm text-neutral-400">Nothing queued after this song.</p>}
+    </section>
   )
 }

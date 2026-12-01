@@ -6,6 +6,22 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.21.3 — 2026-12-01
+
+- Videos side: Settings and the version are no longer at the bottom of the
+  left menu; they're in the profile circle's menu at the top right, as on
+  the Music side.
+- ChruPipe Music on computers:
+  - Clicking the song's cover in the player bar now shows it in the panel
+    on the right, instead of the phone-style "Now playing" card that
+    covered everything. On narrower windows (no room for the panel) it
+    opens full screen.
+  - The full screen button opens a proper full-screen view: a big cover on
+    a tinted background, "About the artist" and "Next in queue" under it,
+    with the player bar still at the bottom. The browser goes full screen
+    too; Escape or the button leaves.
+- Tests: where the cover click leads, and that Settings/version moved.
+
 ## 2.21.2 — 2026-12-01
 
 - The profile circle at the top right now works the same on both sides:

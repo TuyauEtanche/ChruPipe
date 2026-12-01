@@ -51,3 +51,11 @@ describe('opening the app', () => {
     expect(openingRedirect('music', '/', true)).toBeNull()
   })
 })
+
+describe('menus', () => {
+  it('the videos side menu no longer has Settings and the version (they are in the profile menu)', () => {
+    // Only the phone menu on the Music side keeps them (no profile circle at the right there)
+    expect(sidebar.match(/<VersionButton \/>/g)).toHaveLength(1)
+    expect(sidebar).toMatch(/mode === 'music' && <div[^>]*>\s*<NavLink\s+to="\/settings"/)
+  })
+})

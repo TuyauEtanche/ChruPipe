@@ -64,8 +64,7 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
       {/* Computers, ChruPipe Music: Your Library instead of the menu */}
       {mode === 'music' ? <LibraryPanel /> : <aside className="w-56 shrink-0 bg-neutral-900 border-r border-neutral-800
                         flex-col py-4 overflow-y-auto overscroll-y-contain hidden md:flex">
-
-
+        {/* Settings and the version are in the profile circle's menu (top right) */}
         {/* Main navigation items */}
         <nav className="flex-1">
           {items.map(({ to, icon: Icon, label }) => (
@@ -81,17 +80,6 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
           ))}
         </nav>
 
-        {/* Settings at the bottom, separated */}
-        <div className="border-t border-neutral-800 pt-2 mt-2">
-          <NavLink
-            to="/settings"
-            className={navLinkClassName}
-          >
-            <Settings size={18} />
-            Settings
-          </NavLink>
-          <VersionButton />
-        </div>
       </aside>}
 
       <div
@@ -126,7 +114,9 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
             ))}
           </nav>
 
-          <div className="border-t border-neutral-800 pt-2 mt-2">
+          {/* Phones, ChruPipe Music: this menu is the way to Settings (no profile
+              circle at the top right there). The videos side uses that circle. */}
+          {mode === 'music' && <div className="border-t border-neutral-800 pt-2 mt-2">
             <NavLink
               to="/settings"
               onClick={onClose}
@@ -136,7 +126,7 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
               Settings
             </NavLink>
           <VersionButton />
-          </div>
+          </div>}
         </div>
       </aside>
     </>

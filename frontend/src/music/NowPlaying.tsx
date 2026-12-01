@@ -16,10 +16,12 @@ import {
 import { formatTrackTime } from './queue'
 import { selectCurrentTrack, useMusicStore } from './useMusicStore'
 import TrackRow from './TrackRow'
+import { useModeStore } from '../mode/appMode'
 import { DevicesButton } from './DevicesButton'
 import { addToMusicPlaylist, artistPath, useIsLiked, useToggleLike } from './library'
 
 export default function NowPlaying() {
+  const musicMode = useModeStore(s => s.mode) === 'music'
   const open = useMusicStore(s => s.nowPlayingOpen)
   const track = useMusicStore(selectCurrentTrack)
   const queue = useMusicStore(s => s.queue)
@@ -61,8 +63,9 @@ export default function NowPlaying() {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex flex-col bg-gradient-to-b from-neutral-800 to-neutral-950 text-primary
-                 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
+      // Computers on the Music side use their own full-screen view (desktop/FullScreenPlayer)
+      className={`fixed inset-0 z-50 flex flex-col bg-gradient-to-b from-neutral-800 to-neutral-950 text-primary ${musicMode ? 'md:hidden' : ''}
+                 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]`}
       role="dialog"
       aria-label="Now playing"
       data-testid="now-playing"

@@ -46,6 +46,7 @@ import MiniPlayer    from './music/MiniPlayer'
 import MusicTabBar   from './music/MusicTabBar'
 import PlayerBar     from './music/desktop/PlayerBar'
 import SidePanel     from './music/desktop/SidePanel'
+import FullScreenPlayer from './music/desktop/FullScreenPlayer'
 import { useModeStore } from './mode/appMode'
 import NowPlaying    from './music/NowPlaying'
 import ConnectSheet  from './music/ConnectSheet'
@@ -84,7 +85,7 @@ export default function App() {
           <OfflineBanner />
 
           {/* ChruPipe Music on computers: rounded panels with gaps (Library | page | Now playing) */}
-          <div className={clsx('flex flex-1 overflow-hidden', musicMode && 'md:gap-2 md:bg-neutral-950 md:p-2 md:pb-0')}>
+          <div className={clsx('relative flex flex-1 overflow-hidden', musicMode && 'md:gap-2 md:bg-neutral-950 md:p-2 md:pb-0')}>
             {/* Left sidebar */}
             <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
@@ -124,6 +125,9 @@ export default function App() {
 
             {/* ChruPipe Music on computers: the song, or the queue */}
             {musicMode && <SidePanel />}
+
+            {/* ChruPipe Music on computers: full screen covers the panels, not the player bar */}
+            {musicMode && <FullScreenPlayer />}
           </div>
 
           {/* Music keeps playing while you browse: its mini player */}

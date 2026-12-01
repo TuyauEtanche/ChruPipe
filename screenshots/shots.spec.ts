@@ -29,6 +29,12 @@ const isPhone = () => test.info().project.name === 'iphone'
 const musicPlayer = (page: Page) =>
   page.locator('[data-testid="mini-player"]:visible, [data-testid="player-bar"]:visible')
 
+/** The version button, in the profile circle's menu (top right) */
+async function versionButton(page: Page) {
+  await page.getByRole('button', { name: /^Account:/ }).click()
+  return page.getByRole('dialog', { name: 'Profile menu' }).getByRole('button', { name: /^v\d/ })
+}
+
 async function openMenu(page: Page) {
   if (isPhone()) await page.getByRole('button', { name: 'Toggle sidebar' }).click()
   await page.waitForTimeout(350) // drawer animation
@@ -56,8 +62,9 @@ test('menu and version check', async ({ page }) => {
   await page.goto('/')
   await openMenu(page)
   await shot(page, '08-menu')
+  if (isPhone()) await page.mouse.click(370, 300) // close the menu
 
-  const version = page.locator('aside:visible').getByRole('button', { name: /^v\d/ })
+  const version = await versionButton(page)
   await page.waitForTimeout(1000) // the check on opening has run
   await expect(version).toHaveAttribute('data-state', 'idle') // gray: only your own checks show ✓
   await closeup(page, version, '08b-version-idle')
@@ -117,8 +124,7 @@ test('update banner', async ({ page }) => {
   await shot(page, '10-update-banner')
 
   await page.getByRole('button', { name: 'Dismiss' }).click()
-  await openMenu(page)
-  const version = page.locator('aside:visible').getByRole('button', { name: /^v\d/ })
+  const version = await versionButton(page)
   await expect(version).toHaveAttribute('data-state', 'available')
   await closeup(page, version, '10b-version-update-available')
 })
@@ -126,8 +132,7 @@ test('update banner', async ({ page }) => {
 test("version check that can't reach the server", async ({ page }) => {
   await mockApi(page, { versionUnreachable: true })
   await page.goto('/')
-  await openMenu(page)
-  const version = page.locator('aside:visible').getByRole('button', { name: /^v\d/ })
+  const version = await versionButton(page)
   await version.click()
   await expect(version).toHaveAttribute('data-state', 'failed')
   await closeup(page, version, '10c-version-failed')
@@ -219,16 +224,26 @@ test('music', async ({ page }) => {
     await bar.getByRole('button', { name: 'Queue' }).click()
     await expect(page.getByRole('complementary', { name: 'Queue' })).toBeVisible()
     await shot(page, '18f-music-desktop-queue')
+    // The cover shows the song in the panel on the right, not a full-screen card
+    await bar.getByRole('button', { name: "Show what's playing" }).click()
+    await expect(page.getByRole('complementary', { name: 'Now playing' })).toBeVisible()
+    await expect(page.getByTestId('now-playing')).toBeHidden()
+    // Full screen: big cover, the player bar stays
     await bar.getByRole('button', { name: 'Full screen' }).click()
+    await expect(page.getByTestId('full-screen-player')).toBeVisible()
+    await expect(bar).toBeVisible()
+    await shot(page, '19-full-screen-desktop')
+    await page.getByTestId('full-screen-player').getByRole('button', { name: 'Exit full screen' }).click()
+    await expect(page.getByTestId('full-screen-player')).toHaveCount(0)
   } else {
     await mini.getByRole('button', { name: /Open the player/ }).click()
+    await expect(page.getByTestId('now-playing')).toBeVisible()
+    await shot(page, '19-now-playing')
+    await page.getByRole('button', { name: 'Show the queue' }).click()
+    await expect(page.getByText(/Up next · \d+/)).toBeVisible()
+    await shot(page, '20-now-playing-queue')
+    await page.getByRole('button', { name: 'Close the player' }).click()
   }
-  await expect(page.getByTestId('now-playing')).toBeVisible()
-  await shot(page, '19-now-playing')
-  await page.getByRole('button', { name: 'Show the queue' }).click()
-  await expect(page.getByText(/Up next · \d+/)).toBeVisible()
-  await shot(page, '20-now-playing-queue')
-  await page.getByRole('button', { name: 'Close the player' }).click()
 
   await page.getByRole('tab', { name: 'Albums' }).click()
   await expect(page.getByTestId('music-collection').first()).toBeVisible()
@@ -282,8 +297,12 @@ test('music artist page', async ({ page }) => {
 
   // Playing shows the heart and Add to playlist in Now Playing
   await page.getByRole('button', { name: 'Play', exact: true }).click()
-  await musicPlayer(page).getByRole('button', { name: /Open the player/ }).click()
-  await expect(page.getByTestId('now-playing').getByRole('button', { name: /Like|Remove from liked songs/ })).toBeVisible()
+  if (isPhone()) {
+    await musicPlayer(page).getByRole('button', { name: /Open the player/ }).click()
+    await expect(page.getByTestId('now-playing').getByRole('button', { name: /Like|Remove from liked songs/ })).toBeVisible()
+  } else {
+    await expect(page.getByRole('complementary', { name: 'Now playing' }).getByRole('button', { name: /Like|Remove from liked songs/ })).toBeVisible()
+  }
   await shot(page, '32-now-playing-like')
 })
 

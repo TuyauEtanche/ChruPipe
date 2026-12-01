@@ -74,3 +74,11 @@ export function libraryItems(src: LibrarySources, filter: LibraryFilter): Librar
   }
   return items
 }
+
+/**
+ * Clicking the cover in the player bar: the panel on the right shows the
+ * song (where there is room for it, wide screens); otherwise full screen.
+ */
+export function coverClickOpens(wideScreen: boolean): 'panel' | 'fullScreen' {
+  return wideScreen ? 'panel' : 'fullScreen'
+}

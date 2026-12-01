@@ -6,18 +6,20 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
-  Heart, ListMusic, Loader2, Maximize2, Pause, Play, Repeat, Repeat1, Shuffle, SkipBack, SkipForward,
+  Heart, ListMusic, Loader2, Maximize2, Minimize2, Pause, Play, Repeat, Repeat1, Shuffle, SkipBack, SkipForward,
   Volume1, Volume2, VolumeX,
 } from 'lucide-react'
 import clsx from 'clsx'
 import { thumbnailUrl } from '../../utils/playback'
 import {
-  cycleRepeat, next, previous, seek, setNowPlayingOpen, setVolume, showPanel, toggle, toggleShuffle,
+  cycleRepeat, next, previous, seek, setVolume, showPanel, toggle, toggleShuffle,
 } from '../player'
 import { formatTrackTime } from '../queue'
 import { selectCurrentTrack, useMusicStore } from '../useMusicStore'
 import { artistPath, useIsLiked, useToggleLike } from '../library'
 import { DevicesButton } from '../DevicesButton'
+import { coverClickOpens } from '../desktop'
+import { enterFullScreen, leaveFullScreen } from './FullScreenPlayer'
 
 export function SeekBar({ className }: { className?: string }) {
   const position = useMusicStore(s => s.position)
@@ -51,6 +53,7 @@ export default function PlayerBar() {
   const liked = useIsLiked(track?.id)
   const toggleLike = useToggleLike()
   const [lastVolume, setLastVolume] = useState(1)
+  const fullScreen = useMusicStore(s => s.nowPlayingOpen)
 
   if (!track) return null
   const RepeatIcon = repeat === 'one' ? Repeat1 : Repeat
@@ -60,7 +63,11 @@ export default function PlayerBar() {
     <div data-testid="player-bar" className="hidden shrink-0 grid-cols-[1fr_minmax(0,2fr)_1fr] items-center gap-4 px-3 py-2 md:grid">
       {/* The song */}
       <div className="flex min-w-0 items-center gap-3">
-        <button type="button" onClick={() => setNowPlayingOpen(true)} aria-label="Open the player" className="shrink-0">
+        <button type="button" aria-label="Show what's playing" className="shrink-0"
+          onClick={() => {
+            if (coverClickOpens(window.matchMedia('(min-width: 1024px)').matches) === 'panel') useMusicStore.setState({ panel: 'playing' })
+            else enterFullScreen()
+          }}>
           <img src={thumbnailUrl(track.thumbnailUrl)} alt="" className="h-14 w-14 rounded object-cover bg-neutral-800" />
         </button>
         <div className="min-w-0">
@@ -118,9 +125,10 @@ export default function PlayerBar() {
         <input type="range" min={0} max={100} step={1} value={Math.round(volume * 100)}
           onChange={e => setVolume(Number(e.target.value) / 100)} aria-label="Volume"
           className="music-seek w-24" style={{ ['--progress' as string]: `${volume * 100}%` }} />
-        <button type="button" onClick={() => setNowPlayingOpen(true)} aria-label="Full screen" title="Full screen"
+        <button type="button" onClick={() => (fullScreen ? leaveFullScreen() : enterFullScreen())}
+          aria-label={fullScreen ? 'Exit full screen' : 'Full screen'} title={fullScreen ? 'Exit full screen' : 'Full screen'}
           className="rounded-full p-2 text-neutral-400 hover:text-primary">
-          <Maximize2 size={18} />
+          {fullScreen ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
         </button>
       </div>
     </div>
