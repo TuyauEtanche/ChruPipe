@@ -53,7 +53,26 @@ export interface OfflineItem {
   attempts: number
   /** Cover picture, so it shows with no connection */
   cover?: Blob
+  /** Songs: saved on its own (from its menu), not only as part of a list */
+  alone?: boolean
 }
+
+/** An album or playlist saved on the phone: its songs are OfflineItems */
+export interface OfflineList {
+  /** `${owner}:list:${id}` */
+  key: string
+  owner: number
+  /** Where it came from in the app, e.g. /music/playlist/3 (also its identity) */
+  id: string
+  /** "Album", "Playlist", "Your playlist", "Artist" */
+  label: string
+  title: string
+  /** Its songs, in order */
+  trackIds: string[]
+  addedAt: number
+}
+
+export const listKey = (owner: number, id: string) => `${owner}:list:${id}`
 
 export const offlineKey = (owner: number, kind: OfflineKind, id: string) => `${owner}:${kind}:${id}`
 

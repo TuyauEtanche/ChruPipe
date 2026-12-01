@@ -19,10 +19,12 @@ vi.mock('../api/client', () => ({
   },
 }))
 
-import { pickNext, removeSaved, retrySaved, saveSongs, saveVideo, testing } from './downloader'
-import { getItem, readFile, resetDatabaseForTests } from './db'
+import {
+  pickNext, removeList, removeSaved, retrySaved, saveList, saveSongs, saveVideo, songsOnlyIn, testing,
+} from './downloader'
+import { getItem, listLists, readFile, resetDatabaseForTests } from './db'
 import { useOfflineStore } from './useOfflineStore'
-import { offlineKey, type OfflineItem } from './types'
+import { listKey, offlineKey, type OfflineItem, type OfflineList } from './types'
 
 const OWNER = 7
 const song: MusicTrack = { id: 'song1', title: 'Song', artist: 'Band', duration: 200, thumbnailUrl: '' }
@@ -57,7 +59,7 @@ async function isWholeFile(blob: Blob) {
 beforeEach(async () => {
   await resetDatabaseForTests()
   vi.stubGlobal('document', { hidden: true, addEventListener: () => {} })
-  useOfflineStore.setState({ owner: OWNER, canSaveVideos: true, items: {}, loaded: true })
+  useOfflineStore.setState({ owner: OWNER, canSaveVideos: true, items: {}, lists: {}, loaded: true })
   api.getStreamById.mockResolvedValue({
     audioStreams: [{ url: 'https://rr.googlevideo.com/videoplayback?itag=140&dur=201.5', quality: '128kbps', format: 'M4A', isVideoOnly: false, codec: 'mp4a.40.2' }],
     videoStreams: [{ url: 'https://rr.googlevideo.com/v720', quality: '720p', format: 'MPEG_4', isVideoOnly: true, codec: 'avc1.4d401f' }],
@@ -175,6 +177,16 @@ describe('downloading faster', () => {
     expect(api.getStreamById).toHaveBeenCalledTimes(songs.length)
   })
 
+  it("starting with no connection doesn't freeze the app", async () => {
+    // Each worker checks the connection once. A bug once started workers
+    // forever when they all stopped at once; this would then count past 2
+    // (and the "connection" comes back so the test can't hang).
+    let checks = 0
+    vi.stubGlobal('navigator', { get onLine() { checks++; return checks > 50 } })
+    await testing.run()
+    expect(checks).toBe(2)
+  })
+
   it('picks work no one else has, and only one video at a time', () => {
     const it = (key: string, kind: 'song' | 'video', status: OfflineItem['status'] = 'queued') =>
       ({ key, kind, status } as OfflineItem)
@@ -233,5 +245,92 @@ describe('saving videos on the phone', () => {
     expect(testing.isConnectionProblem({ isAxiosError: true })).toBe(true)
     expect(testing.isConnectionProblem({ isAxiosError: true, response: { status: 502 } })).toBe(true)
     expect(testing.isConnectionProblem({ isAxiosError: true, response: { status: 500 } })).toBe(false)
+  })
+})
+
+describe('saving albums and playlists on the phone', () => {
+  const track = (id: string): MusicTrack => ({ ...song, id, title: id })
+  const small = new Uint8Array(20_000) // just over the 16 KB a real song needs
+  const key = (id: string) => offlineKey(OWNER, 'song', id)
+  const playlist = { id: '/music/playlist/3', label: 'Playlist', title: 'Road trip' }
+  const album = { id: '/music/album?id=x', label: 'Album', title: 'Live' }
+
+  beforeEach(() => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => rangeResponse(url, init, small)))
+  })
+
+  const store = () => useOfflineStore.getState()
+
+  it('remembers the playlist, not just its songs', async () => {
+    await saveList(playlist, [track('a'), track('b')])
+    await settle()
+
+    const [saved] = await listLists(OWNER)
+    expect(saved).toMatchObject({ key: listKey(OWNER, playlist.id), title: 'Road trip', label: 'Playlist', trackIds: ['a', 'b'] })
+    expect(store().lists[saved.key]?.trackIds).toEqual(['a', 'b'])
+    expect((await getItem(key('a')))?.status).toBe('done')
+    // Saved as part of the playlist, not on their own
+    expect((await getItem(key('a')))?.alone).toBe(false)
+  })
+
+  it('saving the playlist again adds its new songs and keeps when it was first saved', async () => {
+    await saveList(playlist, [track('a'), track('b')])
+    await settle()
+    const first = store().lists[listKey(OWNER, playlist.id)]
+    await saveList(playlist, [track('c'), track('a')])
+    await settle()
+
+    const again = store().lists[listKey(OWNER, playlist.id)]
+    expect(again.trackIds).toEqual(['c', 'a', 'b'])
+    expect(again.addedAt).toBe(first.addedAt)
+    expect(await listLists(OWNER)).toHaveLength(1)
+    expect((await getItem(key('c')))?.status).toBe('done')
+  })
+
+  it('removing a playlist keeps songs saved on their own or in another saved list', async () => {
+    await saveSongs([track('mine')])
+    await saveList(playlist, [track('mine'), track('shared'), track('only')])
+    await saveList(album, [track('shared')])
+    await settle()
+
+    await removeList(listKey(OWNER, playlist.id))
+
+    expect(await listLists(OWNER)).toHaveLength(1)
+    expect(store().lists[listKey(OWNER, playlist.id)]).toBeUndefined()
+    expect(await getItem(key('only'))).toBeUndefined()
+    expect(store().items[key('only')]).toBeUndefined()
+    expect((await getItem(key('mine')))?.status).toBe('done')
+    expect((await getItem(key('shared')))?.status).toBe('done')
+  })
+
+  it('a playlist song later saved on its own stays when the playlist is removed', async () => {
+    await saveList(playlist, [track('a')])
+    await settle()
+    expect(await saveSongs([track('a')])).toBe(0) // not downloaded twice
+    expect((await getItem(key('a')))?.alone).toBe(true)
+
+    await removeList(listKey(OWNER, playlist.id))
+    expect((await getItem(key('a')))?.status).toBe('done')
+  })
+
+  it('saving a playlist never takes away "saved on its own"', async () => {
+    await saveSongs([track('a')])
+    await saveList(playlist, [track('a')])
+    await settle()
+    expect((await getItem(key('a')))?.alone).toBe(true)
+  })
+
+  it('works out which songs go with a removed list', () => {
+    const list = (id: string, trackIds: string[]): OfflineList =>
+      ({ key: listKey(OWNER, id), owner: OWNER, id, label: 'Playlist', title: id, trackIds, addedAt: 0 })
+    const done = (id: string, alone: boolean): OfflineItem => ({
+      key: key(id), kind: 'song', id, owner: OWNER, title: id, artist: '', duration: 1, thumbnailUrl: '',
+      status: 'done', bytes: 1, total: 1, pieces: 1, mimeType: '', addedAt: 0, attempts: 0, alone,
+    })
+    const one = list('/one', ['a', 'b', 'c', 'missing'])
+    const two = list('/two', ['c'])
+    const items = Object.fromEntries([done('a', false), done('b', true), done('c', false)].map(i => [i.key, i]))
+    expect(songsOnlyIn(one, [one, two], items)).toEqual([key('a')])
+    expect(songsOnlyIn(one, [one], items)).toEqual([key('a'), key('c')])
   })
 })

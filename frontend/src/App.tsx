@@ -45,6 +45,7 @@ import NowPlaying    from './music/NowPlaying'
 import { initMusicPlayer } from './music/player'
 import OnThisPhone   from './pages/OnThisPhone'
 import OfflineVideo  from './pages/OfflineVideo'
+import OfflineListPage from './pages/OfflineListPage'
 import OfflineBanner from './offline/OfflineBanner'
 
 export default function App() {
@@ -104,6 +105,7 @@ export default function App() {
                 <Route path="/downloads/:id/play" element={<LocalPlayer />} />
                 <Route path="/offline"        element={<OnThisPhone />}   />
                 <Route path="/offline/video/:id" element={<OfflineVideo />} />
+                <Route path="/offline/list"   element={<OfflineListPage />} />
                 <Route path="/settings"       element={<Settings />}      />
               </Routes>
             </main>

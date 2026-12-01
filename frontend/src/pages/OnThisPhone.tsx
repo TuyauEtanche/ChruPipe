@@ -4,15 +4,15 @@
  */
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { AlertCircle, Loader, Play, PlayCircle, RotateCw, Shuffle, Smartphone, Trash2, X } from 'lucide-react'
+import { AlertCircle, ChevronRight, Loader, Play, PlayCircle, RotateCw, Shuffle, Smartphone, Trash2, X } from 'lucide-react'
 import TrackRow from '../music/TrackRow'
 import { playTracks } from '../music/player'
 import { playShuffled } from '../music/ListHeader'
 import type { MusicTrack } from '../types'
 import { useOfflineStore } from '../offline/useOfflineStore'
 import { removeSaved, retrySaved } from '../offline/downloader'
-import { bytesUsed, formatBytes, isAppleMobile, isHomeScreenApp, progressOf, sections } from '../offline/helpers'
-import type { OfflineItem } from '../offline/types'
+import { bytesUsed, formatBytes, savedSongsOf, isAppleMobile, isHomeScreenApp, progressOf, sections } from '../offline/helpers'
+import type { OfflineItem, OfflineList } from '../offline/types'
 import { formatTrackTime } from '../music/queue'
 
 /** A blob: link for a saved cover, freed when no longer shown */
@@ -28,7 +28,7 @@ export function useCoverUrl(item: Pick<OfflineItem, 'cover' | 'thumbnailUrl'>): 
   return url || item.thumbnailUrl
 }
 
-function trackOf(item: OfflineItem): MusicTrack {
+export function trackOf(item: OfflineItem): MusicTrack {
   return item.track ?? { id: item.id, title: item.title, artist: item.artist, duration: item.duration, thumbnailUrl: item.thumbnailUrl }
 }
 
@@ -36,6 +36,8 @@ export default function OnThisPhone() {
   const items = useOfflineStore(s => s.items)
   const loaded = useOfflineStore(s => s.loaded)
   const { songs, videos, inProgress } = useMemo(() => sections(Object.values(items)), [items])
+  const lists = useOfflineStore(s => s.lists)
+  const savedLists = useMemo(() => Object.values(lists).sort((a, b) => a.addedAt - b.addedAt), [lists])
   const tracks = useMemo(() => songs.map(trackOf), [songs])
   const stillGoing = inProgress.some(i => i.status !== 'failed')
 
@@ -79,6 +81,15 @@ export default function OnThisPhone() {
         </section>
       )}
 
+      {savedLists.length > 0 && (
+        <section className="mb-6" aria-label="Albums and playlists">
+          <h2 className="mb-2 text-lg font-semibold text-neutral-200">Albums and playlists</h2>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {savedLists.map(list => <ListCard key={list.key} list={list} />)}
+          </div>
+        </section>
+      )}
+
       {songs.length > 0 && (
         <section className="mb-6" aria-label="Songs">
           <div className="mb-2 flex flex-wrap items-center gap-3">
@@ -108,6 +119,45 @@ export default function OnThisPhone() {
       )}
     </div>
   )
+}
+
+/** Where a saved album or playlist opens */
+export const offlineListPath = (list: Pick<OfflineList, 'id'>) => `/offline/list?id=${encodeURIComponent(list.id)}`
+
+function ListCard({ list }: { list: OfflineList }) {
+  const items = useOfflineStore(s => s.items)
+  const songs = useMemo(() => savedSongsOf(list, items), [list, items])
+  return (
+    <Link to={offlineListPath(list)} data-testid="saved-list"
+      className="flex items-center gap-3 rounded-xl bg-neutral-900 p-2 pr-3 hover:bg-neutral-800">
+      <SavedCovers items={songs} className="h-14 w-14 shrink-0 rounded-lg" />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-sm font-medium">{list.title}</span>
+        <span className="block truncate text-xs text-neutral-400">
+          {list.label} · {songs.length === list.trackIds.length ? songCount(songs.length) : `${songs.length} of ${songCount(list.trackIds.length)}`}
+        </span>
+      </span>
+      <ChevronRight size={18} className="text-neutral-500" />
+    </Link>
+  )
+}
+
+const songCount = (n: number) => `${n} song${n === 1 ? '' : 's'}`
+
+/** Up to 4 saved covers in a square */
+export function SavedCovers({ items, className }: { items: OfflineItem[]; className: string }) {
+  const first = items.slice(0, items.length >= 4 ? 4 : 1)
+  if (first.length === 0) return <div className={`${className} bg-neutral-800`} />
+  return (
+    <div className={`${className} grid overflow-hidden bg-neutral-800 ${first.length === 4 ? 'grid-cols-2 grid-rows-2' : ''}`}>
+      {first.map(i => <Cover key={i.key} item={i} />)}
+    </div>
+  )
+}
+
+function Cover({ item }: { item: OfflineItem }) {
+  const url = useCoverUrl(item)
+  return <img src={url} alt="" className="h-full w-full object-cover" />
 }
 
 function SongRow({ item, onPlay }: { item: OfflineItem; onPlay: () => void }) {

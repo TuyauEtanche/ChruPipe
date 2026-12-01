@@ -7,9 +7,9 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowDownToLine, CircleArrowDown, Loader, Smartphone } from 'lucide-react'
 import type { MusicTrack } from '../types'
-import { offlineKey, isActive, type VideoQuality } from './types'
+import { offlineKey, isActive, listKey, type OfflineList, type VideoQuality } from './types'
 import { useOfflineStore, useSaved } from './useOfflineStore'
-import { removeSaved, saveSongs, saveVideo } from './downloader'
+import { removeList, saveList, saveVideo } from './downloader'
 import { countOf, progressOf } from './helpers'
 
 /** How many of these songs are on the phone, and how many on their way */
@@ -33,9 +33,9 @@ export function useSavedCount(tracks: MusicTrack[]) {
 
 const roundButton = 'rounded-full bg-neutral-800 p-2.5 text-neutral-200 hover:bg-neutral-700 disabled:opacity-50'
 
-export function SaveAllButton({ tracks }: { tracks: MusicTrack[] }) {
+export function SaveAllButton({ tracks, list }: { tracks: MusicTrack[]; list: Pick<OfflineList, 'id' | 'label' | 'title'> }) {
   const { done, active } = useSavedCount(tracks)
-  const owner = useOfflineStore(s => s.owner)
+  const saved = useOfflineStore(s => (s.owner == null ? undefined : s.lists[listKey(s.owner, list.id)]))
   if (tracks.length === 0) return null
 
   if (active > 0) {
@@ -46,14 +46,13 @@ export function SaveAllButton({ tracks }: { tracks: MusicTrack[] }) {
       </span>
     )
   }
-  if (done === tracks.length) {
-    const label = `On this phone. Tap to remove ${countOf(tracks.length, 'song')} from the phone`
+  if (done === tracks.length && saved) {
     return (
-      <button type="button" aria-label={label} title="On this phone" className={roundButton}
+      <button type="button" aria-label={`On this phone. Tap to remove ${list.title} from the phone`} title="On this phone"
+        className={roundButton}
         onClick={() => {
-          if (owner == null) return
-          if (!window.confirm(`Remove ${countOf(tracks.length, 'song')} from this phone?`)) return
-          for (const t of tracks) void removeSaved(offlineKey(owner, 'song', t.id))
+          if (!window.confirm(`Remove "${list.title}" from this phone? Songs you saved on their own, or that are in another saved list, stay.`)) return
+          void removeList(saved.key)
         }}>
         <CircleArrowDown size={20} className="text-green-500" />
       </button>
@@ -62,9 +61,9 @@ export function SaveAllButton({ tracks }: { tracks: MusicTrack[] }) {
   const missing = tracks.length - done
   return (
     <button type="button" className={roundButton}
-      aria-label={done > 0 ? `Download the other ${countOf(missing, 'song')} to this phone` : 'Download to this phone'}
+      aria-label={done > 0 && missing > 0 ? `Download the other ${countOf(missing, 'song')} to this phone` : 'Download to this phone'}
       title="Download to this phone"
-      onClick={() => { void saveSongs(tracks) }}>
+      onClick={() => { void saveList(list, tracks) }}>
       <ArrowDownToLine size={20} />
     </button>
   )

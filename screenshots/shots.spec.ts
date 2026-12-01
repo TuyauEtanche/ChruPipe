@@ -230,10 +230,17 @@ test('saving music and videos on the phone', async ({ page }) => {
   await expect(page.getByRole('button', { name: /^On this phone\. Tap to remove/ })).toBeVisible()
   await shot(page, '34-liked-songs-saved')
 
+  // A whole playlist, remembered as a playlist
+  await page.goto('/music/playlist/1')
+  await expect(page.getByRole('heading', { name: 'Road trip' })).toBeVisible()
+  // One of its songs is liked, so already saved
+  await page.getByRole('button', { name: 'Download the other 4 songs to this phone' }).click()
+  await expect(page.getByRole('button', { name: 'On this phone. Tap to remove Road trip from the phone' })).toBeVisible()
+
   // A saved video, and one that couldn't be saved, as they'd look
   await page.evaluate(async () => {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
-      const r = indexedDB.open('chrupipe-offline', 1)
+      const r = indexedDB.open('chrupipe-offline', 2)
       r.onsuccess = () => resolve(r.result)
       r.onerror = () => reject(r.error)
     })
@@ -255,7 +262,10 @@ test('saving music and videos on the phone', async ({ page }) => {
   })
 
   await page.goto('/offline')
-  await expect(page.getByRole('heading', { name: 'Songs · 4' })).toBeVisible()
+  // 4 liked songs and the playlist's 5, one of them in both
+  await expect(page.getByRole('heading', { name: 'Songs · 8' })).toBeVisible()
+  // Liked songs counts as a list too
+  await expect(page.getByTestId('saved-list')).toHaveText([/^Liked songs/, /^Road trip/])
   await expect(page.getByTestId('saved-video')).toBeVisible()
   await shot(page, '35-on-this-phone')
 
@@ -266,6 +276,12 @@ test('saving music and videos on the phone', async ({ page }) => {
   await expect(mini.getByRole('button', { name: 'Pause' })).toBeVisible()
   await expect(page.getByText("You're offline.")).toBeVisible()
   await shot(page, '36-playing-offline')
+
+  // The saved playlist opens with no connection too
+  await page.getByTestId('saved-list').filter({ hasText: 'Road trip' }).click()
+  await expect(page.getByRole('heading', { name: 'Road trip' })).toBeVisible()
+  await expect(page.getByTestId('track-row')).toHaveCount(5)
+  await shot(page, '38-saved-playlist-offline')
 })
 
 test.describe('opening the app with no connection', () => {

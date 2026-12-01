@@ -21,10 +21,10 @@
 import { downloadApi, extractorApi } from '../api/client'
 import type { MusicTrack } from '../types'
 import { pickAudioStream, proxyMediaUrl } from '../utils/playback'
-import { deleteItem, getItem, listItems, putItem, resetItem, savePiece } from './db'
+import { deleteItem, deleteList, getItem, listItems, putItem, putList, resetItem, savePiece } from './db'
 import { exactLength, fitsOnPhone, pickPhoneStreams, pieceRange, totalSize } from './helpers'
-import { hideItem, refreshEstimate, refreshOffline, showItem, useOfflineStore } from './useOfflineStore'
-import { isActive, offlineKey, type OfflineItem, type VideoQuality } from './types'
+import { hideItem, hideList, refreshEstimate, refreshOffline, showItem, showList, useOfflineStore } from './useOfflineStore'
+import { isActive, listKey, offlineKey, type OfflineItem, type OfflineList, type VideoQuality } from './types'
 
 /** Songs downloading at the same time (see the top of this file) */
 const SONG_WORKERS = 2
@@ -69,7 +69,7 @@ export function setOfflineProfile(user: { id: number; canDownload: boolean } | n
   useOfflineStore.setState({ owner: user?.id ?? null, canSaveVideos: user?.canDownload ?? false })
   if (user?.id !== previous) {
     for (const abort of working.values()) abort.abort()
-    useOfflineStore.setState({ items: {}, loaded: false })
+    useOfflineStore.setState({ items: {}, lists: {}, loaded: false })
   }
   if (!user) return
   listen()
@@ -113,18 +113,29 @@ function newItem(base: Pick<OfflineItem, 'kind' | 'id' | 'title' | 'artist' | 'd
   }
 }
 
-/** Saves these songs on the phone (songs already there or on their way are skipped) */
-export async function saveSongs(tracks: MusicTrack[]): Promise<number> {
+/**
+ * Saves these songs on the phone (songs already there or on their way are
+ * skipped). `alone`: saved for themselves, not only as part of an album or
+ * playlist, so removing that list keeps them.
+ */
+export async function saveSongs(tracks: MusicTrack[], { alone = true } = {}): Promise<number> {
   const { owner, items } = useOfflineStore.getState()
   if (owner == null) return 0
   let added = 0
   let at = Date.now()
   for (const track of tracks) {
     const existing = items[offlineKey(owner, 'song', track.id)]
-    if (existing && existing.status !== 'failed') continue
+    if (existing && existing.status !== 'failed') {
+      if (alone && !existing.alone) {
+        const kept = { ...existing, alone: true }
+        await putItem(kept)
+        showItem(kept)
+      }
+      continue
+    }
     const item = newItem({
       kind: 'song', id: track.id, title: track.title, artist: track.artist,
-      duration: track.duration, thumbnailUrl: track.thumbnailUrl, track,
+      duration: track.duration, thumbnailUrl: track.thumbnailUrl, track, alone,
       addedAt: at++, // keeps the list's order
     }, owner)
     await resetItem(item)
@@ -136,6 +147,47 @@ export async function saveSongs(tracks: MusicTrack[]): Promise<number> {
     kick()
   }
   return added
+}
+
+/**
+ * Saves an album or playlist: remembers it as a list (shown on "On this
+ * phone"), and saves its songs. Saving it again adds songs it gained.
+ */
+export async function saveList(info: Pick<OfflineList, 'id' | 'label' | 'title'>, tracks: MusicTrack[]): Promise<void> {
+  const { owner, lists } = useOfflineStore.getState()
+  if (owner == null || tracks.length === 0) return
+  const key = listKey(owner, info.id)
+  const previous = lists[key]
+  const ids = tracks.map(t => t.id)
+  const list: OfflineList = {
+    key, owner, ...info,
+    trackIds: [...ids, ...(previous?.trackIds ?? []).filter(id => !ids.includes(id))],
+    addedAt: previous?.addedAt ?? Date.now(),
+  }
+  await putList(list)
+  showList(list)
+  await saveSongs(tracks, { alone: false })
+}
+
+/**
+ * Songs to delete with a list: not saved on their own, and not in another
+ * saved list
+ */
+export function songsOnlyIn(list: OfflineList, lists: OfflineList[], items: Record<string, OfflineItem>): string[] {
+  const elsewhere = new Set(lists.filter(l => l.key !== list.key).flatMap(l => l.trackIds))
+  return list.trackIds
+    .map(id => offlineKey(list.owner, 'song', id))
+    .filter(key => items[key] && !items[key].alone && !elsewhere.has(items[key].id))
+}
+
+/** Removes a saved album or playlist and its songs (see songsOnlyIn) */
+export async function removeList(key: string): Promise<void> {
+  const { lists, items } = useOfflineStore.getState()
+  const list = lists[key]
+  if (!list) return
+  await deleteList(key)
+  hideList(key)
+  for (const songKey of songsOnlyIn(list, Object.values(lists), items)) await removeSaved(songKey)
 }
 
 /** Saves a video on the phone at the chosen size */
@@ -185,9 +237,10 @@ export function kick() {
 
 /** Starts worker loops up to the limit; resolves when they've all stopped */
 async function run() {
-  const started: Promise<void>[] = []
-  while (workers < SONG_WORKERS) started.push(workLoop())
-  await Promise.all(started)
+  // Counted first: a loop that has nothing to do (no connection) ends before
+  // it gets going, so "while workers < 2" would never stop and freeze the app
+  const missing = Math.max(0, SONG_WORKERS - workers)
+  await Promise.all(Array.from({ length: missing }, () => workLoop()))
 }
 
 /** The next thing to download that no other worker has (one video at a time) */

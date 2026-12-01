@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { StreamUrl } from '../types'
 import {
-  exactLength, fitsOnPhone, formatBytes, isAppleMobile, pickPhoneStreams, pieceRange, progressOf, sections, totalSize,
+  exactLength, fitsOnPhone, formatBytes, isAppleMobile, pickPhoneStreams, pieceRange, progressOf, savedSongsOf, sections, totalSize,
 } from './helpers'
-import type { OfflineItem } from './types'
+import { listKey, offlineKey, type OfflineItem } from './types'
 
 const v = (quality: string, codec: string | null, extra: Partial<StreamUrl> = {}): StreamUrl => ({
   url: `https://v/${quality}-${codec}`, quality, format: 'MPEG_4', isVideoOnly: true, codec, ...extra,
@@ -100,5 +100,17 @@ describe('the "On this phone" page', () => {
     expect(isAppleMobile('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 5)).toBe(true)
     expect(isAppleMobile('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 0)).toBe(false)
     expect(isAppleMobile('Mozilla/5.0 (Windows NT 10.0; Win64; x64)', 0)).toBe(false)
+  })
+})
+
+describe('saved albums and playlists', () => {
+  it("lists a playlist's saved songs in the playlist's order, leaving out unfinished ones", () => {
+    const song = (id: string, status: OfflineItem['status'] = 'done', addedAt = 0) =>
+      item({ key: offlineKey(1, 'song', id), id, status, addedAt })
+    const items = Object.fromEntries([song('c', 'done', 1), song('a', 'done', 3), song('b', 'downloading', 2)].map(i => [i.key, i]))
+    const list = { key: listKey(1, '/p'), owner: 1, id: '/p', label: 'Playlist', title: 'P', trackIds: ['a', 'b', 'c', 'gone'], addedAt: 0 }
+    expect(savedSongsOf(list, items).map(i => i.id)).toEqual(['a', 'c'])
+    // Another profile's copy of the same song doesn't count
+    expect(savedSongsOf({ ...list, owner: 2 }, items)).toEqual([])
   })
 })

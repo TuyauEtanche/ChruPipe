@@ -4,7 +4,7 @@
  */
 import type { StreamModel, StreamUrl } from '../types'
 import { isHlsSource, pickAudioStream } from '../utils/playback'
-import { isActive, type OfflineItem, type VideoQuality } from './types'
+import { isActive, offlineKey, type OfflineItem, type OfflineList, type VideoQuality } from './types'
 
 /** The Range header for the piece starting at `position` */
 export function pieceRange(position: number, pieceBytes: number): string {
@@ -117,4 +117,11 @@ export function isAppleMobile(ua = navigator.userAgent, touchPoints = navigator.
 export function isHomeScreenApp(): boolean {
   return (navigator as Navigator & { standalone?: boolean }).standalone === true ||
     (typeof matchMedia === 'function' && matchMedia('(display-mode: standalone)').matches)
+}
+
+/** The saved songs of an album or playlist, in its order (missing ones left out) */
+export function savedSongsOf(list: OfflineList, items: Record<string, OfflineItem>): OfflineItem[] {
+  return list.trackIds
+    .map(id => items[offlineKey(list.owner, 'song', id)])
+    .filter((i): i is OfflineItem => i?.status === 'done')
 }

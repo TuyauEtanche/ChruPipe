@@ -3,8 +3,8 @@
  * is the source of truth; this is a copy that updates as downloads progress.
  */
 import { create } from 'zustand'
-import { listItems } from './db'
-import { offlineKey, type OfflineItem, type OfflineKind } from './types'
+import { listItems, listLists } from './db'
+import { offlineKey, type OfflineItem, type OfflineKind, type OfflineList } from './types'
 
 interface OfflineState {
   /** Signed-in profile; null before sign-in */
@@ -12,6 +12,8 @@ interface OfflineState {
   /** May this profile save videos (they need the server, see downloader.ts) */
   canSaveVideos: boolean
   items: Record<string, OfflineItem>
+  /** Saved albums and playlists */
+  lists: Record<string, OfflineList>
   loaded: boolean
   /** The browser's guess at space used and available for ChruPipe on this device */
   estimate: { usage?: number; quota?: number } | null
@@ -23,6 +25,7 @@ export const useOfflineStore = create<OfflineState>(() => ({
   owner: null,
   canSaveVideos: false,
   items: {},
+  lists: {},
   loaded: false,
   estimate: null,
   persisted: null,
@@ -33,9 +36,13 @@ export async function refreshOffline(): Promise<void> {
   const { owner } = useOfflineStore.getState()
   if (owner == null) return
   try {
-    const items = await listItems(owner)
+    const [items, lists] = await Promise.all([listItems(owner), listLists(owner)])
     if (useOfflineStore.getState().owner !== owner) return
-    useOfflineStore.setState({ items: Object.fromEntries(items.map(i => [i.key, i])), loaded: true })
+    useOfflineStore.setState({
+      items: Object.fromEntries(items.map(i => [i.key, i])),
+      lists: Object.fromEntries(lists.map(l => [l.key, l])),
+      loaded: true,
+    })
   } catch {
     useOfflineStore.setState({ loaded: true })
   }
@@ -64,6 +71,19 @@ export function hideItem(key: string) {
     const items = { ...s.items }
     delete items[key]
     return { items }
+  })
+}
+
+export function showList(list: OfflineList) {
+  if (list.owner !== useOfflineStore.getState().owner) return
+  useOfflineStore.setState(s => ({ lists: { ...s.lists, [list.key]: list } }))
+}
+
+export function hideList(key: string) {
+  useOfflineStore.setState(s => {
+    const lists = { ...s.lists }
+    delete lists[key]
+    return { lists }
   })
 }
 

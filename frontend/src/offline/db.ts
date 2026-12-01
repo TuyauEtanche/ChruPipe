@@ -8,12 +8,14 @@
  * playing a file never loads it all into memory: Safari keeps stored pieces
  * on disk and a Blob made of them just points at them.
  */
-import type { OfflineItem } from './types'
+import type { OfflineItem, OfflineList } from './types'
 
 const DB_NAME = 'chrupipe-offline'
-const DB_VERSION = 1
+/** 2: saved albums and playlists (LISTS) */
+const DB_VERSION = 2
 const ITEMS = 'items'
 const PIECES = 'pieces'
+const LISTS = 'lists'
 
 interface Piece {
   key: string
@@ -35,6 +37,9 @@ function openDb(): Promise<IDBDatabase> {
       }
       if (!db.objectStoreNames.contains(PIECES)) {
         db.createObjectStore(PIECES, { keyPath: ['key', 'index'] })
+      }
+      if (!db.objectStoreNames.contains(LISTS)) {
+        db.createObjectStore(LISTS, { keyPath: 'key' }).createIndex('owner', 'owner')
       }
     }
     request.onsuccess = () => {
@@ -144,6 +149,26 @@ export async function deleteItem(key: string): Promise<void> {
   const tx = db.transaction([ITEMS, PIECES], 'readwrite')
   tx.objectStore(PIECES).delete(piecesOf(key))
   tx.objectStore(ITEMS).delete(key)
+  await finished(tx)
+}
+
+export async function listLists(owner: number): Promise<OfflineList[]> {
+  const db = await openDb()
+  const lists = await result(db.transaction(LISTS).objectStore(LISTS).index('owner').getAll(owner)) as OfflineList[]
+  return lists.sort((a, b) => a.addedAt - b.addedAt)
+}
+
+export async function putList(list: OfflineList): Promise<void> {
+  const db = await openDb()
+  const tx = db.transaction(LISTS, 'readwrite')
+  tx.objectStore(LISTS).put(list)
+  await finished(tx)
+}
+
+export async function deleteList(key: string): Promise<void> {
+  const db = await openDb()
+  const tx = db.transaction(LISTS, 'readwrite')
+  tx.objectStore(LISTS).delete(key)
   await finished(tx)
 }
 

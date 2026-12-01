@@ -3,6 +3,7 @@
  * a line under it, Play and Shuffle, room for more buttons, and Download to
  * this phone.
  */
+import { useLocation } from 'react-router-dom'
 import { Play, Shuffle } from 'lucide-react'
 import type { MusicTrack } from '../types'
 import { thumbnailUrl } from '../utils/playback'
@@ -45,6 +46,9 @@ interface Props {
 }
 
 export default function ListHeader({ label, title, subtitle, cover, tracks, actions }: Props) {
+  // The page's address names the list, for saving it on the phone
+  const location = useLocation()
+  const listId = location.pathname + location.search
   return (
     <div className="flex flex-col items-center gap-4 text-center sm:flex-row sm:items-end sm:text-left">
       {cover}
@@ -62,7 +66,7 @@ export default function ListHeader({ label, title, subtitle, cover, tracks, acti
             <Shuffle size={18} /> Shuffle
           </button>
           {actions}
-          <SaveAllButton tracks={tracks} />
+          <SaveAllButton tracks={tracks} list={{ id: listId, label, title }} />
         </div>
       </div>
     </div>

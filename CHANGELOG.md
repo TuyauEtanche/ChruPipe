@@ -6,6 +6,19 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.14.0 — 2026-12-01
+
+- Saving an album or playlist on the phone now remembers it as an album or
+  playlist, not just its songs. "On this phone" has a new "Albums and
+  playlists" part; each one opens on its own page (also with no
+  connection) to play or shuffle it. Saving it again adds songs it gained
+  since. Removing it removes its songs, except ones you also saved on their
+  own or that are in another saved album or playlist. Liked songs counts
+  too.
+- Fix: opening the app with no connection could freeze it (since 2.13.2)
+  instead of showing what's saved on the phone.
+- Unit tests for both, so they don't break again.
+
 ## 2.13.2 — 2026-12-01
 
 - Saving songs on the phone is faster: two songs download at a time, and
