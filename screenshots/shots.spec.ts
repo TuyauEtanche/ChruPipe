@@ -297,7 +297,12 @@ test('downloads in progress, song quality and the space limit', async ({ page })
   await page.goto('/music/playlist/1')
   await page.getByRole('button', { name: 'Download to this phone' }).click()
   await expect(page.getByLabel(/^Downloading to this phone/).first()).toBeVisible()
-  await page.goto('/offline')
+  // Moves inside the app rather than reloading: a reload could land before
+  // all 5 songs were stored, and show 4
+  await page.evaluate(() => {
+    history.pushState({}, '', '/offline')
+    dispatchEvent(new PopStateEvent('popstate'))
+  })
 
   const card = page.getByTestId('downloading-card')
   await expect(card).toContainText('Downloading 5 songs')

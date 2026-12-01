@@ -14,7 +14,9 @@ menu. When releasing, bump `version` in `frontend/package.json` and
   on a plain http one such as the dev address.
 - "Song quality" is now "Song audio quality" with the real numbers: High
   (128 kbps) or Low (48 kbps), with the size per minute shown below.
-- Unit tests for both.
+- Unit tests for both. The "downloads in progress" screenshot check no
+  longer fails now and then (it sometimes reloaded the page before all the
+  songs were stored).
 
 ## 2.16.0 — 2026-12-01
 
