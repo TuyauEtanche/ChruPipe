@@ -8,7 +8,7 @@ Fixes #
 
 ## Checklist
 
-- [ ] Branched off `dev`, and this PR targets `dev` (not `main`)
+- [ ] Branched off `main`, and this PR targets `main`
 - [ ] Backend: `./gradlew build` passes locally
 - [ ] Frontend: `pnpm run build` passes locally
 - [ ] If AI-assisted, I've read and understood every line of the generated code

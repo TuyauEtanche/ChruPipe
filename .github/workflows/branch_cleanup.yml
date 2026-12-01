@@ -1,0 +1,38 @@
+name: Branch cleanup
+
+# Once a day, deletes work branches (feature/*, wip-*, claude/*) whose work is
+# already in main and that have not changed for 2 days, and lists unfinished
+# branches idle for 14+ days on the run's summary page (never deleting them).
+# See .github/scripts/branch-cleanup.sh. Run it by hand from the Actions tab;
+# "dry_run" only shows what it would do.
+on:
+  schedule:
+    - cron: '17 9 * * *' # daily, early morning Toronto time
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Only show what would be deleted'
+        type: boolean
+        default: true
+
+permissions:
+  contents: write # to delete branches
+
+concurrency:
+  group: branch-cleanup
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # Runs nothing but git, so the write token never meets third-party code.
+    # A failure here never blocks a deploy.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Clean up branches
+        env:
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && '1' || '0' }}
+        run: .github/scripts/branch-cleanup.sh

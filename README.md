@@ -19,14 +19,19 @@ No Google account required. No ads. No tracking.
 ---
 ## Branches
 
-- `dev` - active development happens here. If you want to contribute, branch off `dev` and open your PR against `dev`.
-- `main` - stable, released code. Only updated from `dev` once changes have been reviewed and tested.
+- `main` - active development. Every push that passes the checks is deployed to the dev copy.
+- `stable` - production. Only moved to a build that was tested on dev; each release is also tagged (`v2.12.0`, ...).
+- `feature/<name>` - bigger pieces of work, fast-forwarded into `main` when ready. Older ones are named `wip-*`.
+- `screenshots` - written by CI only.
+
+Work branches whose commits are all in `main` are deleted automatically
+(see `.github/workflows/branch_cleanup.yml`).
 
 ## Contributing
 
-1. Fork the repo and create your branch from `dev`.
-2. Make your changes and open a pull request back into `dev`.
-3. Once reviewed and tested, changes get merged from `dev` into `main`.
+1. Fork the repo and create your branch from `main`.
+2. Make your changes and open a pull request back into `main`.
+3. Once tested on dev, the change is released by moving `stable`.
 
 See the [CONTRIBUTING guide](./CONTRIBUTING.md) for setup, build checks, and code style before opening a PR.
 
@@ -367,7 +372,7 @@ its own folder, with its own `.env`, `data/` and auto-update timer.
 
 | | Production | Dev |
 |---|---|---|
-| Branch | `stable` | `my-changes` |
+| Branch | `stable` | `main` |
 | Address | port 3000 (and Tailscale Funnel) | `192.168.1.43:3001`, home network only |
 | Updates | when `stable` is moved to a tested build | every push that passes the checks |
 
@@ -390,8 +395,13 @@ APP_ENV=dev
 - Give the dev timer its own name:
   `sudo deploy/install-autoupdate.sh 2 --name chrupipe-dev-autoupdate`
 
-**Releasing to production:** move `stable` to the build tested in dev
-(`git push origin <commit>:stable`); production's timer deploys it.
+**Releasing to production:** move `stable` to the build tested in dev and tag
+it with its version:
+```bash
+git push origin <commit>:stable
+git tag v2.12.0 <commit> && git push origin v2.12.0
+```
+Production's timer deploys it.
 
 **Backups and rollback:** before switching to a new commit, the update script
 saves `data/` to `backups/` (newest 10 kept). If a release goes wrong:

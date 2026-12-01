@@ -39,8 +39,8 @@ ChruPipe contribution guidelines
 
 ### Creating a Pull Request (PR)
 
-* Branch off `dev` with a descriptive branch name. Never commit directly to `dev` or `main`.
-* Open your PR **against `dev`**, not `main`. `main` only receives changes once they've been reviewed and tested on `dev`.
+* Branch off `main` with a descriptive branch name, such as `feature/<name>`.
+* Open your PR **against `main`**. `stable` only moves once a change has been tested on the dev copy.
 * **Test your code before submitting.** For backend changes, run `cd backend && ./gradlew build`. For frontend changes, run `cd frontend && pnpm install && pnpm run build`. Confirm both pass locally, don't rely solely on an editor's inline diagnostics.
 * If your PR fixes an open issue, say so in the description, e.g. `Fixes #12`, so it closes automatically on merge.
 * Keep commit messages descriptive. Prefixing with the type of change is encouraged where it fits:

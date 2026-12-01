@@ -81,7 +81,7 @@ main() {
     return 0
   fi
 
-  # Follow the branch's own upstream (e.g. fork/my-changes), not a fixed
+  # Follow the branch's own upstream (e.g. origin/main), not a fixed
   # "origin": the deploy branch may live on a different remote.
   local branch upstream remote remote_branch
   branch="$(git rev-parse --abbrev-ref HEAD)"

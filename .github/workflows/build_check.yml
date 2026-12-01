@@ -2,11 +2,12 @@ name: Build check
 
 on:
   pull_request:
-    branches: [dev, main]
-  # Also check every push to the personal deploy branch, so compile errors
-  # show up on GitHub before the server's auto-update tries to build them.
+    branches: [main]
+  # Also check every push to main (deployed to dev) and to work branches, so
+  # compile errors show up on GitHub before the server's auto-update tries to
+  # build them.
   push:
-    branches: [my-changes, "wip-*"]
+    branches: [main, "feature/**", "wip-*"]
   workflow_dispatch:
 
 # Building and testing only needs to read the code
@@ -14,6 +15,13 @@ permissions:
   contents: read
 
 jobs:
+  scripts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Test branch cleanup script
+        run: .github/scripts/branch-cleanup.test.sh
+
   backend:
     runs-on: ubuntu-latest
     defaults:
