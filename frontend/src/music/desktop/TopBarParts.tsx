@@ -5,7 +5,7 @@
  */
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Home, Search, Settings } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Home, Search, Settings } from 'lucide-react'
 import ModeSwitch from '../../mode/ModeSwitch'
 import VersionButton from '../../components/updates/VersionButton'
 
@@ -13,7 +13,16 @@ export function MusicSearchBox() {
   const [query, setQuery] = useState('')
   const navigate = useNavigate()
   return (
-    <div className="hidden items-center gap-2 md:order-2 md:mx-auto md:flex md:w-full md:max-w-xl">
+    <div className="hidden items-center gap-2 md:order-2 md:mx-auto md:flex md:w-full md:max-w-2xl">
+      {/* Back and forward through the pages you opened, like a browser */}
+      <button type="button" onClick={() => navigate(-1)} aria-label="Go back" title="Go back"
+        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-neutral-400 hover:bg-neutral-800 hover:text-primary">
+        <ChevronLeft size={20} />
+      </button>
+      <button type="button" onClick={() => navigate(1)} aria-label="Go forward" title="Go forward"
+        className="mr-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-neutral-400 hover:bg-neutral-800 hover:text-primary">
+        <ChevronRight size={20} />
+      </button>
       <Link to="/music" aria-label="Music home" title="Home"
         className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-neutral-800 text-neutral-200 hover:bg-neutral-700">
         <Home size={20} />

@@ -14,7 +14,8 @@ of the redesign):
   (Playlists, Artists, Albums), then Liked songs and On this device pinned
   at the top, your playlists, saved albums and playlists, and the artists
   you follow.
-- **Top bar**: a Home button and a search box in the middle. The profile
+- **Top bar**: back and forward arrows, a Home button and a search box in the
+  middle. The profile
   circle opens a menu with the Videos/Music switch, Settings and the
   version.
 - **Player bar** along the bottom: the song and like on the left; shuffle,
