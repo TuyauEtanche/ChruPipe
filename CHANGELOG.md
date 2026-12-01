@@ -6,6 +6,23 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.22.0 — 2026-12-01
+
+- ChruPipe Music, Your Library (phase 3 of the new look):
+  - New page on phones: "Your Library" with search and Create (+) at the
+    top, filter chips (Playlists, Artists, Albums, Downloaded), a sort
+    order (Recents, Recently added, Alphabetical) and list or grid view.
+    Liked songs and On this device always stay at the top.
+  - A red arrow marks lists saved on this device (a spinner while they
+    download), and "Downloading 3 of 12" shows above the list while songs
+    are coming; tap it for On this device.
+  - Recents counts what you last opened on this device. The chip, order and
+    view are remembered on this device.
+  - The Your Library panel on computers has the same chips (now with
+    Downloaded), order and badges.
+  - The server now says when each album or playlist was saved, for
+    "Recently added".
+
 ## 2.21.4 — 2026-12-01
 
 - ChruPipe Music on computers: the full-screen view now covers the whole

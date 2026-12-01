@@ -240,6 +240,9 @@ class MusicTest {
         assertEquals(HttpStatusCode.BadRequest, me.postJson("/music/saved", album.replace("music.youtube.com", "evil.example")).status)
         assertEquals(listOf("https://music.youtube.com/playlist?list=OLAK5uy_abc"), me.get("/music/saved").field("url"))
         assertEquals(0, kid.get("/music/saved").jsonArray().size)
+        // When it was saved, for Your Library's "Recently added" order
+        val savedAt = me.get("/music/saved").jsonArray().single().jsonObject["savedAt"]!!.jsonPrimitive.content.toLong()
+        assertTrue(savedAt > 1_700_000_000_000)
 
         assertEquals(HttpStatusCode.NoContent, me.delete("/music/artists/$channel").status)
         assertEquals(HttpStatusCode.NoContent, me.delete("/music/saved/OLAK5uy_abc").status)

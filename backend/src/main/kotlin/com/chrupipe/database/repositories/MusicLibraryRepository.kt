@@ -309,6 +309,7 @@ object MusicLibraryRepository {
                     url = "https://music.youtube.com/playlist?list=${it[MusicSavedTable.listId]}",
                     thumbnailUrl = it[MusicSavedTable.thumbnailUrl],
                     trackCount = it[MusicSavedTable.trackCount],
+                    savedAt = it[MusicSavedTable.savedAt],
                 )
             }
     }

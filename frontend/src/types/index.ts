@@ -292,6 +292,8 @@ export interface MusicCollection {
   url: string
   thumbnailUrl: string
   trackCount: number      // -1 if unknown
+  /** Saved albums and playlists: when you saved it (ms) */
+  savedAt?: number | null
 }
 
 export interface MusicArtist {

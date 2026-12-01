@@ -473,6 +473,7 @@ data class MusicCollection(
     val url: String,
     val thumbnailUrl: String = "",
     val trackCount: Long = -1,
+    val savedAt: Long? = null, // your saved albums and playlists only: when (ms)
 )
 
 @Serializable

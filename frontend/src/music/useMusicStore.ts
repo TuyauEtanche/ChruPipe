@@ -8,6 +8,7 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import type { MusicTrack } from '../types'
 import type { RepeatMode } from './queue'
+import type { LibraryFilter, LibrarySort, LibraryView } from './yourLibrary'
 
 export type SidePanel = 'playing' | 'queue' | 'hidden'
 
@@ -24,6 +25,12 @@ export interface MusicState {
   volume: number
   /** Computers: what the panel on the right shows */
   panel: SidePanel
+  /** Your Library: chip, order and list or grid (kept on this device) */
+  libraryFilter: LibraryFilter
+  librarySort: LibrarySort
+  libraryView: LibraryView
+  /** Your Library pages and when they were last opened here (for Recents) */
+  opened: Record<string, number>
 
   // Not kept across reloads
   playing: boolean
@@ -51,6 +58,10 @@ export const useMusicStore = create<MusicState>()(
       resumeAt: 0,
       volume: 1,
       panel: 'playing',
+      libraryFilter: 'all',
+      librarySort: 'recents',
+      libraryView: 'list',
+      opened: {},
       playing: false,
       loading: false,
       error: null,
@@ -73,6 +84,10 @@ export const useMusicStore = create<MusicState>()(
         resumeAt: s.resumeAt,
         volume: s.volume,
         panel: s.panel,
+        libraryFilter: s.libraryFilter,
+        librarySort: s.librarySort,
+        libraryView: s.libraryView,
+        opened: s.opened,
       }),
     },
   ),

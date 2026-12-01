@@ -263,10 +263,25 @@ test('music library', async ({ page }) => {
 
   if (isPhone()) await page.getByRole('navigation', { name: 'Music tabs' }).getByRole('link', { name: 'Your Library' }).click()
   else await page.getByRole('complementary', { name: 'Your Library' }).getByRole('link', { name: 'Your Library' }).click()
-  await expect(page.getByTestId('music-playlist').first()).toBeVisible()
+  const roadTrip = main.getByTestId('library-item').filter({ hasText: 'Road trip' })
+  await expect(roadTrip).toBeVisible()
   await shot(page, '24-music-library')
 
-  await page.getByTestId('music-playlist').first().click()
+  // Your Library: grid, the Sort by sheet and a filter chip
+  await main.getByRole('button', { name: 'Show as grid' }).click()
+  await expect(main.getByRole('button', { name: 'Show as list' })).toBeVisible()
+  await shot(page, '24b-music-library-grid')
+  await main.getByRole('button', { name: 'Show as list' }).click()
+  await main.getByRole('button', { name: /^Sort by/ }).click()
+  await expect(page.getByRole('dialog', { name: 'Sort by' })).toBeVisible()
+  await shot(page, '24c-music-library-sort')
+  await page.getByRole('dialog', { name: 'Sort by' }).getByRole('button', { name: 'Alphabetical' }).click()
+  await expect(main.getByRole('button', { name: 'Sort by: Alphabetical' })).toBeVisible()
+  await main.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Artists' }).click()
+  await expect(roadTrip).toHaveCount(0)
+  await main.getByRole('button', { name: 'Show everything' }).click()
+
+  await roadTrip.click()
   await expect(page.getByRole('heading', { name: 'Road trip' })).toBeVisible()
   await shot(page, '25-music-playlist')
   await page.getByRole('button', { name: 'Edit playlist' }).click()

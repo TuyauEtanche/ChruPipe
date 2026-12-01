@@ -47,6 +47,7 @@ import MusicTabBar   from './music/MusicTabBar'
 import PlayerBar     from './music/desktop/PlayerBar'
 import SidePanel     from './music/desktop/SidePanel'
 import FullScreenPlayer from './music/desktop/FullScreenPlayer'
+import { LibraryRecents } from './music/useYourLibrary'
 import { useModeStore } from './mode/appMode'
 import NowPlaying    from './music/NowPlaying'
 import ConnectSheet  from './music/ConnectSheet'
@@ -76,6 +77,7 @@ export default function App() {
     <BrowserRouter>
       <ConnectProvider />
       <ModeSync />
+      <LibraryRecents />
       <div className="flex flex-col h-app bg-surface text-primary overflow-hidden">
 
           {/* Top navigation bar */}
