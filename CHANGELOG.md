@@ -6,6 +6,19 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.23.0 — 2026-12-01
+
+- ChruPipe Music, Home (phase 4 of the new look):
+  - A greeting ("Good morning"), then up to 8 quick tiles in two columns
+    (four on computers): Liked songs and what you opened or added lately.
+  - Shelves that scroll sideways: Recently played, Radio for you (one per
+    artist you played lately; tap to start it), Your playlists and albums,
+    Your artists, and From artists you follow (their latest albums).
+  - Computers: pointing at a tile or card shows a round play button that
+    plays it from the top.
+- Fix: see-through backgrounds ("/60"-style colours) now show as intended
+  everywhere; before, those colours didn't appear at all.
+
 ## 2.22.1 — 2026-12-01
 
 - Phones: the ChruPipe logo is no longer in the top bar, leaving room for

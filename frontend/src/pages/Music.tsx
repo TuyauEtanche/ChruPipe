@@ -1,118 +1,118 @@
 /**
- * ChruPipe Music's Home tab: what's playing, your library and recently
- * played songs. Search has its own tab (/music/search).
+ * ChruPipe Music's Home tab: a greeting, quick tiles for what you opened
+ * lately, then shelves: recently played, radios from artists you play, your
+ * playlists and albums, your artists, and new from artists you follow.
+ * Search has its own tab (/music/search).
  */
-import { Link, Navigate, useLocation } from 'react-router-dom'
-import { ChevronRight, Heart, Library, ListMusic, MonitorSmartphone } from 'lucide-react'
-import TrackRow from '../music/TrackRow'
-import { songCount, useFollowed, useLikes, useMusicPlaylists, useSaved } from '../music/library'
-import { playTracks, setNowPlayingOpen } from '../music/player'
-import { selectCurrentTrack, useMusicStore } from '../music/useMusicStore'
-import { useOfflineStore } from '../offline/useOfflineStore'
+import { Navigate, useLocation } from 'react-router-dom'
+import { useQueries } from '@tanstack/react-query'
+import { Radio } from 'lucide-react'
+import { musicApi } from '../api/client'
+import { Card, QuickTile, Shelf } from '../music/HomeParts'
+import { collectionPath } from '../music/CollectionGrid'
+import { useFollowed } from '../music/library'
+import { playFrom } from '../music/playFrom'
+import { playTracks, startRadio } from '../music/player'
+import { useMusicStore } from '../music/useMusicStore'
+import { useYourLibrary } from '../music/useYourLibrary'
 import { legacySearchPath } from '../music/tabs'
+import {
+  artistsToCheck, fromYourArtists, greeting, quickTiles, radioSeeds, radioTitle, recentSongs,
+} from '../music/home'
+
+const EVERYTHING = { filter: 'all', sort: 'recents' } as const
 
 export default function Music() {
   const { search } = useLocation()
   const moved = legacySearchPath(search)
   if (moved) return <Navigate to={moved} replace />
-  return (
-    <div className="mx-auto max-w-4xl p-4 md:p-6">
-      <h1 className="mb-4 text-2xl font-bold">Music</h1>
-      <MusicHome />
-    </div>
-  )
+  return <MusicHome />
 }
 
-/** No search yet: what's playing and recently played on this device */
 function MusicHome() {
   const recent = useMusicStore(s => s.recent)
-  const current = useMusicStore(selectCurrentTrack)
-  const upcoming = useMusicStore(s => Math.max(0, s.queue.length - s.index - 1))
+  const { items } = useYourLibrary('', EVERYTHING)
+  const { data: followed } = useFollowed()
+  const tiles = quickTiles(items)
+  const songs = recentSongs(recent)
+  const radios = radioSeeds(recent)
+  const lists = items.filter(i => i.kind === 'playlist' || i.kind === 'album')
+  const artists = items.filter(i => i.kind === 'artist')
+
+  // New from artists you follow: their pages (kept an hour)
+  const pages = useQueries({
+    queries: artistsToCheck(followed ?? []).map(a => ({
+      queryKey: ['music-artist', a.channelId],
+      queryFn: () => musicApi.artist(a.channelId),
+      staleTime: 60 * 60_000,
+    })),
+  })
+  const releases = fromYourArtists(pages.flatMap(p => (p.data ? [p.data] : [])))
 
   return (
-    <div className="space-y-6">
-      {current && (
-        <button
-          type="button"
-          onClick={() => setNowPlayingOpen(true)}
-          className="flex w-full items-center gap-3 rounded-xl bg-neutral-900 p-3 text-left hover:bg-neutral-800"
-        >
-          <ListMusic className="shrink-0 text-red-500" size={22} />
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm">Now playing: {current.title}</span>
-            <span className="block text-xs text-neutral-400">
-              {upcoming > 0 ? `${upcoming} songs up next` : 'Nothing queued after it'}
-            </span>
-          </span>
-        </button>
+    <div className="mx-auto max-w-6xl space-y-8 px-4 pb-8 pt-3 md:p-6">
+      <h1 className="text-2xl font-bold md:text-3xl">{greeting(new Date().getHours())}</h1>
+
+      <div className="-mt-4 grid grid-cols-2 gap-2 md:grid-cols-4" data-testid="quick-tiles">
+        {tiles.map(item => <QuickTile key={item.key} item={item} />)}
+      </div>
+
+      {songs.length > 0 && (
+        <Shelf title="Recently played" testId="shelf-recent">
+          {songs.map((t, i) => (
+            <Card key={t.id} title={t.title} subtitle={t.artist} cover={t.thumbnailUrl}
+              label={`Play ${t.title}`} onClick={() => playTracks(songs, i)} />
+          ))}
+        </Shelf>
       )}
 
-      <LibraryShortcuts />
+      {radios.length > 0 && (
+        <Shelf title="Radio for you" testId="shelf-radio">
+          {radios.map(t => (
+            <Card key={t.id} title={radioTitle(t)} subtitle={`With ${t.artist.replace(/\s+-\s+Topic$/i, '')} and similar artists`}
+              cover={t.thumbnailUrl} label={`Start ${radioTitle(t)}`} onClick={() => startRadio(t)}
+              badge={<span className="absolute left-2 top-2 flex items-center gap-1 rounded-full bg-black/70 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white">
+                <Radio size={11} /> Radio
+              </span>} />
+          ))}
+        </Shelf>
+      )}
 
-      <section>
-        <h2 className="mb-2 text-lg font-semibold text-neutral-200">Recently played</h2>
-        {recent.length === 0 ? (
-          <p className="text-sm text-neutral-400">
-            Search for a song, album or artist to start listening. Music keeps playing while you browse the rest of ChruPipe,
-            and on the lock screen.
-          </p>
-        ) : (
-          <div className="-mx-2">
-            {recent.map((track, i) => (
-              <TrackRow key={track.id} track={track} onPlay={() => playTracks(recent, i)} />
-            ))}
-          </div>
-        )}
-      </section>
-    </div>
-  )
-}
+      {lists.length > 0 && (
+        <Shelf title="Your playlists and albums" testId="shelf-lists">
+          {lists.map(item => (
+            <Card key={item.key} title={item.title} subtitle={item.subtitle} cover={item.covers[0] ?? ''} to={item.to}
+              play={{ label: `Play ${item.title}`, run: () => playFrom(item.to) }} />
+          ))}
+        </Shelf>
+      )}
 
-/** Music home: a way into liked songs and the rest of the library */
-function LibraryShortcuts() {
-  const { data: likes } = useLikes()
-  const { data: playlists } = useMusicPlaylists()
-  const { data: artists } = useFollowed()
-  const { data: saved } = useSaved()
-  const savedSongs = useOfflineStore(s => Object.values(s.items).filter(i => i.kind === 'song' && i.status === 'done').length)
-  const others = [
-    playlists?.length ? `${playlists.length} playlist${playlists.length === 1 ? '' : 's'}` : '',
-    artists?.length ? `${artists.length} artist${artists.length === 1 ? '' : 's'}` : '',
-    saved?.length ? `${saved.length} saved` : '',
-  ].filter(Boolean).join(' · ')
+      {artists.length > 0 && (
+        <Shelf title="Your artists" testId="shelf-artists">
+          {artists.map(item => (
+            <Card key={item.key} round title={item.title} subtitle="Artist" cover={item.covers[0] ?? ''} to={item.to}
+              play={{ label: `Play ${item.title}`, run: () => playFrom(item.to) }} />
+          ))}
+        </Shelf>
+      )}
 
-  return (
-    <div className="grid gap-2 sm:grid-cols-2">
-      <Link to="/music/liked" className="flex items-center gap-3 rounded-xl bg-neutral-900 p-3 hover:bg-neutral-800">
-        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-red-600 to-fuchsia-700">
-          <Heart size={22} fill="currentColor" className="text-white" />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-sm font-medium">Liked songs</span>
-          <span className="block text-xs text-neutral-400">{songCount(likes?.length ?? 0)}</span>
-        </span>
-        <ChevronRight size={18} className="text-neutral-500" />
-      </Link>
-      <Link to="/music/library" className="flex items-center gap-3 rounded-xl bg-neutral-900 p-3 hover:bg-neutral-800">
-        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-neutral-800">
-          <Library size={22} className="text-neutral-300" />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-sm font-medium">Your library</span>
-          <span className="block truncate text-xs text-neutral-400">{others || 'Playlists, artists and saved albums'}</span>
-        </span>
-        <ChevronRight size={18} className="text-neutral-500" />
-      </Link>
-      <Link to="/offline" className="flex items-center gap-3 rounded-xl bg-neutral-900 p-3 hover:bg-neutral-800">
-        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-neutral-800">
-          <MonitorSmartphone size={22} className="text-neutral-300" />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-sm font-medium">On this device</span>
-          <span className="block truncate text-xs text-neutral-400">{savedSongs > 0 ? songCount(savedSongs) : 'Songs to play with no connection'}</span>
-        </span>
-        <ChevronRight size={18} className="text-neutral-500" />
-      </Link>
+      {releases.length > 0 && (
+        <Shelf title="From artists you follow" testId="shelf-releases">
+          {releases.map(c => (
+            <Card key={c.url} title={c.title} subtitle={`${c.kind === 'album' ? 'Album' : 'Playlist'}${c.subtitle ? ` · ${c.subtitle}` : ''}`}
+              cover={c.thumbnailUrl} to={collectionPath(c)}
+              play={{ label: `Play ${c.title}`, run: () => playFrom(collectionPath(c)) }} />
+          ))}
+        </Shelf>
+      )}
+
+      {songs.length === 0 && (
+        <p className="text-sm text-neutral-400">
+          Search for a song, album or artist to start listening. Music keeps playing while you browse the rest of ChruPipe,
+          and on the lock screen.{' '}
+          {followed && followed.length === 0 && <>Follow artists to see their albums here.</>}
+        </p>
+      )}
     </div>
   )
 }

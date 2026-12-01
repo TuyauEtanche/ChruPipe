@@ -3,33 +3,34 @@
 @tailwind utilities;
 
 :root {
-  --color-surface: #f8fafc;
-  --color-text-primary: #0f172a;
-  --color-neutral-950: #f8fafc;
-  --color-neutral-900: #ffffff;
-  --color-neutral-800: #f1f5f9;
-  --color-neutral-700: #e2e8f0;
-  --color-neutral-600: #94a3b8;
-  --color-neutral-500: #64748b;
-  --color-neutral-400: #475569;
-  --color-neutral-300: #334155;
-  --color-neutral-200: #1e293b;
-  --color-neutral-100: #0f172a;
+  /* Colours are red green blue numbers, so Tailwind's /50-style opacity works */
+  --color-surface: 248 250 252;
+  --color-text-primary: 15 23 42;
+  --color-neutral-950: 248 250 252;
+  --color-neutral-900: 255 255 255;
+  --color-neutral-800: 241 245 249;
+  --color-neutral-700: 226 232 240;
+  --color-neutral-600: 148 163 184;
+  --color-neutral-500: 100 116 139;
+  --color-neutral-400: 71 85 105;
+  --color-neutral-300: 51 65 85;
+  --color-neutral-200: 30 41 59;
+  --color-neutral-100: 15 23 42;
 }
 
 :root.dark {
-  --color-surface: #0a0a0a;
-  --color-text-primary: #ffffff;
-  --color-neutral-950: #0a0a0a;
-  --color-neutral-900: #171717;
-  --color-neutral-800: #262626;
-  --color-neutral-700: #404040;
-  --color-neutral-600: #525252;
-  --color-neutral-500: #737373;
-  --color-neutral-400: #a3a3a3;
-  --color-neutral-300: #d4d4d4;
-  --color-neutral-200: #e5e5e5;
-  --color-neutral-100: #f5f5f5;
+  --color-surface: 10 10 10;
+  --color-text-primary: 255 255 255;
+  --color-neutral-950: 10 10 10;
+  --color-neutral-900: 23 23 23;
+  --color-neutral-800: 38 38 38;
+  --color-neutral-700: 64 64 64;
+  --color-neutral-600: 82 82 82;
+  --color-neutral-500: 115 115 115;
+  --color-neutral-400: 163 163 163;
+  --color-neutral-300: 212 212 212;
+  --color-neutral-200: 229 229 229;
+  --color-neutral-100: 245 245 245;
 }
 
 @layer base {

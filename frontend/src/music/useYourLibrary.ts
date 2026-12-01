@@ -10,12 +10,16 @@ import { useMusicStore } from './useMusicStore'
 import { useOfflineStore } from '../offline/useOfflineStore'
 import { batchProgress, listProgress } from '../offline/helpers'
 import {
-  downloadingLine, libraryItems, libraryPageOf, rememberOpened, searchLibrary, sortLibrary, type ListDownload,
+  downloadingLine, libraryItems, libraryPageOf, rememberOpened, searchLibrary, sortLibrary,
+  type LibraryFilter, type LibrarySort, type ListDownload,
 } from './yourLibrary'
 
-export function useYourLibrary(searchText = '') {
-  const filter = useMusicStore(s => s.libraryFilter)
-  const sort = useMusicStore(s => s.librarySort)
+/** `fixed` ignores the chip and order picked in Your Library (Home uses everything, Recents) */
+export function useYourLibrary(searchText = '', fixed?: { filter: LibraryFilter; sort: LibrarySort }) {
+  const pickedFilter = useMusicStore(s => s.libraryFilter)
+  const pickedSort = useMusicStore(s => s.librarySort)
+  const filter = fixed?.filter ?? pickedFilter
+  const sort = fixed?.sort ?? pickedSort
   const opened = useMusicStore(s => s.opened)
   const { data: likes } = useLikes()
   const { data: playlists, isLoading } = useMusicPlaylists()

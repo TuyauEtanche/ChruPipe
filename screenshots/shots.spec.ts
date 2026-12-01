@@ -3,7 +3,7 @@
  * the workflow publishes them to the "screenshots" branch.
  */
 import { test, expect, type Page } from '@playwright/test'
-import { mockApi } from './mockApi'
+import { mockApi, song } from './mockApi'
 
 async function shot(page: Page, name: string) {
   // Let images and fonts settle
@@ -260,6 +260,23 @@ test('music library', async ({ page }) => {
   const main = page.getByRole('main')
   await expect(main.getByRole('link', { name: /Liked songs/ })).toBeVisible()
   await shot(page, '23-music-home')
+
+  // Home after listening: recently played, radios, your lists and artists, new from them
+  await page.evaluate(recent => {
+    localStorage.setItem('chrupipe-music', JSON.stringify({ state: { queue: [], index: -1, recent }, version: 1 }))
+  }, [0, 1, 2, 3, 4, 6].map(song))
+  await page.reload()
+  await expect(page.getByTestId('shelf-recent')).toBeVisible()
+  await expect(page.getByTestId('shelf-radio')).toBeVisible()
+  await expect(page.getByTestId('quick-tile').first()).toBeVisible()
+  await shot(page, '23b-music-home-listened')
+  if (!isPhone()) {
+    await page.getByTestId('quick-tile').first().hover()
+    await shot(page, '23c-music-home-hover-play')
+  }
+  await page.getByRole('main').evaluate(el => { el.scrollTop = 900 })
+  await shot(page, '23d-music-home-shelves')
+  await page.getByRole('main').evaluate(el => { el.scrollTop = 0 })
 
   if (isPhone()) await page.getByRole('navigation', { name: 'Music tabs' }).getByRole('link', { name: 'Your Library' }).click()
   else await page.getByRole('complementary', { name: 'Your Library' }).getByRole('link', { name: 'Your Library' }).click()
