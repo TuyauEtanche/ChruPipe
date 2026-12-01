@@ -96,9 +96,6 @@ export default function Navbar({ onToggleSidebar }: NavbarProps) {
               </button>
             )}
 
-            {/* ChruPipe Music on computers: back and forward, left of the logo */}
-            {mode === 'music' && <HistoryArrows />}
-
             {/* Logo: this side's home */}
             <button
               onClick={() => navigate(MODE_HOME[mode])}
@@ -111,6 +108,10 @@ export default function Navbar({ onToggleSidebar }: NavbarProps) {
 
             {/* Videos | Music, always in sight */}
             <ModeSwitch />
+
+            {/* ChruPipe Music on computers: back and forward, after the switch so
+                the logo and switch line up the same on both sides */}
+            {mode === 'music' && <HistoryArrows />}
           </div>
 
           {/* Right actions */}

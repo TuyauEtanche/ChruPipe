@@ -6,6 +6,12 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.21.1 — 2026-12-01
+
+- ChruPipe Music on computers: the back and forward arrows move to just
+  right of the Videos | Music switch, so the logo and switch sit in the
+  same place on both sides.
+
 ## 2.21.0 — 2026-12-01
 
 Switching between videos and music is easier to find:
