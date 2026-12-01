@@ -6,6 +6,13 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.11.7 — 2026-11-30
+
+- Music: the lock-screen buttons are set again each time a song starts
+  (some iPhones forget them and show ±10 s instead of previous/next), and
+  every lock-screen button press goes in the music diagnostics log.
+- The dev copy installs on a home screen as "ChruPipe Dev".
+
 ## 2.11.6 — 2026-11-30
 
 - Music: the iPhone lock screen shows previous/next song buttons instead of

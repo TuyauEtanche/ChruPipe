@@ -1,6 +1,6 @@
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
-import { readFileSync } from 'node:fs'
+import { readFileSync, writeFileSync, existsSync } from 'node:fs'
 
 // App version (from package.json) and the git commit it was built from (passed
 // in by docker-compose / the auto-update script), shown under Settings in the menu
@@ -24,8 +24,30 @@ function versionFile(): Plugin {
   }
 }
 
+/**
+ * The dev copy installs on a phone's home screen as "ChruPipe Dev", so it
+ * can't be mixed up with production there (or on the lock screen).
+ */
+function devAppName(): Plugin {
+  return {
+    name: 'chrupipe-dev-app-name',
+    apply: 'build',
+    transformIndexHtml(html) {
+      return appEnv === 'dev'
+        ? html.replace('name="apple-mobile-web-app-title" content="ChruPipe"', 'name="apple-mobile-web-app-title" content="ChruPipe Dev"')
+        : html
+    },
+    closeBundle() {
+      const file = 'dist/manifest.webmanifest'
+      if (appEnv !== 'dev' || !existsSync(file)) return
+      const manifest = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>
+      writeFileSync(file, JSON.stringify({ ...manifest, name: 'ChruPipe Dev', short_name: 'ChruPipe Dev' }, null, 2) + '\n')
+    },
+  }
+}
+
 export default defineConfig({
-  plugins: [react(), versionFile()],
+  plugins: [react(), versionFile(), devAppName()],
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
     __GIT_SHA__: JSON.stringify(gitSha),

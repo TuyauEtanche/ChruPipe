@@ -80,6 +80,7 @@ function el(): HTMLAudioElement {
   a.addEventListener('play', () => {
     if (a.src === SILENT) return
     set({ playing: true, needsTap: false })
+    registerLockScreenButtons()
     // One thing at a time: pause any video that's playing
     document.querySelectorAll('video').forEach(v => { if (!v.paused) v.pause() })
     updatePositionState()
@@ -452,22 +453,43 @@ export function initMusicPlayer() {
   document.addEventListener('play', e => {
     if (audio && e.target !== audio && e.target instanceof HTMLVideoElement && !audio.paused) audio.pause()
   }, true)
-  if (!('mediaSession' in navigator)) return
-  const handlers: [MediaSessionAction, MediaSessionActionHandler][] = [
+  registerLockScreenButtons()
+}
+
+let buttonsLogged = false
+
+/**
+ * The lock screen's buttons. Registered again each time a song starts:
+ * some iPhones forget them when the audio changes and fall back to their
+ * own ±10 s buttons.
+ */
+function registerLockScreenButtons() {
+  if (!('mediaSession' in navigator)) {
+    if (!buttonsLogged) musicLog('lock screen: not supported')
+    buttonsLogged = true
+    return
+  }
+  const handlers: [MediaSessionAction, MediaSessionActionHandler | null][] = [
     ['play', () => { void toggle(true) }],
     ['pause', () => { el().pause() }],
     ['nexttrack', () => { void next(false) }],
     ['previoustrack', () => { void previous() }],
     ['seekto', d => { if (d.seekTime != null) seek(d.seekTime) }],
-    // No seekforward/seekbackward: iPhones show ±10 s buttons instead of
-    // previous/next song whenever a page offers them
+    // No ±10 s: iPhones show those instead of previous/next song when offered
+    ['seekforward', null],
+    ['seekbackward', null],
   ]
+  const refused: string[] = []
   for (const [action, handler] of handlers) {
-    const logged: MediaSessionActionHandler = d => {
+    const logged: MediaSessionActionHandler | null = handler && (d => {
       musicLog(`lock screen: ${action}`, d.seekTime != null ? { to: d.seekTime, fast: d.fastSeek ?? false } : undefined)
       handler(d)
-    }
-    try { navigator.mediaSession.setActionHandler(action, logged) } catch { /* unsupported */ }
+    })
+    try { navigator.mediaSession.setActionHandler(action, logged) } catch { refused.push(action) }
+  }
+  if (!buttonsLogged) {
+    buttonsLogged = true
+    musicLog('lock screen buttons set', refused.length ? { refused: refused.join(',') } : undefined)
   }
 }
 
