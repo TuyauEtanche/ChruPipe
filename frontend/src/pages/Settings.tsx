@@ -526,7 +526,7 @@ export default function Settings() {
                 <p className="text-xs text-neutral-400 font-mono break-all mt-0.5">{storageSettings?.dataDir ?? '…'}</p>
               </div>
               <div>
-                <p className="font-medium">Downloads</p>
+                <p className="font-medium">Video downloads</p>
                 <p className="text-xs text-neutral-400 font-mono break-all mt-0.5">
                   {storageSettings?.downloadsDir ?? '…'}
                 </p>

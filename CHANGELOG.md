@@ -6,6 +6,15 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.19.1 — 2026-12-01
+
+- Settings: a profile's download switch and limit now say they're for
+  videos only ("Can download videos", "Video download limit"), with a line
+  explaining that every profile can download songs, which are saved on the
+  device and don't count toward the limit. The server folder is labelled
+  "Video downloads".
+- Unit and screenshot tests for the wording.
+
 ## 2.19.0 — 2026-12-01
 
 - ChruPipe Music: the "devices connected" / "Playing on…" bar at the bottom

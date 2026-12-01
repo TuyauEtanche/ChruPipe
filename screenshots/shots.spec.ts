@@ -390,6 +390,14 @@ test('downloads in progress, song quality and the space limit', async ({ page })
   await expect(page.getByTestId('space-info')).toHaveCount(0)
 })
 
+test('profile download settings say they are for videos only', async ({ page }) => {
+  await mockApi(page)
+  await page.goto('/settings')
+  await expect(page.getByText('Can download videos').first()).toBeVisible()
+  await expect(page.getByText(/Only for videos\. Every profile can download songs/).first()).toBeVisible()
+  await expect(page.getByText('Can download', { exact: true })).toHaveCount(0)
+})
+
 test("the old server Downloads tab is gone from the menu", async ({ page }) => {
   await mockApi(page)
   await page.goto('/feed')

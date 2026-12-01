@@ -14,6 +14,7 @@ import { useAuth } from '../auth/AuthGate'
 import type { UserModel } from '../../types'
 import PasswordChecklist from '../auth/PasswordChecklist'
 import { passwordLooksOk } from '../../utils/password'
+import { SONGS_FOR_EVERYONE } from './downloadAccess'
 
 const input = 'w-full rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-sm text-primary outline-none focus:border-red-500'
 
@@ -126,7 +127,7 @@ export function ProfilesSection() {
     setMessage(null)
     if (!name.trim()) return setMessage({ text: 'Enter a name', ok: false })
     if (!passwordLooksOk(password, name)) return setMessage({ text: "The password doesn't meet all the requirements yet", ok: false })
-    if (quotaGb.trim() && gbToMb(quotaGb) === null) return setMessage({ text: 'Enter the download limit as a number of GB', ok: false })
+    if (quotaGb.trim() && gbToMb(quotaGb) === null) return setMessage({ text: 'Enter the video download limit as a number of GB', ok: false })
     create.mutate()
   }
 
@@ -160,12 +161,13 @@ export function ProfilesSection() {
           </label>
           {allowDownloads && (
             <label className="flex items-center gap-2 text-sm text-neutral-300">
-              Download limit
+              Video download limit
               <input className={`${input} w-24`} inputMode="decimal" placeholder="None" value={quotaGb}
-                onChange={e => setQuotaGb(e.target.value)} aria-label="Download limit in GB" />
+                onChange={e => setQuotaGb(e.target.value)} aria-label="Video download limit in GB" />
               GB
             </label>
           )}
+          <p className="text-xs text-neutral-500">{SONGS_FOR_EVERYONE}</p>
           <button type="submit" disabled={create.isPending} className="btn-primary text-sm">Add profile</button>
           {message && (
             <p role="status" className={`text-sm ${message.ok ? 'text-green-400' : 'text-red-400'}`}>{message.text}</p>
@@ -183,7 +185,7 @@ function gbToMb(value: string): number | null {
   return Math.round(gb * 1024)
 }
 
-/** Per-profile download switch and storage limit (admins) */
+/** Per-profile video download switch and storage limit (admins) */
 function DownloadAccess({ user, onChanged }: { user: UserModel; onChanged: () => void }) {
   const { user: me } = useAuth()
   const queryClient = useQueryClient()
@@ -217,11 +219,11 @@ function DownloadAccess({ user, onChanged }: { user: UserModel; onChanged: () =>
             disabled={save.isPending}
             onChange={e => save.mutate({ canDownload: e.target.checked, quotaMb: user.downloadQuotaMb })}
           />
-          Can download
+          Can download videos
         </label>
         {user.canDownload && (
           <label className="flex items-center gap-2">
-            Limit
+            Video limit
             <input
               className={`${input} w-20 py-1`}
               inputMode="decimal"
@@ -230,12 +232,13 @@ function DownloadAccess({ user, onChanged }: { user: UserModel; onChanged: () =>
               onChange={e => setQuotaGb(e.target.value)}
               onBlur={saveQuota}
               onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }}
-              aria-label={`Download limit for ${user.username} in GB`}
+              aria-label={`Video download limit for ${user.username} in GB`}
             />
             GB
           </label>
         )}
       </div>
+      <p className="text-xs text-neutral-500">{SONGS_FOR_EVERYONE}</p>
       {error && <p className="text-xs text-red-400">{error}</p>}
     </div>
   )
