@@ -403,6 +403,21 @@ git tag v2.12.0 <commit> && git push origin v2.12.0
 ```
 Production's timer deploys it.
 
+**Instant updates (optional):** the timers check every few minutes. To update
+as soon as GitHub has news (checks finished on `main`, or `stable` moved), add
+the webhook listener; the timers stay as a backup:
+```bash
+sudo deploy/install-webhook.sh        # finds the update services, makes a secret
+sudo tailscale funnel --bg --set-path /hooks/github http://127.0.0.1:9095
+```
+Then on GitHub, Settings → Webhooks → Add webhook: payload URL
+`https://<funnel name>/hooks/github`, content type `application/json`, the
+secret from `sudo cat /etc/chrupipe/webhook-secret`, events **Pushes** and
+**Workflow runs**. The listener only accepts messages signed with the secret,
+and only starts the normal update (which still waits for passing checks).
+Logs: `journalctl -u chrupipe-webhook -f`. Undo: `sudo tailscale funnel
+--set-path /hooks/github off` and `sudo deploy/install-webhook.sh --uninstall`.
+
 **Backups and rollback:** before switching to a new commit, the update script
 saves `data/` to `backups/` (newest 10 kept). If a release goes wrong:
 ```bash

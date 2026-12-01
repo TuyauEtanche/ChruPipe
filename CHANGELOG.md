@@ -6,6 +6,18 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.13.3 — 2026-12-01
+
+- Server (optional): dev and production can update as soon as GitHub has
+  news, instead of up to 5 minutes later. A small listener on the server
+  receives GitHub's signed message (checks finished on `main`, or `stable`
+  moved by a promote) and starts the normal update right away. It still
+  only installs builds whose checks all passed, and the 5-minute timers stay
+  as a backup. Set up with `deploy/install-webhook.sh` (see the README).
+- Tests for the listener (signature check, which branch starts which copy)
+  and for the "only deploy builds that passed" rule now run on GitHub.
+  No change to the app itself.
+
 ## 2.13.2 — 2026-12-01
 
 - Saving songs on the phone is faster: two songs download at a time, and
