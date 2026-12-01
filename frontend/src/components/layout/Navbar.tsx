@@ -96,10 +96,11 @@ export default function Navbar({ onToggleSidebar }: NavbarProps) {
               </button>
             )}
 
-            {/* Logo: this side's home */}
+            {/* Logo: this side's home. Computers only: on phones it's at the
+                top of the menu, to leave room for the switch */}
             <button
               onClick={() => navigate(MODE_HOME[mode])}
-              className="shrink-0"
+              className="hidden shrink-0 md:block"
               aria-label="Go home"
               title={`${MODE_NAMES[mode]} home`}
             >

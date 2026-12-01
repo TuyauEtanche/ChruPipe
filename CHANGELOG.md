@@ -6,6 +6,14 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.22.1 — 2026-12-01
+
+- Phones: the ChruPipe logo is no longer in the top bar, leaving room for
+  the Videos | Music switch. It's at the top of the menu now (profile
+  circle on the Music side, ☰ on the videos side), with the name
+  "ChruPipe"; tap it for this side's home. Computers keep the logo in the
+  top bar.
+
 ## 2.22.0 — 2026-12-01
 
 - ChruPipe Music, Your Library (phase 3 of the new look):

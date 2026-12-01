@@ -7,14 +7,14 @@
  * On phones it slides in from the menu button.
  */
 
-import { NavLink } from 'react-router-dom'
+import { Link, NavLink } from 'react-router-dom'
 import {
   Home, Flame, SquarePlay, UsersRound, Clock,
   History, ListVideo, Settings, Heart, Library, MonitorSmartphone, Search,
 } from 'lucide-react'
 import clsx from 'clsx'
 import VersionButton from '../updates/VersionButton'
-import { useModeStore } from '../../mode/appMode'
+import { MODE_HOME, MODE_NAMES, useModeStore } from '../../mode/appMode'
 import LibraryPanel from '../../music/desktop/LibraryPanel'
 
 export const videoNavItems = [
@@ -99,6 +99,12 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
         aria-label="Sidebar navigation"
       >
         <div className="flex flex-col h-full py-4 overflow-y-auto overscroll-y-contain">
+          {/* Phones: the logo and name live here, not in the top bar */}
+          <Link to={MODE_HOME[mode]} onClick={onClose} title={`${MODE_NAMES[mode]} home`}
+            className="mx-3 mb-3 flex items-center gap-3 rounded-lg px-2 py-2 hover:bg-neutral-800">
+            <img src="/icon.svg" alt="" className="h-9 w-9" />
+            <span className="text-xl font-bold tracking-tight">ChruPipe</span>
+          </Link>
           <nav className="flex-1">
             {items.map(({ to, icon: Icon, label }) => (
               <NavLink
