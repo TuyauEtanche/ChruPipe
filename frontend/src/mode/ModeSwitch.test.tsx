@@ -6,7 +6,7 @@ import ModeSwitch from './ModeSwitch'
 import { openingRedirect, useModeStore } from './appMode'
 import navbar from '../components/layout/Navbar.tsx?raw'
 import sidebar from '../components/layout/Sidebar.tsx?raw'
-import profileMenu from '../music/desktop/TopBarParts.tsx?raw'
+import profileMenu from '../components/layout/ProfileMenu.tsx?raw'
 
 const initial = useModeStore.getState()
 beforeEach(() => useModeStore.setState(initial, true))
@@ -21,6 +21,13 @@ describe('ModeSwitch', () => {
     expect(html).toContain('>Music<')
     expect(pressed(html)).toEqual(['Videos'])
   })
+  it('the profile circle opens the same menu on both sides', () => {
+    expect(navbar).toMatch(/<ProfileMenu username=\{user\.username\} phone=\{mode === 'videos'\} \/>/)
+    expect(navbar).not.toContain("navigate('/settings#account')")
+    expect(profileMenu).toContain('<VersionButton />')
+    expect(profileMenu).toContain('to="/settings"')
+  })
+
   it('sits in the top bar, not in the menus', () => {
     expect(navbar).toContain('<ModeSwitch />')
     // Logo, then the switch, then (Music) the arrows: the same spot on both sides

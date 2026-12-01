@@ -1,12 +1,10 @@
 /**
  * Computers, ChruPipe Music: back/forward arrows, the middle of the top bar
- * (Home button and a search box) and the profile circle's menu (Settings,
- * version), since the left side now holds Your Library.
+ * (Home button and a search box).
  */
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ChevronLeft, ChevronRight, Home, Search, Settings } from 'lucide-react'
-import VersionButton from '../../components/updates/VersionButton'
+import { ChevronLeft, ChevronRight, Home, Search } from 'lucide-react'
 
 /** Back and forward through the pages you opened, like a browser */
 export function HistoryArrows() {
@@ -44,34 +42,6 @@ export function MusicSearchBox() {
           placeholder="What do you want to listen to?" aria-label="Search music"
           className="h-10 w-full rounded-full bg-neutral-800 pl-10 pr-4 text-sm text-primary outline-none placeholder:text-neutral-400 focus:ring-2 focus:ring-red-600" />
       </form>
-    </div>
-  )
-}
-
-export function ProfileMenu({ username }: { username: string }) {
-  const [open, setOpen] = useState(false)
-  const close = () => setOpen(false)
-  return (
-    <div className="relative ml-1 hidden md:block">
-      <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open}
-        aria-label={`Account: ${username}`} title={`Signed in as ${username}`}
-        className="flex h-8 w-8 items-center justify-center rounded-full bg-red-600 text-sm font-semibold text-white">
-        {username.trim().charAt(0).toUpperCase()}
-      </button>
-      {open && (
-        <>
-          <div className="fixed inset-0 z-40" onClick={close} />
-          <div role="dialog" aria-label="Profile menu"
-            className="absolute right-0 top-full z-50 mt-2 w-64 rounded-xl border border-neutral-800 bg-neutral-900 py-3 shadow-2xl">
-            <p className="truncate px-4 pb-2 text-sm text-neutral-400">Signed in as <span className="text-primary">{username}</span></p>
-            <Link to="/settings" onClick={close}
-              className="mx-2 flex items-center gap-3 rounded-lg px-4 py-2.5 text-sm text-neutral-300 hover:bg-neutral-800 hover:text-primary">
-              <Settings size={18} /> Settings
-            </Link>
-            <VersionButton />
-          </div>
-        </>
-      )}
     </div>
   )
 }

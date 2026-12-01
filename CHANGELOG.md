@@ -6,6 +6,14 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.21.2 — 2026-12-01
+
+- The profile circle at the top right now works the same on both sides:
+  on the videos side too, it opens a small menu with who is signed in,
+  Settings and the version (tap it to check for updates), instead of
+  jumping straight to Settings.
+- Tests: the same profile menu is used on both sides.
+
 ## 2.21.1 — 2026-12-01
 
 - ChruPipe Music on computers: the back and forward arrows move to just

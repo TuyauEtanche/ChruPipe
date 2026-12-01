@@ -97,6 +97,19 @@ test('switching between ChruPipe and ChruPipe Music', async ({ page }) => {
   await expect(menu.getByRole('link', { name: 'Music', exact: true })).toHaveCount(0)
 })
 
+test('profile menu on both sides', async ({ page }) => {
+  await mockApi(page)
+  for (const path of ['/', '/music']) {
+    await page.goto(path)
+    if (path === '/music' && isPhone()) continue // phones on the Music side: the circle at the left opens the menu
+    await page.getByRole('button', { name: /^Account:/ }).click()
+    const menu = page.getByRole('dialog', { name: 'Profile menu' })
+    await expect(menu.getByRole('link', { name: 'Settings' })).toBeVisible()
+    await expect(menu.getByRole('button', { name: /^v\d/ })).toBeVisible()
+    await shot(page, path === '/' ? '08f-profile-menu-videos' : '08e-music-profile-menu')
+  }
+})
+
 test('update banner', async ({ page }) => {
   await mockApi(page, { deployedBuild: 'fffffff' })
   await page.goto('/')

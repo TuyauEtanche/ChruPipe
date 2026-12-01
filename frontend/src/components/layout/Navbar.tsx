@@ -12,7 +12,6 @@
  */
 
 import { useState } from 'react'
-import clsx from 'clsx'
 import { useAuth } from '../auth/AuthGate'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Search, Sun, Moon, Menu, Clock3, X } from 'lucide-react'
@@ -20,7 +19,8 @@ import { useAppStore } from '../../store/useAppStore'
 import ServiceSelector from '../common/ServiceSelector'
 import { MODE_HOME, MODE_NAMES, useModeStore } from '../../mode/appMode'
 import ModeSwitch from '../../mode/ModeSwitch'
-import { HistoryArrows, MusicSearchBox, ProfileMenu } from '../../music/desktop/TopBarParts'
+import { HistoryArrows, MusicSearchBox } from '../../music/desktop/TopBarParts'
+import ProfileMenu from './ProfileMenu'
 
 interface NavbarProps {
   onToggleSidebar: () => void
@@ -128,17 +128,9 @@ export default function Navbar({ onToggleSidebar }: NavbarProps) {
               }
             </button>
 
-            {/* Signed-in profile → account settings (Music on computers: its menu) */}
-            {mode === 'music' && <ProfileMenu username={user.username} />}
-            {mode === 'videos' && <button
-              onClick={() => navigate('/settings#account')}
-              className={clsx('ml-1 flex h-8 w-8 items-center',
-                'justify-center rounded-full bg-neutral-700 text-sm font-semibold text-neutral-100 hover:bg-neutral-600')}
-              title={`Signed in as ${user.username}`}
-              aria-label={`Account: ${user.username}`}
-            >
-              {user.username.trim().charAt(0).toUpperCase()}
-            </button>}
+            {/* Profile circle: Settings and version, the same on both sides */}
+            {/* Phones on the Music side open the menu from the profile circle at the left */}
+            <ProfileMenu username={user.username} phone={mode === 'videos'} />
           </div>
         </div>
 
