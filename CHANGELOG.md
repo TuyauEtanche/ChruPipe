@@ -6,6 +6,12 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.12.1 — 2026-12-01
+
+- Music: artist, album, playlist and library pages have a Back button at
+  the top (the iPhone home-screen app has no back button of its own). It
+  returns to where you were, such as your search results.
+
 ## 2.12.0 — 2026-12-01
 
 Music tab, part 2: your library (each profile has its own, kept on the server

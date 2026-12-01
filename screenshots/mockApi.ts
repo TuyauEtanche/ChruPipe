@@ -199,7 +199,7 @@ export async function mockApi(page: Page, opts: MockOptions = {}) {
           tracks: type === 'songs' || type === 'videos' ? [0, 1, 2, 3, 4, 5, 6, 7].map(song) : [],
           collections: type === 'albums' || type === 'playlists' ? albums : [],
           artists: type === 'artists' ? ['Neon Coast', 'Juniper Hill', 'Harbor Lights'].map((name, i) => ({
-            name, url: `https://www.youtube.com/channel/UCartist${i}`, thumbnailUrl: `https://lh3.googleusercontent.com/artist${i}`,
+            name, url: `https://www.youtube.com/channel/${i === 0 ? artistChannel : `UCartist${i}`}`, thumbnailUrl: `https://lh3.googleusercontent.com/artist${i}`,
           })) : [],
         })
       }

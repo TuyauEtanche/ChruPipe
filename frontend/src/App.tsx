@@ -39,6 +39,7 @@ import MusicLiked    from './pages/MusicLiked'
 import MusicPlaylist from './pages/MusicPlaylist'
 import MusicArtist   from './pages/MusicArtist'
 import PlaylistPicker from './music/PlaylistPicker'
+import MusicSubpage  from './music/BackButton'
 import MiniPlayer    from './music/MiniPlayer'
 import NowPlaying    from './music/NowPlaying'
 import { initMusicPlayer } from './music/player'
@@ -75,11 +76,13 @@ export default function App() {
                 <Route path="/"               element={<Home />}          />
                 <Route path="/popular"        element={<Popular />}       />
                 <Route path="/music"          element={<Music />}         />
-                <Route path="/music/collection" element={<MusicCollection />} />
-                <Route path="/music/library"  element={<MusicLibrary />}  />
-                <Route path="/music/liked"    element={<MusicLiked />}    />
-                <Route path="/music/playlist/:id" element={<MusicPlaylist />} />
-                <Route path="/music/artist/:id"   element={<MusicArtist />}   />
+                <Route element={<MusicSubpage />}>
+                  <Route path="/music/collection" element={<MusicCollection />} />
+                  <Route path="/music/library"  element={<MusicLibrary />}  />
+                  <Route path="/music/liked"    element={<MusicLiked />}    />
+                  <Route path="/music/playlist/:id" element={<MusicPlaylist />} />
+                  <Route path="/music/artist/:id"   element={<MusicArtist />}   />
+                </Route>
                 <Route path="/watch"          element={<Watch />}         />
                 <Route path="/watch/:id"      element={<Watch />}         />
                 <Route path="/search"         element={<Search />}        />

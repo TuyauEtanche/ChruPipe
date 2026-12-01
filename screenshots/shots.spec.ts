@@ -197,3 +197,14 @@ test('music artist page', async ({ page }) => {
   await expect(page.getByRole('button', { name: /Like|Remove from liked songs/ })).toBeVisible()
   await shot(page, '32-now-playing-like')
 })
+
+test('music artist from search, and back', async ({ page }) => {
+  await mockApi(page)
+  await page.goto('/music?type=artists&q=neon')
+  await page.getByRole('button', { name: /Neon Coast/ }).first().click()
+  await expect(page.getByRole('heading', { name: 'Neon Coast' })).toBeVisible()
+  await closeup(page, page.getByRole('button', { name: 'Back' }), '33-music-back-button')
+  await page.getByRole('button', { name: 'Back' }).click()
+  await expect(page.getByRole('tab', { name: 'Artists' })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByRole('button', { name: /Juniper Hill/ })).toBeVisible()
+})
