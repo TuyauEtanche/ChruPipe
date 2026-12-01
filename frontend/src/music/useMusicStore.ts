@@ -9,6 +9,8 @@ import { persist } from 'zustand/middleware'
 import type { MusicTrack } from '../types'
 import type { RepeatMode } from './queue'
 
+export type SidePanel = 'playing' | 'queue' | 'hidden'
+
 export interface MusicState {
   queue: MusicTrack[]
   /** Position of the playing song in the queue, -1 for none */
@@ -18,6 +20,10 @@ export interface MusicState {
   recent: MusicTrack[]
   /** Where to continue the current song after a reload (seconds) */
   resumeAt: number
+  /** Computers: sound level, 0–1 (phones use their own buttons) */
+  volume: number
+  /** Computers: what the panel on the right shows */
+  panel: SidePanel
 
   // Not kept across reloads
   playing: boolean
@@ -43,6 +49,8 @@ export const useMusicStore = create<MusicState>()(
       repeat: 'off',
       recent: [],
       resumeAt: 0,
+      volume: 1,
+      panel: 'playing',
       playing: false,
       loading: false,
       error: null,
@@ -63,6 +71,8 @@ export const useMusicStore = create<MusicState>()(
         repeat: s.repeat,
         recent: s.recent,
         resumeAt: s.resumeAt,
+        volume: s.volume,
+        panel: s.panel,
       }),
     },
   ),

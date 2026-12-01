@@ -19,6 +19,7 @@ import { Search, Sun, Moon, Menu, Clock3, X } from 'lucide-react'
 import { useAppStore } from '../../store/useAppStore'
 import ServiceSelector from '../common/ServiceSelector'
 import { MODE_HOME, MODE_NAMES, useModeStore } from '../../mode/appMode'
+import { MusicSearchBox, ProfileMenu } from '../../music/desktop/TopBarParts'
 
 interface NavbarProps {
   onToggleSidebar: () => void
@@ -37,7 +38,7 @@ export default function Navbar({ onToggleSidebar }: NavbarProps) {
     removeRecentSearch,
   } = useAppStore()
   const [showSearchHistory, setShowSearchHistory] = useState(false)
-  // ChruPipe Music has its own search on its home page
+  // ChruPipe Music has its own search box (computers) and Search tab (phones)
   const mode = useModeStore(s => s.mode)
 
   // Preserve the currently selected service across searches
@@ -106,8 +107,7 @@ export default function Navbar({ onToggleSidebar }: NavbarProps) {
           </div>
 
           {/* Right actions */}
-          {/* With no search bar (Music), the actions still sit at the far right */}
-          <div className={clsx('flex items-center gap-1 shrink-0 md:order-3', mode === 'music' && 'md:ml-auto')}>
+          <div className="flex items-center gap-1 shrink-0 md:order-3">
             <button
               onClick={toggleTheme}
               className="p-2 hover:bg-neutral-800 rounded-lg transition-colors"
@@ -120,18 +120,21 @@ export default function Navbar({ onToggleSidebar }: NavbarProps) {
               }
             </button>
 
-            {/* Signed-in profile → account settings */}
-            <button
+            {/* Signed-in profile → account settings (Music on computers: its menu) */}
+            {mode === 'music' && <ProfileMenu username={user.username} />}
+            {mode === 'videos' && <button
               onClick={() => navigate('/settings#account')}
-              className={clsx('ml-1 h-8 w-8 items-center', mode === 'music' ? 'hidden md:flex' : 'flex',
+              className={clsx('ml-1 flex h-8 w-8 items-center',
                 'justify-center rounded-full bg-neutral-700 text-sm font-semibold text-neutral-100 hover:bg-neutral-600')}
               title={`Signed in as ${user.username}`}
               aria-label={`Account: ${user.username}`}
             >
               {user.username.trim().charAt(0).toUpperCase()}
-            </button>
+            </button>}
           </div>
         </div>
+
+        {mode === 'music' && <MusicSearchBox />}
 
         {/* Service selector + search bar (videos only) */}
         {mode === 'videos' && <form onSubmit={handleSearch} className="flex w-full gap-2 md:order-2 md:flex-1 md:max-w-2xl md:mx-auto">

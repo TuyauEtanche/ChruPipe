@@ -25,6 +25,10 @@ async function closeup(page: Page, target: ReturnType<Page['locator']>, name: st
 
 const isPhone = () => test.info().project.name === 'iphone'
 
+/** The music player at the bottom: the mini player, or Music's full-width bar on computers */
+const musicPlayer = (page: Page) =>
+  page.locator('[data-testid="mini-player"]:visible, [data-testid="player-bar"]:visible')
+
 async function openMenu(page: Page) {
   if (isPhone()) await page.getByRole('button', { name: 'Toggle sidebar' }).click()
   await page.waitForTimeout(350) // drawer animation
@@ -76,7 +80,7 @@ test('switching between ChruPipe and ChruPipe Music', async ({ page }) => {
   await expect(page).toHaveURL(/\/music$/)
   await expect(page.getByRole('button', { name: 'Go home' })).toContainText('ChruPipe Music')
   await openMenu(page)
-  await expect(menu.getByRole('link', { name: 'Liked songs' })).toBeVisible()
+  await expect(menu.getByRole('link', { name: /Liked songs/ })).toBeVisible()
   await expect(menu.getByRole('link', { name: 'Popular' })).toHaveCount(0)
   await shot(page, '08d-menu-music')
 
@@ -84,8 +88,16 @@ test('switching between ChruPipe and ChruPipe Music', async ({ page }) => {
   await page.goto('/')
   await expect(page).toHaveURL(/\/music$/)
 
-  await openMenu(page)
-  await menu.getByRole('button', { name: 'ChruPipe', exact: true }).click()
+  // Phones: the menu; computers: the profile circle's menu
+  let musicMenu = menu
+  if (isPhone()) await openMenu(page)
+  else {
+    await page.getByRole('button', { name: /^Account:/ }).click()
+    musicMenu = page.getByRole('dialog', { name: 'Profile menu' })
+    await expect(musicMenu.getByRole('group', { name: 'Videos or music' })).toBeVisible()
+    await shot(page, '08e-music-profile-menu')
+  }
+  await musicMenu.getByRole('button', { name: 'ChruPipe', exact: true }).click()
   await expect(page).toHaveURL(/\/$/)
   await openMenu(page)
   await expect(menu.getByRole('link', { name: 'Popular' })).toBeVisible()
@@ -161,7 +173,7 @@ test('music', async ({ page }) => {
 
   // Tap a song: it plays, similar songs follow, the mini player appears
   await page.getByTestId('track-row').first().getByRole('button').first().click()
-  const mini = page.getByTestId('mini-player')
+  const mini = musicPlayer(page)
   await expect(mini).toBeVisible()
   await expect(mini.getByRole('button', { name: 'Pause' })).toBeVisible()
   await shot(page, '18-music-playing')
@@ -192,7 +204,19 @@ test('music', async ({ page }) => {
     await connect.getByRole('button', { name: 'Close' }).click()
   }
 
-  await mini.getByRole('button', { name: /Open the player/ }).click()
+  if (!isPhone()) {
+    // Computers: Your Library on the left, the player bar at the bottom, the song on the right
+    const bar = page.getByTestId('player-bar')
+    await expect(bar).toBeVisible()
+    await expect(page.getByRole('complementary', { name: 'Now playing' })).toBeVisible()
+    await shot(page, '18e-music-desktop')
+    await bar.getByRole('button', { name: 'Queue' }).click()
+    await expect(page.getByRole('complementary', { name: 'Queue' })).toBeVisible()
+    await shot(page, '18f-music-desktop-queue')
+    await bar.getByRole('button', { name: 'Full screen' }).click()
+  } else {
+    await mini.getByRole('button', { name: /Open the player/ }).click()
+  }
   await expect(page.getByTestId('now-playing')).toBeVisible()
   await shot(page, '19-now-playing')
   await page.getByRole('button', { name: 'Show the queue' }).click()
@@ -217,7 +241,7 @@ test('music library', async ({ page }) => {
   await shot(page, '23-music-home')
 
   if (isPhone()) await page.getByRole('navigation', { name: 'Music tabs' }).getByRole('link', { name: 'Your Library' }).click()
-  else await page.locator('aside:visible').getByRole('link', { name: 'Library', exact: true }).click()
+  else await page.getByRole('complementary', { name: 'Your Library' }).getByRole('link', { name: 'Your Library' }).click()
   await expect(page.getByTestId('music-playlist').first()).toBeVisible()
   await shot(page, '24-music-library')
 
@@ -252,8 +276,8 @@ test('music artist page', async ({ page }) => {
 
   // Playing shows the heart and Add to playlist in Now Playing
   await page.getByRole('button', { name: 'Play', exact: true }).click()
-  await page.getByTestId('mini-player').getByRole('button', { name: /Open the player/ }).click()
-  await expect(page.getByRole('button', { name: /Like|Remove from liked songs/ })).toBeVisible()
+  await musicPlayer(page).getByRole('button', { name: /Open the player/ }).click()
+  await expect(page.getByTestId('now-playing').getByRole('button', { name: /Like|Remove from liked songs/ })).toBeVisible()
   await shot(page, '32-now-playing-like')
 })
 
@@ -335,7 +359,7 @@ test('saving music and videos on the phone', async ({ page }) => {
   // No connection at all: the saved songs still play
   await page.context().setOffline(true)
   await page.getByRole('button', { name: 'Play', exact: true }).click()
-  const mini = page.getByTestId('mini-player')
+  const mini = musicPlayer(page)
   await expect(mini.getByRole('button', { name: 'Pause' })).toBeVisible()
   await expect(page.getByText("You're offline.")).toBeVisible()
   await shot(page, '36-playing-offline')
@@ -343,7 +367,7 @@ test('saving music and videos on the phone', async ({ page }) => {
   // The saved playlist opens with no connection too
   await page.getByTestId('saved-list').filter({ hasText: 'Road trip' }).click()
   await expect(page.getByRole('heading', { name: 'Road trip' })).toBeVisible()
-  await expect(page.getByTestId('track-row')).toHaveCount(5)
+  await expect(page.getByRole('main').getByTestId('track-row')).toHaveCount(5)
   await shot(page, '38-saved-playlist-offline')
 })
 
@@ -418,7 +442,7 @@ test.describe('opening the app with no connection', () => {
     await expect(page).toHaveURL(/\/offline$/)
     await expect(page.getByText("You're offline.")).toBeVisible()
     await page.getByRole('button', { name: 'Play', exact: true }).click()
-    await expect(page.getByTestId('mini-player').getByRole('button', { name: 'Pause' })).toBeVisible()
+    await expect(musicPlayer(page).getByRole('button', { name: 'Pause' })).toBeVisible()
     await shot(page, '37-opened-with-no-connection')
   })
 })

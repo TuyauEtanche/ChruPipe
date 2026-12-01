@@ -6,6 +6,28 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.20.0 — 2026-12-01
+
+ChruPipe Music on computers gets the familiar three-panel layout (phase 2
+of the redesign):
+- **Your Library** on the left instead of the menu: Create, filter chips
+  (Playlists, Artists, Albums), then Liked songs and On this device pinned
+  at the top, your playlists, saved albums and playlists, and the artists
+  you follow.
+- **Top bar**: a Home button and a search box in the middle. The profile
+  circle opens a menu with the Videos/Music switch, Settings and the
+  version.
+- **Player bar** along the bottom: the song and like on the left; shuffle,
+  back, play, next, repeat and the seek bar in the middle; queue, devices,
+  volume (remembered) and full screen on the right.
+- **Panel on the right** while music plays: the cover, the song, "About the
+  artist" with Follow, and what's next. The queue button switches it to
+  the queue and recently played songs; pressing it again closes the panel.
+  It shows on wider screens.
+- Phones are unchanged. The videos side is unchanged.
+- Tests: what Your Library lists and how the chips filter it, the panel
+  button, and the volume limits; screenshots of the new layout.
+
 ## 2.19.0 — 2026-12-01
 
 - ChruPipe Music: the "devices connected" / "Playing on…" bar at the bottom

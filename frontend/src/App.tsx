@@ -7,6 +7,7 @@
  * - Theme class on the document root (dark/light)
  */
 
+import clsx from 'clsx'
 import { useEffect, useState } from 'react'
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import { useAppStore } from './store/useAppStore'
@@ -43,6 +44,9 @@ import PlaylistPicker from './music/PlaylistPicker'
 import MusicSubpage  from './music/BackButton'
 import MiniPlayer    from './music/MiniPlayer'
 import MusicTabBar   from './music/MusicTabBar'
+import PlayerBar     from './music/desktop/PlayerBar'
+import SidePanel     from './music/desktop/SidePanel'
+import { useModeStore } from './mode/appMode'
 import NowPlaying    from './music/NowPlaying'
 import ConnectSheet  from './music/ConnectSheet'
 import { initMusicPlayer } from './music/player'
@@ -55,6 +59,7 @@ import { ModeSync } from './mode/ModeSwitch'
 export default function App() {
   const theme = useAppStore(s => s.theme)
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const musicMode = useModeStore(s => s.mode) === 'music'
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark')
@@ -78,12 +83,13 @@ export default function App() {
           {/* "You're offline": what still works */}
           <OfflineBanner />
 
-          <div className="flex flex-1 overflow-hidden">
+          {/* ChruPipe Music on computers: rounded panels with gaps (Library | page | Now playing) */}
+          <div className={clsx('flex flex-1 overflow-hidden', musicMode && 'md:gap-2 md:bg-neutral-950 md:p-2 md:pb-0')}>
             {/* Left sidebar */}
             <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
             {/* Main scrollable content area */}
-            <main className="flex-1 overflow-y-auto overscroll-y-contain pb-20 md:pb-0">
+            <main className={clsx('flex-1 overflow-y-auto overscroll-y-contain pb-20 md:pb-0', musicMode && 'md:rounded-lg md:bg-neutral-900')}>
               <Routes>
                 <Route path="/"               element={<Home />}          />
                 <Route path="/popular"        element={<Popular />}       />
@@ -115,10 +121,14 @@ export default function App() {
                 <Route path="/settings"       element={<Settings />}      />
               </Routes>
             </main>
+
+            {/* ChruPipe Music on computers: the song, or the queue */}
+            {musicMode && <SidePanel />}
           </div>
 
           {/* Music keeps playing while you browse: its mini player */}
           <MiniPlayer />
+          {musicMode && <div className="hidden bg-neutral-950 md:block"><PlayerBar /></div>}
 
           {/* "Playing on …" bar while another of your devices plays */}
           <ConnectBar />

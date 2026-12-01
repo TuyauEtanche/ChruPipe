@@ -21,7 +21,8 @@ import { fetchSponsorSegments } from '../api/sponsorblock'
 import { useAppStore } from '../store/useAppStore'
 import { pickAudioStream, proxyMediaUrl } from '../utils/playback'
 import type { MusicTrack } from '../types'
-import { selectCurrentTrack, useMusicStore } from './useMusicStore'
+import { selectCurrentTrack, useMusicStore, type SidePanel } from './useMusicStore'
+import { clampVolume, nextPanel } from './desktop'
 import { musicLog } from './diagnostics'
 import { savedSongFile } from '../offline/files'
 import {
@@ -106,6 +107,7 @@ function el(): HTMLAudioElement {
   a.addEventListener('timeupdate', onTimeUpdate)
   a.addEventListener('ended', () => { if (a.src !== SILENT) void next(true) })
   a.addEventListener('error', onError)
+  a.volume = clampVolume(get().volume)
   audio = a
   return a
 }
@@ -665,6 +667,18 @@ export function cycleRepeat() {
 
 export function setNowPlayingOpen(open: boolean) {
   set({ nowPlayingOpen: open })
+}
+
+/** Computers: the sound level, 0–1 */
+export function setVolume(volume: number) {
+  const v = clampVolume(volume)
+  set({ volume: v })
+  if (audio) audio.volume = v
+}
+
+/** Computers: show the song, the queue, or nothing in the panel on the right */
+export function showPanel(panel: SidePanel) {
+  set(s => ({ panel: nextPanel(s.panel, panel) }))
 }
 
 export function setConnectOpen(open: boolean) {
