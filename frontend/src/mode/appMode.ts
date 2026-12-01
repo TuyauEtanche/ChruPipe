@@ -73,7 +73,11 @@ export function switchTarget(state: Pick<ModeState, 'lastPath'>, mode: AppMode):
   return path && modeForPath(path.split(/[?#]/)[0]) === mode ? path : MODE_HOME[mode]
 }
 
-/** On opening the app: where to go instead of `pathname`, or null to stay */
-export function openingRedirect(mode: AppMode, pathname: string): string | null {
+/**
+ * On opening the app: where to go instead of `pathname`, or null to stay.
+ * With no connection the app opens on "On this phone" instead (OfflineBanner).
+ */
+export function openingRedirect(mode: AppMode, pathname: string, offline = false): string | null {
+  if (offline) return null
   return mode === 'music' && pathname === MODE_HOME.videos ? MODE_HOME.music : null
 }

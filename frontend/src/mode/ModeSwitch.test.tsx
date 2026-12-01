@@ -28,4 +28,7 @@ describe('opening the app', () => {
     expect(openingRedirect('music', '/music/liked')).toBeNull()
     expect(openingRedirect('music', '/watch/abc')).toBeNull()
   })
+  it('leaves an offline start to "On this phone"', () => {
+    expect(openingRedirect('music', '/', true)).toBeNull()
+  })
 })

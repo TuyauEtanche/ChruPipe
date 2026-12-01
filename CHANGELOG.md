@@ -19,6 +19,8 @@ Videos and music are now two sides of the app, so the menu is less crowded:
   Music keeps playing when you switch, and on the lock screen.
 - The app reopens on the side you used last.
 - Same login, settings, likes and downloads on both sides.
+- With no connection, the app still opens on "On this phone", whichever
+  side you were on.
 
 ## 2.16.2 — 2026-12-01
 

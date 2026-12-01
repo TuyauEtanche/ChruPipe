@@ -7,6 +7,7 @@ import { useEffect, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { MonitorPlay, Music } from 'lucide-react'
 import clsx from 'clsx'
+import { useAuth } from '../components/auth/AuthGate'
 import { MODE_NAMES, openingRedirect, switchTarget, useModeStore, type AppMode } from './appMode'
 
 const OPTIONS: { mode: AppMode; icon: typeof Music }[] = [
@@ -58,19 +59,20 @@ export function ModeSync() {
   const location = useLocation()
   const navigate = useNavigate()
   const opened = useRef(false)
+  const { offline: serverUnreachable } = useAuth()
 
   useEffect(() => {
     const store = useModeStore.getState()
     if (!opened.current) {
       opened.current = true
-      const redirect = openingRedirect(store.mode, location.pathname)
+      const redirect = openingRedirect(store.mode, location.pathname, serverUnreachable || !navigator.onLine)
       if (redirect) {
         navigate(redirect, { replace: true })
         return
       }
     }
     store.visit(location.pathname + location.search + location.hash)
-  }, [location, navigate])
+  }, [location, navigate, serverUnreachable])
 
   return null
 }

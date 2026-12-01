@@ -12,6 +12,7 @@
  */
 
 import { useState } from 'react'
+import clsx from 'clsx'
 import { useAuth } from '../auth/AuthGate'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Search, Sun, Moon, Menu, Clock3, X } from 'lucide-react'
@@ -64,7 +65,7 @@ export default function Navbar({ onToggleSidebar }: NavbarProps) {
   return (
     <nav className="bg-neutral-900 border-b border-neutral-800 z-50 shrink-0
                    px-3 py-2 md:px-4 md:py-0 md:h-14">
-      <div className="flex flex-col gap-2 md:flex-row md:items-center md:gap-3">
+      <div className="flex flex-col gap-2 md:h-full md:flex-row md:items-center md:gap-3">
         {/* On phones: logo left, actions right, search on its own row below.
             On wider screens this wrapper "dissolves" (md:contents) so logo,
             search and actions sit in one row with the actions at the far right. */}
@@ -92,7 +93,8 @@ export default function Navbar({ onToggleSidebar }: NavbarProps) {
           </div>
 
           {/* Right actions */}
-          <div className="flex items-center gap-1 shrink-0 md:order-3">
+          {/* With no search bar (Music), the actions still sit at the far right */}
+          <div className={clsx('flex items-center gap-1 shrink-0 md:order-3', mode === 'music' && 'md:ml-auto')}>
             <button
               onClick={toggleTheme}
               className="p-2 hover:bg-neutral-800 rounded-lg transition-colors"
