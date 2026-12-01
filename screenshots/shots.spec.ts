@@ -265,6 +265,9 @@ test('saving music and videos on the phone', async ({ page }) => {
   // 4 liked songs and the playlist's 5, one of them in both
   await expect(page.getByRole('heading', { name: 'Songs · 8' })).toBeVisible()
   await expect(page.getByTestId('downloading-card')).toContainText("Couldn't download 1")
+  // What Low would save, per song and for the songs already saved
+  await expect(page.getByTestId('quality-savings')).toContainText('less per song')
+  await expect(page.getByTestId('quality-savings')).toContainText('Your 8 songs saved at High')
   // Liked songs counts as a list too
   await expect(page.getByTestId('saved-list')).toHaveText([/^Liked songs/, /^Road trip/])
   await expect(page.getByTestId('saved-video')).toBeVisible()

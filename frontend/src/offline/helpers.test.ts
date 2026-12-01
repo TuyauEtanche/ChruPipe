@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { StreamUrl } from '../types'
 import {
-  exactLength, fitsOnPhone, formatBytes, isAppleMobile, pickPhoneStreams, pieceRange, batchProgress, listProgress, pickSongAudio, progressOf, savedSongsOf, sections, SONG_QUALITY_INFO, spaceSummary, totalSize,
+  exactLength, fitsOnPhone, formatBytes, isAppleMobile, pickPhoneStreams, pieceRange, batchProgress, listProgress, pickSongAudio, progressOf, qualitySavings, savedSongsOf, sections, songBytes, SONG_QUALITY_INFO, spaceSummary, totalSize,
 } from './helpers'
 import { listKey, offlineKey, type OfflineItem } from './types'
 
@@ -194,5 +194,35 @@ describe('song audio quality labels', () => {
   it('names each choice by its real audio quality', () => {
     expect(SONG_QUALITY_INFO.normal).toEqual({ name: 'High', kbps: 128, mbPerMinute: 1 })
     expect(SONG_QUALITY_INFO.saver).toEqual({ name: 'Low', kbps: 48, mbPerMinute: 0.4 })
+  })
+})
+
+describe('space saved by Low song quality', () => {
+  it('works out sizes from the real audio quality', () => {
+    expect(songBytes(60, 'normal')).toBe(960_000) // 128 kbps: about 1 MB a minute
+    expect(songBytes(60, 'saver')).toBe(360_000) // 48 kbps
+  })
+
+  it('uses a typical 3½-minute song when nothing is saved yet', () => {
+    const s = qualitySavings([])
+    expect(s.perSong).toBe(songBytes(210, 'normal') - songBytes(210, 'saver')) // 2.1 MB
+    expect(formatBytes(s.perSong)).toBe('2 MB')
+    expect(formatBytes(s.per100)).toBe('210 MB')
+    expect(s.highSongs).toBe(0)
+  })
+
+  it('goes by your saved songs: their length, and what they would take at Low', () => {
+    const songs = [
+      item({ duration: 180, songQuality: 'normal' }),
+      item({ duration: 240 }), // saved before the choice existed: High
+      item({ duration: 300, songQuality: 'saver' }), // already Low: no saving left
+      item({ duration: 999, status: 'downloading' }), // not saved yet
+      item({ kind: 'video', duration: 999 }),
+    ]
+    const s = qualitySavings(songs)
+    expect(s.perSong).toBe(songBytes(240, 'normal') - songBytes(240, 'saver'))
+    expect(s.highSongs).toBe(2)
+    expect(s.highBytes).toBe(songBytes(420, 'normal'))
+    expect(s.lowBytes).toBe(songBytes(420, 'saver'))
   })
 })

@@ -93,6 +93,32 @@ export const SONG_QUALITY_INFO: Record<SongQuality, { name: string; kbps: number
   saver: { name: 'Low', kbps: 48, mbPerMinute: 0.4 },
 }
 
+/** Bytes a song of `seconds` takes at a quality (sound only, as YouTube sends it) */
+export const songBytes = (seconds: number, quality: SongQuality) => seconds * SONG_QUALITY_INFO[quality].kbps * 1000 / 8
+
+/** Typical song length, when there are no saved songs to go by */
+const TYPICAL_SONG_SECONDS = 210
+
+/**
+ * What Low saves compared with High, in things you can picture: per song,
+ * per 100 songs, and for the songs already saved at High
+ */
+export function qualitySavings(saved: Pick<OfflineItem, 'kind' | 'status' | 'duration' | 'songQuality'>[]) {
+  const songs = saved.filter(i => i.kind === 'song' && i.status === 'done' && i.duration > 0)
+  const average = songs.length > 0 ? songs.reduce((t, i) => t + i.duration, 0) / songs.length : TYPICAL_SONG_SECONDS
+  const perSong = songBytes(average, 'normal') - songBytes(average, 'saver')
+  const high = songs.filter(i => (i.songQuality ?? 'normal') === 'normal')
+  const highSeconds = high.reduce((t, i) => t + i.duration, 0)
+  return {
+    perSong,
+    per100: perSong * 100,
+    /** Saved songs at High, and their size at High and at Low */
+    highSongs: high.length,
+    highBytes: songBytes(highSeconds, 'normal'),
+    lowBytes: songBytes(highSeconds, 'saver'),
+  }
+}
+
 export function formatBytes(bytes: number): string {
   if (bytes >= 1e9) return `${(bytes / 1e9).toFixed(1)} GB`
   if (bytes >= 1e6) return `${Math.round(bytes / 1e6)} MB`

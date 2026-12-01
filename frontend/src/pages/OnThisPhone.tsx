@@ -15,7 +15,7 @@ import { setSongQuality, useOfflineStore } from '../offline/useOfflineStore'
 import { removeSaved, retrySaved } from '../offline/downloader'
 import {
   batchProgress, bytesUsed, formatBytes, isAppleMobile, isHomeScreenApp, listProgress, progressOf, savedSongsOf, sections,
-  SONG_QUALITY_INFO, spaceSummary,
+  qualitySavings, SONG_QUALITY_INFO, spaceSummary,
 } from '../offline/helpers'
 import type { OfflineItem, OfflineList, SongQuality } from '../offline/types'
 import { formatTrackTime } from '../music/queue'
@@ -315,6 +315,8 @@ const SONG_QUALITIES: SongQuality[] = ['normal', 'saver']
 /** Size of songs downloaded from now on */
 function SongQualityChoice() {
   const quality = useOfflineStore(s => s.songQuality)
+  const items = useOfflineStore(s => s.items)
+  const savings = useMemo(() => qualitySavings(Object.values(items)), [items])
   return (
     <div className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
       <span className="text-neutral-400">Song audio quality</span>
@@ -331,8 +333,19 @@ function SongQualityChoice() {
           )
         })}
       </div>
-      <span className="w-full text-xs text-neutral-500">
-        About {SONG_QUALITY_INFO[quality].mbPerMinute} MB a minute of music. For songs downloaded from now on.
+      <span className="w-full space-y-0.5 text-xs text-neutral-500" data-testid="quality-savings">
+        <span className="block">
+          About {SONG_QUALITY_INFO[quality].mbPerMinute} MB a minute of music. Low takes about{' '}
+          <b className="font-medium text-neutral-300">{formatBytes(savings.perSong)} less per song</b>
+          {' '}({formatBytes(savings.per100)} less per 100 songs), and sounds a little duller.
+        </span>
+        {savings.highSongs > 0 && (
+          <span className="block">
+            Your {songCount(savings.highSongs)} saved at High take about {formatBytes(savings.highBytes)};
+            at Low they'd take about {formatBytes(savings.lowBytes)}. Songs already saved stay as they are.
+          </span>
+        )}
+        {savings.highSongs === 0 && <span className="block">For songs downloaded from now on.</span>}
       </span>
     </div>
   )

@@ -6,6 +6,14 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.16.2 — 2026-12-01
+
+- On this phone: under "Song audio quality", a plain estimate of what Low
+  saves: about 2 MB less per song (about 200 MB per 100 songs, based on the
+  length of your saved songs), and how much your songs saved at High take
+  now versus at Low.
+- Unit tests for the estimate.
+
 ## 2.16.1 — 2026-12-01
 
 - On this phone: when the phone won't say how much space ChruPipe may use,
