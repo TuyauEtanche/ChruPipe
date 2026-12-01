@@ -1,48 +1,46 @@
 /**
- * Selector at the top of the menu: "ChruPipe" (videos) or "ChruPipe Music".
- * Switching goes to the last page you had open on that side (or its home).
- * Music that is playing keeps playing.
+ * The "Videos | Music" switch in the top bar, next to the logo, on both
+ * sides and every screen size. Switching goes to the last page you had open
+ * on that side (or its home). Music that is playing keeps playing.
  */
 import { useEffect, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { MonitorPlay, Music } from 'lucide-react'
 import clsx from 'clsx'
 import { useAuth } from '../components/auth/AuthGate'
-import { MODE_NAMES, openingRedirect, switchTarget, useModeStore, type AppMode } from './appMode'
+import { openingRedirect, switchTarget, useModeStore, type AppMode } from './appMode'
+
+export const MODE_LABELS: Record<AppMode, string> = { videos: 'Videos', music: 'Music' }
 
 const OPTIONS: { mode: AppMode; icon: typeof Music }[] = [
   { mode: 'videos', icon: MonitorPlay },
   { mode: 'music', icon: Music },
 ]
 
-export default function ModeSwitch({ onSwitched }: { onSwitched?: () => void }) {
+export default function ModeSwitch() {
   const current = useModeStore(s => s.mode)
   const navigate = useNavigate()
 
   const choose = (mode: AppMode) => {
-    if (mode !== current) {
-      const store = useModeStore.getState()
-      navigate(switchTarget(store, mode))
-      store.setMode(mode)
-    }
-    onSwitched?.()
+    if (mode === current) return
+    const store = useModeStore.getState()
+    navigate(switchTarget(store, mode))
+    store.setMode(mode)
   }
 
   return (
     <div role="group" aria-label="Videos or music"
-      className="mx-2 mb-3 flex flex-col gap-1 rounded-xl bg-neutral-950 p-1">
+      className="flex shrink-0 items-center rounded-full bg-neutral-800 p-0.5">
       {OPTIONS.map(({ mode, icon: Icon }) => {
         const active = mode === current
         return (
           <button key={mode} type="button" onClick={() => choose(mode)} aria-pressed={active}
             className={clsx(
-              'flex items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition-colors',
-              active
-                ? 'bg-neutral-800 font-semibold text-primary'
-                : 'text-neutral-400 hover:bg-neutral-800/60 hover:text-primary',
+              'flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold transition-colors',
+              active ? 'bg-red-600 text-white' : 'text-neutral-400 hover:text-primary',
             )}>
-            <Icon size={18} className={active ? 'text-red-500' : undefined} />
-            {MODE_NAMES[mode]}
+            <Icon size={16} aria-hidden="true" />
+            {MODE_LABELS[mode]}
           </button>
         )
       })}

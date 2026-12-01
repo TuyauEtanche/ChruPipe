@@ -2,8 +2,8 @@
  * Sidebar.tsx
  *
  * Left navigation sidebar. Highlights the active route automatically.
- * At the top, the selector between "ChruPipe" (videos) and "ChruPipe Music";
- * the list below shows only the pages of the chosen side.
+ * It shows only the pages of the side chosen with the Videos | Music
+ * switch in the top bar.
  * On phones it slides in from the menu button.
  */
 
@@ -14,7 +14,6 @@ import {
 } from 'lucide-react'
 import clsx from 'clsx'
 import VersionButton from '../updates/VersionButton'
-import ModeSwitch from '../../mode/ModeSwitch'
 import { useModeStore } from '../../mode/appMode'
 import LibraryPanel from '../../music/desktop/LibraryPanel'
 
@@ -66,7 +65,6 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
       {mode === 'music' ? <LibraryPanel /> : <aside className="w-56 shrink-0 bg-neutral-900 border-r border-neutral-800
                         flex-col py-4 overflow-y-auto overscroll-y-contain hidden md:flex">
 
-        <ModeSwitch />
 
         {/* Main navigation items */}
         <nav className="flex-1">
@@ -113,8 +111,6 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
         aria-label="Sidebar navigation"
       >
         <div className="flex flex-col h-full py-4 overflow-y-auto overscroll-y-contain">
-          <ModeSwitch onSwitched={onClose} />
-
           <nav className="flex-1">
             {items.map(({ to, icon: Icon, label }) => (
               <NavLink

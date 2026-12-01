@@ -71,34 +71,26 @@ test('menu and version check', async ({ page }) => {
 test('switching between ChruPipe and ChruPipe Music', async ({ page }) => {
   await mockApi(page)
   await page.goto('/')
+  // The Videos | Music switch is in the top bar, on every screen
+  const modes = page.getByRole('group', { name: 'Videos or music' })
+  await expect(modes.getByRole('button', { name: 'Videos' })).toHaveAttribute('aria-pressed', 'true')
+  await closeup(page, page.getByRole('navigation').first(), '08c-mode-selector')
+
+  await modes.getByRole('button', { name: 'Music' }).click()
+  await expect(page).toHaveURL(/\/music$/)
+  await expect(modes.getByRole('button', { name: 'Music' })).toHaveAttribute('aria-pressed', 'true')
   await openMenu(page)
   const menu = page.locator('aside:visible')
-  await expect(menu.getByRole('button', { name: 'ChruPipe', exact: true })).toHaveAttribute('aria-pressed', 'true')
-  await closeup(page, menu.getByRole('group', { name: 'Videos or music' }), '08c-mode-selector')
-
-  await menu.getByRole('button', { name: 'ChruPipe Music' }).click()
-  await expect(page).toHaveURL(/\/music$/)
-  // On the Music side the top bar shows only the logo, which leads back to videos
-  await expect(page.getByRole('button', { name: /^ChruPipe Music: back to ChruPipe/ })).toBeVisible()
-  await openMenu(page)
   await expect(menu.getByRole('link', { name: /Liked songs/ })).toBeVisible()
   await expect(menu.getByRole('link', { name: 'Popular' })).toHaveCount(0)
+  await expect(menu.getByRole('group', { name: 'Videos or music' })).toHaveCount(0)
   await shot(page, '08d-menu-music')
 
   // Reopening the app goes back to Music
   await page.goto('/')
   await expect(page).toHaveURL(/\/music$/)
 
-  // Phones: the menu; computers: the profile circle's menu
-  let musicMenu = menu
-  if (isPhone()) await openMenu(page)
-  else {
-    await page.getByRole('button', { name: /^Account:/ }).click()
-    musicMenu = page.getByRole('dialog', { name: 'Profile menu' })
-    await expect(musicMenu.getByRole('group', { name: 'Videos or music' })).toBeVisible()
-    await shot(page, '08e-music-profile-menu')
-  }
-  await musicMenu.getByRole('button', { name: 'ChruPipe', exact: true }).click()
+  await modes.getByRole('button', { name: 'Videos' }).click()
   await expect(page).toHaveURL(/\/$/)
   await openMenu(page)
   await expect(menu.getByRole('link', { name: 'Popular' })).toBeVisible()

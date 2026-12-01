@@ -1,8 +1,12 @@
+/// <reference types="vite/client" />
 import { beforeEach, describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
 import ModeSwitch from './ModeSwitch'
 import { openingRedirect, useModeStore } from './appMode'
+import navbar from '../components/layout/Navbar.tsx?raw'
+import sidebar from '../components/layout/Sidebar.tsx?raw'
+import profileMenu from '../music/desktop/TopBarParts.tsx?raw'
 
 const initial = useModeStore.getState()
 beforeEach(() => useModeStore.setState(initial, true))
@@ -14,8 +18,13 @@ describe('ModeSwitch', () => {
   it('shows both sides, with Videos selected at first', () => {
     const html = render()
     expect(html).toContain('aria-label="Videos or music"')
-    expect(html).toContain('ChruPipe Music')
-    expect(pressed(html)).toEqual(['ChruPipe'])
+    expect(html).toContain('>Music<')
+    expect(pressed(html)).toEqual(['Videos'])
+  })
+  it('sits in the top bar, not in the menus', () => {
+    expect(navbar).toContain('<ModeSwitch />')
+    expect(sidebar).not.toContain('ModeSwitch')
+    expect(profileMenu).not.toContain('ModeSwitch')
   })
 })
 

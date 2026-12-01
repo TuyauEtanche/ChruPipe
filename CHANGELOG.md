@@ -6,6 +6,20 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.21.0 — 2026-12-01
+
+Switching between videos and music is easier to find:
+- A **Videos | Music** switch now sits in the top bar, right next to the
+  logo, on both sides and on phones and computers. The highlighted half
+  shows which side you're on; tap the other half to switch (back to the
+  page you last had open there). Music keeps playing.
+- The switch is no longer in the ☰ menu or the profile menu, so there's
+  only one place to look.
+- The logo goes to the home page of the side you're on, and the name next
+  to it is gone (the switch says which side you're on).
+- Tests: the switch shows the current side, and it's in the top bar and
+  not in the menus.
+
 ## 2.20.2 — 2026-12-01
 
 - ChruPipe Music, top bar: just the ChruPipe logo (no name), and tapping it

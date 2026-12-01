@@ -1,12 +1,11 @@
 /**
  * Computers, ChruPipe Music: back/forward arrows, the middle of the top bar
- * (Home button and a search box) and the profile circle's menu (Videos/Music switch, Settings,
+ * (Home button and a search box) and the profile circle's menu (Settings,
  * version), since the left side now holds Your Library.
  */
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ChevronLeft, ChevronRight, Home, Search, Settings } from 'lucide-react'
-import ModeSwitch from '../../mode/ModeSwitch'
 import VersionButton from '../../components/updates/VersionButton'
 
 /** Back and forward through the pages you opened, like a browser */
@@ -65,7 +64,6 @@ export function ProfileMenu({ username }: { username: string }) {
           <div role="dialog" aria-label="Profile menu"
             className="absolute right-0 top-full z-50 mt-2 w-64 rounded-xl border border-neutral-800 bg-neutral-900 py-3 shadow-2xl">
             <p className="truncate px-4 pb-2 text-sm text-neutral-400">Signed in as <span className="text-primary">{username}</span></p>
-            <ModeSwitch onSwitched={close} />
             <Link to="/settings" onClick={close}
               className="mx-2 flex items-center gap-3 rounded-lg px-4 py-2.5 text-sm text-neutral-300 hover:bg-neutral-800 hover:text-primary">
               <Settings size={18} /> Settings
