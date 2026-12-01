@@ -19,10 +19,10 @@ vi.mock('../api/client', () => ({
   },
 }))
 
-import { removeSaved, retrySaved, saveSongs, saveVideo, testing } from './downloader'
+import { pickNext, removeSaved, retrySaved, saveSongs, saveVideo, testing } from './downloader'
 import { getItem, readFile, resetDatabaseForTests } from './db'
 import { useOfflineStore } from './useOfflineStore'
-import { offlineKey } from './types'
+import { offlineKey, type OfflineItem } from './types'
 
 const OWNER = 7
 const song: MusicTrack = { id: 'song1', title: 'Song', artist: 'Band', duration: 200, thumbnailUrl: '' }
@@ -151,6 +151,37 @@ describe('saving songs on the phone', () => {
     await removeSaved(songKey)
     expect(await getItem(songKey)).toBeUndefined()
     expect(useOfflineStore.getState().items[songKey]).toBeUndefined()
+  })
+})
+
+describe('downloading faster', () => {
+  const songs = ['a', 'b', 'c', 'd'].map(id => ({ ...song, id: `song${id}` }))
+
+  it('downloads two songs at once, never more, and looks each song up only once', async () => {
+    let open = 0
+    let most = 0
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      open++
+      most = Math.max(most, open)
+      await new Promise(r => setTimeout(r, 5))
+      open--
+      return rangeResponse(url, init)
+    }))
+    await saveSongs(songs)
+    await settle()
+    for (const s of songs) expect((await getItem(offlineKey(OWNER, 'song', s.id)))?.status).toBe('done')
+    expect(most).toBe(2)
+    // Links looked up ahead are reused, not fetched twice
+    expect(api.getStreamById).toHaveBeenCalledTimes(songs.length)
+  })
+
+  it('picks work no one else has, and only one video at a time', () => {
+    const it = (key: string, kind: 'song' | 'video', status: OfflineItem['status'] = 'queued') =>
+      ({ key, kind, status } as OfflineItem)
+    const list = [it('v1', 'video'), it('v2', 'video'), it('s1', 'song', 'done'), it('s2', 'song')]
+    expect(pickNext(list, new Map())?.key).toBe('v1')
+    expect(pickNext(list, new Map([['v1', 1]]))?.key).toBe('s2') // not a second video
+    expect(pickNext(list, new Map([['v1', 1], ['s2', 1]]))).toBeUndefined()
   })
 })
 

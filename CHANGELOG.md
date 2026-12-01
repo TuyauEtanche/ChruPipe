@@ -6,6 +6,14 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.13.2 — 2026-12-01
+
+- Saving songs on the phone is faster: two songs download at a time, and
+  the next song's link is looked up while the current one downloads, so
+  there's no pause between songs. (Kept at two so ChruPipe doesn't ask
+  YouTube for more than normal listening does.) Videos still go one at a
+  time.
+
 ## 2.13.1 — 2026-12-01
 
 - iPhone: the page around the app no longer scrolls or bounces like an

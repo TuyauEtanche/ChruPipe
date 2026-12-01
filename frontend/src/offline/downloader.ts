@@ -9,6 +9,11 @@
  *   then the phone copies it and the server deletes its copy. Only profiles
  *   allowed to download (Settings → Profiles) can save videos.
  *
+ * Two songs download at a time, and the link of the song after them is looked
+ * up early, so there's no pause between songs. That's about as many requests
+ * to YouTube as normal listening with the next song preloaded; more could get
+ * the server blocked as a bot. Videos go one at a time (the server makes each).
+ *
  * Files arrive in pieces (see db.ts). iPhones pause web apps that aren't on
  * screen, so a download only moves while ChruPipe is open; it carries on from
  * the last piece when the app comes back or the connection returns.
@@ -21,6 +26,10 @@ import { exactLength, fitsOnPhone, pickPhoneStreams, pieceRange, totalSize } fro
 import { hideItem, refreshEstimate, refreshOffline, showItem, useOfflineStore } from './useOfflineStore'
 import { isActive, offlineKey, type OfflineItem, type VideoQuality } from './types'
 
+/** Songs downloading at the same time (see the top of this file) */
+const SONG_WORKERS = 2
+/** A looked-up song link is used within this long (they expire after hours) */
+const LINK_MAX_AGE_MS = 10 * 60_000
 /** Songs come from YouTube, which answers small ranges right away */
 const SONG_PIECE_BYTES = 1024 * 1024
 /** Videos come from ChruPipe's own server */
@@ -38,8 +47,12 @@ class HttpError extends Error {
   constructor(readonly status: number) { super(`HTTP ${status}`) }
 }
 
-let running = false
-let current: { key: string; abort: AbortController } | null = null
+/** Downloads under way: item key → its stop button */
+const working = new Map<string, AbortController>()
+/** Worker loops running (see run()) */
+let workers = 0
+/** Song links looked up ahead of time: song id → link */
+const links = new Map<string, { at: number; link: Promise<SongLink> }>()
 let retryTimer: ReturnType<typeof setTimeout> | undefined
 interface WakeLock {
   release: () => Promise<void>
@@ -55,7 +68,7 @@ export function setOfflineProfile(user: { id: number; canDownload: boolean } | n
   const previous = useOfflineStore.getState().owner
   useOfflineStore.setState({ owner: user?.id ?? null, canSaveVideos: user?.canDownload ?? false })
   if (user?.id !== previous) {
-    current?.abort.abort()
+    for (const abort of working.values()) abort.abort()
     useOfflineStore.setState({ items: {}, loaded: false })
   }
   if (!user) return
@@ -70,7 +83,7 @@ function listen() {
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) return
     void refreshEstimate()
-    if (running) void keepScreenOn()
+    if (workers > 0) void keepScreenOn()
     else kick()
   })
 }
@@ -144,7 +157,7 @@ export async function saveVideo(
 
 /** Removes from the phone (or stops downloading) */
 export async function removeSaved(key: string): Promise<void> {
-  if (current?.key === key) current.abort.abort()
+  working.get(key)?.abort()
   const item = await getItem(key).catch(() => undefined)
   if (item?.serverDownloadId) void downloadApi.delete(item.serverDownloadId).catch(() => {})
   await deleteItem(key)
@@ -167,40 +180,70 @@ export async function retrySaved(key: string): Promise<void> {
 /** Starts working through the list, unless already at it */
 export function kick() {
   clearTimeout(retryTimer)
-  if (!running) void run()
+  void run()
 }
 
+/** Starts worker loops up to the limit; resolves when they've all stopped */
 async function run() {
-  running = true
+  const started: Promise<void>[] = []
+  while (workers < SONG_WORKERS) started.push(workLoop())
+  await Promise.all(started)
+}
+
+/** The next thing to download that no other worker has (one video at a time) */
+export function pickNext(items: OfflineItem[], busy: ReadonlyMap<string, unknown>, allItems = items): OfflineItem | undefined {
+  const videoBusy = allItems.some(i => i.kind === 'video' && busy.has(i.key))
+  return items.find(i => isActive(i.status) && !busy.has(i.key) && !(i.kind === 'video' && videoBusy))
+}
+
+async function workLoop() {
+  workers++
   try {
     for (;;) {
       const owner = useOfflineStore.getState().owner
       if (owner == null || navigator.onLine === false) break
-      const next = (await listItems(owner)).find(i => isActive(i.status))
+      const items = await listItems(owner)
+      const next = pickNext(items, working)
       if (!next) break
+      // Claimed before anything else can run, so no other worker takes it
+      const abort = new AbortController()
+      working.set(next.key, abort)
       void keepScreenOn()
-      const keepGoing = await work(next)
+      let keepGoing: boolean
+      try {
+        keepGoing = await work(next, abort, items)
+      } finally {
+        working.delete(next.key)
+      }
       if (!keepGoing) {
+        clearTimeout(retryTimer)
         retryTimer = setTimeout(kick, RETRY_AFTER_MS)
         break
       }
     }
   } catch {
+    clearTimeout(retryTimer)
     retryTimer = setTimeout(kick, RETRY_AFTER_MS)
   } finally {
-    running = false
-    void letScreenSleep()
-    void refreshEstimate()
+    workers--
+    if (workers === 0) {
+      void letScreenSleep()
+      void refreshEstimate()
+    }
   }
 }
 
 /** Saves one item; false means stop for now (no connection) */
-async function work(start: OfflineItem): Promise<boolean> {
-  const abort = new AbortController()
-  current = { key: start.key, abort }
+async function work(start: OfflineItem, abort: AbortController, list: OfflineItem[]): Promise<boolean> {
   let item = start
   try {
-    item = start.kind === 'song' ? await fetchSong(item, abort.signal) : await fetchVideo(item, abort.signal)
+    if (start.kind === 'song') {
+      // Look up the song after this one meanwhile
+      const after = list.find(i => i.kind === 'song' && isActive(i.status) && i.key !== start.key && !working.has(i.key))
+      item = await fetchSong(item, abort.signal, () => { if (after) void lookUp(after.id).catch(() => {}) })
+    } else {
+      item = await fetchVideo(item, abort.signal)
+    }
     const done: OfflineItem = { ...item, status: 'done', error: undefined, attempts: 0, finishedAt: Date.now() }
     await putItem(done)
     showItem(done)
@@ -232,8 +275,6 @@ async function work(start: OfflineItem): Promise<boolean> {
     else await putItem(again)
     showItem(again)
     return true
-  } finally {
-    if (current?.abort === abort) current = null
   }
 }
 
@@ -257,18 +298,36 @@ function isConnectionProblem(e: unknown): boolean {
   return status === 502 || status === 503 || status === 504
 }
 
-async function fetchSong(item: OfflineItem, signal: AbortSignal): Promise<OfflineItem> {
-  const link = async () => {
-    const stream = await extractorApi.getStreamById(item.id)
+interface SongLink {
+  url: string
+  /** Exact length in seconds, 0 if unknown */
+  exact: number
+}
+
+/** A song's link through ChruPipe's proxy; reuses one looked up ahead of time */
+function lookUp(id: string, fresh = false): Promise<SongLink> {
+  const cached = links.get(id)
+  if (!fresh && cached && Date.now() - cached.at < LINK_MAX_AGE_MS) return cached.link
+  const link = (async () => {
+    const stream = await extractorApi.getStreamById(id)
     const audio = pickAudioStream(stream)
     if (!audio) throw new GiveUp('This song has no sound to save')
-    const exact = exactLength(audio.url)
-    if (exact > 0) item = { ...item, duration: exact }
-    return proxyMediaUrl(audio.url)
+    return { url: proxyMediaUrl(audio.url), exact: exactLength(audio.url) }
+  })()
+  links.set(id, { at: Date.now(), link })
+  link.catch(() => { if (links.get(id)?.link === link) links.delete(id) })
+  return link
+}
+
+async function fetchSong(item: OfflineItem, signal: AbortSignal, whileDownloading: () => void): Promise<OfflineItem> {
+  const use = (found: SongLink) => {
+    if (found.exact > 0) item = { ...item, duration: found.exact }
+    return found.url
   }
-  item = await saveCover(item)
-  const url = await link() // also sets the exact length
-  return fetchPieces(item, url, SONG_PIECE_BYTES, signal, link)
+  const [url] = await Promise.all([lookUp(item.id).then(use), saveCover(item).then(c => { item = { ...item, cover: c.cover } })])
+  links.delete(item.id)
+  whileDownloading()
+  return fetchPieces(item, url, SONG_PIECE_BYTES, signal, async () => use(await lookUp(item.id, true)))
 }
 
 async function fetchVideo(item: OfflineItem, signal: AbortSignal): Promise<OfflineItem> {
@@ -405,7 +464,7 @@ async function keepScreenOn() {
     const lock = await (navigator as Navigator & { wakeLock?: { request: (type: 'screen') => Promise<WakeLock> } })
       .wakeLock?.request('screen')
     if (!lock) return
-    if (!running) { void lock.release(); return }
+    if (workers === 0) { void lock.release(); return }
     wakeLock = lock
     // The phone lets go of it when the app is hidden; ask again on return
     lock.addEventListener?.('release', () => { if (wakeLock === lock) wakeLock = null })
@@ -422,6 +481,10 @@ async function letScreenSleep() {
 export const testing = {
   run,
   isConnectionProblem,
-  busy: () => running,
-  stop: () => { clearTimeout(retryTimer); current?.abort.abort() },
+  busy: () => workers > 0,
+  stop: () => {
+    clearTimeout(retryTimer)
+    for (const abort of working.values()) abort.abort()
+    links.clear()
+  },
 }
