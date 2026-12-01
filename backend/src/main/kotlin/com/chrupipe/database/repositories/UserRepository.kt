@@ -168,6 +168,7 @@ object UserRepository {
         }
         PlaylistsTable.deleteWhere { PlaylistsTable.userId eq userId }
         SubscriptionsTable.deleteWhere { SubscriptionsTable.userId eq userId }
+        MusicLibraryRepository.deleteAll(userId)
         SessionsTable.deleteWhere { SessionsTable.userId eq userId }
         UsersTable.deleteWhere { UsersTable.id eq userId }
     }

@@ -313,3 +313,46 @@ export interface MusicCollectionDetails {
   url: string
   tracks: MusicTrack[]
 }
+
+/** An artist's page */
+export interface MusicArtistPage {
+  channelId: string
+  name: string
+  url: string
+  thumbnailUrl: string
+  bannerUrl: string
+  subscriberCount: number   // -1 if unknown
+  topSongs: MusicTrack[]
+  albums: MusicCollection[] // albums and singles
+  videos: MusicTrack[]
+}
+
+// Music library (each profile's own)
+
+export interface MusicPlaylistSummary {
+  id: number
+  name: string
+  trackCount: number
+  covers: string[]
+  updatedAt: number
+}
+
+export interface MusicPlaylistEntry {
+  itemId: number
+  track: MusicTrack
+}
+
+export interface MusicPlaylistDetails {
+  id: number
+  name: string
+  updatedAt: number
+  entries: MusicPlaylistEntry[]
+}
+
+export interface FollowedArtist {
+  channelId: string
+  name: string
+  url: string
+  thumbnailUrl: string
+  followedAt: number
+}

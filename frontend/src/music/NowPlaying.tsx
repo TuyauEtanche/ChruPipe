@@ -4,7 +4,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
-  ChevronDown, ListMusic, Loader2, Pause, Play, Radio, Repeat, Repeat1,
+  ChevronDown, Heart, ListMusic, ListPlus, Loader2, Pause, Play, Radio, Repeat, Repeat1,
   Shuffle, SkipBack, SkipForward, X,
 } from 'lucide-react'
 import clsx from 'clsx'
@@ -15,7 +15,8 @@ import {
 } from './player'
 import { formatTrackTime } from './queue'
 import { selectCurrentTrack, useMusicStore } from './useMusicStore'
-import TrackRow, { artistPath } from './TrackRow'
+import TrackRow from './TrackRow'
+import { addToMusicPlaylist, artistPath, useIsLiked, useToggleLike } from './library'
 
 export default function NowPlaying() {
   const open = useMusicStore(s => s.nowPlayingOpen)
@@ -35,6 +36,8 @@ export default function NowPlaying() {
   // While dragging the seek bar, show where it will go
   const [scrub, setScrub] = useState<number | null>(null)
   const navigate = useNavigate()
+  const liked = useIsLiked(track?.id)
+  const toggleLike = useToggleLike()
 
   // Close with Escape; stop the page behind from scrolling
   useEffect(() => {
@@ -87,10 +90,14 @@ export default function NowPlaying() {
               <p className="text-xs uppercase tracking-wide text-neutral-500">
                 Up next{upcoming.length ? ` · ${upcoming.length}` : ''}
               </p>
-              {upcoming.length > 0 && (
-                <button type="button" onClick={() => { clearQueue(); setNowPlayingOpen(false) }}
-                  className="text-xs text-neutral-400 hover:text-primary">Clear all</button>
-              )}
+              <div className="flex items-center gap-4">
+                <button type="button" onClick={() => addToMusicPlaylist(queue.slice(index))}
+                  className="text-xs text-neutral-400 hover:text-primary">Save as playlist</button>
+                {upcoming.length > 0 && (
+                  <button type="button" onClick={() => { clearQueue(); setNowPlayingOpen(false) }}
+                    className="text-xs text-neutral-400 hover:text-primary">Clear all</button>
+                )}
+              </div>
             </div>
             {upcoming.length === 0 && (
               <p className="px-2 py-3 text-sm text-neutral-400">
@@ -127,16 +134,28 @@ export default function NowPlaying() {
             <div className="min-w-0">
               <h2 className="truncate text-xl font-bold">{track.title}</h2>
               <button type="button"
-                onClick={() => { setNowPlayingOpen(false); navigate(artistPath(track.artist)) }}
+                onClick={() => { setNowPlayingOpen(false); navigate(artistPath(track)) }}
                 className="max-w-full truncate text-left text-sm text-neutral-400 hover:text-primary hover:underline">
                 {track.artist}
               </button>
             </div>
-            <button type="button" onClick={() => startRadio(track)} disabled={radioLoading}
-              aria-label="Start a radio from this song" title="Start radio"
-              className="shrink-0 rounded-full p-2 text-neutral-300 hover:bg-white/10 disabled:opacity-50">
-              {radioLoading ? <Loader2 size={20} className="animate-spin" /> : <Radio size={20} />}
-            </button>
+            <div className="flex shrink-0 items-center">
+              <button type="button" onClick={() => toggleLike.mutate({ track, liked: !liked })}
+                aria-label={liked ? 'Remove from liked songs' : 'Like'} aria-pressed={liked} title={liked ? 'Liked' : 'Like'}
+                className="rounded-full p-2 text-neutral-300 hover:bg-white/10">
+                <Heart size={20} className={clsx(liked && 'text-red-500')} fill={liked ? 'currentColor' : 'none'} />
+              </button>
+              <button type="button" onClick={() => addToMusicPlaylist([track])}
+                aria-label="Add to playlist" title="Add to playlist"
+                className="rounded-full p-2 text-neutral-300 hover:bg-white/10">
+                <ListPlus size={20} />
+              </button>
+              <button type="button" onClick={() => startRadio(track)} disabled={radioLoading}
+                aria-label="Start a radio from this song" title="Start radio"
+                className="rounded-full p-2 text-neutral-300 hover:bg-white/10 disabled:opacity-50">
+                {radioLoading ? <Loader2 size={20} className="animate-spin" /> : <Radio size={20} />}
+              </button>
+            </div>
           </div>
 
           {(error || needsTap) && (

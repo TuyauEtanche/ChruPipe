@@ -151,3 +151,49 @@ test('music', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Afterglow' })).toBeVisible()
   await shot(page, '22-music-album')
 })
+
+test('music library', async ({ page }) => {
+  await mockApi(page)
+  await page.goto('/music')
+  await expect(page.getByRole('link', { name: /Liked songs/ })).toBeVisible()
+  await shot(page, '23-music-home')
+
+  await page.getByRole('link', { name: 'Library', exact: true }).click()
+  await expect(page.getByTestId('music-playlist').first()).toBeVisible()
+  await shot(page, '24-music-library')
+
+  await page.getByTestId('music-playlist').first().click()
+  await expect(page.getByRole('heading', { name: 'Road trip' })).toBeVisible()
+  await shot(page, '25-music-playlist')
+  await page.getByRole('button', { name: 'Edit playlist' }).click()
+  await expect(page.getByRole('button', { name: /Move .* down/ }).first()).toBeVisible()
+  await shot(page, '26-music-playlist-edit')
+
+  await page.goto('/music/liked')
+  await expect(page.getByRole('heading', { name: 'Liked songs' })).toBeVisible()
+  await shot(page, '27-music-liked')
+
+  // A song's menu, then the "Add to playlist" sheet
+  await page.getByTestId('track-row').first().getByRole('button', { name: /^More for/ }).click()
+  await expect(page.getByRole('menuitem', { name: 'Add to playlist' })).toBeVisible()
+  await shot(page, '28-music-song-menu')
+  await page.getByRole('menuitem', { name: 'Add to playlist' }).click()
+  await expect(page.getByRole('dialog', { name: 'Add to playlist' })).toBeVisible()
+  await shot(page, '29-music-add-to-playlist')
+})
+
+test('music artist page', async ({ page }) => {
+  await mockApi(page)
+  await page.goto('/music/artist/UCneonCoastArtist0000000')
+  await expect(page.getByRole('heading', { name: 'Neon Coast' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /Following/ })).toBeVisible()
+  await shot(page, '30-music-artist')
+  await page.getByRole('heading', { name: 'Albums and singles' }).scrollIntoViewIfNeeded()
+  await shot(page, '31-music-artist-albums')
+
+  // Playing shows the heart and Add to playlist in Now Playing
+  await page.getByRole('button', { name: 'Play', exact: true }).click()
+  await page.getByTestId('mini-player').getByRole('button', { name: /Open the player/ }).click()
+  await expect(page.getByRole('button', { name: /Like|Remove from liked songs/ })).toBeVisible()
+  await shot(page, '32-now-playing-like')
+})

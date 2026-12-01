@@ -70,6 +70,8 @@ const albums = [
   thumbnailUrl: `https://lh3.googleusercontent.com/album${i}=w544-h544`,
 }))
 
+const artistChannel = 'UCneonCoastArtist0000000'
+
 /** A few seconds of silence, so the audio element really plays in screenshots */
 function silentWav(seconds = 30): Buffer {
   const rate = 8000, n = rate * seconds
@@ -130,6 +132,7 @@ export async function mockApi(page: Page, opts: MockOptions = {}) {
     const url = new URL(route.request().url())
     const path = url.pathname.replace(/^\/api/, '')
     const json = (body: unknown, status = 200) => route.fulfill({ status, json: body })
+    const method = route.request().method()
 
     if (path === '/proxy' && (url.searchParams.get('url') ?? '').includes('audio')) {
       return route.fulfill({ contentType: 'audio/wav', body: silentWav() })
@@ -172,6 +175,21 @@ export async function mockApi(page: Page, opts: MockOptions = {}) {
       })
     }
     if (path.startsWith('/music/radio/')) return json({ seedId: path.split('/').pop(), tracks: [3, 4, 5, 6, 7, 8].map(song) })
+    if (path.startsWith('/music/artist/')) {
+      const neon = (t: ReturnType<typeof song>) => ({ ...t, artist: 'Neon Coast', artistUrl: `https://www.youtube.com/channel/${artistChannel}` })
+      return json({
+        channelId: path.split('/').pop(), name: 'Neon Coast', url: `https://www.youtube.com/channel/${artistChannel}`,
+        thumbnailUrl: 'https://lh3.googleusercontent.com/artist0', bannerUrl: '', subscriberCount: 1_240_000,
+        topSongs: [0, 7, 2, 4, 5].map(song).map(neon),
+        albums: [albums[0], { ...albums[2], title: 'Night Swim', kind: 'album', subtitle: 'Neon Coast' }],
+        videos: [1, 3].map(song).map(neon),
+      })
+    }
+    if (/^\/music\/playlists\/\d+$/.test(path)) {
+      return json({ id: 1, name: 'Road trip', updatedAt: hours(1), entries: [0, 2, 4, 6, 8].map((n, i) => ({ itemId: i + 1, track: song(n) })) })
+    }
+    if (path.startsWith('/music/likes') && method !== 'GET') return json({}, method === 'POST' ? 201 : 200)
+    if (path.startsWith('/music/playlists') && method === 'POST') return json({ added: 1, id: 1 })
 
     switch (path) {
       case '/music/search': {
@@ -185,6 +203,21 @@ export async function mockApi(page: Page, opts: MockOptions = {}) {
           })) : [],
         })
       }
+      case '/music/likes':
+        return json([1, 3, 5, 6].map(song))
+      case '/music/playlists':
+        return json([
+          { id: 1, name: 'Road trip', trackCount: 5, covers: [0, 2, 4, 6].map(n => song(n).thumbnailUrl), updatedAt: hours(1) },
+          { id: 2, name: 'Sunday morning', trackCount: 1, covers: [song(3).thumbnailUrl], updatedAt: hours(30) },
+        ])
+      case '/music/artists':
+        return json(['Neon Coast', 'Juniper Hill', 'Mira Vale'].map((name, i) => ({
+          channelId: i === 0 ? artistChannel : `UCfollowed${i}xxxxxxxxxxxxx`.slice(0, 24), name,
+          url: `https://www.youtube.com/channel/${i === 0 ? artistChannel : 'x'}`,
+          thumbnailUrl: `https://lh3.googleusercontent.com/artist${i}`, followedAt: hours(i),
+        })))
+      case '/music/saved':
+        return json([albums[1], albums[3]])
       case '/music/collection':
         return json({
           title: 'Afterglow', author: 'Neon Coast', url: url.searchParams.get('url'),

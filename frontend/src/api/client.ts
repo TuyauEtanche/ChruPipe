@@ -17,6 +17,7 @@ import type {
   PlaylistWithVideos, SubscriptionModel, DownloadModel, ServiceInfo,
   UserModel, AuthStatus, DownloadUsage,
   MusicSearchResult, MusicSearchType, MusicCollectionDetails, MusicTrack,
+  MusicArtistPage, MusicPlaylistSummary, MusicPlaylistDetails, FollowedArtist, MusicCollection, MusicArtist,
 } from '../types'
 
 const api = axios.create({
@@ -425,4 +426,31 @@ export const musicApi = {
     api.get<MusicCollectionDetails>('/music/collection', { params: { url } }).then(r => r.data),
   radio: (id: string) =>
     api.get<{ seedId: string; tracks: MusicTrack[] }>(`/music/radio/${encodeURIComponent(id)}`).then(r => r.data.tracks),
+  artist: (channelId: string) =>
+    api.get<MusicArtistPage>(`/music/artist/${encodeURIComponent(channelId)}`).then(r => r.data),
+
+  // Library (each profile's own)
+  likes: () => api.get<MusicTrack[]>('/music/likes').then(r => r.data),
+  like: (track: MusicTrack) => api.post('/music/likes', track),
+  unlike: (id: string) => api.delete(`/music/likes/${encodeURIComponent(id)}`),
+
+  playlists: () => api.get<MusicPlaylistSummary[]>('/music/playlists').then(r => r.data),
+  playlist: (id: number) => api.get<MusicPlaylistDetails>(`/music/playlists/${id}`).then(r => r.data),
+  createPlaylist: (name: string, tracks: MusicTrack[] = []) =>
+    api.post<{ id: number }>('/music/playlists', { name, tracks }).then(r => r.data.id),
+  renamePlaylist: (id: number, name: string) => api.put(`/music/playlists/${id}`, { name }),
+  deletePlaylist: (id: number) => api.delete(`/music/playlists/${id}`),
+  addToPlaylist: (id: number, tracks: MusicTrack[]) =>
+    api.post<{ added: number }>(`/music/playlists/${id}/tracks`, { tracks }).then(r => r.data.added),
+  removeFromPlaylist: (id: number, itemId: number) => api.delete(`/music/playlists/${id}/tracks/${itemId}`),
+  moveInPlaylist: (id: number, itemId: number, to: number) =>
+    api.put(`/music/playlists/${id}/tracks/${itemId}/position`, { to }),
+
+  followed: () => api.get<FollowedArtist[]>('/music/artists').then(r => r.data),
+  follow: (artist: MusicArtist) => api.post('/music/artists', artist),
+  unfollow: (channelId: string) => api.delete(`/music/artists/${encodeURIComponent(channelId)}`),
+
+  saved: () => api.get<MusicCollection[]>('/music/saved').then(r => r.data),
+  save: (collection: MusicCollection) => api.post('/music/saved', collection),
+  unsave: (listId: string) => api.delete(`/music/saved/${encodeURIComponent(listId)}`),
 }

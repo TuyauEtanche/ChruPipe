@@ -1,19 +1,26 @@
 package com.chrupipe.services
 
 import com.chrupipe.models.MusicArtist
+import com.chrupipe.models.MusicArtistPageModel
 import com.chrupipe.models.MusicCollection
 import com.chrupipe.models.MusicCollectionModel
 import com.chrupipe.models.MusicSearchModel
 import com.chrupipe.models.MusicTrack
 import org.schabi.newpipe.extractor.Image
 import org.schabi.newpipe.extractor.NewPipe
+import org.schabi.newpipe.extractor.channel.ChannelInfo
 import org.schabi.newpipe.extractor.channel.ChannelInfoItem
+import org.schabi.newpipe.extractor.channel.tabs.ChannelTabInfo
+import org.schabi.newpipe.extractor.channel.tabs.ChannelTabs
 import org.schabi.newpipe.extractor.playlist.PlaylistInfo
 import org.schabi.newpipe.extractor.playlist.PlaylistInfoItem
 import org.schabi.newpipe.extractor.search.SearchInfo
 import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQueryHandlerFactory
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import org.schabi.newpipe.extractor.stream.StreamType
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 
 /**
  * The Music tab: YouTube Music search, albums and playlists, and radio
@@ -78,6 +85,79 @@ object MusicService {
             url = canonical,
             tracks = tracks,
         )
+    }
+
+    // ── Artists ──────────────────────────────────────────────
+
+    private val CHANNEL_ID = Regex("^UC[A-Za-z0-9_-]{22}$")
+    private val CHANNEL_URL = Regex("^https://(?:www\\.|m\\.|music\\.)?youtube\\.com/channel/(UC[A-Za-z0-9_-]{22})(?:[/?#].*)?$")
+
+    fun isChannelId(id: String): Boolean = CHANNEL_ID.matches(id)
+
+    /** The YouTube channel id in an artist link, or null */
+    fun artistIdOf(url: String): String? = CHANNEL_URL.matchEntire(url.trim())?.groupValues?.get(1)
+
+    fun artistUrl(channelId: String): String = "https://www.youtube.com/channel/$channelId"
+
+    /**
+     * An artist's page: their channel (name, picture), top songs (a YouTube
+     * Music song search for their name, keeping their own songs), albums and
+     * singles (the channel's Releases tab) and music videos. Each part that
+     * fails is left empty; only a missing channel fails the whole page.
+     */
+    suspend fun artist(channelId: String): MusicArtistPageModel = coroutineScope {
+        require(isChannelId(channelId)) { "Invalid artist id" }
+        val youtube = NewPipe.getService(0)
+        val url = artistUrl(channelId)
+        val info = ChannelInfo.getInfo(youtube, url)
+        val name = cleanArtist(info.name)
+
+        fun tab(filter: String) = info.tabs.firstOrNull { it.contentFilters.contains(filter) }
+
+        val songs = async(Dispatchers.IO) {
+            runCatching { search(name, "songs").tracks }.getOrDefault(emptyList())
+        }
+        val releases = async(Dispatchers.IO) {
+            runCatching {
+                val t = tab(ChannelTabs.ALBUMS) ?: return@runCatching emptyList<MusicCollection>()
+                ChannelTabInfo.getInfo(youtube, t).relatedItems.filterIsInstance<PlaylistInfoItem>()
+                    .mapNotNull { toCollection(it, "albums") }
+                    .map { it.copy(subtitle = it.subtitle.ifBlank { name }) }
+            }.getOrDefault(emptyList())
+        }
+        val videos = async(Dispatchers.IO) {
+            runCatching {
+                val t = tab(ChannelTabs.VIDEOS) ?: return@runCatching emptyList<MusicTrack>()
+                ChannelTabInfo.getInfo(youtube, t).relatedItems.filterIsInstance<StreamInfoItem>()
+                    .mapNotNull(::toTrack).map { it.copy(artist = it.artist.ifBlank { name }) }.take(20)
+            }.getOrDefault(emptyList())
+        }
+
+        MusicArtistPageModel(
+            channelId = channelId,
+            name = name,
+            url = url,
+            thumbnailUrl = bestImage(info.avatars),
+            bannerUrl = info.banners.orEmpty().maxByOrNull { it.width }?.url ?: "",
+            subscriberCount = info.subscriberCount,
+            topSongs = topSongs(name, channelId, songs.await()),
+            albums = releases.await().distinctBy { it.url },
+            videos = videos.await(),
+        )
+    }
+
+    /**
+     * The artist's own songs from a search for their name: songs on their
+     * channel or credited to them (first artist named). Up to [limit].
+     */
+    fun topSongs(name: String, channelId: String, found: List<MusicTrack>, limit: Int = 10): List<MusicTrack> {
+        val wanted = name.trim().lowercase()
+        fun credited(artist: String) = artist.trim().lowercase() == wanted || artist.lowercase().split(Regex(",|&| feat\\.? | ft\\.? | x | and "))
+            .firstOrNull()?.trim() == wanted
+        return found
+            .filter { it.artistUrl.contains(channelId) || credited(it.artist) }
+            .distinctBy { it.id }
+            .take(limit)
     }
 
     // ── Radio ────────────────────────────────────────────────

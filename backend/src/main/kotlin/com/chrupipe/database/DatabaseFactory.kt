@@ -57,7 +57,12 @@ object DatabaseFactory {
                 SubscriptionsTable,
                 DownloadsTable,
                 FeedVideosTable,
-                FeedChannelStateTable
+                FeedChannelStateTable,
+                MusicLikesTable,
+                MusicPlaylistsTable,
+                MusicPlaylistItemsTable,
+                MusicArtistsTable,
+                MusicSavedTable
             )
         }
     }

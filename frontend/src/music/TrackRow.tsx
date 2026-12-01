@@ -1,18 +1,22 @@
 /**
- * One song in a list: tap to play, ⋮ for Play next / Add to queue / Start radio.
+ * One song in a list: tap to play, ⋮ for Play next, Add to queue, Start radio,
+ * Like, Add to playlist and Go to artist.
  */
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ListEnd, ListStart, MoreVertical, Radio, User } from 'lucide-react'
+import { Heart, HeartOff, ListEnd, ListPlus, ListStart, MoreVertical, Radio, User } from 'lucide-react'
 import clsx from 'clsx'
 import type { MusicTrack } from '../types'
 import { thumbnailUrl } from '../utils/playback'
-import { addToQueue, playNext, startRadio } from './player'
+import { addToQueue, playNext, setNowPlayingOpen, startRadio } from './player'
+import { addToMusicPlaylist, artistPath, useIsLiked, useToggleLike } from './library'
 import { formatTrackTime } from './queue'
 import { selectCurrentTrack, useMusicStore } from './useMusicStore'
 
-export function artistPath(artist: string): string {
-  return `/music?type=songs&q=${encodeURIComponent(artist)}`
+export interface TrackMenuItem {
+  label: string
+  icon: typeof Radio
+  action: () => void
 }
 
 interface Props {
@@ -22,13 +26,19 @@ interface Props {
   number?: number
   /** Extra button on the right, e.g. remove from the queue */
   trailing?: React.ReactNode
+  /** Extra ⋮ menu entries, e.g. remove from a playlist */
+  menuExtra?: TrackMenuItem[]
 }
 
-export default function TrackRow({ track, onPlay, number, trailing }: Props) {
+export default function TrackRow({ track, onPlay, number, trailing, menuExtra }: Props) {
   const isCurrent = useMusicStore(s => selectCurrentTrack(s)?.id === track.id)
   const [menuOpen, setMenuOpen] = useState(false)
+  // Open the menu upwards when the song is near the bottom of the screen
+  const [menuUp, setMenuUp] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
   const navigate = useNavigate()
+  const liked = useIsLiked(track.id)
+  const toggleLike = useToggleLike()
 
   useEffect(() => {
     if (!menuOpen) return
@@ -79,17 +89,26 @@ export default function TrackRow({ track, onPlay, number, trailing }: Props) {
           aria-label={`More for ${track.title}`}
           aria-haspopup="menu"
           aria-expanded={menuOpen}
-          onClick={() => setMenuOpen(o => !o)}
+          onClick={e => {
+            const rect = e.currentTarget.getBoundingClientRect()
+            setMenuUp(rect.bottom > window.innerHeight - 330 && rect.top > 330)
+            setMenuOpen(o => !o)
+          }}
           className="rounded-full p-2 text-neutral-400 hover:bg-neutral-700 hover:text-primary"
         >
           <MoreVertical size={18} />
         </button>
         {menuOpen && (
-          <div role="menu" className="absolute right-0 top-full z-30 mt-1 w-48 overflow-hidden rounded-lg border border-neutral-700 bg-neutral-800 shadow-xl">
+          <div role="menu" className={clsx('absolute right-0 z-30 w-56', menuUp ? 'bottom-full mb-1' : 'top-full mt-1', 'overflow-hidden rounded-lg border border-neutral-700 bg-neutral-800 shadow-xl')}>
             {menuItem('Play next', ListStart, () => playNext(track))}
             {menuItem('Add to queue', ListEnd, () => addToQueue(track))}
             {menuItem('Start radio', Radio, () => startRadio(track))}
-            {track.artist && menuItem('Go to artist', User, () => navigate(artistPath(track.artist)))}
+            {liked
+              ? menuItem('Remove from liked songs', HeartOff, () => toggleLike.mutate({ track, liked: false }))
+              : menuItem('Like', Heart, () => toggleLike.mutate({ track, liked: true }))}
+            {menuItem('Add to playlist', ListPlus, () => addToMusicPlaylist([track]))}
+            {track.artist && menuItem('Go to artist', User, () => { setNowPlayingOpen(false); navigate(artistPath(track)) })}
+            {menuExtra?.map(m => <div key={m.label}>{menuItem(m.label, m.icon, m.action)}</div>)}
           </div>
         )}
       </div>

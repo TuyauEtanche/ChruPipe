@@ -1,18 +1,20 @@
 /**
  * Music tab: search YouTube Music for songs, albums, artists, playlists and
- * music videos. Without a search: recently played songs on this device.
+ * music videos. Without a search: your library and recently played songs.
  * Reads ?q= and ?type= from the URL so results survive going back.
  */
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { ListMusic, Music as MusicIcon, Search, X } from 'lucide-react'
+import { ChevronRight, Heart, Library, ListMusic, Music as MusicIcon, Search, X } from 'lucide-react'
 import clsx from 'clsx'
 import { apiErrorMessage, musicApi } from '../api/client'
-import type { MusicCollection, MusicSearchType } from '../types'
+import type { MusicSearchType } from '../types'
 import { LoadingSpinner, ErrorMessage } from '../components/common'
 import { thumbnailUrl } from '../utils/playback'
-import TrackRow, { artistPath } from '../music/TrackRow'
+import TrackRow from '../music/TrackRow'
+import CollectionGrid from '../music/CollectionGrid'
+import { artistPath, songCount, useFollowed, useLikes, useMusicPlaylists, useSaved } from '../music/library'
 import { playSong, playTracks, setNowPlayingOpen } from '../music/player'
 import { selectCurrentTrack, useMusicStore } from '../music/useMusicStore'
 
@@ -23,10 +25,6 @@ const TYPES: { id: MusicSearchType; label: string }[] = [
   { id: 'playlists', label: 'Playlists' },
   { id: 'videos', label: 'Videos' },
 ]
-
-export function collectionPath(c: { url: string }): string {
-  return `/music/collection?url=${encodeURIComponent(c.url)}`
-}
 
 export default function Music() {
   const [params, setParams] = useSearchParams()
@@ -46,7 +44,11 @@ export default function Music() {
     <div className="mx-auto max-w-4xl p-4 md:p-6">
       <div className="mb-4 flex items-center gap-2">
         <MusicIcon className="text-red-500" size={24} />
-        <h1 className="text-2xl font-bold">Music</h1>
+        <h1 className="flex-1 text-2xl font-bold">Music</h1>
+        <Link to="/music/library"
+          className="flex items-center gap-1.5 rounded-full bg-neutral-800 px-4 py-1.5 text-sm font-medium hover:bg-neutral-700">
+          <Library size={16} /> Library
+        </Link>
       </div>
 
       <form
@@ -132,14 +134,14 @@ function Results({ query, type }: { query: string; type: MusicSearchType }) {
           <button
             key={artist.url || artist.name}
             type="button"
-            onClick={() => navigate(artistPath(artist.name))}
+            onClick={() => navigate(artistPath(artist))}
             className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-neutral-800/70"
           >
             <img src={thumbnailUrl(artist.thumbnailUrl)} alt="" loading="lazy"
               className="h-14 w-14 shrink-0 rounded-full object-cover bg-neutral-800" />
             <span className="min-w-0">
               <span className="block truncate text-sm text-primary">{artist.name}</span>
-              <span className="block text-xs text-neutral-400">Artist · see songs</span>
+              <span className="block text-xs text-neutral-400">Artist</span>
             </span>
           </button>
         ))}
@@ -149,24 +151,6 @@ function Results({ query, type }: { query: string; type: MusicSearchType }) {
 
   if (data.collections.length === 0) return empty
   return <CollectionGrid items={data.collections} />
-}
-
-function CollectionGrid({ items }: { items: MusicCollection[] }) {
-  return (
-    <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4">
-      {items.map(c => (
-        <Link key={c.url} to={collectionPath(c)} className="group min-w-0" data-testid="music-collection">
-          <img src={thumbnailUrl(c.thumbnailUrl)} alt="" loading="lazy"
-            className="aspect-square w-full rounded-lg object-cover bg-neutral-800 transition-opacity group-hover:opacity-80" />
-          <p className="mt-2 truncate text-sm text-primary">{c.title}</p>
-          <p className="truncate text-xs text-neutral-400">
-            {[c.kind === 'album' ? 'Album' : 'Playlist', c.subtitle, c.trackCount > 0 ? `${c.trackCount} songs` : '']
-              .filter(Boolean).join(' · ')}
-          </p>
-        </Link>
-      ))}
-    </div>
-  )
 }
 
 /** No search yet: what's playing and recently played on this device */
@@ -193,6 +177,8 @@ function MusicHome() {
         </button>
       )}
 
+      <LibraryShortcuts />
+
       <section>
         <h2 className="mb-2 text-lg font-semibold text-neutral-200">Recently played</h2>
         {recent.length === 0 ? (
@@ -208,6 +194,44 @@ function MusicHome() {
           </div>
         )}
       </section>
+    </div>
+  )
+}
+
+/** Music home: a way into liked songs and the rest of the library */
+function LibraryShortcuts() {
+  const { data: likes } = useLikes()
+  const { data: playlists } = useMusicPlaylists()
+  const { data: artists } = useFollowed()
+  const { data: saved } = useSaved()
+  const others = [
+    playlists?.length ? `${playlists.length} playlist${playlists.length === 1 ? '' : 's'}` : '',
+    artists?.length ? `${artists.length} artist${artists.length === 1 ? '' : 's'}` : '',
+    saved?.length ? `${saved.length} saved` : '',
+  ].filter(Boolean).join(' · ')
+
+  return (
+    <div className="grid gap-2 sm:grid-cols-2">
+      <Link to="/music/liked" className="flex items-center gap-3 rounded-xl bg-neutral-900 p-3 hover:bg-neutral-800">
+        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-red-600 to-fuchsia-700">
+          <Heart size={22} fill="currentColor" className="text-white" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-medium">Liked songs</span>
+          <span className="block text-xs text-neutral-400">{songCount(likes?.length ?? 0)}</span>
+        </span>
+        <ChevronRight size={18} className="text-neutral-500" />
+      </Link>
+      <Link to="/music/library" className="flex items-center gap-3 rounded-xl bg-neutral-900 p-3 hover:bg-neutral-800">
+        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-neutral-800">
+          <Library size={22} className="text-neutral-300" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-medium">Your library</span>
+          <span className="block truncate text-xs text-neutral-400">{others || 'Playlists, artists and saved albums'}</span>
+        </span>
+        <ChevronRight size={18} className="text-neutral-500" />
+      </Link>
     </div>
   )
 }

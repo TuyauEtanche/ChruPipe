@@ -1,17 +1,18 @@
 /**
- * An album or playlist from the Music tab: cover, Play and Shuffle, songs.
+ * An album or playlist from the Music tab: cover, Play and Shuffle, Save to
+ * the library, Add to playlist, songs.
  * GET ?url= is the album's or playlist's YouTube link.
  */
 import { useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { Play, Shuffle } from 'lucide-react'
+import { Bookmark, ListPlus } from 'lucide-react'
 import { apiErrorMessage, musicApi } from '../api/client'
 import { ErrorMessage, LoadingSpinner } from '../components/common'
 import { thumbnailUrl } from '../utils/playback'
 import TrackRow from '../music/TrackRow'
+import ListHeader, { HeaderButton } from '../music/ListHeader'
 import { playTracks } from '../music/player'
-import { shuffleUpcoming } from '../music/queue'
-import { useMusicStore } from '../music/useMusicStore'
+import { addToMusicPlaylist, isSaved, songCount, useSaved, useToggleSaved } from '../music/library'
 
 export default function MusicCollection() {
   const [params] = useSearchParams()
@@ -22,44 +23,40 @@ export default function MusicCollection() {
     enabled: url.length > 0,
     staleTime: 30 * 60_000,
   })
+  const { data: saved } = useSaved()
+  const toggleSaved = useToggleSaved()
 
   if (!url) return <ErrorMessage message="No album or playlist given." />
   if (isLoading) return <LoadingSpinner text="Loading…" />
   if (isError || !data) return <ErrorMessage message={apiErrorMessage(error, "Couldn't load this album or playlist.")} onRetry={refetch} />
 
   const isAlbum = url.includes('OLAK5uy_')
-  const playShuffled = () => {
-    if (data.tracks.length === 0) return
-    // Shuffle the whole list (start from a random song), without turning shuffle on for later
-    const start = Math.floor(Math.random() * data.tracks.length)
-    const reordered = [data.tracks[start], ...data.tracks.filter((_, i) => i !== start)]
-    const wasOn = useMusicStore.getState().shuffle
-    playTracks(wasOn ? reordered : shuffleUpcoming(reordered, 0), 0)
+  const isInLibrary = isSaved(saved ?? [], url)
+  const collection = {
+    kind: isAlbum ? 'album' as const : 'playlist' as const,
+    title: data.title, subtitle: data.author, url: data.url || url,
+    thumbnailUrl: data.thumbnailUrl, trackCount: data.tracks.length,
   }
 
   return (
     <div className="mx-auto max-w-4xl p-4 md:p-6">
-      <div className="flex flex-col items-center gap-4 text-center sm:flex-row sm:items-end sm:text-left">
-        <img src={thumbnailUrl(data.thumbnailUrl)} alt=""
-          className="aspect-square w-48 shrink-0 rounded-xl object-cover bg-neutral-800 shadow-xl sm:w-56" />
-        <div className="min-w-0">
-          <p className="text-xs uppercase tracking-widest text-neutral-400">{isAlbum ? 'Album' : 'Playlist'}</p>
-          <h1 className="mt-1 text-2xl font-bold md:text-3xl">{data.title}</h1>
-          <p className="mt-1 text-sm text-neutral-400">
-            {[data.author, `${data.tracks.length} songs`].filter(Boolean).join(' · ')}
-          </p>
-          <div className="mt-4 flex justify-center gap-3 sm:justify-start">
-            <button type="button" onClick={() => playTracks(data.tracks, 0)} disabled={data.tracks.length === 0}
-              className="flex items-center gap-2 rounded-full bg-red-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-red-500 disabled:opacity-50">
-              <Play size={18} fill="currentColor" /> Play
-            </button>
-            <button type="button" onClick={playShuffled} disabled={data.tracks.length === 0}
-              className="flex items-center gap-2 rounded-full bg-neutral-800 px-6 py-2.5 text-sm font-semibold hover:bg-neutral-700 disabled:opacity-50">
-              <Shuffle size={18} /> Shuffle
-            </button>
-          </div>
-        </div>
-      </div>
+      <ListHeader
+        label={isAlbum ? 'Album' : 'Playlist'}
+        title={data.title}
+        subtitle={[data.author, songCount(data.tracks.length)].filter(Boolean).join(' · ')}
+        tracks={data.tracks}
+        cover={<img src={thumbnailUrl(data.thumbnailUrl)} alt=""
+          className="aspect-square w-48 shrink-0 rounded-xl object-cover bg-neutral-800 shadow-xl sm:w-56" />}
+        actions={<>
+          <HeaderButton label={isInLibrary ? 'Remove from your library' : 'Save to your library'} pressed={isInLibrary}
+            onClick={() => toggleSaved.mutate({ collection, save: !isInLibrary })}>
+            <Bookmark size={18} className={isInLibrary ? 'text-red-500' : ''} fill={isInLibrary ? 'currentColor' : 'none'} />
+          </HeaderButton>
+          <HeaderButton label="Add all to a playlist" onClick={() => addToMusicPlaylist(data.tracks)} disabled={data.tracks.length === 0}>
+            <ListPlus size={18} />
+          </HeaderButton>
+        </>}
+      />
 
       <div className="-mx-2 mt-6">
         {data.tracks.map((track, i) => (

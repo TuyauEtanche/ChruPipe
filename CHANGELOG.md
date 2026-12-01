@@ -6,6 +6,21 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.12.0 — 2026-12-01
+
+Music tab, part 2: your library (each profile has its own, kept on the server
+so it's the same on all your devices):
+- Liked songs: tap the heart in the player, or Like in any song's ⋮ menu.
+- Your own playlists: "Add to playlist" in a song's ⋮ menu, in the player,
+  or for a whole album. Rename, delete, move songs up and down, remove them.
+  The queue can be saved as a playlist too.
+- Artist pages: "Go to artist" now opens the artist's page (top songs,
+  albums and singles, music videos) with Play, Shuffle, Radio and Follow.
+- Followed artists and saved albums/playlists (the bookmark on an album)
+  are listed under Music → Library.
+- The music library is separate from video playlists and channel
+  subscriptions: following an artist doesn't add their videos to your feed.
+
 ## 2.11.7 — 2026-11-30
 
 - Music: the lock-screen buttons are set again each time a song starts
