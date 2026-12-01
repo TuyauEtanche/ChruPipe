@@ -273,6 +273,9 @@ test.describe('opening the app with no connection', () => {
   test.use({ serviceWorkers: 'allow' })
 
   test('opens on what is saved on the phone', async ({ page, context }) => {
+    // In Playwright's WebKit, requests that pass through a service worker
+    // skip the sample data, so this one only runs in Chromium
+    test.skip(isPhone(), 'WebKit test browser: sample data and service workers clash')
     logWarnings(page)
     await mockApi(page)
     await page.goto('/music/liked')
