@@ -78,7 +78,8 @@ test('switching between ChruPipe and ChruPipe Music', async ({ page }) => {
 
   await menu.getByRole('button', { name: 'ChruPipe Music' }).click()
   await expect(page).toHaveURL(/\/music$/)
-  await expect(page.getByRole('button', { name: 'Go home' })).toContainText('ChruPipe Music')
+  // On the Music side the top bar shows only the logo, which leads back to videos
+  await expect(page.getByRole('button', { name: /^ChruPipe Music: back to ChruPipe/ })).toBeVisible()
   await openMenu(page)
   await expect(menu.getByRole('link', { name: /Liked songs/ })).toBeVisible()
   await expect(menu.getByRole('link', { name: 'Popular' })).toHaveCount(0)
@@ -286,8 +287,8 @@ test('music artist from search, and back', async ({ page }) => {
   await page.goto('/music?type=artists&q=neon')
   await page.getByRole('button', { name: /Neon Coast/ }).first().click()
   await expect(page.getByRole('heading', { name: 'Neon Coast' })).toBeVisible()
-  await closeup(page, page.getByRole('button', { name: 'Back' }), '33-music-back-button')
-  await page.getByRole('button', { name: 'Back' }).click()
+  await closeup(page, page.getByRole('button', { name: 'Back', exact: true }), '33-music-back-button')
+  await page.getByRole('button', { name: 'Back', exact: true }).click()
   await expect(page.getByRole('tab', { name: 'Artists' })).toHaveAttribute('aria-selected', 'true')
   await expect(page.getByRole('button', { name: /Juniper Hill/ })).toBeVisible()
 })

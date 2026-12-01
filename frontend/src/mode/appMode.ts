@@ -81,3 +81,13 @@ export function openingRedirect(mode: AppMode, pathname: string, offline = false
   if (offline) return null
   return mode === 'music' && pathname === MODE_HOME.videos ? MODE_HOME.music : null
 }
+
+/**
+ * Where the logo at the top takes you: the videos home on the videos side;
+ * on the Music side (logo only) back to the videos side, where you left it.
+ */
+export function logoTarget(state: Pick<ModeState, 'lastPath'>, mode: AppMode): { path: string; mode: AppMode } {
+  return mode === 'music'
+    ? { path: switchTarget(state, 'videos'), mode: 'videos' }
+    : { path: MODE_HOME.videos, mode: 'videos' }
+}

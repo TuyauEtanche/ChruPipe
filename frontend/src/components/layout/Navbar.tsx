@@ -18,8 +18,8 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Search, Sun, Moon, Menu, Clock3, X } from 'lucide-react'
 import { useAppStore } from '../../store/useAppStore'
 import ServiceSelector from '../common/ServiceSelector'
-import { MODE_HOME, MODE_NAMES, useModeStore } from '../../mode/appMode'
-import { MusicSearchBox, ProfileMenu } from '../../music/desktop/TopBarParts'
+import { MODE_HOME, MODE_NAMES, logoTarget, useModeStore } from '../../mode/appMode'
+import { HistoryArrows, MusicSearchBox, ProfileMenu } from '../../music/desktop/TopBarParts'
 
 interface NavbarProps {
   onToggleSidebar: () => void
@@ -95,15 +95,35 @@ export default function Navbar({ onToggleSidebar }: NavbarProps) {
               </button>
             )}
 
-            {/* Logo / home button */}
-            <button
-              onClick={() => navigate(MODE_HOME[mode])}
-              className="flex items-center gap-2 shrink-0"
-              aria-label="Go home"
-            >
-              <img src="/icon.svg" alt="" className="w-8 h-8" />
-              <span className="font-bold text-lg">{MODE_NAMES[mode]}</span>
-            </button>
+            {/* ChruPipe Music on computers: back and forward, left of the logo */}
+            {mode === 'music' && <HistoryArrows />}
+
+            {/* Logo: home on the videos side; in ChruPipe Music, just the logo,
+                and it takes you back to the videos side */}
+            {mode === 'music' ? (
+              <button
+                onClick={() => {
+                  const store = useModeStore.getState()
+                  const target = logoTarget(store, 'music')
+                  navigate(target.path)
+                  store.setMode(target.mode)
+                }}
+                className="shrink-0"
+                aria-label={`${MODE_NAMES.music}: back to ${MODE_NAMES.videos} videos`}
+                title={`Back to ${MODE_NAMES.videos} videos`}
+              >
+                <img src="/icon.svg" alt="" className="w-8 h-8" />
+              </button>
+            ) : (
+              <button
+                onClick={() => navigate(MODE_HOME[mode])}
+                className="flex items-center gap-2 shrink-0"
+                aria-label="Go home"
+              >
+                <img src="/icon.svg" alt="" className="w-8 h-8" />
+                <span className="font-bold text-lg">{MODE_NAMES[mode]}</span>
+              </button>
+            )}
           </div>
 
           {/* Right actions */}

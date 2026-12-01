@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { modeForPath, savedModeState, switchTarget, useModeStore } from './appMode'
+import { logoTarget, modeForPath, savedModeState, switchTarget, useModeStore } from './appMode'
 import { musicNavItems, videoNavItems } from '../components/layout/Sidebar'
 
 const initial = useModeStore.getState()
@@ -62,5 +62,15 @@ describe('menus', () => {
   it('Videos has no Music link and Music has no video pages', () => {
     expect(videoNavItems.some(i => i.to.startsWith('/music'))).toBe(false)
     expect(musicNavItems.every(i => i.to.startsWith('/music') || i.to === '/offline')).toBe(true)
+  })
+})
+
+describe('logo at the top', () => {
+  it('on the Music side, goes back to the videos side where you left it', () => {
+    expect(logoTarget({ lastPath: { videos: '/feed', music: '/music' } }, 'music')).toEqual({ path: '/feed', mode: 'videos' })
+    expect(logoTarget({ lastPath: { videos: '/settings', music: '/music' } }, 'music')).toEqual({ path: '/', mode: 'videos' })
+  })
+  it('on the videos side, goes to the videos home', () => {
+    expect(logoTarget({ lastPath: { videos: '/feed', music: '/music' } }, 'videos')).toEqual({ path: '/', mode: 'videos' })
   })
 })
