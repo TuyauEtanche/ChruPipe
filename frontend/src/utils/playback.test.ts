@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { pickAudioStream, pickSubtitle } from './playback'
 import type { StreamUrl, SubtitleTrack } from '../types'
+import { ORIGINAL } from './languages'
 
 const audio = (over: Partial<StreamUrl>): StreamUrl => ({
   url: `https://a/${Math.random()}`, quality: '128kbps', format: 'WEBMA_OPUS', isVideoOnly: false, ...over,
@@ -32,6 +33,22 @@ describe('pickAudioStream', () => {
 
   it('prefers M4A (plays on iOS) over a higher-bitrate WebM', () => {
     expect(pickAudioStream({ audioStreams: dubbed }, ['fr'])?.format).toBe('M4A')
+  })
+
+  it('does not take an untagged auto-dub for the original', () => {
+    const streams = [
+      audio({ audioLanguage: 'en', audioTrackType: null, bitrate: 160, format: 'M4A' }),
+      audio({ audioLanguage: 'fr', audioTrackType: 'ORIGINAL', bitrate: 128, format: 'M4A' }),
+    ]
+    expect(pickAudioStream({ audioStreams: streams }, [ORIGINAL])?.audioLanguage).toBe('fr')
+  })
+
+  it('prefers the original when a language has both an original and a dub', () => {
+    const streams = [
+      audio({ audioLanguage: 'en', audioTrackType: 'DUBBED', bitrate: 160, format: 'M4A' }),
+      audio({ audioLanguage: 'en', audioTrackType: 'ORIGINAL', bitrate: 128, format: 'M4A' }),
+    ]
+    expect(pickAudioStream({ audioStreams: streams }, ['en'])?.audioTrackType).toBe('ORIGINAL')
   })
 
   it('handles single-track videos with no language info', () => {

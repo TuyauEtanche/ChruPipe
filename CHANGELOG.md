@@ -6,6 +6,15 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.23.1 — 2026-12-02
+
+- Fix: with "Original audio" chosen under Audio languages, videos with dubbed
+  or auto-dubbed tracks sometimes played a dub instead (a French video in
+  English, an English one in another language). The track YouTube marks as
+  the original now always wins over the one it marks as "default".
+- The diagnostics log (Settings → Player → Copy log) now also notes which
+  audio tracks a video had and which one was picked.
+
 ## 2.23.0 — 2026-12-01
 
 - ChruPipe Music, Home (phase 4 of the new look):

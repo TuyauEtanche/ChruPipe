@@ -103,12 +103,20 @@ export function pickAudioStream(
     const qa = quality(a), qb = quality(b)
     return (qb[0] - qa[0]) || (qb[1] - qa[1])
   })
+  // Original first, so a language that has both an original and a dubbed
+  // track gets the original. A track with no type only counts as the original
+  // when no track is marked ORIGINAL (otherwise an untagged auto-dub could win).
+  const rank = (s: StreamUrl) => s.audioTrackType === 'ORIGINAL' ? 0 : s.audioTrackType ? 2 : 1
+  const ordered = [...sorted].sort((a, b) => rank(a) - rank(b))
+  const hasMarkedOriginal = candidates.some(s => s.audioTrackType === 'ORIGINAL')
   return pickByLanguage(
-    sorted,
+    ordered,
     [...preferredLanguages, ORIGINAL],
     s => s.audioLanguage,
-    s => !s.audioTrackType || s.audioTrackType === 'ORIGINAL',
-  ) ?? sorted[0]
+    s => hasMarkedOriginal
+      ? s.audioTrackType === 'ORIGINAL'
+      : !s.audioTrackType && !/dub/i.test(s.audioTrackName ?? ''),
+  ) ?? ordered[0]
 }
 
 /** Subtitle track for the preferred languages: manual captions before auto-generated */

@@ -47,7 +47,8 @@ import type { ConnectVideo } from '../connect/types'
 import { LoadingSpinner, ErrorMessage } from '../components/common'
 import AddToPlaylistModal from '../components/playlist/AddToPlaylistModal'
 import { useAppStore } from '../store/useAppStore'
-import { ORIGINAL, pickByLanguage } from '../utils/languages'
+import { hlsAudioTrackKind, pickHlsAudioTrack } from '../utils/languages'
+import { musicLog } from '../music/diagnostics'
 import {
   ThumbsUp, BookmarkPlus, BookmarkCheck,
   Bell, BellOff, ListVideo, PictureInPicture2,
@@ -370,16 +371,15 @@ export default function Watch() {
       setHlsAudioTracks(audioTracks)
 
       if (preferredAudioTrackSelected || audioTracks.length === 0) return
-      const defaultTrack = audioTracks.find(track => track.default && track.autoselect)
-        ?? audioTracks.find(track => track.default)
-        ?? audioTracks[0]
       // Preferred audio languages from Settings, then the original track
-      const preferredTrack = pickByLanguage(
-        audioTracks,
-        [...useAppStore.getState().audioLanguages, ORIGINAL],
-        track => track.lang,
-        track => /original/i.test(track.name) || track === defaultTrack,
-      ) ?? defaultTrack
+      const candidates = tracks.map(track => ({ ...track, attrs: { ...track.attrs } }))
+      const preferredTrack = pickHlsAudioTrack(candidates, useAppStore.getState().audioLanguages)
+      if (!preferredTrack) return
+      // Kept in the diagnostics log so a wrong language can be looked at later
+      musicLog('video audio', candidates.map(t => [
+        t.id, t.lang ?? '?', hlsAudioTrackKind(t), t.attrs['YT-EXT-AUDIO-CONTENT-ID'] ?? '-',
+        t.default ? 'default' : '', JSON.stringify(t.name),
+      ].filter(part => part !== '').join(':')).join(' | ') + ` → picked ${preferredTrack.id}`)
       preferredAudioTrackSelected = true
       setSelectedHlsAudioTrack(preferredTrack.id)
       if (hls.audioTrack !== preferredTrack.id) hls.audioTrack = preferredTrack.id
