@@ -9,18 +9,13 @@ import clsx from 'clsx'
 import { apiErrorMessage, musicApi } from '../api/client'
 import { ErrorMessage, LoadingSpinner } from '../components/common'
 import { thumbnailUrl } from '../utils/playback'
+import { formatSubscribers } from '../utils/format'
 import TrackRow from '../music/TrackRow'
 import CollectionGrid from '../music/CollectionGrid'
 import ListHeader from '../music/ListHeader'
 import { playTracks, startRadio } from '../music/player'
 import { isChannelId, isFollowing, useFollowed, useToggleFollow } from '../music/library'
 
-function formatFollowers(n: number): string {
-  if (n < 0) return ''
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(n >= 10_000_000 ? 0 : 1).replace(/\.0$/, '')}M subscribers`
-  if (n >= 1_000) return `${(n / 1_000).toFixed(n >= 10_000 ? 0 : 1).replace(/\.0$/, '')}K subscribers`
-  return `${n} subscribers`
-}
 
 export default function MusicArtist() {
   const channelId = useParams().id ?? ''
@@ -60,7 +55,7 @@ export default function MusicArtist() {
       <ListHeader
         label="Artist"
         title={data.name}
-        subtitle={formatFollowers(data.subscriberCount)}
+        subtitle={formatSubscribers(data.subscriberCount)}
         tracks={songs}
         cover={<img src={thumbnailUrl(data.thumbnailUrl)} alt=""
           className="aspect-square w-40 shrink-0 rounded-full object-cover bg-neutral-800 shadow-xl sm:w-48" />}

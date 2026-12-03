@@ -14,13 +14,18 @@
 
 package com.chrupipe.routes
 
+import com.chrupipe.database.repositories.PopularHiddenRepository
+import com.chrupipe.models.HideChannelRequest
 import com.chrupipe.models.ServiceInfoModel
 import com.chrupipe.services.ExtractorService
 import com.chrupipe.services.StreamExtractionErrorClassifier
 import io.ktor.http.*
 import io.ktor.server.application.*
+import io.ktor.server.request.*
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** List all supported streaming services — used by the frontend service selector */
 fun Route.servicesRoutes() {
@@ -115,15 +120,46 @@ fun Route.channelRoutes() {
 }
 
 /**
- * Trending — per service.
+ * Trending — per service, for the Popular tab.
  * GET /trending                       → YouTube trending
  * GET /trending?service=soundcloud    → SoundCloud charts
+ * GET /trending?seed=123              → the same seed gives the same page; a
+ *                                       new seed shows other popular videos
+ * Channels the profile hid from Popular are left out.
+ *
+ *   GET    /popular/hidden                   channels hidden from Popular
+ *   POST   /popular/hidden  {channelUrl, channelName}   "Don't show this"
+ *   DELETE /popular/hidden?url=              show that channel again
  */
 fun Route.trendingRoutes() {
     get("/trending") {
         val service = call.parameters["service"] ?: "youtube"
-        val trending = ExtractorService.getTrending(service)
+        val seed = call.parameters["seed"]?.toLongOrNull() ?: kotlin.random.Random.nextLong()
+        val hidden = PopularHiddenRepository.keys(call.userId)
+        val trending = withContext(Dispatchers.IO) { ExtractorService.getPopular(service, seed, hidden) }
         call.respond(trending)
+    }
+
+    route("/popular/hidden") {
+        get { call.respond(PopularHiddenRepository.list(call.userId)) }
+        post {
+            val request = call.receive<HideChannelRequest>()
+            try {
+                if (!PopularHiddenRepository.hide(call.userId, request.channelUrl, request.channelName)) {
+                    call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Invalid channel link"))
+                } else {
+                    call.respond(HttpStatusCode.Created, mapOf("hidden" to request.channelUrl))
+                }
+            } catch (e: PopularHiddenRepository.LimitReached) {
+                call.respond(HttpStatusCode.Conflict, mapOf("error" to (e.message ?: "Limit reached")))
+            }
+        }
+        delete {
+            val url = call.parameters["url"]
+                ?: return@delete call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Missing 'url' parameter"))
+            PopularHiddenRepository.unhide(call.userId, url)
+            call.respond(HttpStatusCode.NoContent)
+        }
     }
 }
 

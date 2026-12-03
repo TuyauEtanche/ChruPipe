@@ -6,7 +6,7 @@ plugins {
 }
 
 group = "com.chrupipe"
-version = "2.23.1" // keep in step with frontend/package.json
+version = "2.24.0" // keep in step with frontend/package.json
 
 application {
     mainClass = "com.chrupipe.ApplicationKt"

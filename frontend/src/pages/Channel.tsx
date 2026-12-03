@@ -4,6 +4,7 @@ import { useChannel, useSubscribe, useSubscriptions, useUnsubscribe } from '../h
 import VideoGrid from '../components/video/VideoGrid'
 import { LoadingSpinner, ErrorMessage } from '../components/common'
 import { Bell, BellOff } from 'lucide-react'
+import { formatSubscribers } from '../utils/format'
 
 export default function Channel() {
   const { id } = useParams<{ id: string }>()
@@ -56,7 +57,7 @@ export default function Channel() {
           <h1 className="text-xl font-bold">{channel.name}</h1>
           {channel.subscriberCount > 0 && (
             <p className="text-sm text-neutral-400">
-              {(channel.subscriberCount / 1_000_000).toFixed(1)}M subscribers
+              {formatSubscribers(channel.subscriberCount)}
             </p>
           )}
         </div>

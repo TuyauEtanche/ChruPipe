@@ -6,6 +6,26 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.24.0 — 2026-12-03
+
+- Subscriber counts are exact to three digits, like YouTube: 759K instead of
+  0.7M, 7.05M instead of 7.1M (channel pages, artist pages, video page).
+- Video page: the channel row looks like YouTube's, with a round channel
+  picture, the name in bold (with a check mark for verified channels), the
+  subscriber count under it, and Subscribe right next to it.
+- Popular tab:
+  - Shows a different mix of popular videos each time you open the app, and
+    "Show other videos" picks a new mix. Coming back from a video keeps the
+    same list. The server now gathers up to 200 popular videos and shows 30,
+    with at most two per channel.
+  - Each video has a ⊘ "Don't show this channel" button: that channel's
+    videos disappear from Popular for your profile, with an Undo right
+    there. Settings → Content → "Hidden from Popular" lists them, each with
+    "Show again".
+- Tests: subscriber count formatting, the channel row, the Popular mix and
+  hidden channels (frontend), and picking, hiding and per-profile storage
+  (backend); new screenshots 41–43.
+
 ## 2.23.1 — 2026-12-02
 
 - Fix: with "Original audio" chosen under Audio languages, videos with dubbed

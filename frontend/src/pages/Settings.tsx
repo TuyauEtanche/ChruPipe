@@ -28,6 +28,7 @@ import { AccountSection, ProfilesSection } from '../components/settings/AccountS
 import { useAuth } from '../components/auth/AuthGate'
 import { versionLabel } from '../version'
 import ConnectSettings from '../connect/ConnectSettings'
+import HiddenChannelsSettings from '../popular/HiddenChannelsSettings'
 
 /** All available SponsorBlock categories in display order */
 const ALL_CATEGORIES: SponsorCategory[] = [
@@ -197,6 +198,7 @@ export default function Settings() {
               onChange={() => setHideShorts(!hideShorts)}
             />
           </div>
+          <HiddenChannelsSettings />
         </div>
       </section>
 

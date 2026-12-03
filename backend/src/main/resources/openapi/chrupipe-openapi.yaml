@@ -137,6 +137,7 @@ paths:
     get:
       tags: [Media]
       summary: Fetch trending content for a service
+      description: Picks up to 30 popular videos; the same seed gives the same page. Channels the profile hid from Popular are left out.
       parameters:
         - in: query
           name: service
@@ -144,6 +145,12 @@ paths:
           schema:
             type: string
             default: youtube
+        - in: query
+          name: seed
+          required: false
+          schema:
+            type: integer
+            format: int64
       responses:
         '200':
           description: Trending items for the service
@@ -153,6 +160,40 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/VideoModel'
+
+  /popular/hidden:
+    get:
+      tags: [Local Data]
+      summary: Channels this profile hid from the Popular tab
+      responses:
+        '200':
+          description: Hidden channels, newest first
+    post:
+      tags: [Local Data]
+      summary: Hide a channel from the Popular tab
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [channelUrl]
+              properties:
+                channelUrl: { type: string }
+                channelName: { type: string }
+      responses:
+        '201': { description: Hidden }
+        '400': { description: Invalid channel link }
+    delete:
+      tags: [Local Data]
+      summary: Show a hidden channel in Popular again
+      parameters:
+        - in: query
+          name: url
+          required: true
+          schema: { type: string }
+      responses:
+        '204': { description: Shown again }
 
   /comments:
     get:

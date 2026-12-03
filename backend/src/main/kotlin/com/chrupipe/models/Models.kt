@@ -64,6 +64,9 @@ data class StreamModel(
     val uploader: String,
     val uploaderUrl: String = "",
     val uploaderAvatarUrl: String = "",
+    /** -1 when the service doesn't say */
+    val uploaderSubscriberCount: Long = -1,
+    val uploaderVerified: Boolean = false,
     val duration: Long,
     val videoStreams: List<StreamUrl>,
     val audioStreams: List<StreamUrl>,
@@ -568,3 +571,14 @@ data class MusicAddTracksRequest(val tracks: List<MusicTrack>)
 
 @Serializable
 data class MusicMoveRequest(val to: Int)
+
+/** A channel hidden from the Popular tab */
+@Serializable
+data class HiddenChannel(
+    val channelUrl: String,
+    val channelName: String,
+    val hiddenAt: Long = 0,
+)
+
+@Serializable
+data class HideChannelRequest(val channelUrl: String, val channelName: String = "")

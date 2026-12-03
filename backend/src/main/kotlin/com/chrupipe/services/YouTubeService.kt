@@ -160,6 +160,8 @@ object YouTubeService {
             title = streamInfo.name,
             uploader = streamInfo.uploaderName,
             uploaderAvatarUrl = streamInfo.uploaderAvatars.maxByOrNull { it.height }?.url ?: "",
+            uploaderSubscriberCount = streamInfo.uploaderSubscriberCount,
+            uploaderVerified = streamInfo.isUploaderVerified,
             duration = streamInfo.duration,
             videoStreams = videoStreams,
             audioStreams = audioStreams,

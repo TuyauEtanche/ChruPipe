@@ -24,6 +24,7 @@
 
 package com.chrupipe.services
 
+import com.chrupipe.util.Popular
 import com.chrupipe.util.chaptersOf
 
 import com.chrupipe.models.*
@@ -49,6 +50,14 @@ import org.schabi.newpipe.extractor.channel.tabs.ChannelTabInfo
 object ExtractorService {
 
     private const val TRENDING_LIMIT = 30
+
+    /** How many popular videos to gather, so each visit can show a different 30 */
+    private const val TRENDING_POOL_LIMIT = 200
+
+    /** How long a gathered pool is reused before asking the service again */
+    private const val TRENDING_POOL_TTL_MS = 20 * 60 * 1000L
+
+    private val trendingPools = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, List<VideoModel>>>()
 
     /**
      * YouTube trending feeds supported by NewPipeExtractor.
@@ -270,6 +279,8 @@ object ExtractorService {
             uploader     = streamInfo.uploaderName,
             uploaderUrl  = streamInfo.uploaderUrl ?: "",
             uploaderAvatarUrl = streamInfo.uploaderAvatars.maxByOrNull { it.height }?.url ?: "",
+            uploaderSubscriberCount = streamInfo.uploaderSubscriberCount,
+            uploaderVerified = streamInfo.isUploaderVerified,
             duration     = streamInfo.duration,
             videoStreams  = videoStreams,
             audioStreams  = audioStreams,
@@ -398,22 +409,40 @@ object ExtractorService {
      *
      * @param serviceName Service to fetch trending from
      */
-    fun getTrending(serviceName: String = "youtube"): List<VideoModel> {
+    fun getTrending(serviceName: String = "youtube"): List<VideoModel> =
+        getTrendingPool(serviceName).take(TRENDING_LIMIT)
+
+    /**
+     * The Popular tab: a page of popular videos picked from a larger pool by
+     * [seed] (a new seed shows other videos), without [hiddenChannelKeys].
+     */
+    fun getPopular(serviceName: String, seed: Long, hiddenChannelKeys: Set<String>): List<VideoModel> =
+        Popular.pick(getTrendingPool(serviceName), hiddenChannelKeys, seed, TRENDING_LIMIT)
+
+    /** Every popular video gathered for a service, reused for [TRENDING_POOL_TTL_MS] */
+    private fun getTrendingPool(serviceName: String): List<VideoModel> {
         val normalizedService = serviceName.lowercase()
         val serviceInfo = SUPPORTED_SERVICES[normalizedService]
             ?: SUPPORTED_SERVICES["youtube"]!!
 
         if (!serviceInfo.supportsTrending) return emptyList()
 
+        val countryCode = if (normalizedService == "youtube") {
+            StorageSettingsRepository.load()
+                ?.trendingCountry
+                ?.trim()
+                ?.uppercase()
+                ?.takeIf { it.isNotBlank() }
+        } else null
+        val cacheKey = "$normalizedService:${countryCode.orEmpty()}"
+        trendingPools[cacheKey]?.let { (at, pool) ->
+            if (System.currentTimeMillis() - at < TRENDING_POOL_TTL_MS) return pool
+        }
+
         val service = NewPipe.getService(serviceInfo.id)
 
-        return try {
+        val pool = try {
             if (normalizedService == "youtube") {
-                val countryCode = StorageSettingsRepository.load()
-                    ?.trendingCountry
-                    ?.trim()
-                    ?.uppercase()
-                    ?.takeIf { it.isNotBlank() }
                 getYoutubeTrending(service, countryCode)
             } else {
                 val kioskUrl = when (normalizedService) {
@@ -422,13 +451,16 @@ object ExtractorService {
                     "peertube"   -> "https://peertube.tv/videos/trending"
                     else         -> serviceInfo.baseUrl
                 }
-                fetchKioskVideos(service, kioskUrl, normalizedService, TRENDING_LIMIT)
+                fetchKioskVideos(service, kioskUrl, normalizedService, TRENDING_POOL_LIMIT)
             }
         } catch (e: Exception) {
             println("ERROR: getTrending($serviceName) failed - ${e.message}")
             e.printStackTrace()
             emptyList()
         }
+        // Don't keep a failed or empty answer: try again next time
+        if (pool.isNotEmpty()) trendingPools[cacheKey] = System.currentTimeMillis() to pool
+        return pool
     }
 
     private fun applyYoutubeTrendingCountry(service: StreamingService, countryCode: String?) {
@@ -453,18 +485,18 @@ object ExtractorService {
         val videos = mutableListOf<VideoModel>()
 
         for (kioskUrl in YOUTUBE_TRENDING_KIOSK_URLS) {
-            if (videos.size >= TRENDING_LIMIT) break
+            if (videos.size >= TRENDING_POOL_LIMIT) break
             try {
                 val batch = fetchKioskVideos(
                     service,
                     kioskUrl,
                     "youtube",
-                    TRENDING_LIMIT - videos.size
+                    TRENDING_POOL_LIMIT - videos.size
                 )
                 for (video in batch) {
                     if (seenIds.add(video.id)) {
                         videos.add(video)
-                        if (videos.size >= TRENDING_LIMIT) break
+                        if (videos.size >= TRENDING_POOL_LIMIT) break
                     }
                 }
             } catch (e: Exception) {

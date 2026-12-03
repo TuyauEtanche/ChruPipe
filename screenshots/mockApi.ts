@@ -174,6 +174,19 @@ export async function mockApi(page: Page, opts: MockOptions = {}) {
         audioStreams: [{ url: `https://example.invalid/audio/${id}.m4a`, quality: '128kbps', format: 'M4A', isVideoOnly: false, bitrate: 128 }],
       })
     }
+    const watchedId = path === '/stream' ? (url.searchParams.get('url') ?? '').match(/[?&]v=vid(\d+)/)?.[1] : undefined
+    if (watchedId !== undefined) {
+      const v = video(Number(watchedId))
+      return json({
+        id: v.id, title: v.title, uploader: v.uploader, uploaderUrl: v.uploaderUrl,
+        uploaderAvatarUrl: 'https://yt3.ggpht.com/avatar1', uploaderSubscriberCount: 759_123, uploaderVerified: true,
+        duration: v.duration, thumbnailUrl: v.thumbnailUrl, service: 'youtube', subtitles: [], chapters: [],
+        videoStreams: [{ url: 'https://example.invalid/video.mp4', quality: '720p', format: 'MPEG_4', isVideoOnly: false }],
+        audioStreams: [], relatedVideos: [4, 5, 6].map(n => video(n)),
+      })
+    }
+    if (path === '/comments') return json({ videoId: 'vid1', comments: [] })
+    if (path === '/popular/hidden' && method !== 'GET') return json({}, method === 'POST' ? 201 : 204)
     if (path.startsWith('/music/radio/')) return json({ seedId: path.split('/').pop(), tracks: [3, 4, 5, 6, 7, 8].map(song) })
     if (path.startsWith('/music/artist/')) {
       const neon = (t: ReturnType<typeof song>) => ({ ...t, artist: 'Neon Coast', artistUrl: `https://www.youtube.com/channel/${artistChannel}` })
@@ -234,8 +247,13 @@ export async function mockApi(page: Page, opts: MockOptions = {}) {
         return json(Array.from({ length: 18 }, (_, i) => video(i + 3, i === 2 ? { isShort: true, duration: 41 } : {})))
       case '/feed/status':
         return json({ refreshing: false, pendingChannels: 0, lastRefreshAt: hours(0.2), neverFetchedChannels: 0 })
-      case '/trending':
-        return json(Array.from({ length: 16 }, (_, i) => video(i + 20)))
+      case '/trending': {
+        // A different mix for each seed, like the real server
+        const seed = Number(url.searchParams.get('seed') ?? 0)
+        return json(Array.from({ length: 16 }, (_, i) => video(i + 20 + (seed % 1000))))
+      }
+      case '/popular/hidden':
+        return json([{ channelUrl: 'https://www.youtube.com/@JennyNicholson', channelName: 'Jenny Nicholson', hiddenAt: hours(5) }])
       case '/subscriptions':
         return json(channels.map((name, i) => ({
           id: i + 1, channelId: `UC${i}`, channelName: name,

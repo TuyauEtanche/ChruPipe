@@ -236,3 +236,16 @@ object MusicSavedTable : Table("music_saved") {
     override val primaryKey = PrimaryKey(id)
     init { uniqueIndex("music_saved_user_list_unique", userId, listId) }
 }
+
+/** Channels a profile chose not to see in the Popular tab ("Don't show this") */
+object PopularHiddenChannelsTable : Table("popular_hidden_channels") {
+    val id = integer("id").autoIncrement()
+    val userId = integer("user_id").index()
+    /** [com.chrupipe.util.Popular.channelKey] of the channel link */
+    val channelKey = varchar("channel_key", 1000)
+    val channelUrl = varchar("channel_url", 1000)
+    val channelName = varchar("channel_name", 500)
+    val hiddenAt = long("hidden_at")
+    override val primaryKey = PrimaryKey(id)
+    init { uniqueIndex("popular_hidden_user_channel_unique", userId, channelKey) }
+}

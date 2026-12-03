@@ -139,8 +139,8 @@ export const extractorApi = {
    * Get trending/featured content for a service.
    * @param service Service ID (default: "youtube")
    */
-  getTrending: (service = 'youtube') =>
-    api.get<VideoModel[]>('/trending', { params: { service } }).then(r => r.data),
+  getTrending: (service = 'youtube', seed?: number) =>
+    api.get<VideoModel[]>('/trending', { params: seed == null ? { service } : { service, seed } }).then(r => r.data),
 
   /**
    * Get comments for a video by full URL (YouTube only).
@@ -152,6 +152,21 @@ export const extractorApi = {
 // ─────────────────────────────────────────────
 // YouTube-specific helpers
 // ─────────────────────────────────────────────
+
+/** Channels each profile hid from the Popular tab ("Don't show this") */
+export interface HiddenChannel {
+  channelUrl: string
+  channelName: string
+  hiddenAt: number
+}
+
+export const popularApi = {
+  hidden: () => api.get<HiddenChannel[]>('/popular/hidden').then(r => r.data),
+  hide: (channelUrl: string, channelName: string) =>
+    api.post('/popular/hidden', { channelUrl, channelName }).then(() => undefined),
+  unhide: (channelUrl: string) =>
+    api.delete('/popular/hidden', { params: { url: channelUrl } }).then(() => undefined),
+}
 
 export const youtubeApi = {
   /** Get metadata for a YouTube video by ID */

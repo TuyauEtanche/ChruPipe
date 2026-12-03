@@ -10,6 +10,7 @@
  */
 
 import { useNavigate } from 'react-router-dom'
+import { Ban } from 'lucide-react'
 import { ServiceBadge } from '../common'
 import { watchPath, thumbnailUrl } from '../../utils/playback'
 import { formatRelativeTime, formatFullDate } from '../../utils/time'
@@ -52,9 +53,11 @@ function formatUploadDate(video: VideoModel): { label: string; title?: string } 
 
 interface VideoCardProps {
   video: VideoModel
+  /** When set, the card gets a "Don't show this channel" button (Popular tab) */
+  onHideChannel?: (video: VideoModel) => void
 }
 
-export default function VideoCard({ video }: VideoCardProps) {
+export default function VideoCard({ video, onHideChannel }: VideoCardProps) {
   const navigate = useNavigate()
 
   /**
@@ -132,6 +135,21 @@ export default function VideoCard({ video }: VideoCardProps) {
           <span className="flex shrink-0 -my-1 -mr-1.5">
             <QueueButton video={video} />
             <WatchedButton video={video} />
+            {onHideChannel && video.uploaderUrl && (
+              <button
+                type="button"
+                title="Don't show this channel"
+                aria-label={`Don't show ${video.uploader} in Popular`}
+                onClick={e => {
+                  e.preventDefault()
+                  e.stopPropagation()
+                  onHideChannel(video)
+                }}
+                className="p-1.5 rounded-lg transition-colors hover:bg-neutral-700 text-neutral-500 hover:text-primary"
+              >
+                <Ban size={15} />
+              </button>
+            )}
           </span>
         </div>
       </div>

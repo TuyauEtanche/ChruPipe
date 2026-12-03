@@ -535,3 +535,35 @@ test("the page around the app doesn't scroll or bounce", async ({ page }) => {
   expect(layout.body).toBe('none')
   expect(layout.main).toBe('contain')
 })
+
+test('video page shows the channel like YouTube: picture, bold name, exact subscribers', async ({ page }) => {
+  await mockApi(page)
+  await page.goto('/watch/vid1')
+  const name = page.getByRole('link', { name: 'Kurzgesagt' }).last()
+  await expect(name).toBeVisible()
+  await expect(page.getByText('759K subscribers')).toBeVisible()
+  await name.scrollIntoViewIfNeeded()
+  await shot(page, '41-watch-channel-row')
+})
+
+test('Popular: other videos, and "Don\'t show this" with undo', async ({ page }) => {
+  await mockApi(page)
+  await page.goto('/popular')
+  const hide = page.getByRole('button', { name: /^Don't show .* in Popular$/ }).first()
+  await expect(hide).toBeVisible()
+  const firstThumb = () => page.locator('main img').first().getAttribute('src')
+  const before = await firstThumb()
+  await page.getByRole('button', { name: 'Show other videos' }).click()
+  await expect.poll(firstThumb).not.toBe(before)
+
+  const channel = (await page.locator('main p.truncate').first().textContent())!.trim()
+  await page.getByRole('button', { name: `Don't show ${channel} in Popular` }).first().click()
+  await expect(page.getByRole('status')).toContainText(`${channel} won't show in Popular`)
+  await expect(page.getByRole('button', { name: `Don't show ${channel} in Popular` })).toHaveCount(0)
+  await shot(page, '42-popular-hide-channel')
+
+  await page.goto('/settings#hidden-channels')
+  await expect(page.getByText('Hidden from Popular')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Show Jenny Nicholson in Popular again' })).toBeVisible()
+  await shot(page, '43-settings-hidden-channels')
+})

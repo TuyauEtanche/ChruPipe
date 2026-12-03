@@ -16,7 +16,7 @@
  * - Related videos sidebar
  */
 
-import { useParams, useSearchParams, Link, useNavigate } from 'react-router-dom'
+import { useParams, useSearchParams, useNavigate } from 'react-router-dom'
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react'
 import Hls from 'hls.js'
 import {
@@ -49,6 +49,7 @@ import AddToPlaylistModal from '../components/playlist/AddToPlaylistModal'
 import { useAppStore } from '../store/useAppStore'
 import { hlsAudioTrackKind, pickHlsAudioTrack } from '../utils/languages'
 import { musicLog } from '../music/diagnostics'
+import ChannelHeader from '../components/video/ChannelHeader'
 import {
   ThumbsUp, BookmarkPlus, BookmarkCheck,
   Bell, BellOff, ListVideo, PictureInPicture2,
@@ -945,18 +946,14 @@ export default function Watch() {
           />
 
           <div className="flex items-center justify-between mt-3 flex-wrap gap-3">
-            {/* Channel link */}
-            <Link
-              to={`/channel?url=${encodeURIComponent(stream.uploaderUrl)}`}
-              className="text-sm text-neutral-300 hover:text-primary transition-colors font-medium"
+            {/* Channel: picture, name, subscribers and Subscribe, like YouTube */}
+            <ChannelHeader
+              name={stream.uploader}
+              url={stream.uploaderUrl}
+              avatarUrl={stream.uploaderAvatarUrl}
+              subscriberCount={stream.uploaderSubscriberCount}
+              verified={stream.uploaderVerified}
             >
-              {stream.uploader}
-            </Link>
-
-            {/* Action buttons */}
-            <div className="flex items-center gap-2 flex-wrap">
-
-              {/* Subscribe / Unsubscribe */}
               <button
                 onClick={handleSubscribeToggle}
                 className={sub ? 'btn-secondary' : 'btn-primary'}
@@ -966,6 +963,10 @@ export default function Watch() {
                   : <><Bell size={14} className="inline mr-1" />Subscribe</>
                 }
               </button>
+            </ChannelHeader>
+
+            {/* Action buttons */}
+            <div className="flex items-center gap-2 flex-wrap">
 
               {/* Watchlist toggle */}
               <button

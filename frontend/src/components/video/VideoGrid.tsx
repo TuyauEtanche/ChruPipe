@@ -12,9 +12,11 @@ export function useWithoutShorts(videos: VideoModel[] | undefined): VideoModel[]
 interface VideoGridProps {
   videos: VideoModel[]
   title?: string
+  /** Adds a "Don't show this channel" button to each card */
+  onHideChannel?: (video: VideoModel) => void
 }
 
-export default function VideoGrid({ videos, title }: VideoGridProps) {
+export default function VideoGrid({ videos, title, onHideChannel }: VideoGridProps) {
   const visible = useWithoutShorts(videos)
   return (
     <div>
@@ -24,7 +26,7 @@ export default function VideoGrid({ videos, title }: VideoGridProps) {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3
                       xl:grid-cols-4 gap-4">
         {visible.map((video, idx) => (
-          <VideoCard key={`${video.id}-${idx}`} video={video} />
+          <VideoCard key={`${video.id}-${idx}`} video={video} onHideChannel={onHideChannel} />
         ))}
       </div>
     </div>
