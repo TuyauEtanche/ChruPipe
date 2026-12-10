@@ -269,12 +269,21 @@ class AccountSecurityTest {
     fun `download file names can't escape the profile's folder`() = withApi {
         val me = owner()
         val folder = DownloadQuota.userFolder(me.myId())
+        val source = com.chrupipe.routes.downloadStreamSource
+        // The background job must not reach YouTube from a test
+        com.chrupipe.routes.downloadStreamSource = { throw IllegalStateException("offline test") }
         try {
-            val start = """{"videoId":"../../../../tmp/pwn","title":"../../../etc/cron.d/evil","uploader":"U","thumbnailUrl":"","streamUrl":"https://example.invalid/v.mp4","quality":"720p"}"""
+            // An id that isn't a YouTube id is refused outright
+            val badId = """{"videoId":"../../../../tmp/pwn","title":"T","uploader":"U","thumbnailUrl":"","streamUrl":"https://rr1---sn-x.googlevideo.com/videoplayback?itag=18","quality":"720p"}"""
+            assertEquals(HttpStatusCode.BadRequest, me.postJson("/downloads", badId).status)
+
+            // A valid id with a hostile title still lands in the profile's folder
+            val start = """{"videoId":"dQw4w9WgXcQ","title":"../../../etc/cron.d/evil","uploader":"U","thumbnailUrl":"","streamUrl":"https://rr1---sn-x.googlevideo.com/videoplayback?itag=18","quality":"720p"}"""
             val id = me.postJson("/downloads", start).json().jsonObject["id"]!!.jsonPrimitive.int
             val path = File(DownloadRepository.getById(id)!!.filePath).canonicalFile
             assertEquals(folder.canonicalFile, path.parentFile, "saved in the profile's own folder")
         } finally {
+            com.chrupipe.routes.downloadStreamSource = source
             folder.deleteRecursively()
         }
     }

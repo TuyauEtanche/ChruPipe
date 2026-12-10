@@ -94,7 +94,7 @@ export default function LocalPlayer() {
           onError={onError}
           className="w-full aspect-video bg-black rounded-xl"
         >
-          {download.subtitleUrl && (
+          {download.hasSubtitles && (
             <track
               kind="subtitles"
               src={downloadApi.getSubtitlesUrl(download.id)}

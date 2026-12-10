@@ -8,6 +8,7 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import type { MusicTrack } from '../types'
 import type { RepeatMode } from './queue'
+import type { SleepTimer } from './sleepTimer'
 import type { LibraryFilter, LibrarySort, LibraryView } from './yourLibrary'
 
 export type SidePanel = 'playing' | 'queue' | 'hidden'
@@ -25,6 +26,8 @@ export interface MusicState {
   volume: number
   /** Computers: what the panel on the right shows */
   panel: SidePanel
+  /** Podcast speed (music always plays at 1x); see playbackKind.ts */
+  rate: number
   /** Your Library: chip, order and list or grid (kept on this device) */
   libraryFilter: LibraryFilter
   librarySort: LibrarySort
@@ -45,6 +48,10 @@ export interface MusicState {
   connectOpen: boolean
   /** Adding radio songs right now */
   radioLoading: boolean
+  /** Whether the playing stream's server supports seeking; null = unknown or not a stream */
+  streamRanges: boolean | null
+  /** The sleep timer, if one is running (not kept across reloads) */
+  sleep: SleepTimer | null
 }
 
 export const useMusicStore = create<MusicState>()(
@@ -57,6 +64,7 @@ export const useMusicStore = create<MusicState>()(
       recent: [],
       resumeAt: 0,
       volume: 1,
+      rate: 1,
       panel: 'playing',
       libraryFilter: 'all',
       librarySort: 'recents',
@@ -71,6 +79,8 @@ export const useMusicStore = create<MusicState>()(
       nowPlayingOpen: false,
       connectOpen: false,
       radioLoading: false,
+      sleep: null,
+      streamRanges: null,
     }),
     {
       name: 'chrupipe-music',
@@ -83,6 +93,7 @@ export const useMusicStore = create<MusicState>()(
         recent: s.recent,
         resumeAt: s.resumeAt,
         volume: s.volume,
+        rate: s.rate,
         panel: s.panel,
         libraryFilter: s.libraryFilter,
         librarySort: s.librarySort,

@@ -299,7 +299,8 @@ data class DownloadModel(
     val title: String,
     val uploader: String,
     val thumbnailUrl: String,
-    val filePath: String,
+    /** Server-side only: never sent to clients */
+    @kotlinx.serialization.Transient val filePath: String = "",
     val fileSize: Long,
     val downloadedBytes: Long,
     val status: String,            // PENDING | DOWNLOADING | PAUSED | COMPLETED | FAILED
@@ -307,12 +308,18 @@ data class DownloadModel(
     val isAudioOnly: Boolean,
     val createdAt: String,
     val service: String = "youtube",
-    val streamUrl: String? = null,  // stored for retry; null on legacy records
-    val audioStreamUrl: String? = null,
-    val subtitleUrl: String? = null,
+    // Server-side only: the stored choice of format/captions (selectors; signed links on old
+    // records). Never sent to clients, which get [canRetry] and [hasSubtitles] instead.
+    @kotlinx.serialization.Transient val streamUrl: String? = null,
+    @kotlinx.serialization.Transient val audioStreamUrl: String? = null,
+    @kotlinx.serialization.Transient val subtitleUrl: String? = null,
     val subtitleLanguage: String? = null,
     // Prepared only so a phone can save it (see DownloadRoutes); not listed on the Downloads page
-    val forPhone: Boolean = false
+    val forPhone: Boolean = false,
+    /** It can be restarted (retried or resumed) from what is stored */
+    val canRetry: Boolean = false,
+    /** It was made with captions */
+    val hasSubtitles: Boolean = false
 )
 
 // ─────────────────────────────────────────────

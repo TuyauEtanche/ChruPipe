@@ -109,6 +109,10 @@ export const extractorApi = {
   search: (q: string, service = 'youtube') =>
     api.get<SearchModel>('/search', { params: { q, service } }).then(r => r.data),
 
+  /** Autocomplete phrases for a half-typed search (empty list if the backend has none). */
+  suggestions: (q: string, service = 'youtube', signal?: AbortSignal) =>
+    api.get<string[]>('/search/suggestions', { params: { q, service }, signal }).then(r => r.data),
+
   /**
    * Get stream URLs for any content by its full URL.
    * Service is auto-detected from the URL on the backend.

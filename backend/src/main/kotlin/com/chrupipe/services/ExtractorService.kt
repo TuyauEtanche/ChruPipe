@@ -205,6 +205,35 @@ object ExtractorService {
     }
 
     // ─────────────────────────────────────────────────────────
+    // SEARCH SUGGESTIONS
+    // ─────────────────────────────────────────────────────────
+
+    const val SUGGESTION_MIN_CHARS = 2
+    const val SUGGESTION_MAX_CHARS = 100
+    const val SUGGESTION_LIMIT = 8
+
+    /** Where suggestions come from; tests replace it so nothing touches the network. */
+    internal var suggestionSource: (serviceName: String, query: String) -> List<String> = { serviceName, query ->
+        resolveService(serviceName).suggestionExtractor.suggestionList(query)
+    }
+
+    /**
+     * Autocomplete phrases for a half-typed search, from NewPipeExtractor's
+     * SuggestionExtractor (0.26.4: `StreamingService.getSuggestionExtractor().suggestionList(String)`).
+     * Too-short queries give an empty list without any request; blanks and
+     * repeats are dropped and the list is capped. Extractor errors propagate.
+     */
+    fun suggestions(query: String, serviceName: String = "youtube"): List<String> {
+        val q = query.trim()
+        if (q.length < SUGGESTION_MIN_CHARS) return emptyList()
+        return suggestionSource(serviceName, q.take(SUGGESTION_MAX_CHARS))
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .distinct()
+            .take(SUGGESTION_LIMIT)
+    }
+
+    // ─────────────────────────────────────────────────────────
     // STREAM (by full URL — works for any service)
     // ─────────────────────────────────────────────────────────
 

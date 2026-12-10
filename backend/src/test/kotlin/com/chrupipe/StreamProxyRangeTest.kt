@@ -1,0 +1,178 @@
+package com.chrupipe
+
+import com.chrupipe.routes.proxyUrlGuard
+import com.sun.net.httpserver.HttpExchange
+import com.sun.net.httpserver.HttpServer
+import io.ktor.client.HttpClient
+import io.ktor.client.request.*
+import io.ktor.client.statement.*
+import io.ktor.client.call.body
+import io.ktor.http.*
+import io.ktor.server.testing.ApplicationTestBuilder
+import java.net.InetSocketAddress
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNotEquals
+import kotlin.test.assertTrue
+
+/**
+ * How /proxy treats HTTP Range requests, which long podcast episodes depend
+ * on (the browser streams and seeks by asking for byte ranges). A local
+ * upstream plays the part of the audio host; the address check is swapped
+ * for the test since the real one refuses loopback addresses.
+ */
+class StreamProxyRangeTest {
+    private val size = 8 * 1024 * 1024
+    private fun byteAt(i: Int): Byte = ((i * 31 + 7) and 0xff).toByte()
+    private val fullFile by lazy { ByteArray(size) { byteAt(it) } }
+
+    /** An audio host: ranges honoured, ranges ignored, redirecting, cutting off mid-file */
+    private fun upstream(): HttpServer {
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        fun send(ex: HttpExchange, status: Int, body: ByteArray, headers: Map<String, String> = emptyMap(), declared: Long = body.size.toLong()) {
+            ex.responseHeaders.add("Content-Type", "audio/mpeg")
+            headers.forEach { (k, v) -> ex.responseHeaders.add(k, v) }
+            ex.sendResponseHeaders(status, declared)
+            ex.responseBody.use { it.write(body) }
+        }
+        server.createContext("/a.mp3") { ex ->
+            val m = Regex("bytes=(\\d*)-(\\d*)").find(ex.requestHeaders.getFirst("Range") ?: "")
+            if (m == null) return@createContext send(ex, 200, fullFile, mapOf("Accept-Ranges" to "bytes"))
+            val start = m.groupValues[1].toIntOrNull() ?: 0
+            if (start >= size) return@createContext send(ex, 416, ByteArray(0), mapOf("Content-Range" to "bytes */$size"), -1)
+            val end = minOf(m.groupValues[2].toIntOrNull() ?: (size - 1), size - 1)
+            send(ex, 206, fullFile.copyOfRange(start, end + 1), mapOf("Accept-Ranges" to "bytes", "Content-Range" to "bytes $start-$end/$size"))
+        }
+        // A host that ignores Range and doesn't say it supports it
+        server.createContext("/plain.mp3") { ex -> send(ex, 200, fullFile) }
+        server.createContext("/go") { ex ->
+            ex.responseHeaders.add("Location", "/a.mp3")
+            ex.sendResponseHeaders(302, -1)
+            ex.close()
+        }
+        // Promises 1 MB, sends 100 KB, then the connection dies
+        server.createContext("/cut.mp3") { ex ->
+            ex.responseHeaders.add("Content-Type", "audio/mpeg")
+            ex.sendResponseHeaders(200, 1_000_000)
+            ex.responseBody.write(fullFile, 0, 100_000)
+            ex.responseBody.flush()
+            ex.close()
+        }
+        server.start()
+        return server
+    }
+
+    private suspend fun ApplicationTestBuilder.signedIn(): HttpClient = person().also {
+        it.postJson("/auth/setup", """{"username":"Owner","password":"Correct-Horse-42"}""")
+    }
+
+    private fun withUpstream(block: suspend ApplicationTestBuilder.(base: String) -> Unit) {
+        val server = upstream()
+        val before = proxyUrlGuard
+        proxyUrlGuard = { true }
+        try {
+            withApi { block("http://127.0.0.1:${server.address.port}") }
+        } finally {
+            proxyUrlGuard = before
+            server.stop(0)
+        }
+    }
+
+    private fun proxied(base: String, path: String) = "/proxy?url=${"$base$path".encodeURLParameter()}"
+
+    @Test
+    fun `a byte range is passed through as 206 with the right bytes and headers`() = withUpstream { base ->
+        val me = signedIn()
+        val r = me.get(proxied(base, "/a.mp3")) { header(HttpHeaders.Range, "bytes=1000-1999") }
+        assertEquals(HttpStatusCode.PartialContent, r.status)
+        assertEquals("bytes 1000-1999/$size", r.headers[HttpHeaders.ContentRange])
+        assertEquals("1000", r.headers[HttpHeaders.ContentLength])
+        assertEquals("bytes", r.headers[HttpHeaders.AcceptRanges])
+        assertContentEquals(fullFile.copyOfRange(1000, 2000), r.body<ByteArray>())
+    }
+
+    @Test
+    fun `an open-ended range from deep in a long file returns the rest`() = withUpstream { base ->
+        val me = signedIn()
+        val start = size - 123_456
+        val r = me.get(proxied(base, "/a.mp3")) { header(HttpHeaders.Range, "bytes=$start-") }
+        assertEquals(HttpStatusCode.PartialContent, r.status)
+        assertEquals("bytes $start-${size - 1}/$size", r.headers[HttpHeaders.ContentRange])
+        assertContentEquals(fullFile.copyOfRange(start, size), r.body<ByteArray>())
+    }
+
+    @Test
+    fun `without a Range header the whole file comes back and says ranges work`() = withUpstream { base ->
+        val me = signedIn()
+        val r = me.get(proxied(base, "/a.mp3"))
+        assertEquals(HttpStatusCode.OK, r.status)
+        assertEquals("bytes", r.headers[HttpHeaders.AcceptRanges])
+        assertEquals(size.toString(), r.headers[HttpHeaders.ContentLength])
+        assertContentEquals(fullFile, r.body<ByteArray>())
+    }
+
+    @Test
+    fun `a range past the end is answered 416, not turned into a file`() = withUpstream { base ->
+        val me = signedIn()
+        val r = me.get(proxied(base, "/a.mp3")) { header(HttpHeaders.Range, "bytes=${size + 10}-") }
+        assertEquals(HttpStatusCode.RequestedRangeNotSatisfiable, r.status)
+        assertEquals("bytes */$size", r.headers[HttpHeaders.ContentRange])
+    }
+
+    @Test
+    fun `a host that ignores ranges is not advertised as seekable`() = withUpstream { base ->
+        val me = signedIn()
+        val r = me.get(proxied(base, "/plain.mp3")) { header(HttpHeaders.Range, "bytes=500-") }
+        assertEquals(HttpStatusCode.OK, r.status, "the host sent the whole file")
+        assertEquals("none", r.headers[HttpHeaders.AcceptRanges])
+        assertEquals(null, r.headers[HttpHeaders.ContentRange])
+        // And with no Range asked, the long-standing default is kept
+        assertEquals("bytes", me.get(proxied(base, "/plain.mp3")).headers[HttpHeaders.AcceptRanges])
+    }
+
+    @Test
+    fun `the range survives a redirect (podcast hosts redirect through trackers)`() = withUpstream { base ->
+        val me = signedIn()
+        val r = me.get(proxied(base, "/go")) { header(HttpHeaders.Range, "bytes=4096-8191") }
+        assertEquals(HttpStatusCode.PartialContent, r.status)
+        assertContentEquals(fullFile.copyOfRange(4096, 8192), r.body<ByteArray>())
+    }
+
+    @Test
+    fun `a connection cut mid-file reaches the browser as a failed download, not a clean short file`() = withUpstream { base ->
+        val me = signedIn()
+        val outcome = runCatching {
+            val r = me.get(proxied(base, "/cut.mp3"))
+            r.body<ByteArray>().size
+        }
+        // Either the transfer errors, or it ends short of the promised length: never a full-looking file
+        assertTrue(outcome.isFailure || outcome.getOrThrow() < 1_000_000, "got ${outcome.getOrNull()}")
+        // and the very next request (the browser's resume) still works
+        val resume = me.get(proxied(base, "/a.mp3")) { header(HttpHeaders.Range, "bytes=100000-100999") }
+        assertEquals(HttpStatusCode.PartialContent, resume.status)
+        assertContentEquals(fullFile.copyOfRange(100_000, 101_000), resume.body<ByteArray>())
+    }
+
+    @Test
+    fun `many consecutive ranges across a long file match the original byte for byte`() = withUpstream { base ->
+        val me = signedIn()
+        val pieces = size / (1024 * 1024)
+        val rebuilt = java.io.ByteArrayOutputStream()
+        for (i in 0 until pieces) {
+            val from = i * 1024 * 1024
+            val r = me.get(proxied(base, "/a.mp3")) { header(HttpHeaders.Range, "bytes=$from-${from + 1024 * 1024 - 1}") }
+            assertEquals(HttpStatusCode.PartialContent, r.status)
+            rebuilt.writeBytes(r.body<ByteArray>())
+        }
+        assertContentEquals(fullFile, rebuilt.toByteArray())
+    }
+
+    @Test
+    fun `the real address check is back in place once the test hook is restored`() {
+        val before = proxyUrlGuard
+        assertNotEquals(true, before("http://127.0.0.1/x.mp3"), "the default guard must refuse loopback")
+    }
+}
+

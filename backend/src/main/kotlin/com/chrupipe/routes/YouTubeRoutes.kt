@@ -57,6 +57,17 @@ fun Route.searchRoutes() {
         val results = ExtractorService.search(query, service)
         call.respond(results)
     }
+
+    // Autocomplete for the search box: GET /search/suggestions?q=lo&service=youtube
+    // Returns a JSON array of strings; a failing source answers 502 (the app then just shows no suggestions).
+    get("/search/suggestions") {
+        val query = call.parameters["q"] ?: ""
+        val service = call.parameters["service"] ?: "youtube"
+        runCatching { ExtractorService.suggestions(query, service) }.fold(
+            onSuccess = { call.respond(it) },
+            onFailure = { it.rethrowGateRefusal(); call.respond(HttpStatusCode.BadGateway, mapOf("error" to "Suggestions are unavailable right now.")) },
+        )
+    }
 }
 
 /**
