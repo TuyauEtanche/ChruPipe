@@ -17,6 +17,8 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withTimeoutOrNull
+import com.chrupipe.services.podcast.RequestGate
+import com.chrupipe.services.podcast.gateRefusal
 import org.slf4j.LoggerFactory
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
@@ -64,7 +66,8 @@ object FeedRefresher {
     /** Start the background loop. Safe to call more than once. */
     fun start(scope: CoroutineScope) {
         if (job?.isActive == true) return
-        job = scope.launch(Dispatchers.IO) {
+        // Everything below is background work for the shared YouTube gate: a person searching goes first
+        job = scope.launch(Dispatchers.IO + com.chrupipe.services.podcast.RequestGate.background()) {
             log.info("Feed refresher started (interval ${intervalMs / 60_000} min, concurrency $concurrency)")
             var force = false
             while (isActive) {
@@ -123,12 +126,34 @@ object FeedRefresher {
         }
     }
 
-    private suspend fun refreshChannel(url: String) {
+    /** Where a channel's videos come from; tests replace it */
+    internal var fetchChannelFeed: (String, Int) -> List<VideoModel> = ExtractorService::getChannelFeed
+
+    /** The gate whose cooldown a refresh waits out (the server's shared one) */
+    internal var gate: RequestGate = RequestGate.shared
+
+    /** Channels put off because the shared YouTube gate was cooling down or full (they stay due; no failure is recorded) */
+    internal val deferredByGate = AtomicInteger(0)
+
+    /**
+     * A channel that couldn't be fetched because the shared gate refused to send (cooldown, full queue) is not a
+     * failed channel: nothing is recorded, it stays due, and the next tick tries it again.
+     */
+    internal suspend fun refreshChannel(url: String) {
+        if (gate.cooldownRemainingMs() > 0) {
+            deferredByGate.incrementAndGet()
+            return
+        }
         val fetchedAt = System.currentTimeMillis()
         try {
-            val videos = withDurations(url, ExtractorService.getChannelFeed(url, videosPerChannel))
+            val videos = withDurations(url, fetchChannelFeed(url, videosPerChannel))
             dbWriteLock.withLock { FeedRepository.replaceChannel(url, videos, fetchedAt) }
         } catch (e: Exception) {
+            e.gateRefusal()?.let {
+                deferredByGate.incrementAndGet()
+                log.debug("Feed refresh of $url put off: ${it.message}")
+                return
+            }
             log.debug("Feed fetch failed for $url: ${e.message}")
             dbWriteLock.withLock { FeedRepository.markFailed(url, fetchedAt, e.message ?: e.javaClass.simpleName) }
         }
@@ -193,6 +218,10 @@ object FeedRefresher {
             val avatar = try {
                 ExtractorService.getChannelAvatar(channelUrl)
             } catch (e: Exception) {
+                if (e.gateRefusal() != null) {
+                    avatarAttempts.remove(channelUrl)   // not tried: try again once the gate allows
+                    break
+                }
                 log.debug("Couldn't load avatar for ${channelUrl}: ${e.message}")
                 continue
             }
