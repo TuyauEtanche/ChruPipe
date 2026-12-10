@@ -1,0 +1,14 @@
+---
+paths:
+  - "backend/**"
+---
+# Backend rules (Kotlin, Ktor, Gradle, SQLite via Exposed)
+- JDK 22. Run `.\gradlew.bat test`; focused: `--tests "<fqcn or pattern>"`.
+- Database changes are additive only: new tables or columns, applied by `SchemaUtils.createMissingTablesAndColumns`. Never drop or rewrite existing data.
+- Never persist stream URLs for new features: they are signed, IP-bound and expire (D11).
+- YouTube-only (D1): YouTube, YouTube Music and YouTube podcasts remain. SoundCloud, PeerTube, Bandcamp, media.ccc.de and Odysee are discontinued, but legacy records are kept, never deleted.
+- All YouTube extraction goes through the application-wide gate. Refusals are typed (`YouTubeGateRefusal`: `YouTubeCooldownException`, `YouTubeGateBusyException`, found with `Throwable.gateRefusal()`). Never detect a cooldown by searching messages for "429".
+- Every authenticated route is scoped to the profile's `user_id`. Deleting a profile must remove its dependent rows.
+- Client-supplied URLs are never fetched without an address check (SSRF).
+- New behaviour needs a test that fails without it. No new dependency without a stated need.
+- Do not fix the known failures: `FeedAndDownloadsTest` (Windows path) and the intermittent `LibraryApiTest` ordering.
