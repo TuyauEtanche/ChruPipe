@@ -1,0 +1,743 @@
+{
+ "contents": {
+  "twoColumnSearchResultsRenderer": {
+   "primaryContents": {
+    "sectionListRenderer": {
+     "contents": [
+      {
+       "itemSectionRenderer": {
+        "contents": [
+         {
+          "lockupViewModel": {
+           "contentImage": {
+            "collectionThumbnailViewModel": {
+             "primaryThumbnail": {
+              "thumbnailViewModel": {
+               "image": {
+                "sources": [
+                 {
+                  "url": "https://i.ytimg.com/pl_c/PLkkA1LPpvlkjbuctKTaViIeIiZljzbqxW/studio_square_thumbnail.jpg?sqp=CJz359gG-oaymwEICPABEPABSFqi85f_AwYIz_rP1QY=&rs=AOn4CLDIw1i7v7o5Y9UE9pxosqOq7pH6IA",
+                  "width": 240,
+                  "height": 240
+                 },
+                 {
+                  "url": "https://i.ytimg.com/pl_c/PLkkA1LPpvlkjbuctKTaViIeIiZljzbqxW/studio_square_thumbnail.jpg?sqp=CJz359gG-oaymwEICOADEOADSFqi85f_AwYIz_rP1QY=&rs=AOn4CLD8yY59GMEdO-5YG6uRCMyfGXGNtw",
+                  "width": 480,
+                  "height": 480
+                 },
+                 {
+                  "url": "https://i.ytimg.com/pl_c/PLkkA1LPpvlkjbuctKTaViIeIiZljzbqxW/studio_square_thumbnail.jpg?sqp=CJz359gG-oaymwEICNAFENAFSFqi85f_AwYIz_rP1QY=&rs=AOn4CLB2SO62Fp96ENDzDKeCdkQpeTmiNw",
+                  "width": 720,
+                  "height": 720
+                 }
+                ]
+               },
+               "overlays": [
+                {
+                 "thumbnailOverlayBadgeViewModel": {
+                  "thumbnailBadges": [
+                   {
+                    "thumbnailBadgeViewModel": {
+                     "icon": {
+                      "sources": [
+                       {
+                        "clientResource": {
+                         "imageName": "BROADCAST"
+                        }
+                       }
+                      ]
+                     },
+                     "text": "61 episodes",
+                     "badgeStyle": "THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT"
+                    }
+                   }
+                  ],
+                  "position": "THUMBNAIL_OVERLAY_BADGE_POSITION_BOTTOM_END"
+                 }
+                },
+                {}
+               ]
+              }
+             }
+            }
+           },
+           "metadata": {
+            "lockupMetadataViewModel": {
+             "title": {
+              "content": "Solved Podcast Episodes"
+             },
+             "metadata": {
+              "contentMetadataViewModel": {
+               "metadataRows": [
+                {
+                 "metadataParts": [
+                  {
+                   "text": {
+                    "content": "Mark Manson",
+                    "commandRuns": [
+                     {
+                      "startIndex": 0,
+                      "length": 11,
+                      "onTap": {
+                       "innertubeCommand": {
+                        "commandMetadata": {
+                         "webCommandMetadata": {
+                          "url": "/@IAmMarkManson",
+                          "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+                          "apiUrl": "/youtubei/v1/browse"
+                         }
+                        },
+                        "browseEndpoint": {
+                         "browseId": "UC0TnW9acNxqeojxXDMbohcA",
+                         "canonicalBaseUrl": "/@IAmMarkManson"
+                        }
+                       }
+                      }
+                     }
+                    ]
+                   },
+                   "icon": {
+                    "name": "CHECK_CIRCLE_FILLED",
+                    "height": 14,
+                    "width": 14,
+                    "accessibilityLabel": "Verified"
+                   }
+                  }
+                 ],
+                 "lockupContentMetadataRowExtension": {
+                  "contentType": "METADATA_ROW_CONTENT_TYPE_BYLINE"
+                 }
+                },
+                {
+                 "metadataParts": [
+                  {
+                   "text": {
+                    "content": "Updated today"
+                   }
+                  }
+                 ]
+                },
+                {
+                 "isSpacerRow": true
+                },
+                {
+                 "metadataParts": [
+                  {
+                   "text": {
+                    "content": "The 2 Parenting Decisions That Outweigh Everything Else · 1:07:16",
+                    "commandRuns": [
+                     {
+                      "startIndex": 0,
+                      "length": 66,
+                      "onTap": {
+                       "innertubeCommand": {
+                        "commandMetadata": {
+                         "webCommandMetadata": {
+                          "url": "/watch?v=jB1izcYGVUM&list=PLkkA1LPpvlkjbuctKTaViIeIiZljzbqxW&pp=mAUB",
+                          "webPageType": "WEB_PAGE_TYPE_WATCH"
+                         }
+                        },
+                        "watchEndpoint": {
+                         "videoId": "jB1izcYGVUM",
+                         "playlistId": "PLkkA1LPpvlkjbuctKTaViIeIiZljzbqxW"
+                        }
+                       }
+                      }
+                     }
+                    ]
+                   }
+                  }
+                 ]
+                },
+                {
+                 "metadataParts": [
+                  {
+                   "text": {
+                    "content": "Family, Solved · 3:18:00",
+                    "commandRuns": [
+                     {
+                      "startIndex": 0,
+                      "length": 25,
+                      "onTap": {
+                       "innertubeCommand": {
+                        "commandMetadata": {
+                         "webCommandMetadata": {
+                          "url": "/watch?v=vKNzhH50wQ8&list=PLkkA1LPpvlkjbuctKTaViIeIiZljzbqxW&pp=mAUB",
+                          "webPageType": "WEB_PAGE_TYPE_WATCH"
+                         }
+                        },
+                        "watchEndpoint": {
+                         "videoId": "vKNzhH50wQ8",
+                         "playlistId": "PLkkA1LPpvlkjbuctKTaViIeIiZljzbqxW"
+                        }
+                       }
+                      }
+                     }
+                    ]
+                   }
+                  }
+                 ]
+                },
+                {
+                 "metadataParts": [
+                  {
+                   "text": {
+                    "content": "View full podcast",
+                    "commandRuns": [
+                     {
+                      "startIndex": 0,
+                      "length": 17,
+                      "onTap": {
+                       "innertubeCommand": {
+                        "commandMetadata": {
+                         "webCommandMetadata": {
+                          "url": "/playlist?list=PLkkA1LPpvlkjbuctKTaViIeIiZljzbqxW",
+                          "webPageType": "WEB_PAGE_TYPE_PLAYLIST",
+                          "apiUrl": "/youtubei/v1/browse"
+                         }
+                        },
+                        "browseEndpoint": {
+                         "browseId": "VLPLkkA1LPpvlkjbuctKTaViIeIiZljzbqxW"
+                        }
+                       }
+                      }
+                     }
+                    ]
+                   }
+                  }
+                 ]
+                },
+                {
+                 "metadataParts": [
+                  {
+                   "text": {
+                    "content": "The last podcast you'll ever need on anxiety, dating, purpose, focus, and more."
+                   },
+                   "maxLines": 2
+                  }
+                 ],
+                 "lockupContentMetadataRowExtension": {
+                  "contentType": "METADATA_ROW_CONTENT_TYPE_DESCRIPTION"
+                 }
+                }
+               ],
+               "delimiter": " • "
+              }
+             }
+            }
+           },
+           "contentId": "PLkkA1LPpvlkjbuctKTaViIeIiZljzbqxW",
+           "contentType": "LOCKUP_CONTENT_TYPE_PODCAST",
+           "rendererContext": {
+            "commandContext": {
+             "onTap": {
+              "innertubeCommand": {
+               "commandMetadata": {
+                "webCommandMetadata": {
+                 "url": "/watch?v=jB1izcYGVUM&list=PLkkA1LPpvlkjbuctKTaViIeIiZljzbqxW&pp=mAUB",
+                 "webPageType": "WEB_PAGE_TYPE_WATCH"
+                }
+               },
+               "watchEndpoint": {
+                "videoId": "jB1izcYGVUM",
+                "playlistId": "PLkkA1LPpvlkjbuctKTaViIeIiZljzbqxW",
+                "params": "OAI%3D"
+               }
+              }
+             }
+            }
+           }
+          }
+         },
+         {
+          "lockupViewModel": {
+           "contentImage": {
+            "collectionThumbnailViewModel": {
+             "primaryThumbnail": {
+              "thumbnailViewModel": {
+               "image": {
+                "sources": [
+                 {
+                  "url": "https://i.ytimg.com/vi/sX_9fKJpvG0/hq720.jpg?sqp=-oaymwEXCOgCEMoBSFryq4qpAwkIARUAAIhCGAE=&rs=AOn4CLCERQe8dzJBL6C4MF7fA94VmI7jgg",
+                  "width": 360,
+                  "height": 202
+                 },
+                 {
+                  "url": "https://i.ytimg.com/vi/sX_9fKJpvG0/hq720.jpg?sqp=-oaymwEXCNAFEJQDSFryq4qpAwkIARUAAIhCGAE=&rs=AOn4CLC6ZQuHAg4LOWuRLp-F7u__PdzpPg",
+                  "width": 720,
+                  "height": 404
+                 }
+                ]
+               },
+               "overlays": [
+                {
+                 "thumbnailOverlayBadgeViewModel": {
+                  "thumbnailBadges": [
+                   {
+                    "thumbnailBadgeViewModel": {
+                     "icon": {
+                      "sources": [
+                       {
+                        "clientResource": {
+                         "imageName": "BROADCAST"
+                        }
+                       }
+                      ]
+                     },
+                     "text": "100 episodes",
+                     "badgeStyle": "THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT"
+                    }
+                   }
+                  ],
+                  "position": "THUMBNAIL_OVERLAY_BADGE_POSITION_BOTTOM_END"
+                 }
+                },
+                {}
+               ]
+              }
+             }
+            }
+           },
+           "metadata": {
+            "lockupMetadataViewModel": {
+             "title": {
+              "content": "MrBallen Podcast: Strange, Dark & Mysterious Stories"
+             },
+             "metadata": {
+              "contentMetadataViewModel": {
+               "metadataRows": [
+                {
+                 "metadataParts": [
+                  {
+                   "text": {
+                    "content": "MrBallen",
+                    "commandRuns": [
+                     {
+                      "startIndex": 0,
+                      "length": 8,
+                      "onTap": {
+                       "innertubeCommand": {
+                        "commandMetadata": {
+                         "webCommandMetadata": {
+                          "url": "/@MrBallen",
+                          "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+                          "apiUrl": "/youtubei/v1/browse"
+                         }
+                        },
+                        "browseEndpoint": {
+                         "browseId": "UCtPrkXdtCM5DACLufB9jbsA",
+                         "canonicalBaseUrl": "/@MrBallen"
+                        }
+                       }
+                      }
+                     }
+                    ]
+                   },
+                   "icon": {
+                    "name": "CHECK_CIRCLE_FILLED",
+                    "height": 14,
+                    "width": 14,
+                    "accessibilityLabel": "Verified"
+                   }
+                  }
+                 ],
+                 "lockupContentMetadataRowExtension": {
+                  "contentType": "METADATA_ROW_CONTENT_TYPE_BYLINE"
+                 }
+                },
+                {
+                 "metadataParts": [
+                  {
+                   "text": {
+                    "content": "Updated 2 days ago"
+                   }
+                  }
+                 ]
+                },
+                {
+                 "isSpacerRow": true
+                },
+                {
+                 "metadataParts": [
+                  {
+                   "text": {
+                    "content": "He was murdered on his job site · 35:23",
+                    "commandRuns": [
+                     {
+                      "startIndex": 0,
+                      "length": 40,
+                      "onTap": {
+                       "innertubeCommand": {
+                        "commandMetadata": {
+                         "webCommandMetadata": {
+                          "url": "/watch?v=sX_9fKJpvG0&list=PLgRgJrlop--N7lWxSC4-dYlTK859CYpfb&pp=mAUB",
+                          "webPageType": "WEB_PAGE_TYPE_WATCH"
+                         }
+                        },
+                        "watchEndpoint": {
+                         "videoId": "sX_9fKJpvG0",
+                         "playlistId": "PLgRgJrlop--N7lWxSC4-dYlTK859CYpfb"
+                        }
+                       }
+                      }
+                     }
+                    ]
+                   }
+                  }
+                 ]
+                },
+                {
+                 "metadataParts": [
+                  {
+                   "text": {
+                    "content": "He shouldn’t have broken into this house · 28:48",
+                    "commandRuns": [
+                     {
+                      "startIndex": 0,
+                      "length": 51,
+                      "onTap": {
+                       "innertubeCommand": {
+                        "commandMetadata": {
+                         "webCommandMetadata": {
+                          "url": "/watch?v=5tbkRmTBXm4&list=PLgRgJrlop--N7lWxSC4-dYlTK859CYpfb&pp=mAUB",
+                          "webPageType": "WEB_PAGE_TYPE_WATCH"
+                         }
+                        },
+                        "watchEndpoint": {
+                         "videoId": "5tbkRmTBXm4",
+                         "playlistId": "PLgRgJrlop--N7lWxSC4-dYlTK859CYpfb"
+                        }
+                       }
+                      }
+                     }
+                    ]
+                   }
+                  }
+                 ]
+                },
+                {
+                 "metadataParts": [
+                  {
+                   "text": {
+                    "content": "View full podcast",
+                    "commandRuns": [
+                     {
+                      "startIndex": 0,
+                      "length": 17,
+                      "onTap": {
+                       "innertubeCommand": {
+                        "commandMetadata": {
+                         "webCommandMetadata": {
+                          "url": "/playlist?list=PLgRgJrlop--N7lWxSC4-dYlTK859CYpfb",
+                          "webPageType": "WEB_PAGE_TYPE_PLAYLIST",
+                          "apiUrl": "/youtubei/v1/browse"
+                         }
+                        },
+                        "browseEndpoint": {
+                         "browseId": "VLPLgRgJrlop--N7lWxSC4-dYlTK859CYpfb"
+                        }
+                       }
+                      }
+                     }
+                    ]
+                   }
+                  }
+                 ]
+                },
+                {
+                 "metadataParts": [
+                  {
+                   "text": {
+                    "content": "Full VIDEO episodes of MrBallen Podcast: Strange, Dark & Mysterious Stories\n\nWe upload new podcast episodes multiple times a week!"
+                   },
+                   "maxLines": 2
+                  }
+                 ],
+                 "lockupContentMetadataRowExtension": {
+                  "contentType": "METADATA_ROW_CONTENT_TYPE_DESCRIPTION"
+                 }
+                }
+               ],
+               "delimiter": " • "
+              }
+             }
+            }
+           },
+           "contentId": "PLgRgJrlop--N7lWxSC4-dYlTK859CYpfb",
+           "contentType": "LOCKUP_CONTENT_TYPE_PODCAST",
+           "rendererContext": {
+            "commandContext": {
+             "onTap": {
+              "innertubeCommand": {
+               "commandMetadata": {
+                "webCommandMetadata": {
+                 "url": "/watch?v=sX_9fKJpvG0&list=PLgRgJrlop--N7lWxSC4-dYlTK859CYpfb&pp=mAUB",
+                 "webPageType": "WEB_PAGE_TYPE_WATCH"
+                }
+               },
+               "watchEndpoint": {
+                "videoId": "sX_9fKJpvG0",
+                "playlistId": "PLgRgJrlop--N7lWxSC4-dYlTK859CYpfb",
+                "params": "OAI%3D"
+               }
+              }
+             }
+            }
+           }
+          }
+         },
+         {
+          "lockupViewModel": {
+           "contentImage": {
+            "collectionThumbnailViewModel": {
+             "primaryThumbnail": {
+              "thumbnailViewModel": {
+               "image": {
+                "sources": [
+                 {
+                  "url": "https://i.ytimg.com/vi/BS7ygdTMous/hq720.jpg?sqp=-oaymwEXCOgCEMoBSFryq4qpAwkIARUAAIhCGAE=&rs=AOn4CLBYqPKNw42oTLgpDhwKsmz9HXzCpg",
+                  "width": 360,
+                  "height": 202
+                 },
+                 {
+                  "url": "https://i.ytimg.com/vi/BS7ygdTMous/hq720.jpg?sqp=-oaymwEXCNAFEJQDSFryq4qpAwkIARUAAIhCGAE=&rs=AOn4CLD_E6AMSarn9z4FYyoqfLdPXKuMmg",
+                  "width": 720,
+                  "height": 404
+                 }
+                ]
+               },
+               "overlays": [
+                {
+                 "thumbnailOverlayBadgeViewModel": {
+                  "thumbnailBadges": [
+                   {
+                    "thumbnailBadgeViewModel": {
+                     "icon": {
+                      "sources": [
+                       {
+                        "clientResource": {
+                         "imageName": "BROADCAST"
+                        }
+                       }
+                      ]
+                     },
+                     "text": "105 episodes",
+                     "badgeStyle": "THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT"
+                    }
+                   }
+                  ],
+                  "position": "THUMBNAIL_OVERLAY_BADGE_POSITION_BOTTOM_END"
+                 }
+                },
+                {}
+               ]
+              }
+             }
+            }
+           },
+           "metadata": {
+            "lockupMetadataViewModel": {
+             "title": {
+              "content": "Crime Junkie: #1 True Crime Podcast"
+             },
+             "metadata": {
+              "contentMetadataViewModel": {
+               "metadataRows": [
+                {
+                 "metadataParts": [
+                  {
+                   "text": {
+                    "content": "Crime Junkie",
+                    "commandRuns": [
+                     {
+                      "startIndex": 0,
+                      "length": 12,
+                      "onTap": {
+                       "innertubeCommand": {
+                        "commandMetadata": {
+                         "webCommandMetadata": {
+                          "url": "/@CrimeJunkie",
+                          "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+                          "apiUrl": "/youtubei/v1/browse"
+                         }
+                        },
+                        "browseEndpoint": {
+                         "browseId": "UCpRiMGGX2hM9zqv6FgXXbKg",
+                         "canonicalBaseUrl": "/@CrimeJunkie"
+                        }
+                       }
+                      }
+                     }
+                    ]
+                   },
+                   "icon": {
+                    "name": "CHECK_CIRCLE_FILLED",
+                    "height": 14,
+                    "width": 14,
+                    "accessibilityLabel": "Verified"
+                   }
+                  }
+                 ],
+                 "lockupContentMetadataRowExtension": {
+                  "contentType": "METADATA_ROW_CONTENT_TYPE_BYLINE"
+                 }
+                },
+                {
+                 "metadataParts": [
+                  {
+                   "text": {
+                    "content": "Updated yesterday"
+                   }
+                  }
+                 ]
+                },
+                {
+                 "isSpacerRow": true
+                },
+                {
+                 "metadataParts": [
+                  {
+                   "text": {
+                    "content": "How Did a Mother and Daughter Vanish on a Trip to the Corner Store? · 52:50",
+                    "commandRuns": [
+                     {
+                      "startIndex": 0,
+                      "length": 76,
+                      "onTap": {
+                       "innertubeCommand": {
+                        "commandMetadata": {
+                         "webCommandMetadata": {
+                          "url": "/watch?v=BS7ygdTMous&list=PLflZOuX0bvC-YrLTNm1iWJFz0tNXAqFln&pp=mAUB",
+                          "webPageType": "WEB_PAGE_TYPE_WATCH"
+                         }
+                        },
+                        "watchEndpoint": {
+                         "videoId": "BS7ygdTMous",
+                         "playlistId": "PLflZOuX0bvC-YrLTNm1iWJFz0tNXAqFln"
+                        }
+                       }
+                      }
+                     }
+                    ]
+                   }
+                  }
+                 ]
+                },
+                {
+                 "metadataParts": [
+                  {
+                   "text": {
+                    "content": "The Evidence His Alibi Couldn’t Explain · 45:18",
+                    "commandRuns": [
+                     {
+                      "startIndex": 0,
+                      "length": 50,
+                      "onTap": {
+                       "innertubeCommand": {
+                        "commandMetadata": {
+                         "webCommandMetadata": {
+                          "url": "/watch?v=2A6oD86D3J4&list=PLflZOuX0bvC-YrLTNm1iWJFz0tNXAqFln&pp=mAUB0gcJCSQF0aJEHMZM",
+                          "webPageType": "WEB_PAGE_TYPE_WATCH"
+                         }
+                        },
+                        "watchEndpoint": {
+                         "videoId": "2A6oD86D3J4",
+                         "playlistId": "PLflZOuX0bvC-YrLTNm1iWJFz0tNXAqFln"
+                        }
+                       }
+                      }
+                     }
+                    ]
+                   }
+                  }
+                 ]
+                },
+                {
+                 "metadataParts": [
+                  {
+                   "text": {
+                    "content": "View full podcast",
+                    "commandRuns": [
+                     {
+                      "startIndex": 0,
+                      "length": 17,
+                      "onTap": {
+                       "innertubeCommand": {
+                        "commandMetadata": {
+                         "webCommandMetadata": {
+                          "url": "/playlist?list=PLflZOuX0bvC-YrLTNm1iWJFz0tNXAqFln",
+                          "webPageType": "WEB_PAGE_TYPE_PLAYLIST",
+                          "apiUrl": "/youtubei/v1/browse"
+                         }
+                        },
+                        "browseEndpoint": {
+                         "browseId": "VLPLflZOuX0bvC-YrLTNm1iWJFz0tNXAqFln"
+                        }
+                       }
+                      }
+                     }
+                    ]
+                   }
+                  }
+                 ]
+                }
+               ],
+               "delimiter": " • "
+              }
+             }
+            }
+           },
+           "contentId": "PLflZOuX0bvC-YrLTNm1iWJFz0tNXAqFln",
+           "contentType": "LOCKUP_CONTENT_TYPE_PODCAST",
+           "rendererContext": {
+            "commandContext": {
+             "onTap": {
+              "innertubeCommand": {
+               "commandMetadata": {
+                "webCommandMetadata": {
+                 "url": "/watch?v=BS7ygdTMous&list=PLflZOuX0bvC-YrLTNm1iWJFz0tNXAqFln&pp=mAUB",
+                 "webPageType": "WEB_PAGE_TYPE_WATCH"
+                }
+               },
+               "watchEndpoint": {
+                "videoId": "BS7ygdTMous",
+                "playlistId": "PLflZOuX0bvC-YrLTNm1iWJFz0tNXAqFln",
+                "params": "OAI%3D"
+               }
+              }
+             }
+            }
+           }
+          }
+         }
+        ]
+       }
+      },
+      {
+       "continuationItemRenderer": {
+        "trigger": "CONTINUATION_TRIGGER_ON_ITEM_SHOWN",
+        "continuationEndpoint": {
+         "commandMetadata": {
+          "webCommandMetadata": {
+           "sendPost": true,
+           "apiUrl": "/youtubei/v1/search"
+          }
+         },
+         "continuationCommand": {
+          "token": "FIXTURE_CONTINUATION_TOKEN",
+          "request": "CONTINUATION_REQUEST_TYPE_SEARCH"
+         }
+        },
+        "loggingDirectives": {}
+       }
+      }
+     ],
+     "subMenu": {
+      "searchSubMenuRenderer": {}
+     },
+     "hideBottomSeparator": true
+    }
+   }
+  }
+ }
+}

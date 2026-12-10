@@ -1,0 +1,535 @@
+package com.chrupipe.podcast
+
+import com.chrupipe.database.DatabaseFactory
+import com.chrupipe.tempDatabase
+import com.chrupipe.database.repositories.PodcastCatalogRepository
+import com.chrupipe.database.repositories.PodcastEpisodeRepository
+import com.chrupipe.database.tables.*
+import com.chrupipe.services.podcast.*
+import org.jetbrains.exposed.sql.*
+import org.jetbrains.exposed.sql.transactions.transaction
+import java.io.File
+import java.time.Duration
+import java.time.LocalDateTime
+import kotlin.random.Random
+import kotlin.test.*
+
+/** What a refresh result does to the shared episode catalog, and how episode lists read it back */
+class EpisodeRepositoryTest {
+
+    private val t0 = LocalDateTime.of(2026, 12, 10, 12, 0)
+    private val hour = 3_600_000L
+
+    private fun newShow(id: String = Fixtures.SOLVED): Int {
+        DatabaseFactory.init(tempDatabase())
+        return PodcastCatalogRepository.upsertFlagged(ParsedLockup(LockupType.PODCAST, null, id, "Show", "Pub", "", "", "", null)).id
+    }
+
+    private fun eps(range: IntRange) = range.map { Eps.episode(it) }
+
+    private fun result(
+        kind: RefreshKind, range: IntRange, reason: String? = null, show: ParsedShow? = Eps.header(title = "Fresh title"),
+        throttled: Boolean = false, notFound: Boolean = false,
+    ) = WalkResult(kind, reason, eps(range), show, throttled = throttled, notFound = notFound)
+
+    private fun apply(show: Int, r: WalkResult, now: LocalDateTime = t0, cooldownUntil: LocalDateTime? = null) =
+        PodcastEpisodeRepository.applyOutcome(show, r, now, hour, Random(1), cooldownUntil)
+
+    private data class M(val video: String, val position: Int?, val missed: Int, val hidden: Boolean, val id: Int)
+
+    private fun members(show: Int): List<M> = transaction {
+        PodcastShowEpisodesTable.selectAll().where { PodcastShowEpisodesTable.showId eq show }
+            .orderBy(PodcastShowEpisodesTable.id).map {
+                M(it[PodcastShowEpisodesTable.videoId], it[PodcastShowEpisodesTable.position], it[PodcastShowEpisodesTable.missedRefreshes],
+                    it[PodcastShowEpisodesTable.hidden], it[PodcastShowEpisodesTable.id])
+            }
+    }
+
+    private fun state(show: Int) = PodcastEpisodeRepository.refreshState(show)!!
+    private fun generation(show: Int) = state(show).generation
+    private fun listed(show: Int, all: Boolean = false, limit: Int = 500): List<String> =
+        (PodcastEpisodeRepository.list(show, all, limit, null) as PodcastEpisodeRepository.Page.Ok).episodes.map { it.videoId }
+
+    // ── COMPLETE ─────────────────────────────────────────────
+
+    @Test
+    fun `a complete first sync places every episode in source order`() {
+        val show = newShow()
+        val applied = apply(show, result(RefreshKind.COMPLETE, 0..4))
+        assertEquals(RefreshKind.COMPLETE, applied.kind)
+        assertEquals((0..4).toList(), members(show).map { it.position })
+        assertEquals((0..4).map(Eps::id), listed(show))
+        assertEquals(1, generation(show))
+        val s = state(show)
+        assertEquals("complete", s.status)
+        assertEquals(t0, s.lastRefreshedAt)
+        assertEquals(t0, s.lastAttemptAt)
+        assertEquals(0, s.failures)
+        assertNull(s.error)
+        assertEquals(t0.plusHours(1), s.nextRefreshAt)
+    }
+
+    @Test
+    fun `applying the same complete snapshot twice does not bump the generation`() {
+        val show = newShow()
+        apply(show, result(RefreshKind.COMPLETE, 0..9))
+        val after1 = generation(show)
+        val applied = apply(show, result(RefreshKind.COMPLETE, 0..9), t0.plusHours(1))
+        assertFalse(applied.generationBumped)
+        assertEquals(after1, generation(show))
+        assertEquals(10, members(show).size)
+    }
+
+    @Test
+    fun `applying the same limited snapshot twice does not bump the generation either`() {
+        val show = newShow()
+        apply(show, result(RefreshKind.LIMITED, 0..9, RefreshReason.ALERT))
+        val after1 = generation(show)
+        assertEquals(1, after1)
+        assertFalse(apply(show, result(RefreshKind.LIMITED, 0..9, RefreshReason.ALERT), t0.plusHours(1)).generationBumped)
+        assertEquals(after1, generation(show))
+    }
+
+    @Test
+    fun `the generation moves for existence, order and visibility - not for metadata or last-seen`() {
+        val show = newShow()
+        apply(show, result(RefreshKind.COMPLETE, 0..4))
+        var g = generation(show)
+
+        // metadata only: a new title, a new duration, new show details, a later last-seen time
+        val renamed = result(RefreshKind.COMPLETE, 0..4).copy(episodes = eps(0..4).map { it.copy(title = "Renamed ${it.sourceIndex}", durationSeconds = 999) })
+        assertFalse(apply(show, renamed, t0.plusHours(1)).generationBumped)
+        assertEquals(g, generation(show))
+        assertEquals("Renamed 0", transaction { PodcastEpisodesTable.selectAll().first { it[PodcastEpisodesTable.videoId] == Eps.id(0) }[PodcastEpisodesTable.title] })
+
+        // a new episode (existence)
+        assertTrue(apply(show, result(RefreshKind.COMPLETE, 0..5), t0.plusHours(2)).generationBumped)
+        assertEquals(g + 1, generation(show)); g++
+
+        // a reordering (order)
+        val reordered = result(RefreshKind.COMPLETE, 0..5).copy(episodes = eps(0..5).reversed())
+        assertTrue(apply(show, reordered, t0.plusHours(3)).generationBumped)
+        assertEquals(g + 1, generation(show))
+    }
+
+    // ── Missing episodes ─────────────────────────────────────
+
+    @Test
+    fun `missing episodes are counted, unplaced, and hidden only after three complete misses over a day`() {
+        val show = newShow()
+        apply(show, result(RefreshKind.COMPLETE, 0..4), t0)
+        // episode 4 disappears from three complete lists within the first day
+        apply(show, result(RefreshKind.COMPLETE, 0..3), t0.plusHours(1))
+        assertEquals(M(Eps.id(4), null, 1, false, members(show).last().id), members(show).last())
+        apply(show, result(RefreshKind.COMPLETE, 0..3), t0.plusHours(2))
+        apply(show, result(RefreshKind.COMPLETE, 0..3), t0.plusHours(3))
+        assertEquals(3, members(show).last().missed)
+        assertFalse(members(show).last().hidden, "missed three times but seen less than a day ago")
+        assertEquals(Eps.id(4), listed(show).last())      // still listed, after the placed ones
+
+        val g = generation(show)
+        apply(show, result(RefreshKind.COMPLETE, 0..3), t0.plusHours(25))
+        assertTrue(members(show).last().hidden)
+        assertEquals((0..3).map(Eps::id), listed(show))
+        assertEquals((0..4).map(Eps::id), listed(show, all = true))
+        assertEquals(g + 1, generation(show))             // hiding changes the list
+
+        // it comes back
+        apply(show, result(RefreshKind.COMPLETE, 0..4), t0.plusHours(26))
+        val back = members(show).last()
+        assertEquals(M(Eps.id(4), 4, 0, false, back.id), back)
+        assertEquals((0..4).map(Eps::id), listed(show))
+    }
+
+    @Test
+    fun `a limited refresh never counts anything as missing and never repositions`() {
+        val show = newShow()
+        apply(show, result(RefreshKind.COMPLETE, 0..4), t0)
+        val before = members(show)
+        repeat(5) { n ->
+            // 0 and 1 are not listed this time (e.g. hidden by YouTube); 5 and 6 are new
+            apply(show, result(RefreshKind.LIMITED, 2..6, RefreshReason.ALERT), t0.plusHours(30L + n))
+        }
+        val after = members(show)
+        assertEquals(before.map { it.copy() }, after.take(5))                           // positions and misses exactly as before
+        assertTrue(after.take(5).all { it.missed == 0 && !it.hidden })
+        assertEquals(listOf(null, null), after.drop(5).map { it.position })               // new: unplaced
+        assertEquals((0..6).map(Eps::id), listed(show))
+    }
+
+    @Test
+    fun `a limited refresh resets last-seen and misses for episodes seen again, and un-hides them`() {
+        val show = newShow()
+        apply(show, result(RefreshKind.COMPLETE, 0..4), t0)
+        repeat(3) { apply(show, result(RefreshKind.COMPLETE, 0..3), t0.plusHours(30L + it)) }
+        assertTrue(members(show).last().hidden)
+        val g = generation(show)
+
+        apply(show, result(RefreshKind.LIMITED, 0..4, RefreshReason.ALERT), t0.plusHours(60))
+        val back = members(show).last()
+        assertFalse(back.hidden)
+        assertEquals(0, back.missed)
+        assertNull(back.position)                      // it keeps its (now empty) position: only COMPLETE places
+        assertEquals(g + 1, generation(show))          // reappearing changes the list
+        assertEquals((0..4).map(Eps::id), listed(show))
+    }
+
+    @Test
+    fun `a suspicious shrink is applied as LIMITED - nothing repositioned, nothing missed`() {
+        val show = newShow()
+        apply(show, result(RefreshKind.COMPLETE, 0..29))          // 30 visible
+        val before = members(show)
+        val applied = apply(show, result(RefreshKind.COMPLETE, 100..109), t0.plusHours(2))   // 10 episodes, 6 of them new... under half of 30
+        assertEquals(RefreshKind.LIMITED, applied.kind)
+        assertEquals(RefreshReason.SHRINK, applied.reason)
+        assertEquals(before, members(show).take(30))
+        assertEquals(10, members(show).drop(30).size)
+        assertEquals("limited", state(show).status)
+        assertEquals(RefreshReason.SHRINK, state(show).error)
+    }
+
+    @Test
+    fun `the shrink guard counts visible episodes only, and not small lists`() {
+        val show = newShow()
+        apply(show, result(RefreshKind.COMPLETE, 0..29))
+        // 12 episodes go missing for good and get hidden by three complete refreshes
+        repeat(3) { apply(show, result(RefreshKind.COMPLETE, 0..17), t0.plusHours(30L + it)) }
+        assertEquals(18, listed(show).size)
+        // 10 of 18 visible is not under half, so it is a normal complete refresh
+        assertEquals(RefreshKind.COMPLETE, apply(show, result(RefreshKind.COMPLETE, 0..9), t0.plusHours(40)).kind)
+        // a short list is never judged
+        val small = newShow(Fixtures.MRBALLEN)
+        apply(small, result(RefreshKind.COMPLETE, 0..9))
+        assertEquals(RefreshKind.COMPLETE, apply(small, result(RefreshKind.COMPLETE, 0..0), t0.plusHours(1)).kind)
+    }
+
+    // ── Unplaced ordering ────────────────────────────────────
+
+    @Test
+    fun `a first limited sync lists in source order and later additions follow in the order they were added`() {
+        val show = newShow()
+        apply(show, result(RefreshKind.LIMITED, 0..4, RefreshReason.ALERT))
+        assertTrue(members(show).all { it.position == null })
+        assertEquals((0..4).map(Eps::id), listed(show))
+        assertEquals(members(show).map { it.id }.sorted(), members(show).map { it.id })
+
+        // a later refresh brings an episode from the head and one from the tail
+        val r = result(RefreshKind.LIMITED, 0..0, RefreshReason.ALERT).copy(episodes = listOf(Eps.episode(90), Eps.episode(0), Eps.episode(1), Eps.episode(91)))
+        apply(show, r, t0.plusHours(1))
+        assertEquals((0..4).map(Eps::id) + listOf(Eps.id(90), Eps.id(91)), listed(show))   // appended in snapshot order, nothing moved
+    }
+
+    @Test
+    fun `placed episodes come before unplaced ones`() {
+        val show = newShow()
+        apply(show, result(RefreshKind.COMPLETE, 10..12))
+        apply(show, result(RefreshKind.LIMITED, 10..14, RefreshReason.ALERT), t0.plusHours(1))
+        assertEquals(listOf(10, 11, 12, 13, 14).map(Eps::id), listed(show))
+        assertEquals(listOf(0, 1, 2, null, null), members(show).map { it.position })
+    }
+
+    // ── PARTIAL and FAILED ───────────────────────────────────
+
+    @Test
+    fun `a partial refresh of a show with episodes changes nothing but the refresh state`() {
+        val show = newShow()
+        apply(show, result(RefreshKind.COMPLETE, 0..4))
+        val before = members(show)
+        val gen = generation(show)
+        val title = PodcastCatalogRepository.findById(show)!!.title
+
+        val applied = apply(show, result(RefreshKind.PARTIAL, 0..2, RefreshReason.CURSOR_REJECTED, show = Eps.header(title = "Changed")), t0.plusHours(1))
+        assertFalse(applied.generationBumped)
+        assertEquals(before, members(show))
+        assertEquals(gen, generation(show))
+        assertEquals(title, PodcastCatalogRepository.findById(show)!!.title)      // not even the show's details
+        val s = state(show)
+        assertEquals("partial", s.status)
+        assertEquals(t0.plusHours(1), s.lastAttemptAt)
+        assertEquals(t0, s.lastRefreshedAt)                                       // unchanged: only COMPLETE sets it
+        assertEquals(1, s.failures)
+        assertEquals(RefreshReason.CURSOR_REJECTED, s.error)
+    }
+
+    @Test
+    fun `a partial first sync keeps the pages that were read, unplaced`() {
+        val show = newShow()
+        val applied = apply(show, result(RefreshKind.PARTIAL, 0..2, RefreshReason.UPSTREAM))
+        assertEquals(RefreshKind.PARTIAL, applied.kind)
+        assertEquals((0..2).map(Eps::id), listed(show))
+        assertTrue(members(show).all { it.position == null })
+        assertEquals("partial", state(show).status)
+        assertNull(state(show).lastRefreshedAt)
+    }
+
+    @Test
+    fun `failed changes nothing but the state, and not-found waits a day at least`() {
+        val show = newShow()
+        apply(show, result(RefreshKind.COMPLETE, 0..4))
+        val before = members(show)
+        apply(show, WalkResult(RefreshKind.FAILED, RefreshReason.NOT_FOUND, emptyList(), null, notFound = true), t0.plusHours(1))
+        assertEquals(before, members(show))
+        val s = state(show)
+        assertEquals("failed", s.status)
+        assertTrue(Duration.between(t0.plusHours(1), s.nextRefreshAt).toHours() >= 24)
+    }
+
+    @Test
+    fun `failures back off by doubling, each success starts over, and a throttled result is nobody's failure`() {
+        val show = newShow()
+        val failed = WalkResult(RefreshKind.FAILED, RefreshReason.UPSTREAM, emptyList(), null)
+        var expectedHours = 1L
+        repeat(5) { n ->
+            apply(show, failed, t0)
+            assertEquals(n + 1, state(show).failures)
+            val wait = Duration.between(t0, state(show).nextRefreshAt).toMillis()
+            assertTrue(wait in expectedHours * hour..(expectedHours * hour * 11 / 10), "attempt ${n + 1}: $wait")
+            expectedHours *= 2
+        }
+        val throttled = WalkResult(RefreshKind.PARTIAL, RefreshReason.THROTTLED, emptyList(), null, throttled = true)
+        apply(show, throttled, t0, cooldownUntil = t0.plusMinutes(30))
+        assertEquals(5, state(show).failures)
+        assertTrue(Duration.between(t0, state(show).nextRefreshAt).toMinutes() in 30..34)
+        assertEquals("partial", state(show).status)
+
+        apply(show, result(RefreshKind.COMPLETE, 0..2), t0.plusHours(1))
+        assertEquals(0, state(show).failures)
+    }
+
+    @Test
+    fun `a limited refresh resets the backoff and schedules the next attempt, without claiming to be complete`() {
+        val show = newShow()
+        val failed = WalkResult(RefreshKind.FAILED, RefreshReason.UPSTREAM, emptyList(), null)
+        apply(show, failed); apply(show, failed)
+        apply(show, result(RefreshKind.LIMITED, 0..2, RefreshReason.ALERT), t0.plusHours(5))
+        val s = state(show)
+        assertEquals("limited", s.status)
+        assertEquals(0, s.failures)
+        assertEquals(RefreshReason.ALERT, s.error)
+        assertEquals(t0.plusHours(5), s.lastAttemptAt)
+        assertNull(s.lastRefreshedAt)
+        assertEquals(t0.plusHours(6), s.nextRefreshAt)
+    }
+
+    // ── Shared metadata ──────────────────────────────────────
+
+    @Test
+    fun `an episode in two shows is one row, refreshed by either`() {
+        val a = newShow(Fixtures.SOLVED)
+        val b = PodcastCatalogRepository.upsertFlagged(ParsedLockup(LockupType.PODCAST, null, Fixtures.MRBALLEN, "B", "", "", "", "", null)).id
+        apply(a, result(RefreshKind.COMPLETE, 0..2))
+        apply(b, result(RefreshKind.COMPLETE, 1..3).copy(episodes = eps(1..3).map { it.copy(title = "From B ${it.sourceIndex}", durationSeconds = null) }))
+        assertEquals(4, transaction { PodcastEpisodesTable.selectAll().count() })
+        val row = transaction { PodcastEpisodesTable.selectAll().first { it[PodcastEpisodesTable.videoId] == Eps.id(1) } }
+        assertEquals("From B 1", row[PodcastEpisodesTable.title])
+        assertEquals(61L, row[PodcastEpisodesTable.durationSeconds])     // B had no duration: A's stays
+        assertEquals(3, members(a).size)
+        assertEquals(3, members(b).size)
+    }
+
+    @Test
+    fun `show details come from the header, only the fields that were read, and never the flag`() {
+        val show = newShow()
+        val original = PodcastCatalogRepository.findById(show)!!
+        apply(show, result(RefreshKind.LIMITED, 0..1, RefreshReason.ALERT, show = ParsedShow(Eps.CRIME, "New title", "", "", "", "", 77, null)))
+        val now = PodcastCatalogRepository.findById(show)!!
+        assertEquals("New title", now.title)
+        assertEquals(original.publisher, now.publisher)       // empty in the header: kept
+        assertEquals(77, now.episodeCount)
+        assertTrue(now.flaggedPodcast)
+        assertEquals(original.sourceId, now.sourceId)
+    }
+
+    @Test
+    fun `header counts never decide anything - a header claiming 500 does not stop a complete refresh`() {
+        val show = newShow()
+        val applied = apply(show, result(RefreshKind.COMPLETE, 0..2, show = Eps.header(count = 500)))
+        assertEquals(RefreshKind.COMPLETE, applied.kind)
+    }
+
+    // ── All or nothing ───────────────────────────────────────
+
+    @Test
+    fun `a failure half way through undoes the whole refresh`() {
+        val show = newShow()
+        apply(show, result(RefreshKind.COMPLETE, 0..2))
+        transaction {
+            exec("CREATE TRIGGER block_one BEFORE INSERT ON podcast_show_episodes WHEN NEW.video_id = '${Eps.id(5)}' BEGIN SELECT RAISE(ABORT, 'boom'); END")
+        }
+        val gen = generation(show)
+        val before = members(show)
+        assertFails { apply(show, result(RefreshKind.COMPLETE, 3..6).copy(episodes = eps(0..6)), t0.plusHours(1)) }
+        assertEquals(before, members(show))
+        assertEquals(gen, generation(show))
+        assertEquals(3, transaction { PodcastEpisodesTable.selectAll().count() })     // episodes 3, 4 were added before the failure: rolled back
+        assertEquals(t0, state(show).lastAttemptAt)
+    }
+
+    // ── Episode lists ────────────────────────────────────────
+
+    private fun page(show: Int, limit: Int, cursor: String?, all: Boolean = false) = PodcastEpisodeRepository.list(show, all, limit, cursor)
+
+    @Test
+    fun `lists page through a stable list without skips or repeats`() {
+        val show = newShow()
+        apply(show, result(RefreshKind.COMPLETE, 0..6))
+        apply(show, result(RefreshKind.LIMITED, 0..8, RefreshReason.ALERT), t0.plusHours(1))     // 7 and 8 unplaced
+        val seen = mutableListOf<String>()
+        var cursor: String? = null
+        var pages = 0
+        do {
+            val p = page(show, 2, cursor) as PodcastEpisodeRepository.Page.Ok
+            seen += p.episodes.map { it.videoId }
+            cursor = p.nextCursor
+            pages++
+        } while (cursor != null)
+        assertEquals((0..8).map(Eps::id), seen)
+        assertEquals(5, pages)
+    }
+
+    @Test
+    fun `a cursor from before a change is stale, so a concurrent refresh cannot skip or repeat rows`() {
+        val show = newShow()
+        apply(show, result(RefreshKind.COMPLETE, 0..5))
+        val first = page(show, 3, null) as PodcastEpisodeRepository.Page.Ok
+        assertEquals(listOf(0, 1, 2).map(Eps::id), first.episodes.map { it.videoId })
+        // a refresh reorders the list between the two requests
+        apply(show, result(RefreshKind.COMPLETE, 0..5).copy(episodes = eps(0..5).reversed()), t0.plusHours(1))
+        val stale = page(show, 3, first.nextCursor)
+        assertEquals(PodcastEpisodeRepository.Page.Stale(generation(show)), stale)
+        // restarting works
+        assertEquals(listOf(5, 4, 3).map(Eps::id), (page(show, 3, null) as PodcastEpisodeRepository.Page.Ok).episodes.map { it.videoId })
+    }
+
+    @Test
+    fun `a change that doesn't touch the list leaves cursors valid`() {
+        val show = newShow()
+        apply(show, result(RefreshKind.COMPLETE, 0..5))
+        val first = page(show, 3, null) as PodcastEpisodeRepository.Page.Ok
+        apply(show, result(RefreshKind.COMPLETE, 0..5), t0.plusHours(1))
+        assertIs<PodcastEpisodeRepository.Page.Ok>(page(show, 3, first.nextCursor))
+    }
+
+    @Test
+    fun `cursors belong to one show and one view, and garbage is refused`() {
+        val show = newShow()
+        val other = PodcastCatalogRepository.upsertFlagged(ParsedLockup(LockupType.PODCAST, null, Fixtures.MRBALLEN, "B", "", "", "", "", null)).id
+        apply(show, result(RefreshKind.COMPLETE, 0..5)); apply(other, result(RefreshKind.COMPLETE, 0..5))
+        val cursor = (page(show, 2, null) as PodcastEpisodeRepository.Page.Ok).nextCursor
+        assertEquals(PodcastEpisodeRepository.Page.BadCursor, page(other, 2, cursor))
+        assertEquals(PodcastEpisodeRepository.Page.BadCursor, page(show, 2, cursor, all = true))
+        for (bad in listOf("garbage", "", "djF8MXww", "!!!", "x".repeat(300))) {
+            assertEquals(PodcastEpisodeRepository.Page.BadCursor, page(show, 2, bad), bad)
+        }
+        assertEquals(PodcastEpisodeRepository.Page.NoShow, page(9999, 2, null))
+    }
+
+    @Test
+    fun `include all shows missing episodes with their status`() {
+        val show = newShow()
+        apply(show, result(RefreshKind.COMPLETE, 0..2))
+        repeat(3) { apply(show, result(RefreshKind.COMPLETE, 0..1), t0.plusHours(30L + it)) }
+        val all = (page(show, 10, null, all = true) as PodcastEpisodeRepository.Page.Ok).episodes
+        assertEquals(listOf("listed", "listed", "missing"), all.map { it.status })
+        assertNull((page(show, 10, null) as PodcastEpisodeRepository.Page.Ok).episodes.first().status)
+        assertEquals(60L, (page(show, 10, null) as PodcastEpisodeRepository.Page.Ok).episodes.first().durationSeconds)
+    }
+
+    // ── Due work ─────────────────────────────────────────────
+
+    @Test
+    fun `due shows are followed ones whose time has come, never-tried first`() {
+        val a = newShow(Fixtures.SOLVED)
+        val b = PodcastCatalogRepository.upsertFlagged(ParsedLockup(LockupType.PODCAST, null, Fixtures.MRBALLEN, "B", "", "", "", "", null)).id
+        val c = PodcastCatalogRepository.upsertFlagged(ParsedLockup(LockupType.PODCAST, null, Fixtures.CRIME_JUNKIE, "C", "", "", "", "", null)).id
+        assertEquals(emptyList(), PodcastEpisodeRepository.dueShows(t0, 10))          // nobody follows anything yet
+        val user = com.chrupipe.database.repositories.UserRepository.create("Parent", "Correct-Horse-42", isAdmin = true).id
+        for (s in listOf(a, b, c)) com.chrupipe.database.repositories.PodcastSubscriptionRepository.subscribeFlagged(user, s, t0)
+        apply(a, result(RefreshKind.COMPLETE, 0..1), t0)                                // next: t0+1h
+        apply(b, WalkResult(RefreshKind.FAILED, RefreshReason.UPSTREAM, emptyList(), null), t0.minusHours(5))   // next: ~t0-4h
+        assertEquals(listOf(c, b), PodcastEpisodeRepository.dueShows(t0, 10))          // never tried (c) first, then the overdue one
+        assertEquals(listOf(c, b, a), PodcastEpisodeRepository.dueShows(t0.plusHours(2), 10))
+        assertEquals(listOf(c), PodcastEpisodeRepository.dueShows(t0, 1))
+    }
+
+    @Test
+    fun `asking for a refresh pulls the schedule forward and never pushes it back`() {
+        val show = newShow()
+        apply(show, result(RefreshKind.COMPLETE, 0..1), t0)      // next: t0+1h
+        PodcastEpisodeRepository.markDue(show, t0.plusMinutes(10))
+        assertEquals(t0.plusMinutes(10), state(show).nextRefreshAt)
+        PodcastEpisodeRepository.markDue(show, t0.plusMinutes(20))
+        assertEquals(t0.plusMinutes(10), state(show).nextRefreshAt)
+        // a never-tried show is already due and stays that way
+        val fresh = PodcastCatalogRepository.upsertFlagged(ParsedLockup(LockupType.PODCAST, null, Fixtures.MRBALLEN, "B", "", "", "", "", null)).id
+        PodcastEpisodeRepository.markDue(fresh, t0)
+        assertNull(state(fresh).nextRefreshAt)
+    }
+
+    // ── Migration ────────────────────────────────────────────
+
+    private fun legacyDatabase(): File {
+        val file = tempDatabase()
+        java.sql.DriverManager.getConnection("jdbc:sqlite:${file.absolutePath}").use { c ->
+            c.createStatement().use { s ->
+                // The M5.1a schema, exactly: no refresh state, no subscriptions
+                s.executeUpdate("CREATE TABLE podcast_shows (id INTEGER PRIMARY KEY AUTOINCREMENT, source_type VARCHAR(32) NOT NULL, source_id VARCHAR(100) NOT NULL, title VARCHAR(500) NOT NULL, publisher VARCHAR(500) DEFAULT '' NOT NULL, publisher_id VARCHAR(100) DEFAULT '' NOT NULL, description VARCHAR(2000) DEFAULT '' NOT NULL, thumbnail_url VARCHAR(2000) DEFAULT '' NOT NULL, episode_count INT NULL, flagged_podcast BOOLEAN DEFAULT 0 NOT NULL, first_seen_at DATETIME NOT NULL, updated_at DATETIME NOT NULL)")
+                s.executeUpdate("CREATE UNIQUE INDEX podcast_shows_source_unique ON podcast_shows (source_type, source_id)")
+                s.executeUpdate("CREATE TABLE podcast_episodes (id INTEGER PRIMARY KEY AUTOINCREMENT, video_id VARCHAR(32) NOT NULL, title VARCHAR(500) NOT NULL, duration_seconds BIGINT NULL, thumbnail_url VARCHAR(2000) DEFAULT '' NOT NULL, created_at DATETIME NOT NULL, updated_at DATETIME NOT NULL)")
+                s.executeUpdate("CREATE UNIQUE INDEX podcast_episodes_video_unique ON podcast_episodes (video_id)")
+                s.executeUpdate("CREATE TABLE podcast_show_episodes (id INTEGER PRIMARY KEY AUTOINCREMENT, show_id INT NOT NULL, video_id VARCHAR(32) NOT NULL, position INT NULL, FOREIGN KEY (show_id) REFERENCES podcast_shows(id))")
+                s.executeUpdate("CREATE UNIQUE INDEX podcast_show_episodes_unique ON podcast_show_episodes (show_id, video_id)")
+                s.executeUpdate("INSERT INTO podcast_shows (source_type, source_id, title, flagged_podcast, first_seen_at, updated_at) VALUES ('yt_playlist', '${Fixtures.SOLVED}', 'Old show', 1, '2026-12-01 10:00:00.000', '2026-12-01 10:00:00.000')")
+                s.executeUpdate("INSERT INTO podcast_episodes (video_id, title, created_at, updated_at) VALUES ('oldvideo0001', 'Old episode', '2026-12-01 10:00:00.000', '2026-12-01 10:00:00.000')")
+                s.executeUpdate("INSERT INTO podcast_show_episodes (show_id, video_id, position) VALUES (1, 'oldvideo0001', 7)")
+            }
+        }
+        return file
+    }
+
+    @Test
+    fun `an M5-1a database gains the new columns and tables and keeps its rows`() {
+        val file = legacyDatabase()
+        DatabaseFactory.init(file)
+
+        val show = PodcastCatalogRepository.findById(1)!!
+        assertEquals("Old show", show.title)
+        assertTrue(show.flaggedPodcast)
+        val s = state(1)
+        assertEquals("never", s.status)
+        assertEquals(0, s.failures)
+        assertEquals(0, s.generation)
+        assertNull(s.nextRefreshAt)
+        val m = members(1).single()
+        assertEquals(M("oldvideo0001", 7, 0, false, m.id), m)
+        assertNull(transaction { PodcastShowEpisodesTable.selectAll().single()[PodcastShowEpisodesTable.lastSeenAt] })
+        assertTrue(tableNames().contains("podcast_subscriptions"))
+        assertTrue(PodcastEpisodeRepository.dueShows(t0, 5).isEmpty())   // not followed yet, so nothing is due
+        assertEquals(listOf("oldvideo0001"), listed(1))
+    }
+
+    @Test
+    fun `initializing again after the upgrade changes nothing`() {
+        val file = legacyDatabase()
+        DatabaseFactory.init(file)
+        val before = indexNames()
+        DatabaseFactory.init(file)
+        DatabaseFactory.init(file)
+        assertEquals(before, indexNames())
+        assertEquals(1, transaction { PodcastShowsTable.selectAll().count() })
+        assertEquals(1, transaction { PodcastEpisodesTable.selectAll().count() })
+        assertTrue("podcast_subscriptions_user_show_unique" in indexNames())
+    }
+
+    private fun tableNames(): List<String> = transaction {
+        val out = mutableListOf<String>()
+        exec("SELECT name FROM sqlite_master WHERE type='table'") { rs -> while (rs.next()) out += rs.getString(1) }
+        out
+    }
+
+    private fun indexNames(): List<String> = transaction {
+        val out = mutableListOf<String>()
+        exec("SELECT name FROM sqlite_master WHERE type='index' AND name LIKE 'podcast%' ORDER BY name") { rs -> while (rs.next()) out += rs.getString(1) }
+        out
+    }
+}

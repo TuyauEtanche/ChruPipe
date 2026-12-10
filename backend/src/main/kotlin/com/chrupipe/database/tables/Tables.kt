@@ -249,3 +249,77 @@ object PopularHiddenChannelsTable : Table("popular_hidden_channels") {
     override val primaryKey = PrimaryKey(id)
     init { uniqueIndex("popular_hidden_user_channel_unique", userId, channelKey) }
 }
+
+/**
+ * Podcast shows known to the server, shared by every profile (public YouTube
+ * metadata only; nothing about who follows what). A show is identified by
+ * where it comes from, never by its title or publisher.
+ */
+object PodcastShowsTable : Table("podcast_shows") {
+    val id = integer("id").autoIncrement()
+    val sourceType = varchar("source_type", 32)
+    val sourceId = varchar("source_id", 100)
+    val title = varchar("title", 500)
+    val publisher = varchar("publisher", 500).default("")
+    val publisherId = varchar("publisher_id", 100).default("")
+    val description = varchar("description", 2000).default("")
+    val thumbnailUrl = varchar("thumbnail_url", 2000).default("")
+    val episodeCount = integer("episode_count").nullable()
+    // True once YouTube itself flagged this show as a podcast in a search the server parsed
+    val flaggedPodcast = bool("flagged_podcast").default(false)
+    val firstSeenAt = datetime("first_seen_at")
+    val updatedAt = datetime("updated_at")
+    // Refresh state (M5.1b). `refresh_status` describes the last attempt; how fresh
+    // the episodes are is `last_refreshed_at`, which only a COMPLETE refresh sets.
+    val refreshStatus = varchar("refresh_status", 16).default("never")
+    val lastRefreshedAt = datetime("last_refreshed_at").nullable()
+    val lastAttemptAt = datetime("last_attempt_at").nullable()
+    val refreshFailures = integer("refresh_failures").default(0)
+    val nextRefreshAt = datetime("next_refresh_at").nullable()
+    val refreshError = varchar("refresh_error", 64).nullable()
+    // Bumped, in the same transaction as the change, whenever the episode list's
+    // membership, visibility or order changes (never for metadata or last-seen updates)
+    val episodeGeneration = integer("episode_generation").default(0)
+    override val primaryKey = PrimaryKey(id)
+    init { uniqueIndex("podcast_shows_source_unique", sourceType, sourceId) }
+}
+
+/** Episodes, identified by their YouTube video id */
+object PodcastEpisodesTable : Table("podcast_episodes") {
+    val id = integer("id").autoIncrement()
+    val videoId = varchar("video_id", 32).uniqueIndex("podcast_episodes_video_unique")
+    val title = varchar("title", 500)
+    val durationSeconds = long("duration_seconds").nullable()
+    val thumbnailUrl = varchar("thumbnail_url", 2000).default("")
+    val createdAt = datetime("created_at")
+    val updatedAt = datetime("updated_at")
+    override val primaryKey = PrimaryKey(id)
+}
+
+/** Which episodes belong to which show (kept apart from both) */
+object PodcastShowEpisodesTable : Table("podcast_show_episodes") {
+    val id = integer("id").autoIncrement()
+    val showId = integer("show_id").references(PodcastShowsTable.id).index()
+    val videoId = varchar("video_id", 32).index()
+    // Only a COMPLETE refresh writes positions; other refreshes add rows with NULL
+    // (listed after positioned ones, oldest row first)
+    val position = integer("position").nullable()
+    val lastSeenAt = datetime("last_seen_at").nullable()
+    val missedRefreshes = integer("missed_refreshes").default(0)
+    // Set by a COMPLETE refresh once an episode stayed missing long enough; cleared when seen again
+    val hidden = bool("hidden").default(false)
+    override val primaryKey = PrimaryKey(id)
+    init { uniqueIndex("podcast_show_episodes_unique", showId, videoId) }
+}
+
+/** Which podcast shows a profile follows. Origin (`added_via`) belongs here, never on the shared show. */
+object PodcastSubscriptionsTable : Table("podcast_subscriptions") {
+    val id = integer("id").autoIncrement()
+    val userId = integer("user_id").index()
+    val showId = integer("show_id").references(PodcastShowsTable.id).index()
+    /** "automatic" (picked from a flagged catalog show) or "manual" (added by link) */
+    val addedVia = varchar("added_via", 16)
+    val subscribedAt = datetime("subscribed_at")
+    override val primaryKey = PrimaryKey(id)
+    init { uniqueIndex("podcast_subscriptions_user_show_unique", userId, showId) }
+}

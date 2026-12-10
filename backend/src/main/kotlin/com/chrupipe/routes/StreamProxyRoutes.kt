@@ -124,7 +124,7 @@ fun Route.streamProxyRoutes() {
         val rawUrl = call.parameters["url"]?.trim()?.takeIf { it.isNotBlank() }
             ?: return@get call.respond(HttpStatusCode.BadRequest, "Missing 'url' parameter")
 
-        if (!isAllowedProxyUrl(rawUrl)) {
+        if (!proxyUrlGuard(rawUrl)) {
             return@get call.respond(HttpStatusCode.Forbidden, "URL not allowed")
         }
 
@@ -153,7 +153,12 @@ fun Route.streamProxyRoutes() {
                     ?.takeIf(::isProxyableContentType)
                     ?: ContentType.Application.OctetStream
 
+            // Say "bytes" only when the source honours ranges. A source that ignored
+            // the Range header (answered 200 to it) must not be advertised as
+            // seekable, or players would ask for a byte offset and get the file
+            // from the start. With no Range asked and nothing said, keep "bytes".
             val upstreamAcceptRanges = upstream.headers[HttpHeaders.AcceptRanges]
+                ?: if (rangeHeader != null && upstream.status != HttpStatusCode.PartialContent) "none" else null
             val upstreamContentRange = upstream.headers[HttpHeaders.ContentRange]
             val titleParam = call.parameters["title"]
 
@@ -220,7 +225,7 @@ private suspend fun followCheckedRedirects(request: HttpStatement, rangeHeader: 
     while (response.status.value in 300..399 && hops < 5) {
         val location = response.headers[HttpHeaders.Location] ?: return response
         val next = URI(response.request.url.toString()).resolve(location).toString()
-        if (!isAllowedProxyUrl(next)) return null
+        if (!proxyUrlGuard(next)) return null
         hops++
         response = proxyClient.prepareGet(next) {
             headers {
@@ -231,6 +236,13 @@ private suspend fun followCheckedRedirects(request: HttpStatement, rangeHeader: 
     }
     return response
 }
+
+/**
+ * The address check /proxy applies before connecting (and at every redirect).
+ * Always [isAllowedProxyUrl] in production; tests swap it to reach a local
+ * upstream, since the real check refuses loopback addresses.
+ */
+internal var proxyUrlGuard: (String) -> Boolean = ::isAllowedProxyUrl
 
 /** Media, subtitle and playlist types the player needs; everything else is downgraded */
 internal fun isProxyableContentType(type: ContentType): Boolean {

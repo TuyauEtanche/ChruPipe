@@ -631,6 +631,10 @@ paths:
       responses:
         '202':
           description: Download accepted and queued.
+        '400':
+          description: Invalid video id, or a stream/caption link that isn't a YouTube media or caption link.
+        '403':
+          description: Downloads are off for this profile or its limit is reached.
 
   /downloads/{id}:
     get:
@@ -679,7 +683,9 @@ paths:
             format: int32
       responses:
         '202':
-          description: Download resumed.
+          description: Download resumed from the stored choice of format, with fresh links from a new extraction.
+        '422':
+          description: No safe choice of stream can be recovered from the stored record; start it again from the video. The stored link is never fetched.
 
   /downloads/{id}/retry:
     post:
@@ -694,7 +700,9 @@ paths:
             format: int32
       responses:
         '202':
-          description: Download restarted.
+          description: Download restarted from the stored choice of format, with fresh links from a new extraction.
+        '422':
+          description: No safe choice of stream can be recovered from the stored record; start it again from the video. The stored link is never fetched.
 
   /downloads/{id}/file:
     get:
@@ -1123,7 +1131,11 @@ components:
 
     DownloadModel:
       type: object
-      required: [id, videoId, title, uploader, thumbnailUrl, filePath, fileSize, downloadedBytes, status, quality, isAudioOnly, createdAt, service]
+      description: >
+        A download as sent to clients. The file path and the stored stream choice are
+        server-side only and never appear in responses (a stored choice is a selector,
+        or on old records a signed link; neither is returned or fetched).
+      required: [id, videoId, title, uploader, thumbnailUrl, fileSize, downloadedBytes, status, quality, isAudioOnly, createdAt, service]
       properties:
         id:
           type: integer
@@ -1146,6 +1158,7 @@ components:
           format: int64
         status:
           type: string
+          enum: [PENDING, DOWNLOADING, PAUSED, COMPLETED, FAILED]
         quality:
           type: string
         isAudioOnly:
@@ -1155,9 +1168,19 @@ components:
           format: date-time
         service:
           type: string
-        streamUrl:
+        subtitleLanguage:
           type: string
           nullable: true
+          description: Label of the caption language only. It does not choose the track (several tracks can share a language); the track is chosen by a server-side selector.
+        forPhone:
+          type: boolean
+          description: Prepared only so a phone can save it; not listed on the Downloads page.
+        canRetry:
+          type: boolean
+          description: It can be retried or resumed from what is stored. False when no safe choice of stream can be recovered.
+        hasSubtitles:
+          type: boolean
+          description: It was made with captions.
 
     ServiceInfoModel:
       type: object
@@ -1279,8 +1302,26 @@ components:
           type: string
         isAudioOnly:
           type: boolean
+        audioStreamUrl:
+          type: string
+          nullable: true
+        subtitleUrl:
+          type: string
+          nullable: true
+        subtitleLanguage:
+          type: string
+          nullable: true
+        forPhone:
+          type: boolean
         service:
           type: string
+      description: >
+        streamUrl, audioStreamUrl and subtitleUrl are links as the player offered them, read
+        only to learn which format (itag, xtags) and which caption track (lang, kind, name,
+        tlang) was chosen. They are never fetched or stored. The server extracts the video
+        again and downloads from its own fresh links; if the chosen format or caption track
+        is no longer offered, or two offered tracks can't be told apart, the download fails.
+        Each must be a YouTube media/caption link (400 otherwise).
 
     ExportEnvelopeHistory:
       type: object

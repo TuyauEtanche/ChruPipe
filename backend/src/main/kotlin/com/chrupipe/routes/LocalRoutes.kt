@@ -1,5 +1,6 @@
 package com.chrupipe.routes
 
+import com.chrupipe.services.podcast.rethrowGateRefusal
 import com.chrupipe.database.repositories.*
 import com.chrupipe.models.*
 import com.chrupipe.services.ExtractorService
@@ -210,13 +211,15 @@ fun Route.subscriptionRoutes() {
                                     avatarUrl = channel.avatarUrl,
                                     service = channel.service
                                 )
-                            } catch (_: Exception) {
+                            } catch (e: Exception) {
+                                e.rethrowGateRefusal()
                                 null
                             }
                         }
                     else -> return@post call.respond(HttpStatusCode.BadRequest, "Unsupported import format: $format")
                 }
             } catch (e: Exception) {
+                e.rethrowGateRefusal()
                 return@post call.respond(HttpStatusCode.BadRequest, "Invalid import payload: ${e.message}")
             }
 

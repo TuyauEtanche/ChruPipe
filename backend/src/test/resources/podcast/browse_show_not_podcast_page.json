@@ -1,0 +1,170 @@
+{
+ "header": {
+  "pageHeaderRenderer": {
+   "content": {
+    "pageHeaderViewModel": {
+     "title": {
+      "dynamicTextViewModel": {
+       "text": {
+        "content": "DECODED: The world in 8 minutes. We track the move, decode the motive, and tell you what happens next."
+       },
+       "rendererContext": {}
+      }
+     },
+     "metadata": {
+      "contentMetadataViewModel": {
+       "metadataRows": [
+        {
+         "metadataParts": [
+          {
+           "avatarStack": {
+            "avatarStackViewModel": {
+             "avatars": [
+              {
+               "avatarViewModel": {
+                "image": {
+                 "sources": [
+                  {
+                   "url": "https://yt3.ggpht.com/dYGquhOLhSXZL-8PiMN4Fnmp0Hop6V_ErYtP99PTY6CabcnAGnDTImGsGoG_mJrtipOBogwdOA=s48-c-k-c0x00ffffff-no-rj",
+                   "width": 48,
+                   "height": 48
+                  }
+                 ],
+                 "processor": {
+                  "borderImageProcessor": {
+                   "circular": true
+                  }
+                 }
+                },
+                "avatarImageSize": "AVATAR_SIZE_XS"
+               }
+              }
+             ],
+             "text": {
+              "content": "by The Daily Jagran",
+              "commandRuns": [
+               {
+                "startIndex": 0,
+                "length": 19,
+                "onTap": {
+                 "innertubeCommand": {
+                  "commandMetadata": {
+                   "webCommandMetadata": {
+                    "url": "/@thedailyjagran",
+                    "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+                    "apiUrl": "/youtubei/v1/browse"
+                   }
+                  },
+                  "browseEndpoint": {
+                   "browseId": "UCEHYbfs9wWuuLPPpbz0VV8Q",
+                   "canonicalBaseUrl": "/@thedailyjagran"
+                  }
+                 }
+                }
+               }
+              ]
+             },
+             "rendererContext": {
+              "commandContext": {
+               "onTap": {
+                "innertubeCommand": {
+                 "commandMetadata": {
+                  "webCommandMetadata": {
+                   "url": "/@thedailyjagran",
+                   "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+                   "apiUrl": "/youtubei/v1/browse"
+                  }
+                 },
+                 "browseEndpoint": {
+                  "browseId": "UCEHYbfs9wWuuLPPpbz0VV8Q",
+                  "canonicalBaseUrl": "/@thedailyjagran"
+                 }
+                }
+               }
+              }
+             }
+            }
+           }
+          }
+         ]
+        },
+        {
+         "metadataParts": [
+          {
+           "text": {
+            "content": "Playlist"
+           }
+          },
+          {
+           "text": {
+            "content": "517 videos"
+           }
+          },
+          {
+           "text": {
+            "content": "111,365 views"
+           }
+          }
+         ]
+        }
+       ],
+       "delimiter": "•",
+       "rendererContext": {}
+      }
+     }
+    }
+   }
+  }
+ },
+ "metadata": {
+  "playlistMetadataRenderer": {
+   "title": "DECODED: The world in 8 minutes. We track the move, decode the motive, and tell you what happens next.",
+   "description": "Geopolitics is confusing. We make it simple. Every day, in just 8 minutes, we decode the biggest global power play! What happened, why it matters, and what's next for India and the world. No noise. No bias. Just the story behind the headline."
+  }
+ },
+ "microformat": {
+  "microformatDataRenderer": {
+   "urlCanonical": "http://www.youtube.com/playlist?list=PLXTEP96y5O_g",
+   "title": "DECODED: The world in 8 minutes. We track the move, decode the motive, and tell you what happens next.",
+   "thumbnail": {
+    "thumbnails": [
+     {
+      "url": "https://i.ytimg.com/vi/-jxt_N-j_AM/hqdefault.jpg?sqp=-oaymwEXCOADEI4CSFryq4qpAwkIARUAAIhCGAE=&rs=AOn4CLDcZ-yj6jtgyXSa1a30GyddtoltyQ&days_since_epoch=20797",
+      "width": 480,
+      "height": 270
+     }
+    ],
+    "sampledThumbnailColor": {
+     "red": 101,
+     "green": 74,
+     "blue": 52
+    },
+    "darkColorPalette": {
+     "section2Color": 3351834,
+     "iconInactiveColor": 9667446,
+     "iconDisabledColor": 6313033
+    },
+    "vibrantColorPalette": {
+     "iconInactiveColor": 10059627
+    }
+   }
+  }
+ },
+ "responseContext": {
+  "serviceTrackingParams": [
+   {
+    "service": "GFEEDBACK",
+    "params": [
+     {
+      "key": "browse_id",
+      "value": "VLPLXTEP96y5O_g"
+     },
+     {
+      "key": "is_podcast_show_page",
+      "value": "0"
+     }
+    ]
+   }
+  ]
+ }
+}
