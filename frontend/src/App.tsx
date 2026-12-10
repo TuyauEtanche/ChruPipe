@@ -78,7 +78,7 @@ export default function App() {
       <ConnectProvider />
       <ModeSync />
       <LibraryRecents />
-      <div className="flex flex-col h-app bg-surface text-primary overflow-hidden">
+      <div className="flex flex-col h-app bg-surface text-primary overflow-hidden pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
 
           {/* Top navigation bar */}
           <Navbar onToggleSidebar={() => setSidebarOpen(open => !open)} />

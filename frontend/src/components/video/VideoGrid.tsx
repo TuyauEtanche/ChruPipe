@@ -32,3 +32,22 @@ export default function VideoGrid({ videos, title, onHideChannel }: VideoGridPro
     </div>
   )
 }
+
+/** Placeholder cards with the same grid and card shape as VideoGrid, shown while a list loads. */
+export function VideoGridSkeleton({ count = 12, label = 'Loading videos' }: { count?: number; label?: string }) {
+  return (
+    <div role="status" aria-label={label} aria-busy="true"
+         className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+      {Array.from({ length: count }, (_, i) => (
+        <div key={i} className="card animate-pulse motion-reduce:animate-none h-full flex flex-col">
+          <div className="aspect-video bg-neutral-800" />
+          <div className="p-3 space-y-2">
+            <div className="h-3.5 w-11/12 rounded bg-neutral-800" />
+            <div className="h-3.5 w-2/3 rounded bg-neutral-800" />
+            <div className="h-3 w-1/3 rounded bg-neutral-800/70" />
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}

@@ -41,11 +41,14 @@ interface Props {
   subtitle?: string
   cover: React.ReactNode
   tracks: MusicTrack[]
+  /** What Play and Shuffle use, when that isn't all of `tracks` (a playlist that is filtered or sorted) */
+  playList?: MusicTrack[]
   /** More buttons after Play and Shuffle */
   actions?: React.ReactNode
 }
 
-export default function ListHeader({ label, title, subtitle, cover, tracks, actions }: Props) {
+export default function ListHeader({ label, title, subtitle, cover, tracks, playList, actions }: Props) {
+  const toPlay = playList ?? tracks
   // The page's address names the list, for saving it on the phone
   const location = useLocation()
   const listId = location.pathname + location.search
@@ -57,11 +60,11 @@ export default function ListHeader({ label, title, subtitle, cover, tracks, acti
         <h1 className="mt-1 break-words text-2xl font-bold md:text-3xl">{title}</h1>
         {subtitle && <p className="mt-1 text-sm text-neutral-400">{subtitle}</p>}
         <div className="mt-4 flex flex-wrap items-center justify-center gap-3 sm:justify-start">
-          <button type="button" onClick={() => playTracks(tracks, 0)} disabled={tracks.length === 0}
+          <button type="button" onClick={() => playTracks(toPlay, 0)} disabled={toPlay.length === 0}
             className="flex items-center gap-2 rounded-full bg-red-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-red-500 disabled:opacity-50">
             <Play size={18} fill="currentColor" /> Play
           </button>
-          <button type="button" onClick={() => playShuffled(tracks)} disabled={tracks.length === 0}
+          <button type="button" onClick={() => playShuffled(toPlay)} disabled={toPlay.length === 0}
             className="flex items-center gap-2 rounded-full bg-neutral-800 px-6 py-2.5 text-sm font-semibold hover:bg-neutral-700 disabled:opacity-50">
             <Shuffle size={18} /> Shuffle
           </button>
