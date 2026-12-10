@@ -3,7 +3,7 @@ import { MonitorSpeaker } from 'lucide-react'
 import clsx from 'clsx'
 import { useConnectStore } from '../connect/useConnectStore'
 import { setConnectOpen } from './player'
-import { hasOtherDevices } from './connectSheet'
+import { hasOtherDevices } from './connectSheetState'
 
 export function DevicesButton({ className, size }: { className: string; size: number }) {
   const lit = useConnectStore(s => hasOtherDevices(s.enabled, s.connected, s.devices, s.deviceId))

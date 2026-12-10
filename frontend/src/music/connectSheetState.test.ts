@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { hasOtherDevices, otherDevices, thisDeviceLabel } from './connectSheet'
+import { hasOtherDevices, otherDevices, thisDeviceLabel } from './connectSheetState'
 import { selectBarMode } from '../connect/useConnectStore'
 import { showsConnectBar } from '../connect/ConnectBar'
 import type { ConnectDevice, PlaybackState } from '../connect/types'
