@@ -8,7 +8,7 @@
 #
 #   sudo ./deploy/install-webhook.sh                 # install or update
 #   sudo ./deploy/install-webhook.sh --port 9095     # pick the local port
-#   sudo ./deploy/install-webhook.sh --branch main=chrupipe-dev-autoupdate \
+#   sudo ./deploy/install-webhook.sh --branch test=chrupipe-dev-autoupdate \
 #                                    --branch stable=chrupipe-autoupdate
 #   sudo ./deploy/install-webhook.sh --uninstall
 #
@@ -47,7 +47,7 @@ while [[ $# -gt 0 ]]; do
     --branch)
       pair="${2:-}"; shift
       if [[ ! "$pair" =~ ^([A-Za-z0-9._/-]+)=([A-Za-z0-9_-]+)$ ]]; then
-        echo "--branch wants BRANCH=SERVICE, e.g. main=chrupipe-dev-autoupdate" >&2; exit 2
+        echo "--branch wants BRANCH=SERVICE, e.g. test=chrupipe-dev-autoupdate" >&2; exit 2
       fi
       branches["${BASH_REMATCH[1]}"]="${BASH_REMATCH[2]}" ;;
     *) echo "Unknown option: $1" >&2; exit 2 ;;

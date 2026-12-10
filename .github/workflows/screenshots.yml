@@ -6,7 +6,7 @@ name: Screenshots
 # always reports success and the problem shows in the log and on the branch.
 on:
   push:
-    branches: [main, "feature/**", "wip-*"]
+    branches: [main, test, "feature/**", "wip-*"]
   workflow_dispatch:
 
 # Two jobs on purpose: the one that installs and runs third-party tools from
@@ -110,12 +110,12 @@ jobs:
           TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           BRANCH: ${{ github.ref_name }}
-        # main (dev) goes at the top of the branch, as my-changes did; every other
+        # test (dev) goes at the top of the branch, as main and my-changes did; every other
         # branch gets its own folder under branches/, so runs on different
         # branches don't replace each other's pictures.
         run: |
           set -e
-          if [ "$BRANCH" = "main" ]; then dest="."; else dest="branches/${BRANCH//[^A-Za-z0-9._-]/-}"; fi
+          if [ "$BRANCH" = "test" ]; then dest="."; else dest="branches/${BRANCH//[^A-Za-z0-9._-]/-}"; fi
           url="https://x-access-token:${TOKEN}@github.com/${REPO}.git"
           for attempt in 1 2 3 4 5; do
             rm -rf site

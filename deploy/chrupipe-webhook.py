@@ -7,7 +7,7 @@ of waiting for the next run of the 5-minute timer (which stays as a backup).
 
 GitHub sends a signed POST to this listener for:
   - "push" to a watched branch (e.g. stable after a promote), and
-  - "workflow_run" completed (the checks on main finished).
+  - "workflow_run" completed (the checks on test finished).
 The listener checks the signature (HMAC-SHA256 with the shared secret), then
 touches /run/chrupipe-webhook/<update unit name>. A systemd .path unit watches
 that file and starts the matching chrupipe*-autoupdate.service. The listener
@@ -20,7 +20,7 @@ Set up by deploy/install-webhook.sh. Only Python's standard library is used.
 Config (JSON, written by the installer):
   {"listen": "127.0.0.1", "port": 9095,
    "repository": "TuyauEtanche/ChruPipe",
-   "branches": {"main": "chrupipe-dev-autoupdate", "stable": "chrupipe-autoupdate"},
+   "branches": {"test": "chrupipe-dev-autoupdate", "stable": "chrupipe-autoupdate"},
    "trigger_dir": "/run/chrupipe-webhook"}
 The secret is read from $CREDENTIALS_DIRECTORY/secret (systemd LoadCredential)
 or from the file named by --secret-file.

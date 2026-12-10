@@ -2,12 +2,13 @@ name: Build check
 
 on:
   pull_request:
-    branches: [main]
-  # Also check every push to main (deployed to dev) and to work branches, so
-  # compile errors show up on GitHub before the server's auto-update tries to
-  # build them.
+    branches: [main, test]
+  # Also check every push to test (deployed to dev), to main (the release
+  # branch) and to work branches, so compile errors show up on GitHub before
+  # the server's auto-update tries to build them. The server only deploys a
+  # commit whose checks passed: a branch missing here would never deploy.
   push:
-    branches: [main, "feature/**", "wip-*"]
+    branches: [main, test, "feature/**", "wip-*"]
   workflow_dispatch:
 
 # Building and testing only needs to read the code
