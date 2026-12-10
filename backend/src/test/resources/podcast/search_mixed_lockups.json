@@ -1,0 +1,1518 @@
+{
+ "contents": {
+  "twoColumnSearchResultsRenderer": {
+   "primaryContents": {
+    "sectionListRenderer": {
+     "contents": [
+      {
+       "itemSectionRenderer": {
+        "contents": [
+         {
+          "videoRenderer": {
+           "videoId": "KadZWC4M8PA",
+           "thumbnail": {
+            "thumbnails": [
+             {
+              "url": "https://i.ytimg.com/vi/KadZWC4M8PA/hq720.jpg?sqp=-oaymwEgCOgCEMoBSFXyq4qpAxIIARUAAIhCGAFwAcABBrgC8xg=&rs=AOn4CLAl8hup3kE-6VEOtQNuJ1aYOBPE8w",
+              "width": 360,
+              "height": 202
+             },
+             {
+              "url": "https://i.ytimg.com/vi/KadZWC4M8PA/hq720.jpg?sqp=-oaymwEgCNAFEJQDSFXyq4qpAxIIARUAAIhCGAFwAcABBrgC8xg=&rs=AOn4CLDycf4bXV7V-mnwxQilhV-YiYZT4A",
+              "width": 720,
+              "height": 404
+             }
+            ]
+           },
+           "title": {
+            "runs": [
+             {
+              "text": "SHEDEUR PLAYER OF THE WEEK + STEFANSKI REVENGE? - The Daily Grossi"
+             }
+            ],
+            "accessibility": {
+             "accessibilityData": {
+              "label": "SHEDEUR PLAYER OF THE WEEK + STEFANSKI REVENGE? - The Daily Grossi 15 minutes"
+             }
+            }
+           },
+           "longBylineText": {
+            "runs": [
+             {
+              "text": "ESPNCleveland",
+              "navigationEndpoint": {
+               "commandMetadata": {
+                "webCommandMetadata": {
+                 "url": "/@ESPNCleveland850",
+                 "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+                 "apiUrl": "/youtubei/v1/browse"
+                }
+               },
+               "browseEndpoint": {
+                "browseId": "UCC-WnvPdZyaiD-TrA_JGGVw",
+                "canonicalBaseUrl": "/@ESPNCleveland850"
+               }
+              }
+             }
+            ]
+           },
+           "publishedTimeText": {
+            "simpleText": "6 hours ago"
+           },
+           "lengthText": {
+            "accessibility": {
+             "accessibilityData": {
+              "label": "15 minutes, 51 seconds"
+             }
+            },
+            "simpleText": "15:51"
+           },
+           "viewCountText": {
+            "simpleText": "5,916 views"
+           },
+           "navigationEndpoint": {
+            "commandMetadata": {
+             "webCommandMetadata": {
+              "url": "/watch?v=KadZWC4M8PA&pp=ygUJdGhlIGRhaWx5",
+              "webPageType": "WEB_PAGE_TYPE_WATCH"
+             }
+            },
+            "watchEndpoint": {
+             "videoId": "KadZWC4M8PA",
+             "params": "qgMJdGhlIGRhaWx5ugMKCPTqp_mVnv_dNroDCwjOur-jq4-P5pUBugMKCOqAz8T0kMqBJroDCgiMka7Kp7fF73u6AwsI4fiXwcOpneXkAboDCwjp17POx-_QitgBugMkEiJQTGRNcmJnWWZWbC1zMTZEX2lUMkJKQ0o5MHBXdFRPMUE0ugMKCM7A_Z7q-NPdF7oDCgjU05bJpvG9uHO6AwoI3of244HXkKFhugMLCOfo8NOskp7bsQG6AwoIyuqes9b4yK9LugMLCIPK-9yd8bbP_QG6AwoI7ZmYlt3zxJ1_ugMLCNGj6tjMqqiO4gG6AwsIwOqP0OiE0dCtAboDCgixm_LWytmz2kPyAwUNVbo5Pw%3D%3D"
+            }
+           },
+           "badges": [
+            {
+             "metadataBadgeRenderer": {
+              "style": "BADGE_STYLE_TYPE_SIMPLE",
+              "label": "New"
+             }
+            }
+           ],
+           "ownerText": {
+            "runs": [
+             {
+              "text": "ESPNCleveland",
+              "navigationEndpoint": {
+               "commandMetadata": {
+                "webCommandMetadata": {
+                 "url": "/@ESPNCleveland850",
+                 "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+                 "apiUrl": "/youtubei/v1/browse"
+                }
+               },
+               "browseEndpoint": {
+                "browseId": "UCC-WnvPdZyaiD-TrA_JGGVw",
+                "canonicalBaseUrl": "/@ESPNCleveland850"
+               }
+              }
+             }
+            ]
+           },
+           "shortBylineText": {
+            "runs": [
+             {
+              "text": "ESPNCleveland",
+              "navigationEndpoint": {
+               "commandMetadata": {
+                "webCommandMetadata": {
+                 "url": "/@ESPNCleveland850",
+                 "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+                 "apiUrl": "/youtubei/v1/browse"
+                }
+               },
+               "browseEndpoint": {
+                "browseId": "UCC-WnvPdZyaiD-TrA_JGGVw",
+                "canonicalBaseUrl": "/@ESPNCleveland850"
+               }
+              }
+             }
+            ]
+           },
+           "showActionMenu": false,
+           "shortViewCountText": {
+            "accessibility": {
+             "accessibilityData": {
+              "label": "5.9 thousand views"
+             }
+            },
+            "simpleText": "5.9K views"
+           },
+           "menu": {
+            "menuRenderer": {
+             "items": [
+              {
+               "menuServiceItemRenderer": {
+                "text": {
+                 "runs": [
+                  {
+                   "text": "Add to queue"
+                  }
+                 ]
+                },
+                "icon": {
+                 "iconType": "ADD_TO_QUEUE_TAIL"
+                },
+                "serviceEndpoint": {
+                 "commandMetadata": {
+                  "webCommandMetadata": {
+                   "sendPost": true
+                  }
+                 },
+                 "signalServiceEndpoint": {
+                  "signal": "CLIENT_SIGNAL",
+                  "actions": [
+                   {
+                    "addToPlaylistCommand": {
+                     "openMiniplayer": true,
+                     "videoId": "KadZWC4M8PA",
+                     "listType": "PLAYLIST_EDIT_LIST_TYPE_QUEUE",
+                     "onCreateListCommand": {
+                      "commandMetadata": {
+                       "webCommandMetadata": {
+                        "sendPost": true,
+                        "apiUrl": "/youtubei/v1/playlist/create"
+                       }
+                      },
+                      "createPlaylistServiceEndpoint": {
+                       "videoIds": [
+                        "KadZWC4M8PA"
+                       ],
+                       "params": "CAQ%3D"
+                      }
+                     },
+                     "videoIds": [
+                      "KadZWC4M8PA"
+                     ],
+                     "videoCommand": {
+                      "commandMetadata": {
+                       "webCommandMetadata": {
+                        "url": "/watch?v=KadZWC4M8PA",
+                        "webPageType": "WEB_PAGE_TYPE_WATCH"
+                       }
+                      },
+                      "watchEndpoint": {
+                       "videoId": "KadZWC4M8PA"
+                      }
+                     }
+                    }
+                   }
+                  ]
+                 }
+                }
+               }
+              },
+              {
+               "menuNavigationItemRenderer": {
+                "text": {
+                 "runs": [
+                  {
+                   "text": "Save to playlist"
+                  }
+                 ]
+                },
+                "icon": {
+                 "iconType": "BOOKMARK_BORDER"
+                },
+                "navigationEndpoint": {
+                 "commandMetadata": {
+                  "webCommandMetadata": {
+                   "url": "https://accounts.google.com/ServiceLogin?service=youtube&uilel=3&passive=true&continue=https%3A%2F%2Fwww.youtube.com%2Fsignin%3Faction_handle_signin%3Dtrue%26app%3Ddesktop%26hl%3Den&hl=en",
+                   "webPageType": "WEB_PAGE_TYPE_UNKNOWN"
+                  }
+                 },
+                 "signInEndpoint": {
+                  "nextEndpoint": {
+                   "showSheetCommand": {
+                    "panelLoadingStrategy": {
+                     "requestTemplate": {
+                      "panelId": "PAadd_to_playlist",
+                      "params": "-gYNCgtLYWRaV0M0TThQQQ%3D%3D"
+                     }
+                    }
+                   }
+                  }
+                 }
+                }
+               }
+              },
+              {
+               "menuServiceItemDownloadRenderer": {
+                "serviceEndpoint": {
+                 "offlineVideoEndpoint": {
+                  "videoId": "KadZWC4M8PA",
+                  "onAddCommand": {
+                   "getDownloadActionCommand": {
+                    "videoId": "KadZWC4M8PA",
+                    "params": "CAIQAA%3D%3D",
+                    "isCrossDeviceDownload": false
+                   }
+                  }
+                 }
+                }
+               }
+              },
+              {
+               "menuServiceItemRenderer": {
+                "text": {
+                 "runs": [
+                  {
+                   "text": "Share"
+                  }
+                 ]
+                },
+                "icon": {
+                 "iconType": "SHARE"
+                },
+                "serviceEndpoint": {
+                 "commandMetadata": {
+                  "webCommandMetadata": {
+                   "sendPost": true,
+                   "apiUrl": "/youtubei/v1/share/get_share_panel"
+                  }
+                 },
+                 "shareEntityServiceEndpoint": {
+                  "serializedShareEntity": "CgtLYWRaV0M0TThQQQ%3D%3D",
+                  "commands": [
+                   {
+                    "openPopupAction": {
+                     "popup": {
+                      "unifiedSharePanelRenderer": {
+                       "showLoadingSpinner": true
+                      }
+                     },
+                     "popupType": "DIALOG",
+                     "beReused": true
+                    }
+                   }
+                  ]
+                 }
+                },
+                "hasSeparator": true
+               }
+              }
+             ],
+             "accessibility": {
+              "accessibilityData": {
+               "label": "Action menu"
+              }
+             }
+            }
+           },
+           "channelThumbnailSupportedRenderers": {
+            "channelThumbnailWithLinkRenderer": {
+             "thumbnail": {
+              "thumbnails": [
+               {
+                "url": "https://yt3.ggpht.com/ytc/AIdro_k9VsvoKAaqRzrcD9M-a8zVuPoWa1B7Q0ydIEosSYVX7jU=s68-c-k-c0x00ffffff-no-rj",
+                "width": 68,
+                "height": 68
+               }
+              ]
+             },
+             "navigationEndpoint": {
+              "commandMetadata": {
+               "webCommandMetadata": {
+                "url": "/@ESPNCleveland850",
+                "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+                "apiUrl": "/youtubei/v1/browse"
+               }
+              },
+              "browseEndpoint": {
+               "browseId": "UCC-WnvPdZyaiD-TrA_JGGVw",
+               "canonicalBaseUrl": "/@ESPNCleveland850"
+              }
+             },
+             "accessibility": {
+              "accessibilityData": {
+               "label": "Go to channel ESPNCleveland"
+              }
+             }
+            }
+           },
+           "thumbnailOverlays": [
+            {
+             "thumbnailOverlayTimeStatusRenderer": {
+              "text": {
+               "accessibility": {
+                "accessibilityData": {
+                 "label": "15 minutes, 51 seconds"
+                }
+               },
+               "simpleText": "15:51"
+              },
+              "style": "DEFAULT"
+             }
+            },
+            {
+             "thumbnailOverlayToggleButtonRenderer": {
+              "isToggled": false,
+              "untoggledIcon": {
+               "iconType": "WATCH_LATER"
+              },
+              "toggledIcon": {
+               "iconType": "CHECK"
+              },
+              "untoggledTooltip": "Watch later",
+              "toggledTooltip": "Added",
+              "untoggledServiceEndpoint": {
+               "commandMetadata": {
+                "webCommandMetadata": {
+                 "sendPost": true,
+                 "apiUrl": "/youtubei/v1/browse/edit_playlist"
+                }
+               },
+               "playlistEditEndpoint": {
+                "playlistId": "WL",
+                "actions": [
+                 {
+                  "addedVideoId": "KadZWC4M8PA",
+                  "action": "ACTION_ADD_VIDEO"
+                 }
+                ]
+               }
+              },
+              "toggledServiceEndpoint": {
+               "commandMetadata": {
+                "webCommandMetadata": {
+                 "sendPost": true,
+                 "apiUrl": "/youtubei/v1/browse/edit_playlist"
+                }
+               },
+               "playlistEditEndpoint": {
+                "playlistId": "WL",
+                "actions": [
+                 {
+                  "action": "ACTION_REMOVE_VIDEO_BY_VIDEO_ID",
+                  "removedVideoId": "KadZWC4M8PA"
+                 }
+                ]
+               }
+              },
+              "untoggledAccessibility": {
+               "accessibilityData": {
+                "label": "Watch later"
+               }
+              },
+              "toggledAccessibility": {
+               "accessibilityData": {
+                "label": "Added"
+               }
+              }
+             }
+            },
+            {
+             "thumbnailOverlayToggleButtonRenderer": {
+              "untoggledIcon": {
+               "iconType": "ADD_TO_QUEUE_TAIL"
+              },
+              "toggledIcon": {
+               "iconType": "PLAYLIST_ADD_CHECK"
+              },
+              "untoggledTooltip": "Add to queue",
+              "toggledTooltip": "Added",
+              "untoggledServiceEndpoint": {
+               "commandMetadata": {
+                "webCommandMetadata": {
+                 "sendPost": true
+                }
+               },
+               "signalServiceEndpoint": {
+                "signal": "CLIENT_SIGNAL",
+                "actions": [
+                 {
+                  "addToPlaylistCommand": {
+                   "openMiniplayer": true,
+                   "videoId": "KadZWC4M8PA",
+                   "listType": "PLAYLIST_EDIT_LIST_TYPE_QUEUE",
+                   "onCreateListCommand": {
+                    "commandMetadata": {
+                     "webCommandMetadata": {
+                      "sendPost": true,
+                      "apiUrl": "/youtubei/v1/playlist/create"
+                     }
+                    },
+                    "createPlaylistServiceEndpoint": {
+                     "videoIds": [
+                      "KadZWC4M8PA"
+                     ],
+                     "params": "CAQ%3D"
+                    }
+                   },
+                   "videoIds": [
+                    "KadZWC4M8PA"
+                   ]
+                  }
+                 }
+                ]
+               }
+              },
+              "untoggledAccessibility": {
+               "accessibilityData": {
+                "label": "Add to queue"
+               }
+              },
+              "toggledAccessibility": {
+               "accessibilityData": {
+                "label": "Added"
+               }
+              }
+             }
+            },
+            {
+             "thumbnailOverlayNowPlayingRenderer": {
+              "text": {
+               "runs": [
+                {
+                 "text": "Now playing"
+                }
+               ]
+              }
+             }
+            },
+            {
+             "thumbnailOverlayLoadingPreviewRenderer": {
+              "text": {
+               "runs": [
+                {
+                 "text": "Keep hovering to play"
+                }
+               ]
+              }
+             }
+            }
+           ],
+           "richThumbnail": {
+            "movingThumbnailRenderer": {
+             "movingThumbnailDetails": {
+              "thumbnails": [
+               {
+                "url": "https://i.ytimg.com/an_webp/KadZWC4M8PA/mqdefault_6s.webp?du=3000&sqp=CMCH6NgG&rs=AOn4CLAxdE0bIYOYidbCnr6qoTAViQOlXQ",
+                "width": 320,
+                "height": 180
+               }
+              ],
+              "logAsMovingThumbnail": true
+             },
+             "enableHoveredLogging": true,
+             "enableOverlay": true
+            }
+           },
+           "detailedMetadataSnippets": [
+            {
+             "snippetText": {
+              "runs": [
+               {
+                "text": "Is this a revenge week for the Browns against Kevin Stefanski? What is the injury situation heading into the week? We get into all ..."
+               }
+              ]
+             },
+             "snippetHoverText": {
+              "runs": [
+               {
+                "text": "From the video description"
+               }
+              ]
+             },
+             "maxOneLine": false
+            }
+           ],
+           "inlinePlaybackEndpoint": {
+            "commandMetadata": {
+             "webCommandMetadata": {
+              "url": "/watch?v=KadZWC4M8PA&pp=YAHIAQGiBhUBAym6i38QdqnMIOM3f1empD6Gjbw%3D",
+              "webPageType": "WEB_PAGE_TYPE_WATCH"
+             }
+            },
+            "watchEndpoint": {
+             "videoId": "KadZWC4M8PA",
+             "params": "qgMJdGhlIGRhaWx5ugMKCPTqp_mVnv_dNroDCwjOur-jq4-P5pUBugMKCOqAz8T0kMqBJroDCgiMka7Kp7fF73u6AwsI4fiXwcOpneXkAboDCwjp17POx-_QitgBugMkEiJQTGRNcmJnWWZWbC1zMTZEX2lUMkJKQ0o5MHBXdFRPMUE0ugMKCM7A_Z7q-NPdF7oDCgjU05bJpvG9uHO6AwoI3of244HXkKFhugMLCOfo8NOskp7bsQG6AwoIyuqes9b4yK9LugMLCIPK-9yd8bbP_QG6AwoI7ZmYlt3zxJ1_ugMLCNGj6tjMqqiO4gG6AwsIwOqP0OiE0dCtAboDCgixm_LWytmz2kPyAwUNVbo5Pw%3D%3D",
+             "playerExtraUrlParams": [
+              {
+               "key": "inline",
+               "value": "1"
+              }
+             ]
+            }
+           },
+           "searchVideoResultEntityKey": "EgtLYWRaV0M0TThQQSDnAigB",
+           "avatar": {
+            "decoratedAvatarViewModel": {
+             "avatar": {
+              "avatarViewModel": {
+               "image": {
+                "sources": [
+                 {
+                  "url": "https://yt3.ggpht.com/ytc/AIdro_k9VsvoKAaqRzrcD9M-a8zVuPoWa1B7Q0ydIEosSYVX7jU=s68-c-k-c0x00ffffff-no-rj",
+                  "width": 68,
+                  "height": 68
+                 }
+                ]
+               },
+               "avatarImageSize": "AVATAR_SIZE_M"
+              }
+             },
+             "a11yLabel": "Go to channel ESPNCleveland",
+             "rendererContext": {
+              "commandContext": {
+               "onTap": {
+                "innertubeCommand": {
+                 "commandMetadata": {
+                  "webCommandMetadata": {
+                   "url": "/@ESPNCleveland850",
+                   "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+                   "apiUrl": "/youtubei/v1/browse"
+                  }
+                 },
+                 "browseEndpoint": {
+                  "browseId": "UCC-WnvPdZyaiD-TrA_JGGVw",
+                  "canonicalBaseUrl": "/@ESPNCleveland850"
+                 }
+                }
+               }
+              }
+             }
+            }
+           }
+          }
+         },
+         {
+          "channelRenderer": {
+           "channelId": "UCwWhs_6x42TyRM4Wstoq8HA",
+           "title": {
+            "simpleText": "The Daily Show"
+           },
+           "navigationEndpoint": {
+            "commandMetadata": {
+             "webCommandMetadata": {
+              "url": "/@TheDailyShow",
+              "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+              "apiUrl": "/youtubei/v1/browse"
+             }
+            },
+            "browseEndpoint": {
+             "browseId": "UCwWhs_6x42TyRM4Wstoq8HA",
+             "canonicalBaseUrl": "/@TheDailyShow"
+            }
+           },
+           "thumbnail": {
+            "thumbnails": [
+             {
+              "url": "//yt3.ggpht.com/clBZ7D-wYk_ysfU_X0U2GAN3lAxkP5drwADfpuqvSrbPzkcemCXx9XQV8XEXqjSK3uMYiReJPQ=s88-c-k-c0x00ffffff-no-rj-mo",
+              "width": 88,
+              "height": 88
+             },
+             {
+              "url": "//yt3.ggpht.com/clBZ7D-wYk_ysfU_X0U2GAN3lAxkP5drwADfpuqvSrbPzkcemCXx9XQV8XEXqjSK3uMYiReJPQ=s176-c-k-c0x00ffffff-no-rj-mo",
+              "width": 176,
+              "height": 176
+             }
+            ]
+           },
+           "descriptionSnippet": {
+            "runs": [
+             {
+              "text": "Jon Stewart and The Best F**king News Team host "
+             },
+             {
+              "text": "The Daily",
+              "bold": true
+             },
+             {
+              "text": " Show, an Emmy and Peabody Award-winning program analyzing ..."
+             }
+            ]
+           },
+           "shortBylineText": {
+            "runs": [
+             {
+              "text": "The Daily Show",
+              "navigationEndpoint": {
+               "commandMetadata": {
+                "webCommandMetadata": {
+                 "url": "/@TheDailyShow",
+                 "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+                 "apiUrl": "/youtubei/v1/browse"
+                }
+               },
+               "browseEndpoint": {
+                "browseId": "UCwWhs_6x42TyRM4Wstoq8HA",
+                "canonicalBaseUrl": "/@TheDailyShow"
+               }
+              }
+             }
+            ]
+           },
+           "videoCountText": {
+            "accessibility": {
+             "accessibilityData": {
+              "label": "14.2 million subscribers"
+             }
+            },
+            "simpleText": "14.2M subscribers"
+           },
+           "subscriptionButton": {
+            "subscribed": false
+           },
+           "ownerBadges": [
+            {
+             "metadataBadgeRenderer": {
+              "icon": {
+               "iconType": "CHECK_CIRCLE_THICK"
+              },
+              "style": "BADGE_STYLE_TYPE_VERIFIED",
+              "tooltip": "Verified",
+              "accessibilityData": {
+               "label": "Verified"
+              }
+             }
+            }
+           ],
+           "subscriberCountText": {
+            "simpleText": "@TheDailyShow"
+           },
+           "subscribeButton": {
+            "buttonRenderer": {
+             "style": "STYLE_DESTRUCTIVE",
+             "size": "SIZE_DEFAULT",
+             "isDisabled": false,
+             "text": {
+              "runs": [
+               {
+                "text": "Subscribe"
+               }
+              ]
+             },
+             "navigationEndpoint": {
+              "commandMetadata": {
+               "webCommandMetadata": {
+                "url": "https://accounts.google.com/ServiceLogin?service=youtube&uilel=3&passive=true&continue=https%3A%2F%2Fwww.youtube.com%2Fsignin%3Faction_handle_signin%3Dtrue%26app%3Ddesktop%26hl%3Den%26next%3D%252Fresults%253Fsearch_query%253Dthe%252Bdaily%26continue_action%3DQUlxb01IYlMwbFNOX3VFTHFJWnIteUxrUzR6YXxBQnJ0NjluLWNvMkZzTjNlNFJBQmtGamFBTk9rNUY2NF9DZmpPT2dHZlp2UVBIamVsZmhlcjBKMDNNbERySllXSy1ZZGV2bk4zM0JxbnhkLTNQcldqSi1iN0VjRnZVemcxZ3JOc2NzZnliYnlfRTNNSTJOcnQ1WGkwSEFOS1lyZnVKdktJcHd4SER4YnFsTnd3ZEhyMF83VHo2Vm1vNmxGSzNPNWp5U3QxQ0w5WUtSZ2VraWloT0l5Smhv&hl=en",
+                "webPageType": "WEB_PAGE_TYPE_UNKNOWN"
+               }
+              },
+              "signInEndpoint": {
+               "nextEndpoint": {
+                "commandMetadata": {
+                 "webCommandMetadata": {
+                  "url": "/results?search_query=the+daily",
+                  "webPageType": "WEB_PAGE_TYPE_SEARCH"
+                 }
+                },
+                "searchEndpoint": {
+                 "query": "the daily"
+                }
+               },
+               "continueAction": "QUlxb01IYlMwbFNOX3VFTHFJWnIteUxrUzR6YXxBQnJ0NjluLWNvMkZzTjNlNFJBQmtGamFBTk9rNUY2NF9DZmpPT2dHZlp2UVBIamVsZmhlcjBKMDNNbERySllXSy1ZZGV2bk4zM0JxbnhkLTNQcldqSi1iN0VjRnZVemcxZ3JOc2NzZnliYnlfRTNNSTJOcnQ1WGkwSEFOS1lyZnVKdktJcHd4SER4YnFsTnd3ZEhyMF83VHo2Vm1vNmxGSzNPNWp5U3QxQ0w5WUtSZ2VraWloT0l5Smhv"
+              }
+             }
+            }
+           },
+           "longBylineText": {
+            "runs": [
+             {
+              "text": "The Daily Show",
+              "navigationEndpoint": {
+               "commandMetadata": {
+                "webCommandMetadata": {
+                 "url": "/@TheDailyShow",
+                 "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+                 "apiUrl": "/youtubei/v1/browse"
+                }
+               },
+               "browseEndpoint": {
+                "browseId": "UCwWhs_6x42TyRM4Wstoq8HA",
+                "canonicalBaseUrl": "/@TheDailyShow"
+               }
+              }
+             }
+            ]
+           }
+          }
+         },
+         {
+          "lockupViewModel": {
+           "contentImage": {
+            "collectionThumbnailViewModel": {
+             "primaryThumbnail": {
+              "thumbnailViewModel": {
+               "image": {
+                "sources": [
+                 {
+                  "url": "https://i.ytimg.com/vi/WTuYj8AOn50/hqdefault.jpg?sqp=-oaymwExCOADEI4CSFryq4qpAyMIARUAAIhCGAHwAQH4AbYIgALgBIoCDAgAEAEYZSBdKFUwDw==&rs=AOn4CLCYVHvCGQCmJHJ1WD8j8rjOvuBE6A",
+                  "width": 480,
+                  "height": 270
+                 }
+                ]
+               },
+               "overlays": [
+                {
+                 "thumbnailOverlayBadgeViewModel": {
+                  "thumbnailBadges": [
+                   {
+                    "thumbnailBadgeViewModel": {
+                     "icon": {
+                      "sources": [
+                       {
+                        "clientResource": {
+                         "imageName": "BROADCAST"
+                        }
+                       }
+                      ]
+                     },
+                     "text": "1,307 episodes",
+                     "badgeStyle": "THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT"
+                    }
+                   }
+                  ],
+                  "position": "THUMBNAIL_OVERLAY_BADGE_POSITION_BOTTOM_END"
+                 }
+                },
+                {}
+               ]
+              }
+             }
+            }
+           },
+           "metadata": {
+            "lockupMetadataViewModel": {
+             "title": {
+              "content": "The Daily"
+             },
+             "metadata": {
+              "contentMetadataViewModel": {
+               "metadataRows": [
+                {
+                 "metadataParts": [
+                  {
+                   "text": {
+                    "content": "New York Times Podcasts",
+                    "commandRuns": [
+                     {
+                      "startIndex": 0,
+                      "length": 23,
+                      "onTap": {
+                       "innertubeCommand": {
+                        "commandMetadata": {
+                         "webCommandMetadata": {
+                          "url": "/@NYTPodcasts",
+                          "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+                          "apiUrl": "/youtubei/v1/browse"
+                         }
+                        },
+                        "browseEndpoint": {
+                         "browseId": "UCkdnY2hNC0sdlVXPtWuNQ8g",
+                         "canonicalBaseUrl": "/@NYTPodcasts"
+                        }
+                       }
+                      }
+                     }
+                    ]
+                   },
+                   "icon": {
+                    "name": "CHECK_CIRCLE_FILLED",
+                    "height": 14,
+                    "width": 14,
+                    "accessibilityLabel": "Verified"
+                   }
+                  }
+                 ],
+                 "lockupContentMetadataRowExtension": {
+                  "contentType": "METADATA_ROW_CONTENT_TYPE_BYLINE"
+                 }
+                },
+                {
+                 "metadataParts": [
+                  {
+                   "text": {
+                    "content": "Updated today"
+                   }
+                  }
+                 ]
+                },
+                {
+                 "isSpacerRow": true
+                },
+                {
+                 "metadataParts": [
+                  {
+                   "text": {
+                    "content": "Inside the Freakout Over Encryption · 24:16",
+                    "commandRuns": [
+                     {
+                      "startIndex": 0,
+                      "length": 44,
+                      "onTap": {
+                       "innertubeCommand": {
+                        "commandMetadata": {
+                         "webCommandMetadata": {
+                          "url": "/watch?v=WTuYj8AOn50&list=PLdMrbgYfVl-s16D_iT2BJCJ90pWtTO1A4&pp=mAUB",
+                          "webPageType": "WEB_PAGE_TYPE_WATCH"
+                         }
+                        },
+                        "watchEndpoint": {
+                         "videoId": "WTuYj8AOn50",
+                         "playlistId": "PLdMrbgYfVl-s16D_iT2BJCJ90pWtTO1A4"
+                        }
+                       }
+                      }
+                     }
+                    ]
+                   }
+                  }
+                 ]
+                },
+                {
+                 "metadataParts": [
+                  {
+                   "text": {
+                    "content": "The Secret Money Behind Trump’s D.C. Makeover · 25:03",
+                    "commandRuns": [
+                     {
+                      "startIndex": 0,
+                      "length": 56,
+                      "onTap": {
+                       "innertubeCommand": {
+                        "commandMetadata": {
+                         "webCommandMetadata": {
+                          "url": "/watch?v=ox9IxHlwrqM&list=PLdMrbgYfVl-s16D_iT2BJCJ90pWtTO1A4&pp=mAUB",
+                          "webPageType": "WEB_PAGE_TYPE_WATCH"
+                         }
+                        },
+                        "watchEndpoint": {
+                         "videoId": "ox9IxHlwrqM",
+                         "playlistId": "PLdMrbgYfVl-s16D_iT2BJCJ90pWtTO1A4"
+                        }
+                       }
+                      }
+                     }
+                    ]
+                   }
+                  }
+                 ]
+                },
+                {
+                 "metadataParts": [
+                  {
+                   "text": {
+                    "content": "View full podcast",
+                    "commandRuns": [
+                     {
+                      "startIndex": 0,
+                      "length": 17,
+                      "onTap": {
+                       "innertubeCommand": {
+                        "commandMetadata": {
+                         "webCommandMetadata": {
+                          "url": "/playlist?list=PLdMrbgYfVl-s16D_iT2BJCJ90pWtTO1A4",
+                          "webPageType": "WEB_PAGE_TYPE_PLAYLIST",
+                          "apiUrl": "/youtubei/v1/browse"
+                         }
+                        },
+                        "browseEndpoint": {
+                         "browseId": "VLPLdMrbgYfVl-s16D_iT2BJCJ90pWtTO1A4"
+                        }
+                       }
+                      }
+                     }
+                    ]
+                   }
+                  }
+                 ]
+                },
+                {
+                 "metadataParts": [
+                  {
+                   "text": {
+                    "content": "This is how the news should sound. Twenty minutes a day, six days a week. Hosted by Michael Barbaro, Rachel Abrams and Natalie Kitroeff, and powered by New York Times journalism."
+                   },
+                   "maxLines": 2
+                  }
+                 ],
+                 "lockupContentMetadataRowExtension": {
+                  "contentType": "METADATA_ROW_CONTENT_TYPE_DESCRIPTION"
+                 }
+                }
+               ],
+               "delimiter": " • "
+              }
+             }
+            }
+           },
+           "contentId": "PLdMrbgYfVl-s16D_iT2BJCJ90pWtTO1A4",
+           "contentType": "LOCKUP_CONTENT_TYPE_PODCAST",
+           "rendererContext": {
+            "commandContext": {
+             "onTap": {
+              "innertubeCommand": {
+               "commandMetadata": {
+                "webCommandMetadata": {
+                 "url": "/watch?v=WTuYj8AOn50&list=PLdMrbgYfVl-s16D_iT2BJCJ90pWtTO1A4&pp=mAUB",
+                 "webPageType": "WEB_PAGE_TYPE_WATCH"
+                }
+               },
+               "watchEndpoint": {
+                "videoId": "WTuYj8AOn50",
+                "playlistId": "PLdMrbgYfVl-s16D_iT2BJCJ90pWtTO1A4",
+                "params": "OAI%3D"
+               }
+              }
+             }
+            }
+           }
+          }
+         },
+         {
+          "lockupViewModel": {
+           "contentImage": {
+            "collectionThumbnailViewModel": {
+             "primaryThumbnail": {
+              "thumbnailViewModel": {
+               "image": {
+                "sources": [
+                 {
+                  "url": "https://i.ytimg.com/vi/PDXla7b5cbA/hq720.jpg?sqp=-oaymwEXCOgCEMoBSFryq4qpAwkIARUAAIhCGAE=&rs=AOn4CLCmJ2ZA681rDx4waYBkwHzeTJfgmw",
+                  "width": 360,
+                  "height": 202
+                 },
+                 {
+                  "url": "https://i.ytimg.com/vi/PDXla7b5cbA/hq720.jpg?sqp=-oaymwEXCNAFEJQDSFryq4qpAwkIARUAAIhCGAE=&rs=AOn4CLDLYtiaUMQoxrm23BEcVUlPKQtjoA",
+                  "width": 720,
+                  "height": 404
+                 }
+                ]
+               },
+               "overlays": [
+                {
+                 "thumbnailOverlayBadgeViewModel": {
+                  "thumbnailBadges": [
+                   {
+                    "thumbnailBadgeViewModel": {
+                     "icon": {
+                      "sources": [
+                       {
+                        "clientResource": {
+                         "imageName": "TV"
+                        }
+                       }
+                      ]
+                     },
+                     "text": "517 episodes",
+                     "badgeStyle": "THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT"
+                    }
+                   }
+                  ],
+                  "position": "THUMBNAIL_OVERLAY_BADGE_POSITION_BOTTOM_END"
+                 }
+                },
+                {}
+               ]
+              }
+             }
+            }
+           },
+           "metadata": {
+            "lockupMetadataViewModel": {
+             "title": {
+              "content": "DECODED: The world in 8 minutes. We track the move, decode the motive, and tell you what happens next."
+             },
+             "metadata": {
+              "contentMetadataViewModel": {
+               "metadataRows": [
+                {
+                 "metadataParts": [
+                  {
+                   "text": {
+                    "content": "The Daily Jagran"
+                   },
+                   "icon": {
+                    "name": "CHECK_CIRCLE_FILLED",
+                    "height": 14,
+                    "width": 14,
+                    "accessibilityLabel": "Verified"
+                   }
+                  },
+                  {
+                   "text": {
+                    "content": "Iran Dumps Ali Khamenei Order As Mojtaba Khamenei Remains Missing! Regime Faces Massive Revolt!"
+                   }
+                  }
+                 ],
+                 "lockupContentMetadataRowExtension": {
+                  "contentType": "METADATA_ROW_CONTENT_TYPE_BYLINE"
+                 }
+                },
+                {
+                 "metadataParts": [
+                  {
+                   "text": {
+                    "content": "Geopolitics is confusing. We make it simple. Every day, in just 8 minutes, we decode the biggest global power play! What happened, why it matters, and what's next for India and the world. No noise. No bias. Just the story behind the headline."
+                   },
+                   "maxLines": 2
+                  }
+                 ],
+                 "lockupContentMetadataRowExtension": {
+                  "contentType": "METADATA_ROW_CONTENT_TYPE_DESCRIPTION"
+                 }
+                }
+               ],
+               "delimiter": " • "
+              }
+             }
+            }
+           },
+           "contentId": "PLXTEP96y5O_g",
+           "contentType": "LOCKUP_CONTENT_TYPE_SHOW",
+           "rendererContext": {
+            "commandContext": {
+             "onTap": {
+              "innertubeCommand": {
+               "commandMetadata": {
+                "webCommandMetadata": {
+                 "url": "/show/VLPLXTEP96y5O_g?sbp=KgtQRFhsYTdiNWNiQUAB",
+                 "webPageType": "WEB_PAGE_TYPE_PLAYLIST",
+                 "apiUrl": "/youtubei/v1/browse"
+                }
+               },
+               "browseEndpoint": {
+                "browseId": "VLPLXTEP96y5O_g",
+                "params": "kgYPKgtQRFhsYTdiNWNiQUAB"
+               }
+              }
+             }
+            }
+           }
+          }
+         },
+         {
+          "lockupViewModel": {
+           "contentImage": {
+            "collectionThumbnailViewModel": {
+             "primaryThumbnail": {
+              "thumbnailViewModel": {
+               "image": {
+                "sources": [
+                 {
+                  "url": "https://i.ytimg.com/vi/rFZHOHl-L8A/hqdefault.jpg?sqp=-oaymwEXCOADEI4CSFryq4qpAwkIARUAAIhCGAE=&rs=AOn4CLAS4sdAx_q-ebgHFcCHbFQdz3A_LA",
+                  "width": 480,
+                  "height": 270
+                 }
+                ]
+               },
+               "overlays": [
+                {
+                 "thumbnailOverlayBadgeViewModel": {
+                  "thumbnailBadges": [
+                   {
+                    "thumbnailBadgeViewModel": {
+                     "icon": {
+                      "sources": [
+                       {
+                        "clientResource": {
+                         "imageName": "MIX"
+                        }
+                       }
+                      ]
+                     },
+                     "text": "Mix",
+                     "badgeStyle": "THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT"
+                    }
+                   }
+                  ],
+                  "position": "THUMBNAIL_OVERLAY_BADGE_POSITION_BOTTOM_END"
+                 }
+                },
+                {}
+               ]
+              }
+             }
+            }
+           },
+           "metadata": {
+            "lockupMetadataViewModel": {
+             "title": {
+              "content": "Mix - lofi hip hop radio 📚 beats to relax/study to"
+             },
+             "metadata": {
+              "contentMetadataViewModel": {
+               "metadataRows": [
+                {
+                 "metadataParts": [
+                  {
+                   "text": {
+                    "content": "Lofi Girl, Sleepermane, Lofi Girl, and more"
+                   }
+                  },
+                  {
+                   "text": {
+                    "content": "Playlist"
+                   }
+                  }
+                 ],
+                 "lockupContentMetadataRowExtension": {
+                  "contentType": "METADATA_ROW_CONTENT_TYPE_BYLINE"
+                 }
+                },
+                {
+                 "isSpacerRow": true
+                },
+                {
+                 "metadataParts": [
+                  {
+                   "text": {
+                    "content": "lofi hip hop radio 📚 beats to relax/study to · 0:00",
+                    "commandRuns": [
+                     {
+                      "startIndex": 0,
+                      "length": 55,
+                      "onTap": {
+                       "innertubeCommand": {
+                        "commandMetadata": {
+                         "webCommandMetadata": {
+                          "url": "/watch?v=rFZHOHl-L8A&list=RDrFZHOHl-L8A&start_radio=1",
+                          "webPageType": "WEB_PAGE_TYPE_WATCH"
+                         }
+                        },
+                        "watchEndpoint": {
+                         "videoId": "rFZHOHl-L8A",
+                         "playlistId": "RDrFZHOHl-L8A",
+                         "params": "wAEB"
+                        }
+                       }
+                      }
+                     }
+                    ]
+                   }
+                  }
+                 ]
+                },
+                {
+                 "metadataParts": [
+                  {
+                   "text": {
+                    "content": "cozy autumn music 🍂 lofi beats to study / relax to · 1:04:42",
+                    "commandRuns": [
+                     {
+                      "startIndex": 0,
+                      "length": 64,
+                      "onTap": {
+                       "innertubeCommand": {
+                        "commandMetadata": {
+                         "webCommandMetadata": {
+                          "url": "/watch?v=_jH2oTNRe7g&list=RDrFZHOHl-L8A&start_radio=1",
+                          "webPageType": "WEB_PAGE_TYPE_WATCH"
+                         }
+                        },
+                        "watchEndpoint": {
+                         "videoId": "_jH2oTNRe7g",
+                         "playlistId": "RDrFZHOHl-L8A",
+                         "params": "wAEB"
+                        }
+                       }
+                      }
+                     }
+                    ]
+                   }
+                  }
+                 ]
+                },
+                {
+                 "metadataParts": [
+                  {
+                   "text": {
+                    "content": "Lofi Girl, Sleepermane, Lofi Girl, and more"
+                   },
+                   "maxLines": 2
+                  }
+                 ],
+                 "lockupContentMetadataRowExtension": {
+                  "contentType": "METADATA_ROW_CONTENT_TYPE_DESCRIPTION"
+                 }
+                }
+               ],
+               "delimiter": " • "
+              }
+             }
+            }
+           },
+           "contentId": "RDrFZHOHl-L8A",
+           "contentType": "LOCKUP_CONTENT_TYPE_PLAYLIST",
+           "rendererContext": {
+            "commandContext": {
+             "onTap": {
+              "innertubeCommand": {
+               "commandMetadata": {
+                "webCommandMetadata": {
+                 "url": "/watch?v=rFZHOHl-L8A&list=RDrFZHOHl-L8A&start_radio=1",
+                 "webPageType": "WEB_PAGE_TYPE_WATCH"
+                }
+               },
+               "watchEndpoint": {
+                "videoId": "rFZHOHl-L8A",
+                "playlistId": "RDrFZHOHl-L8A",
+                "params": "OALAAQE%3D",
+                "continuePlayback": true
+               }
+              }
+             }
+            }
+           }
+          }
+         },
+         {
+          "lockupViewModel": {
+           "contentImage": {
+            "collectionThumbnailViewModel": {
+             "primaryThumbnail": {
+              "thumbnailViewModel": {
+               "image": {
+                "sources": [
+                 {
+                  "url": "https://i.ytimg.com/vi/MHn66JJH5zs/hq720.jpg?sqp=-oaymwEXCOgCEMoBSFryq4qpAwkIARUAAIhCGAE=&rs=AOn4CLDzHpEjx39PlQVGgO-v3J-gTuHzAw",
+                  "width": 360,
+                  "height": 202
+                 },
+                 {
+                  "url": "https://i.ytimg.com/vi/MHn66JJH5zs/hq720.jpg?sqp=-oaymwEXCNAFEJQDSFryq4qpAwkIARUAAIhCGAE=&rs=AOn4CLB_C3RQdkJnORcghP7sZ_NqFvdxRw",
+                  "width": 720,
+                  "height": 404
+                 }
+                ]
+               },
+               "overlays": [
+                {
+                 "thumbnailOverlayBadgeViewModel": {
+                  "thumbnailBadges": [
+                   {
+                    "thumbnailBadgeViewModel": {
+                     "icon": {
+                      "sources": [
+                       {
+                        "clientResource": {
+                         "imageName": "GRADUATION_CAP"
+                        }
+                       }
+                      ]
+                     },
+                     "text": "93 lessons",
+                     "badgeStyle": "THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT"
+                    }
+                   }
+                  ],
+                  "position": "THUMBNAIL_OVERLAY_BADGE_POSITION_BOTTOM_END"
+                 }
+                },
+                {}
+               ]
+              }
+             }
+            }
+           },
+           "metadata": {
+            "lockupMetadataViewModel": {
+             "title": {
+              "content": "ReactJS  Masterclass: Beginner To Advanced – Build Real Projects (85+ Videos)"
+             },
+             "metadata": {
+              "contentMetadataViewModel": {
+               "metadataRows": [
+                {
+                 "metadataParts": [
+                  {
+                   "text": {
+                    "content": "Code Stoic",
+                    "commandRuns": [
+                     {
+                      "startIndex": 0,
+                      "length": 10,
+                      "onTap": {
+                       "innertubeCommand": {
+                        "commandMetadata": {
+                         "webCommandMetadata": {
+                          "url": "/@ashutoshpawar",
+                          "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+                          "apiUrl": "/youtubei/v1/browse"
+                         }
+                        },
+                        "browseEndpoint": {
+                         "browseId": "UC6wN_7yMS0dmb4LkDSPkJ2g",
+                         "canonicalBaseUrl": "/@ashutoshpawar"
+                        }
+                       }
+                      }
+                     }
+                    ]
+                   }
+                  },
+                  {
+                   "text": {
+                    "content": "Course",
+                    "commandRuns": [
+                     {
+                      "startIndex": 0,
+                      "length": 6,
+                      "onTap": {
+                       "innertubeCommand": {
+                        "commandMetadata": {
+                         "webCommandMetadata": {
+                          "url": "/@ashutoshpawar",
+                          "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+                          "apiUrl": "/youtubei/v1/browse"
+                         }
+                        },
+                        "browseEndpoint": {
+                         "browseId": "UC6wN_7yMS0dmb4LkDSPkJ2g",
+                         "canonicalBaseUrl": "/@ashutoshpawar"
+                        }
+                       }
+                      }
+                     }
+                    ]
+                   }
+                  }
+                 ],
+                 "lockupContentMetadataRowExtension": {
+                  "contentType": "METADATA_ROW_CONTENT_TYPE_BYLINE"
+                 }
+                },
+                {
+                 "isSpacerRow": true
+                },
+                {
+                 "metadataParts": [
+                  {
+                   "text": {
+                    "content": "ReactJS Tutorial 1 : Introduction To ReactJS · 15:58",
+                    "commandRuns": [
+                     {
+                      "startIndex": 0,
+                      "length": 53,
+                      "onTap": {
+                       "innertubeCommand": {
+                        "commandMetadata": {
+                         "webCommandMetadata": {
+                          "url": "/watch?v=MHn66JJH5zs&list=PLSsAz5wf2lkK_ekd0J__44KG6QoXetZza",
+                          "webPageType": "WEB_PAGE_TYPE_WATCH"
+                         }
+                        },
+                        "watchEndpoint": {
+                         "videoId": "MHn66JJH5zs",
+                         "playlistId": "PLSsAz5wf2lkK_ekd0J__44KG6QoXetZza"
+                        }
+                       }
+                      }
+                     }
+                    ]
+                   }
+                  }
+                 ]
+                },
+                {
+                 "metadataParts": [
+                  {
+                   "text": {
+                    "content": "ReactJS Tutorial 2: Installing Required Tools · 3:49",
+                    "commandRuns": [
+                     {
+                      "startIndex": 0,
+                      "length": 53,
+                      "onTap": {
+                       "innertubeCommand": {
+                        "commandMetadata": {
+                         "webCommandMetadata": {
+                          "url": "/watch?v=R1B1PaD0sWU&list=PLSsAz5wf2lkK_ekd0J__44KG6QoXetZza&pp=0gcJCSQF0aJEHMZM",
+                          "webPageType": "WEB_PAGE_TYPE_WATCH"
+                         }
+                        },
+                        "watchEndpoint": {
+                         "videoId": "R1B1PaD0sWU",
+                         "playlistId": "PLSsAz5wf2lkK_ekd0J__44KG6QoXetZza"
+                        }
+                       }
+                      }
+                     }
+                    ]
+                   }
+                  }
+                 ]
+                },
+                {
+                 "metadataParts": [
+                  {
+                   "text": {
+                    "content": "View full course",
+                    "commandRuns": [
+                     {
+                      "startIndex": 0,
+                      "length": 16,
+                      "onTap": {
+                       "innertubeCommand": {
+                        "commandMetadata": {
+                         "webCommandMetadata": {
+                          "url": "/playlist?list=PLSsAz5wf2lkK_ekd0J__44KG6QoXetZza",
+                          "webPageType": "WEB_PAGE_TYPE_PLAYLIST",
+                          "apiUrl": "/youtubei/v1/browse"
+                         }
+                        },
+                        "browseEndpoint": {
+                         "browseId": "VLPLSsAz5wf2lkK_ekd0J__44KG6QoXetZza"
+                        }
+                       }
+                      }
+                     }
+                    ]
+                   }
+                  }
+                 ]
+                },
+                {
+                 "metadataParts": [
+                  {
+                   "text": {
+                    "content": "Welcome to the React tutorial series for beginners.In this series we will learn React right from the beginning.\n\nThis is not any other half-baked series on React but instead a complete course which will teach you ReactJS right from scratch.Who this course is for: \n\n1. Beginners who want to learn React\n\n2. Experienced developers who come from other front-end frameworks and want to explore React\n\n3. College students who want to start learning React\n\n4. Startup founders/ coders who want to build an interactive front-end for their web app.\n\nPrerequisites: \n1. Having a basic understanding of JavaScript syntax will help a lot."
+                   },
+                   "maxLines": 2
+                  }
+                 ],
+                 "lockupContentMetadataRowExtension": {
+                  "contentType": "METADATA_ROW_CONTENT_TYPE_DESCRIPTION"
+                 }
+                }
+               ],
+               "delimiter": " • "
+              }
+             }
+            }
+           },
+           "contentId": "PLSsAz5wf2lkK_ekd0J__44KG6QoXetZza",
+           "contentType": "LOCKUP_CONTENT_TYPE_COURSE",
+           "rendererContext": {
+            "commandContext": {
+             "onTap": {
+              "innertubeCommand": {
+               "commandMetadata": {
+                "webCommandMetadata": {
+                 "url": "/watch?v=MHn66JJH5zs&list=PLSsAz5wf2lkK_ekd0J__44KG6QoXetZza",
+                 "webPageType": "WEB_PAGE_TYPE_WATCH"
+                }
+               },
+               "watchEndpoint": {
+                "videoId": "MHn66JJH5zs",
+                "playlistId": "PLSsAz5wf2lkK_ekd0J__44KG6QoXetZza",
+                "params": "OAI%3D"
+               }
+              }
+             }
+            }
+           }
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   }
+  }
+ }
+}

@@ -14,6 +14,7 @@
 
 package com.chrupipe.routes
 
+import com.chrupipe.services.podcast.rethrowGateRefusal
 import com.chrupipe.database.repositories.PopularHiddenRepository
 import com.chrupipe.models.HideChannelRequest
 import com.chrupipe.models.ServiceInfoModel
@@ -71,6 +72,7 @@ fun Route.streamRoutes() {
             val stream = ExtractorService.getStreams(url)
             call.respond(stream)
         } catch (e: Exception) {
+            e.rethrowGateRefusal()
             val errorMsg = StreamExtractionErrorClassifier.describe(url, e)
             println("[ERROR] Stream extraction failed: $errorMsg")
             e.printStackTrace()
@@ -88,6 +90,7 @@ fun Route.streamRoutes() {
             val stream = ExtractorService.getStreams(url)
             call.respond(stream)
         } catch (e: Exception) {
+            e.rethrowGateRefusal()
             val errorMsg = StreamExtractionErrorClassifier.describe(url, e)
             println("[ERROR] YouTube stream extraction failed: $errorMsg")
             e.printStackTrace()

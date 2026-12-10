@@ -42,4 +42,7 @@ fun Application.module() {
 
     // Keep the subscription feed cached in the database in the background
     FeedRefresher.start(this)
+
+    // Keep followed podcasts' episodes up to date (finds its work in the database, so a restart loses nothing)
+    com.chrupipe.services.podcast.PodcastRefresh.current().start(this)
 }

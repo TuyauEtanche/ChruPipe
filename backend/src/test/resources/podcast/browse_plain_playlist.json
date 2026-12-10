@@ -1,0 +1,170 @@
+{
+ "header": {
+  "pageHeaderRenderer": {
+   "content": {
+    "pageHeaderViewModel": {
+     "title": {
+      "dynamicTextViewModel": {
+       "text": {
+        "content": "Popular Music Videos"
+       },
+       "rendererContext": {}
+      }
+     },
+     "metadata": {
+      "contentMetadataViewModel": {
+       "metadataRows": [
+        {
+         "metadataParts": [
+          {
+           "avatarStack": {
+            "avatarStackViewModel": {
+             "avatars": [
+              {
+               "avatarViewModel": {
+                "image": {
+                 "sources": [
+                  {
+                   "url": "https://yt3.ggpht.com/M1Hbe-1uiAYWJI8-1ZzV3uf7MwoWcEmKAPbIivbKs3buggZcVLov91trUzy8y-96unrkOcv3oA=s48-c-k-c0x00ffffff-no-rj",
+                   "width": 48,
+                   "height": 48
+                  }
+                 ],
+                 "processor": {
+                  "borderImageProcessor": {
+                   "circular": true
+                  }
+                 }
+                },
+                "avatarImageSize": "AVATAR_SIZE_XS"
+               }
+              }
+             ],
+             "text": {
+              "content": "by Music",
+              "commandRuns": [
+               {
+                "startIndex": 0,
+                "length": 8,
+                "onTap": {
+                 "innertubeCommand": {
+                  "commandMetadata": {
+                   "webCommandMetadata": {
+                    "url": "/channel/UC-9-kyTW8ZkZNDHQJ6FgpwQ",
+                    "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+                    "apiUrl": "/youtubei/v1/browse"
+                   }
+                  },
+                  "browseEndpoint": {
+                   "browseId": "UC-9-kyTW8ZkZNDHQJ6FgpwQ",
+                   "canonicalBaseUrl": "/channel/UC-9-kyTW8ZkZNDHQJ6FgpwQ"
+                  }
+                 }
+                }
+               }
+              ]
+             },
+             "rendererContext": {
+              "commandContext": {
+               "onTap": {
+                "innertubeCommand": {
+                 "commandMetadata": {
+                  "webCommandMetadata": {
+                   "url": "/channel/UC-9-kyTW8ZkZNDHQJ6FgpwQ",
+                   "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+                   "apiUrl": "/youtubei/v1/browse"
+                  }
+                 },
+                 "browseEndpoint": {
+                  "browseId": "UC-9-kyTW8ZkZNDHQJ6FgpwQ",
+                  "canonicalBaseUrl": "/channel/UC-9-kyTW8ZkZNDHQJ6FgpwQ"
+                 }
+                }
+               }
+              }
+             }
+            }
+           }
+          }
+         ]
+        },
+        {
+         "metadataParts": [
+          {
+           "text": {
+            "content": "Playlist"
+           }
+          },
+          {
+           "text": {
+            "content": "182 videos"
+           }
+          },
+          {
+           "text": {
+            "content": "1,045,681,801 views"
+           }
+          }
+         ]
+        }
+       ],
+       "delimiter": "•",
+       "rendererContext": {}
+      }
+     }
+    }
+   }
+  }
+ },
+ "metadata": {
+  "playlistMetadataRenderer": {
+   "title": "Popular Music Videos",
+   "description": ""
+  }
+ },
+ "microformat": {
+  "microformatDataRenderer": {
+   "urlCanonical": "http://www.youtube.com/playlist?list=PLFgquLnL59alCl_2TQvOiD5Vgm1hCaGSI",
+   "title": "Popular Music Videos",
+   "thumbnail": {
+    "thumbnails": [
+     {
+      "url": "https://i.ytimg.com/vi/fOT0BUpITw8/hqdefault.jpg?sqp=-oaymwEXCOADEI4CSFryq4qpAwkIARUAAIhCGAE=&rs=AOn4CLBPvHeziSEJED_Foq__RulNlvvGlA&days_since_epoch=20797",
+      "width": 480,
+      "height": 270
+     }
+    ],
+    "sampledThumbnailColor": {
+     "red": 48,
+     "green": 88,
+     "blue": 89
+    },
+    "darkColorPalette": {
+     "section2Color": 1320230,
+     "iconInactiveColor": 7375756,
+     "iconDisabledColor": 4413529
+    },
+    "vibrantColorPalette": {
+     "iconInactiveColor": 7051161
+    }
+   }
+  }
+ },
+ "responseContext": {
+  "serviceTrackingParams": [
+   {
+    "service": "GFEEDBACK",
+    "params": [
+     {
+      "key": "browse_id",
+      "value": "VLPLFgquLnL59alCl_2TQvOiD5Vgm1hCaGSI"
+     },
+     {
+      "key": "is_podcast_show_page",
+      "value": "0"
+     }
+    ]
+   }
+  ]
+ }
+}

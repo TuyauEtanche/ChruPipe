@@ -1,0 +1,1499 @@
+{
+ "_fixture": "live capture 2026-12-09, unauthenticated InnerTube WEB client, no cookies. POST browse {continuation:<token from the first page>}. The show's last page (5 episodes, indexes 100-104, no further continuation item). Sanitized as episodes_show_first_page.json. Note: the reply also repeats header-less show metadata.",
+ "responseContext": {
+  "serviceTrackingParams": [
+   {
+    "service": "GFEEDBACK",
+    "params": [
+     {
+      "key": "browse_id",
+      "value": "VLPLflZOuX0bvC-YrLTNm1iWJFz0tNXAqFln"
+     },
+     {
+      "key": "browse_id_prefix",
+      "value": ""
+     },
+     {
+      "key": "is_podcast_show_page",
+      "value": "1"
+     },
+     {
+      "key": "logged_in",
+      "value": "0"
+     },
+     {
+      "key": "visitor_data",
+      "value": "SYNTHETIC_VISITOR_DATA_PLACEHOLDER"
+     }
+    ]
+   },
+   {
+    "service": "GOOGLE_HELP",
+    "params": [
+     {
+      "key": "browse_id",
+      "value": "VLPLflZOuX0bvC-YrLTNm1iWJFz0tNXAqFln"
+     },
+     {
+      "key": "browse_id_prefix",
+      "value": ""
+     },
+     {
+      "key": "is_podcast_show_page",
+      "value": "1"
+     }
+    ]
+   },
+   {
+    "service": "CSI",
+    "params": [
+     {
+      "key": "c",
+      "value": "WEB"
+     },
+     {
+      "key": "cver",
+      "value": "2.20250101.00.00"
+     },
+     {
+      "key": "yt_li",
+      "value": "0"
+     },
+     {
+      "key": "GetPlaylist_rid",
+      "value": "0xb154cd62c3e82f76"
+     }
+    ]
+   },
+   {
+    "service": "GUIDED_HELP",
+    "params": [
+     {
+      "key": "logged_in",
+      "value": "0"
+     }
+    ]
+   },
+   {
+    "service": "ECATCHER",
+    "params": [
+     {
+      "key": "client.version",
+      "value": "2.20261105"
+     },
+     {
+      "key": "client.name",
+      "value": "WEB"
+     }
+    ]
+   }
+  ],
+  "mainAppWebResponseContext": {
+   "loggedOut": true,
+   "trackingParam": "k5_fmPxhoXZRKZnLKhvDtQhcSFZYjegQtGRwTQxg_rHcMegkuTS4j0yENwRMkusEmIBwOcCw59TLtslLKPQGSS"
+  },
+  "responseId": "IhMI7JKj8vrHmAMV9x7WAB0gtTCj",
+  "webResponseContextExtensionData": {
+   "webResponseContextPreloadData": {
+    "preloadMessageNames": [
+     "playlistSidebarRenderer",
+     "playlistSidebarPrimaryInfoRenderer",
+     "playlistCustomThumbnailRenderer",
+     "thumbnailOverlaySidePanelRenderer",
+     "metadataBadgeRenderer",
+     "menuRenderer",
+     "menuNavigationItemRenderer",
+     "modalWithTitleAndButtonRenderer",
+     "buttonRenderer",
+     "toggleButtonRenderer",
+     "unifiedSharePanelRenderer",
+     "playlistSidebarSecondaryInfoRenderer",
+     "videoOwnerRenderer",
+     "playlistMetadataRenderer",
+     "twoColumnBrowseResultsRenderer",
+     "tabRenderer",
+     "microformatDataRenderer",
+     "lockupViewModel",
+     "thumbnailViewModel",
+     "thumbnailBottomOverlayViewModel",
+     "thumbnailBadgeViewModel",
+     "thumbnailHoverOverlayToggleActionsViewModel",
+     "toggleButtonViewModel",
+     "buttonViewModel",
+     "lockupMetadataViewModel",
+     "decoratedAvatarViewModel",
+     "avatarViewModel",
+     "contentMetadataViewModel",
+     "sheetViewModel",
+     "listViewModel",
+     "listItemViewModel",
+     "downloadListItemViewModel"
+    ]
+   },
+   "hasDecorated": true
+  }
+ },
+ "contents": {
+  "twoColumnBrowseResultsRenderer": {
+   "tabs": [
+    {
+     "tabRenderer": {
+      "selected": true
+     }
+    }
+   ]
+  }
+ },
+ "metadata": {
+  "playlistMetadataRenderer": {
+   "title": "Crime Junkie: #1 True Crime Podcast",
+   "androidAppindexingLink": "android-app://com.google.android.youtube/http/www.youtube.com/playlist?list=PLflZOuX0bvC-YrLTNm1iWJFz0tNXAqFln",
+   "iosAppindexingLink": "ios-app://544007664/vnd.youtube/www.youtube.com/playlist?list=PLflZOuX0bvC-YrLTNm1iWJFz0tNXAqFln"
+  }
+ },
+ "microformat": {
+  "microformatDataRenderer": {
+   "urlCanonical": "http://www.youtube.com/playlist?list=PLflZOuX0bvC-YrLTNm1iWJFz0tNXAqFln",
+   "title": "Crime Junkie: #1 True Crime Podcast",
+   "description": "",
+   "thumbnail": {
+    "thumbnails": [
+     {
+      "url": "https://i.ytimg.com/pl_c/PLflZOuX0bvC-YrLTNm1iWJFz0tNXAqFln/studio_square_thumbnail.jpg?sqp=CMam6NgG-oaymwEICPABEPABSFqi85f_AwYIwaLbvwY=&rs=AOn4CLBorQEwX4JpeHp0u8VCxNFdyIZgyg&days_since_epoch=20797",
+      "width": 240,
+      "height": 240
+     },
+     {
+      "url": "https://i.ytimg.com/pl_c/PLflZOuX0bvC-YrLTNm1iWJFz0tNXAqFln/studio_square_thumbnail.jpg?sqp=CMam6NgG-oaymwEICOADEOADSFqi85f_AwYIwaLbvwY=&rs=AOn4CLDMsYZhSz9yjW-rOobTVFUKwLx6EA&days_since_epoch=20797",
+      "width": 480,
+      "height": 480
+     },
+     {
+      "url": "https://i.ytimg.com/pl_c/PLflZOuX0bvC-YrLTNm1iWJFz0tNXAqFln/studio_square_thumbnail.jpg?sqp=CMam6NgG-oaymwEICNAFENAFSFqi85f_AwYIwaLbvwY=&rs=AOn4CLCPe2kY2CV6JyeIT_R71GLUox5Prw&days_since_epoch=20797",
+      "width": 720,
+      "height": 720
+     }
+    ],
+    "sampledThumbnailColor": {
+     "red": 64,
+     "green": 17,
+     "blue": 114
+    },
+    "darkColorPalette": {
+     "section2Color": 1836851,
+     "iconInactiveColor": 8681107,
+     "iconDisabledColor": 5129049
+    },
+    "vibrantColorPalette": {
+     "iconInactiveColor": 8481689
+    }
+   },
+   "siteName": "YouTube",
+   "appName": "YouTube",
+   "androidPackage": "com.google.android.youtube",
+   "iosAppStoreId": "544007664",
+   "iosAppArguments": "http://www.youtube.com/playlist?list=PLflZOuX0bvC-YrLTNm1iWJFz0tNXAqFln",
+   "ogType": "website",
+   "urlApplinksWeb": "http://www.youtube.com/playlist?list=PLflZOuX0bvC-YrLTNm1iWJFz0tNXAqFln&feature=applinks",
+   "urlApplinksIos": "http://www.youtube.com/playlist?list=PLflZOuX0bvC-YrLTNm1iWJFz0tNXAqFln&feature=applinks",
+   "urlApplinksAndroid": "http://www.youtube.com/playlist?list=PLflZOuX0bvC-YrLTNm1iWJFz0tNXAqFln&feature=applinks",
+   "urlTwitterIos": "http://www.youtube.com/playlist?list=PLflZOuX0bvC-YrLTNm1iWJFz0tNXAqFln&feature=twitter-deep-link",
+   "urlTwitterAndroid": "http://www.youtube.com/playlist?list=PLflZOuX0bvC-YrLTNm1iWJFz0tNXAqFln&feature=twitter-deep-link",
+   "twitterCardType": "summary",
+   "twitterSiteHandle": "@YouTube",
+   "schemaDotOrgType": "http://schema.org/WebPage",
+   "noindex": false,
+   "unlisted": false,
+   "linkAlternates": [
+    {
+     "hrefUrl": "http://www.youtube.com/playlist?list=PLflZOuX0bvC-YrLTNm1iWJFz0tNXAqFln"
+    },
+    {
+     "hrefUrl": "android-app://com.google.android.youtube/http/youtube.comhttp://www.youtube.com/playlist?list=PLflZOuX0bvC-YrLTNm1iWJFz0tNXAqFln"
+    },
+    {
+     "hrefUrl": "ios-app://544007664/http/youtube.comhttp://www.youtube.com/playlist?list=PLflZOuX0bvC-YrLTNm1iWJFz0tNXAqFln"
+    }
+   ]
+  }
+ },
+ "onResponseReceivedActions": [
+  {
+   "appendContinuationItemsAction": {
+    "continuationItems": [
+     {
+      "lockupViewModel": {
+       "contentImage": {
+        "thumbnailViewModel": {
+         "image": {
+          "sources": [
+           {
+            "url": "https://i.ytimg.com/vi/Pqzz20wwodo/hqdefault.jpg?sqp=-oaymwEbCKgBEF5IVfKriqkDDggBFQAAiEIYAXABwAEG&rs=AOn4CLDGy6ACbiOUE_5u0bpN7GvRT97dvA",
+            "width": 168,
+            "height": 94
+           },
+           {
+            "url": "https://i.ytimg.com/vi/Pqzz20wwodo/hqdefault.jpg?sqp=-oaymwEbCMQBEG5IVfKriqkDDggBFQAAiEIYAXABwAEG&rs=AOn4CLAk3KGKiL8ncVjeoK7NxZTKIpwn6Q",
+            "width": 196,
+            "height": 110
+           },
+           {
+            "url": "https://i.ytimg.com/vi/Pqzz20wwodo/hqdefault.jpg?sqp=-oaymwEcCPYBEIoBSFXyq4qpAw4IARUAAIhCGAFwAcABBg==&rs=AOn4CLA98ONl5Bs7GgyJQDln6bY0swPUJQ",
+            "width": 246,
+            "height": 138
+           },
+           {
+            "url": "https://i.ytimg.com/vi/Pqzz20wwodo/hqdefault.jpg?sqp=-oaymwEcCNACELwBSFXyq4qpAw4IARUAAIhCGAFwAcABBg==&rs=AOn4CLBsSQyMAgt1g7hRqSCrDmmcpBMtgA",
+            "width": 336,
+            "height": 188
+           }
+          ]
+         },
+         "overlays": [
+          {
+           "thumbnailBottomOverlayViewModel": {
+            "badges": [
+             {
+              "thumbnailBadgeViewModel": {
+               "text": "53:46",
+               "badgeStyle": "THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT",
+               "animationActivationTargetId": "Pqzz20wwodo",
+               "animationActivationEntityKey": "Eh8veW91dHViZS9hcHAvd2F0Y2gvcGxheWVyX3N0YXRlIMMCKAE%3D",
+               "lottieData": {
+                "url": "https://www.gstatic.com/youtube/img/lottie/audio_indicator/audio_indicator_v2.json",
+                "settings": {
+                 "loop": true,
+                 "autoplay": true
+                }
+               },
+               "animatedText": "Now playing",
+               "animationActivationEntitySelectorType": "THUMBNAIL_BADGE_ANIMATION_ENTITY_SELECTOR_TYPE_PLAYER_STATE",
+               "rendererContext": {
+                "accessibilityContext": {
+                 "label": "53 minutes, 46 seconds"
+                }
+               }
+              }
+             }
+            ]
+           }
+          },
+          {}
+         ]
+        }
+       },
+       "metadata": {
+        "lockupMetadataViewModel": {
+         "title": {
+          "content": "\"It's a greater mystery than what happened to JonBenét....\" - Joe Berlinger is CJAF"
+         },
+         "image": {
+          "decoratedAvatarViewModel": {
+           "avatar": {
+            "avatarViewModel": {
+             "image": {
+              "sources": [
+               {
+                "url": "https://yt3.ggpht.com/otJkAJh4Urig7VHvajqX2yUa2BjPJiBa_E_tQ0hIwVHYUh9JoTy_3mleiJNwfxDoCh7qW-vkRA=s68-c-k-c0x00ffffff-no-rj",
+                "width": 68,
+                "height": 68
+               }
+              ]
+             },
+             "avatarImageSize": "AVATAR_SIZE_M"
+            }
+           },
+           "a11yLabel": "Go to channel Crime Junkie",
+           "rendererContext": {
+            "commandContext": {
+             "onTap": {
+              "innertubeCommand": {
+               "commandMetadata": {
+                "webCommandMetadata": {
+                 "url": "/@CrimeJunkie",
+                 "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+                 "rootVe": 3611,
+                 "apiUrl": "/youtubei/v1/browse"
+                }
+               },
+               "browseEndpoint": {
+                "browseId": "UCpRiMGGX2hM9zqv6FgXXbKg",
+                "canonicalBaseUrl": "/@CrimeJunkie"
+               }
+              }
+             }
+            }
+           }
+          }
+         },
+         "metadata": {
+          "contentMetadataViewModel": {
+           "metadataRows": [
+            {
+             "metadataParts": [
+              {
+               "text": {
+                "content": "Crime Junkie",
+                "commandRuns": [
+                 {
+                  "startIndex": 0,
+                  "length": 12,
+                  "onTap": {
+                   "innertubeCommand": {
+                    "commandMetadata": {
+                     "webCommandMetadata": {
+                      "url": "/@CrimeJunkie",
+                      "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+                      "rootVe": 3611,
+                      "apiUrl": "/youtubei/v1/browse"
+                     }
+                    },
+                    "browseEndpoint": {
+                     "browseId": "UCpRiMGGX2hM9zqv6FgXXbKg",
+                     "canonicalBaseUrl": "/@CrimeJunkie"
+                    }
+                   }
+                  }
+                 }
+                ],
+                "styleRuns": [
+                 {
+                  "startIndex": 0,
+                  "length": 12,
+                  "weightLabel": "FONT_WEIGHT_NORMAL"
+                 },
+                 {
+                  "startIndex": 12,
+                  "styleRunExtensions": {
+                   "styleRunColorMapExtension": {
+                    "colorMap": [
+                     {
+                      "key": "USER_INTERFACE_THEME_LIGHT",
+                      "value": 4284506208
+                     },
+                     {
+                      "key": "USER_INTERFACE_THEME_DARK",
+                      "value": 4289374890
+                     }
+                    ]
+                   }
+                  }
+                 }
+                ],
+                "attachmentRuns": [
+                 {
+                  "startIndex": 12,
+                  "length": 0,
+                  "element": {
+                   "type": {
+                    "imageType": {
+                     "image": {
+                      "sources": [
+                       {
+                        "clientResource": {
+                         "imageName": "CHECK_CIRCLE_FILLED"
+                        },
+                        "width": 14,
+                        "height": 14
+                       }
+                      ]
+                     }
+                    }
+                   },
+                   "properties": {
+                    "layoutProperties": {
+                     "height": {
+                      "value": 14,
+                      "unit": "DIMENSION_UNIT_POINT"
+                     },
+                     "width": {
+                      "value": 14,
+                      "unit": "DIMENSION_UNIT_POINT"
+                     },
+                     "margin": {
+                      "left": {
+                       "value": 4,
+                       "unit": "DIMENSION_UNIT_POINT"
+                      }
+                     }
+                    }
+                   }
+                  },
+                  "alignment": "ALIGNMENT_VERTICAL_CENTER"
+                 }
+                ]
+               }
+              }
+             ]
+            },
+            {
+             "metadataParts": [
+              {
+               "text": {
+                "content": "130K views"
+               }
+              },
+              {
+               "text": {
+                "content": "1 year ago"
+               },
+               "accessibilityLabel": "1 year ago"
+              }
+             ]
+            }
+           ],
+           "delimiter": " • "
+          }
+         }
+        }
+       },
+       "contentId": "Pqzz20wwodo",
+       "contentType": "LOCKUP_CONTENT_TYPE_VIDEO",
+       "rendererContext": {
+        "accessibilityContext": {
+         "label": "\"It's a greater mystery than what happened to JonBenét....\" - Joe Berlinger is CJAF 53 minutes"
+        },
+        "commandContext": {
+         "onTap": {
+          "innertubeCommand": {
+           "commandMetadata": {
+            "webCommandMetadata": {
+             "url": "/watch?v=Pqzz20wwodo&list=PLflZOuX0bvC-YrLTNm1iWJFz0tNXAqFln&index=101&pp=iAQB",
+             "webPageType": "WEB_PAGE_TYPE_WATCH",
+             "rootVe": 3832
+            }
+           },
+           "watchEndpoint": {
+            "videoId": "Pqzz20wwodo",
+            "playlistId": "PLflZOuX0bvC-YrLTNm1iWJFz0tNXAqFln",
+            "index": 100,
+            "params": "OAI%3D"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     {
+      "lockupViewModel": {
+       "contentImage": {
+        "thumbnailViewModel": {
+         "image": {
+          "sources": [
+           {
+            "url": "https://i.ytimg.com/vi/oHjWC18Q8Gw/hqdefault.jpg?sqp=-oaymwEbCKgBEF5IVfKriqkDDggBFQAAiEIYAXABwAEG&rs=AOn4CLA6dQ3zjbqSuqbHSDJGE_zvm6NpVQ",
+            "width": 168,
+            "height": 94
+           },
+           {
+            "url": "https://i.ytimg.com/vi/oHjWC18Q8Gw/hqdefault.jpg?sqp=-oaymwEbCMQBEG5IVfKriqkDDggBFQAAiEIYAXABwAEG&rs=AOn4CLDfGJrwgWyC4wbZCP0rnpNEpv0PZA",
+            "width": 196,
+            "height": 110
+           },
+           {
+            "url": "https://i.ytimg.com/vi/oHjWC18Q8Gw/hqdefault.jpg?sqp=-oaymwEcCPYBEIoBSFXyq4qpAw4IARUAAIhCGAFwAcABBg==&rs=AOn4CLCYYFxiD07GtJT2QQXC1brRh_ym5Q",
+            "width": 246,
+            "height": 138
+           },
+           {
+            "url": "https://i.ytimg.com/vi/oHjWC18Q8Gw/hqdefault.jpg?sqp=-oaymwEcCNACELwBSFXyq4qpAw4IARUAAIhCGAFwAcABBg==&rs=AOn4CLA5NEPFX6n8zyLuJjyrM6jwrsz75w",
+            "width": 336,
+            "height": 188
+           }
+          ]
+         },
+         "overlays": [
+          {
+           "thumbnailBottomOverlayViewModel": {
+            "badges": [
+             {
+              "thumbnailBadgeViewModel": {
+               "text": "49:13",
+               "badgeStyle": "THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT",
+               "animationActivationTargetId": "oHjWC18Q8Gw",
+               "animationActivationEntityKey": "Eh8veW91dHViZS9hcHAvd2F0Y2gvcGxheWVyX3N0YXRlIMMCKAE%3D",
+               "lottieData": {
+                "url": "https://www.gstatic.com/youtube/img/lottie/audio_indicator/audio_indicator_v2.json",
+                "settings": {
+                 "loop": true,
+                 "autoplay": true
+                }
+               },
+               "animatedText": "Now playing",
+               "animationActivationEntitySelectorType": "THUMBNAIL_BADGE_ANIMATION_ENTITY_SELECTOR_TYPE_PLAYER_STATE",
+               "rendererContext": {
+                "accessibilityContext": {
+                 "label": "49 minutes, 13 seconds"
+                }
+               }
+              }
+             }
+            ]
+           }
+          },
+          {}
+         ]
+        }
+       },
+       "metadata": {
+        "lockupMetadataViewModel": {
+         "title": {
+          "content": "\"She Tried to Leave Him... So He Killed Her\" - The Disturbing Case of Lizzbeth Aleman-Popoca"
+         },
+         "image": {
+          "decoratedAvatarViewModel": {
+           "avatar": {
+            "avatarViewModel": {
+             "image": {
+              "sources": [
+               {
+                "url": "https://yt3.ggpht.com/otJkAJh4Urig7VHvajqX2yUa2BjPJiBa_E_tQ0hIwVHYUh9JoTy_3mleiJNwfxDoCh7qW-vkRA=s68-c-k-c0x00ffffff-no-rj",
+                "width": 68,
+                "height": 68
+               }
+              ]
+             },
+             "avatarImageSize": "AVATAR_SIZE_M"
+            }
+           },
+           "a11yLabel": "Go to channel Crime Junkie",
+           "rendererContext": {
+            "commandContext": {
+             "onTap": {
+              "innertubeCommand": {
+               "commandMetadata": {
+                "webCommandMetadata": {
+                 "url": "/@CrimeJunkie",
+                 "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+                 "rootVe": 3611,
+                 "apiUrl": "/youtubei/v1/browse"
+                }
+               },
+               "browseEndpoint": {
+                "browseId": "UCpRiMGGX2hM9zqv6FgXXbKg",
+                "canonicalBaseUrl": "/@CrimeJunkie"
+               }
+              }
+             }
+            }
+           }
+          }
+         },
+         "metadata": {
+          "contentMetadataViewModel": {
+           "metadataRows": [
+            {
+             "metadataParts": [
+              {
+               "text": {
+                "content": "Crime Junkie",
+                "commandRuns": [
+                 {
+                  "startIndex": 0,
+                  "length": 12,
+                  "onTap": {
+                   "innertubeCommand": {
+                    "commandMetadata": {
+                     "webCommandMetadata": {
+                      "url": "/@CrimeJunkie",
+                      "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+                      "rootVe": 3611,
+                      "apiUrl": "/youtubei/v1/browse"
+                     }
+                    },
+                    "browseEndpoint": {
+                     "browseId": "UCpRiMGGX2hM9zqv6FgXXbKg",
+                     "canonicalBaseUrl": "/@CrimeJunkie"
+                    }
+                   }
+                  }
+                 }
+                ],
+                "styleRuns": [
+                 {
+                  "startIndex": 0,
+                  "length": 12,
+                  "weightLabel": "FONT_WEIGHT_NORMAL"
+                 },
+                 {
+                  "startIndex": 12,
+                  "styleRunExtensions": {
+                   "styleRunColorMapExtension": {
+                    "colorMap": [
+                     {
+                      "key": "USER_INTERFACE_THEME_LIGHT",
+                      "value": 4284506208
+                     },
+                     {
+                      "key": "USER_INTERFACE_THEME_DARK",
+                      "value": 4289374890
+                     }
+                    ]
+                   }
+                  }
+                 }
+                ],
+                "attachmentRuns": [
+                 {
+                  "startIndex": 12,
+                  "length": 0,
+                  "element": {
+                   "type": {
+                    "imageType": {
+                     "image": {
+                      "sources": [
+                       {
+                        "clientResource": {
+                         "imageName": "CHECK_CIRCLE_FILLED"
+                        },
+                        "width": 14,
+                        "height": 14
+                       }
+                      ]
+                     }
+                    }
+                   },
+                   "properties": {
+                    "layoutProperties": {
+                     "height": {
+                      "value": 14,
+                      "unit": "DIMENSION_UNIT_POINT"
+                     },
+                     "width": {
+                      "value": 14,
+                      "unit": "DIMENSION_UNIT_POINT"
+                     },
+                     "margin": {
+                      "left": {
+                       "value": 4,
+                       "unit": "DIMENSION_UNIT_POINT"
+                      }
+                     }
+                    }
+                   }
+                  },
+                  "alignment": "ALIGNMENT_VERTICAL_CENTER"
+                 }
+                ]
+               }
+              }
+             ]
+            },
+            {
+             "metadataParts": [
+              {
+               "text": {
+                "content": "321K views"
+               }
+              },
+              {
+               "text": {
+                "content": "1 year ago"
+               },
+               "accessibilityLabel": "1 year ago"
+              }
+             ]
+            }
+           ],
+           "delimiter": " • "
+          }
+         }
+        }
+       },
+       "contentId": "oHjWC18Q8Gw",
+       "contentType": "LOCKUP_CONTENT_TYPE_VIDEO",
+       "rendererContext": {
+        "accessibilityContext": {
+         "label": "\"She Tried to Leave Him... So He Killed Her\" - The Disturbing Case of Lizzbeth Aleman-Popoca 49 minutes"
+        },
+        "commandContext": {
+         "onTap": {
+          "innertubeCommand": {
+           "commandMetadata": {
+            "webCommandMetadata": {
+             "url": "/watch?v=oHjWC18Q8Gw&list=PLflZOuX0bvC-YrLTNm1iWJFz0tNXAqFln&index=102&pp=iAQB",
+             "webPageType": "WEB_PAGE_TYPE_WATCH",
+             "rootVe": 3832
+            }
+           },
+           "watchEndpoint": {
+            "videoId": "oHjWC18Q8Gw",
+            "playlistId": "PLflZOuX0bvC-YrLTNm1iWJFz0tNXAqFln",
+            "index": 101,
+            "params": "OAI%3D"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     {
+      "lockupViewModel": {
+       "contentImage": {
+        "thumbnailViewModel": {
+         "image": {
+          "sources": [
+           {
+            "url": "https://i.ytimg.com/vi/rmV6lzvVAug/hqdefault.jpg?sqp=-oaymwEbCKgBEF5IVfKriqkDDggBFQAAiEIYAXABwAEG&rs=AOn4CLB4Dg1ucSWfYheXUbooKTbOrzfRWg",
+            "width": 168,
+            "height": 94
+           },
+           {
+            "url": "https://i.ytimg.com/vi/rmV6lzvVAug/hqdefault.jpg?sqp=-oaymwEbCMQBEG5IVfKriqkDDggBFQAAiEIYAXABwAEG&rs=AOn4CLBQrViLDRNB-fLS4aThXDzPI5vsyQ",
+            "width": 196,
+            "height": 110
+           },
+           {
+            "url": "https://i.ytimg.com/vi/rmV6lzvVAug/hqdefault.jpg?sqp=-oaymwEcCPYBEIoBSFXyq4qpAw4IARUAAIhCGAFwAcABBg==&rs=AOn4CLDwUm_bZOylkMTOJSqNciV_olZmZw",
+            "width": 246,
+            "height": 138
+           },
+           {
+            "url": "https://i.ytimg.com/vi/rmV6lzvVAug/hqdefault.jpg?sqp=-oaymwEcCNACELwBSFXyq4qpAw4IARUAAIhCGAFwAcABBg==&rs=AOn4CLAT0zJrkBw1Xw1-D25ezgzUvipY7A",
+            "width": 336,
+            "height": 188
+           }
+          ]
+         },
+         "overlays": [
+          {
+           "thumbnailBottomOverlayViewModel": {
+            "badges": [
+             {
+              "thumbnailBadgeViewModel": {
+               "text": "1:29:56",
+               "badgeStyle": "THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT",
+               "animationActivationTargetId": "rmV6lzvVAug",
+               "animationActivationEntityKey": "Eh8veW91dHViZS9hcHAvd2F0Y2gvcGxheWVyX3N0YXRlIMMCKAE%3D",
+               "lottieData": {
+                "url": "https://www.gstatic.com/youtube/img/lottie/audio_indicator/audio_indicator_v2.json",
+                "settings": {
+                 "loop": true,
+                 "autoplay": true
+                }
+               },
+               "animatedText": "Now playing",
+               "animationActivationEntitySelectorType": "THUMBNAIL_BADGE_ANIMATION_ENTITY_SELECTOR_TYPE_PLAYER_STATE",
+               "rendererContext": {
+                "accessibilityContext": {
+                 "label": "1 hour, 29 minutes, 56 seconds"
+                }
+               }
+              }
+             }
+            ]
+           }
+          },
+          {}
+         ]
+        }
+       },
+       "metadata": {
+        "lockupMetadataViewModel": {
+         "title": {
+          "content": "Exclusive: JonBenét Ramsey’s Father Talks with Ashley Flowers, Host of Crime Junkie"
+         },
+         "image": {
+          "decoratedAvatarViewModel": {
+           "avatar": {
+            "avatarViewModel": {
+             "image": {
+              "sources": [
+               {
+                "url": "https://yt3.ggpht.com/otJkAJh4Urig7VHvajqX2yUa2BjPJiBa_E_tQ0hIwVHYUh9JoTy_3mleiJNwfxDoCh7qW-vkRA=s68-c-k-c0x00ffffff-no-rj",
+                "width": 68,
+                "height": 68
+               }
+              ]
+             },
+             "avatarImageSize": "AVATAR_SIZE_M"
+            }
+           },
+           "a11yLabel": "Go to channel Crime Junkie",
+           "rendererContext": {
+            "commandContext": {
+             "onTap": {
+              "innertubeCommand": {
+               "commandMetadata": {
+                "webCommandMetadata": {
+                 "url": "/@CrimeJunkie",
+                 "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+                 "rootVe": 3611,
+                 "apiUrl": "/youtubei/v1/browse"
+                }
+               },
+               "browseEndpoint": {
+                "browseId": "UCpRiMGGX2hM9zqv6FgXXbKg",
+                "canonicalBaseUrl": "/@CrimeJunkie"
+               }
+              }
+             }
+            }
+           }
+          }
+         },
+         "metadata": {
+          "contentMetadataViewModel": {
+           "metadataRows": [
+            {
+             "metadataParts": [
+              {
+               "text": {
+                "content": "Crime Junkie",
+                "commandRuns": [
+                 {
+                  "startIndex": 0,
+                  "length": 12,
+                  "onTap": {
+                   "innertubeCommand": {
+                    "commandMetadata": {
+                     "webCommandMetadata": {
+                      "url": "/@CrimeJunkie",
+                      "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+                      "rootVe": 3611,
+                      "apiUrl": "/youtubei/v1/browse"
+                     }
+                    },
+                    "browseEndpoint": {
+                     "browseId": "UCpRiMGGX2hM9zqv6FgXXbKg",
+                     "canonicalBaseUrl": "/@CrimeJunkie"
+                    }
+                   }
+                  }
+                 }
+                ],
+                "styleRuns": [
+                 {
+                  "startIndex": 0,
+                  "length": 12,
+                  "weightLabel": "FONT_WEIGHT_NORMAL"
+                 },
+                 {
+                  "startIndex": 12,
+                  "styleRunExtensions": {
+                   "styleRunColorMapExtension": {
+                    "colorMap": [
+                     {
+                      "key": "USER_INTERFACE_THEME_DARK",
+                      "value": 4289374890
+                     },
+                     {
+                      "key": "USER_INTERFACE_THEME_LIGHT",
+                      "value": 4284506208
+                     }
+                    ]
+                   }
+                  }
+                 }
+                ],
+                "attachmentRuns": [
+                 {
+                  "startIndex": 12,
+                  "length": 0,
+                  "element": {
+                   "type": {
+                    "imageType": {
+                     "image": {
+                      "sources": [
+                       {
+                        "clientResource": {
+                         "imageName": "CHECK_CIRCLE_FILLED"
+                        },
+                        "width": 14,
+                        "height": 14
+                       }
+                      ]
+                     }
+                    }
+                   },
+                   "properties": {
+                    "layoutProperties": {
+                     "height": {
+                      "value": 14,
+                      "unit": "DIMENSION_UNIT_POINT"
+                     },
+                     "width": {
+                      "value": 14,
+                      "unit": "DIMENSION_UNIT_POINT"
+                     },
+                     "margin": {
+                      "left": {
+                       "value": 4,
+                       "unit": "DIMENSION_UNIT_POINT"
+                      }
+                     }
+                    }
+                   }
+                  },
+                  "alignment": "ALIGNMENT_VERTICAL_CENTER"
+                 }
+                ]
+               }
+              }
+             ]
+            },
+            {
+             "metadataParts": [
+              {
+               "text": {
+                "content": "833K views"
+               }
+              },
+              {
+               "text": {
+                "content": "2 years ago"
+               },
+               "accessibilityLabel": "2 years ago"
+              }
+             ]
+            }
+           ],
+           "delimiter": " • "
+          }
+         }
+        }
+       },
+       "contentId": "rmV6lzvVAug",
+       "contentType": "LOCKUP_CONTENT_TYPE_VIDEO",
+       "rendererContext": {
+        "accessibilityContext": {
+         "label": "Exclusive: JonBenét Ramsey’s Father Talks with Ashley Flowers, Host of Crime Junkie 1 hour, 29 minutes"
+        },
+        "commandContext": {
+         "onTap": {
+          "innertubeCommand": {
+           "commandMetadata": {
+            "webCommandMetadata": {
+             "url": "/watch?v=rmV6lzvVAug&list=PLflZOuX0bvC-YrLTNm1iWJFz0tNXAqFln&index=103&pp=iAQB",
+             "webPageType": "WEB_PAGE_TYPE_WATCH",
+             "rootVe": 3832
+            }
+           },
+           "watchEndpoint": {
+            "videoId": "rmV6lzvVAug",
+            "playlistId": "PLflZOuX0bvC-YrLTNm1iWJFz0tNXAqFln",
+            "index": 102,
+            "params": "OAI%3D"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     {
+      "lockupViewModel": {
+       "contentImage": {
+        "thumbnailViewModel": {
+         "image": {
+          "sources": [
+           {
+            "url": "https://i.ytimg.com/vi/j2nBbr9assA/hqdefault.jpg?sqp=-oaymwEbCKgBEF5IVfKriqkDDggBFQAAiEIYAXABwAEG&rs=AOn4CLAeOOPY_8wb-efJWifbYW2HgmSm-A",
+            "width": 168,
+            "height": 94
+           },
+           {
+            "url": "https://i.ytimg.com/vi/j2nBbr9assA/hqdefault.jpg?sqp=-oaymwEbCMQBEG5IVfKriqkDDggBFQAAiEIYAXABwAEG&rs=AOn4CLAMdBK0RXcA__zNpRkNWf1n7y-3jQ",
+            "width": 196,
+            "height": 110
+           },
+           {
+            "url": "https://i.ytimg.com/vi/j2nBbr9assA/hqdefault.jpg?sqp=-oaymwEcCPYBEIoBSFXyq4qpAw4IARUAAIhCGAFwAcABBg==&rs=AOn4CLBmIpWoOpVtt03bQBPJ16JWZVJ1GQ",
+            "width": 246,
+            "height": 138
+           },
+           {
+            "url": "https://i.ytimg.com/vi/j2nBbr9assA/hqdefault.jpg?sqp=-oaymwEcCNACELwBSFXyq4qpAw4IARUAAIhCGAFwAcABBg==&rs=AOn4CLCHqdfzd5JUwo9KUdt4dC0EnlJjWA",
+            "width": 336,
+            "height": 188
+           }
+          ]
+         },
+         "overlays": [
+          {
+           "thumbnailBottomOverlayViewModel": {
+            "badges": [
+             {
+              "thumbnailBadgeViewModel": {
+               "text": "3:31:31",
+               "badgeStyle": "THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT",
+               "animationActivationTargetId": "j2nBbr9assA",
+               "animationActivationEntityKey": "Eh8veW91dHViZS9hcHAvd2F0Y2gvcGxheWVyX3N0YXRlIMMCKAE%3D",
+               "lottieData": {
+                "url": "https://www.gstatic.com/youtube/img/lottie/audio_indicator/audio_indicator_v2.json",
+                "settings": {
+                 "loop": true,
+                 "autoplay": true
+                }
+               },
+               "animatedText": "Now playing",
+               "animationActivationEntitySelectorType": "THUMBNAIL_BADGE_ANIMATION_ENTITY_SELECTOR_TYPE_PLAYER_STATE",
+               "rendererContext": {
+                "accessibilityContext": {
+                 "label": "3 hours, 31 minutes, 31 seconds"
+                }
+               }
+              }
+             }
+            ]
+           }
+          },
+          {}
+         ]
+        }
+       },
+       "metadata": {
+        "lockupMetadataViewModel": {
+         "title": {
+          "content": "JonBenét Ramsey: Crime Junkie Deep Dives into Tragic Mystery"
+         },
+         "image": {
+          "decoratedAvatarViewModel": {
+           "avatar": {
+            "avatarViewModel": {
+             "image": {
+              "sources": [
+               {
+                "url": "https://yt3.ggpht.com/otJkAJh4Urig7VHvajqX2yUa2BjPJiBa_E_tQ0hIwVHYUh9JoTy_3mleiJNwfxDoCh7qW-vkRA=s68-c-k-c0x00ffffff-no-rj",
+                "width": 68,
+                "height": 68
+               }
+              ]
+             },
+             "avatarImageSize": "AVATAR_SIZE_M"
+            }
+           },
+           "a11yLabel": "Go to channel Crime Junkie",
+           "rendererContext": {
+            "commandContext": {
+             "onTap": {
+              "innertubeCommand": {
+               "commandMetadata": {
+                "webCommandMetadata": {
+                 "url": "/@CrimeJunkie",
+                 "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+                 "rootVe": 3611,
+                 "apiUrl": "/youtubei/v1/browse"
+                }
+               },
+               "browseEndpoint": {
+                "browseId": "UCpRiMGGX2hM9zqv6FgXXbKg",
+                "canonicalBaseUrl": "/@CrimeJunkie"
+               }
+              }
+             }
+            }
+           }
+          }
+         },
+         "metadata": {
+          "contentMetadataViewModel": {
+           "metadataRows": [
+            {
+             "metadataParts": [
+              {
+               "text": {
+                "content": "Crime Junkie",
+                "commandRuns": [
+                 {
+                  "startIndex": 0,
+                  "length": 12,
+                  "onTap": {
+                   "innertubeCommand": {
+                    "commandMetadata": {
+                     "webCommandMetadata": {
+                      "url": "/@CrimeJunkie",
+                      "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+                      "rootVe": 3611,
+                      "apiUrl": "/youtubei/v1/browse"
+                     }
+                    },
+                    "browseEndpoint": {
+                     "browseId": "UCpRiMGGX2hM9zqv6FgXXbKg",
+                     "canonicalBaseUrl": "/@CrimeJunkie"
+                    }
+                   }
+                  }
+                 }
+                ],
+                "styleRuns": [
+                 {
+                  "startIndex": 0,
+                  "length": 12,
+                  "weightLabel": "FONT_WEIGHT_NORMAL"
+                 },
+                 {
+                  "startIndex": 12,
+                  "styleRunExtensions": {
+                   "styleRunColorMapExtension": {
+                    "colorMap": [
+                     {
+                      "key": "USER_INTERFACE_THEME_LIGHT",
+                      "value": 4284506208
+                     },
+                     {
+                      "key": "USER_INTERFACE_THEME_DARK",
+                      "value": 4289374890
+                     }
+                    ]
+                   }
+                  }
+                 }
+                ],
+                "attachmentRuns": [
+                 {
+                  "startIndex": 12,
+                  "length": 0,
+                  "element": {
+                   "type": {
+                    "imageType": {
+                     "image": {
+                      "sources": [
+                       {
+                        "clientResource": {
+                         "imageName": "CHECK_CIRCLE_FILLED"
+                        },
+                        "width": 14,
+                        "height": 14
+                       }
+                      ]
+                     }
+                    }
+                   },
+                   "properties": {
+                    "layoutProperties": {
+                     "height": {
+                      "value": 14,
+                      "unit": "DIMENSION_UNIT_POINT"
+                     },
+                     "width": {
+                      "value": 14,
+                      "unit": "DIMENSION_UNIT_POINT"
+                     },
+                     "margin": {
+                      "left": {
+                       "value": 4,
+                       "unit": "DIMENSION_UNIT_POINT"
+                      }
+                     }
+                    }
+                   }
+                  },
+                  "alignment": "ALIGNMENT_VERTICAL_CENTER"
+                 }
+                ]
+               }
+              }
+             ]
+            },
+            {
+             "metadataParts": [
+              {
+               "text": {
+                "content": "1.1M views"
+               }
+              },
+              {
+               "text": {
+                "content": "2 years ago"
+               },
+               "accessibilityLabel": "2 years ago"
+              }
+             ]
+            }
+           ],
+           "delimiter": " • "
+          }
+         }
+        }
+       },
+       "contentId": "j2nBbr9assA",
+       "contentType": "LOCKUP_CONTENT_TYPE_VIDEO",
+       "rendererContext": {
+        "accessibilityContext": {
+         "label": "JonBenét Ramsey: Crime Junkie Deep Dives into Tragic Mystery 3 hours, 31 minutes"
+        },
+        "commandContext": {
+         "onTap": {
+          "innertubeCommand": {
+           "commandMetadata": {
+            "webCommandMetadata": {
+             "url": "/watch?v=j2nBbr9assA&list=PLflZOuX0bvC-YrLTNm1iWJFz0tNXAqFln&index=104&pp=iAQB",
+             "webPageType": "WEB_PAGE_TYPE_WATCH",
+             "rootVe": 3832
+            }
+           },
+           "watchEndpoint": {
+            "videoId": "j2nBbr9assA",
+            "playlistId": "PLflZOuX0bvC-YrLTNm1iWJFz0tNXAqFln",
+            "index": 103,
+            "params": "OAI%3D"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     {
+      "lockupViewModel": {
+       "contentImage": {
+        "thumbnailViewModel": {
+         "image": {
+          "sources": [
+           {
+            "url": "https://i.ytimg.com/vi/sIeGIDo9K3Y/hqdefault.jpg?sqp=-oaymwEbCKgBEF5IVfKriqkDDggBFQAAiEIYAXABwAEG&rs=AOn4CLDMxgQ-8tzweCOG0XEm-jpP9NHSyA",
+            "width": 168,
+            "height": 94
+           },
+           {
+            "url": "https://i.ytimg.com/vi/sIeGIDo9K3Y/hqdefault.jpg?sqp=-oaymwEbCMQBEG5IVfKriqkDDggBFQAAiEIYAXABwAEG&rs=AOn4CLDnPHG2EwnX0PbGyv3iOxkYaM9UMQ",
+            "width": 196,
+            "height": 110
+           },
+           {
+            "url": "https://i.ytimg.com/vi/sIeGIDo9K3Y/hqdefault.jpg?sqp=-oaymwEcCPYBEIoBSFXyq4qpAw4IARUAAIhCGAFwAcABBg==&rs=AOn4CLArVH5sEUYiCsitg76syZMWlaTDtQ",
+            "width": 246,
+            "height": 138
+           },
+           {
+            "url": "https://i.ytimg.com/vi/sIeGIDo9K3Y/hqdefault.jpg?sqp=-oaymwEcCNACELwBSFXyq4qpAw4IARUAAIhCGAFwAcABBg==&rs=AOn4CLCcHT239JDx8q83ZJ8M0GXdkmwYeA",
+            "width": 336,
+            "height": 188
+           }
+          ]
+         },
+         "overlays": [
+          {
+           "thumbnailBottomOverlayViewModel": {
+            "badges": [
+             {
+              "thumbnailBadgeViewModel": {
+               "text": "50:33",
+               "badgeStyle": "THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT",
+               "animationActivationTargetId": "sIeGIDo9K3Y",
+               "animationActivationEntityKey": "Eh8veW91dHViZS9hcHAvd2F0Y2gvcGxheWVyX3N0YXRlIMMCKAE%3D",
+               "lottieData": {
+                "url": "https://www.gstatic.com/youtube/img/lottie/audio_indicator/audio_indicator_v2.json",
+                "settings": {
+                 "loop": true,
+                 "autoplay": true
+                }
+               },
+               "animatedText": "Now playing",
+               "animationActivationEntitySelectorType": "THUMBNAIL_BADGE_ANIMATION_ENTITY_SELECTOR_TYPE_PLAYER_STATE",
+               "rendererContext": {
+                "accessibilityContext": {
+                 "label": "50 minutes, 33 seconds"
+                }
+               }
+              }
+             }
+            ]
+           }
+          },
+          {}
+         ]
+        }
+       },
+       "metadata": {
+        "lockupMetadataViewModel": {
+         "title": {
+          "content": "Anna Kendrick Tells ALL: Netflix Show, Surviving Abuse & True Crime Obsession"
+         },
+         "image": {
+          "decoratedAvatarViewModel": {
+           "avatar": {
+            "avatarViewModel": {
+             "image": {
+              "sources": [
+               {
+                "url": "https://yt3.ggpht.com/otJkAJh4Urig7VHvajqX2yUa2BjPJiBa_E_tQ0hIwVHYUh9JoTy_3mleiJNwfxDoCh7qW-vkRA=s68-c-k-c0x00ffffff-no-rj",
+                "width": 68,
+                "height": 68
+               }
+              ]
+             },
+             "avatarImageSize": "AVATAR_SIZE_M"
+            }
+           },
+           "a11yLabel": "Go to channel Crime Junkie",
+           "rendererContext": {
+            "commandContext": {
+             "onTap": {
+              "innertubeCommand": {
+               "commandMetadata": {
+                "webCommandMetadata": {
+                 "url": "/@CrimeJunkie",
+                 "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+                 "rootVe": 3611,
+                 "apiUrl": "/youtubei/v1/browse"
+                }
+               },
+               "browseEndpoint": {
+                "browseId": "UCpRiMGGX2hM9zqv6FgXXbKg",
+                "canonicalBaseUrl": "/@CrimeJunkie"
+               }
+              }
+             }
+            }
+           }
+          }
+         },
+         "metadata": {
+          "contentMetadataViewModel": {
+           "metadataRows": [
+            {
+             "metadataParts": [
+              {
+               "text": {
+                "content": "Crime Junkie",
+                "commandRuns": [
+                 {
+                  "startIndex": 0,
+                  "length": 12,
+                  "onTap": {
+                   "innertubeCommand": {
+                    "commandMetadata": {
+                     "webCommandMetadata": {
+                      "url": "/@CrimeJunkie",
+                      "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+                      "rootVe": 3611,
+                      "apiUrl": "/youtubei/v1/browse"
+                     }
+                    },
+                    "browseEndpoint": {
+                     "browseId": "UCpRiMGGX2hM9zqv6FgXXbKg",
+                     "canonicalBaseUrl": "/@CrimeJunkie"
+                    }
+                   }
+                  }
+                 }
+                ],
+                "styleRuns": [
+                 {
+                  "startIndex": 0,
+                  "length": 12,
+                  "weightLabel": "FONT_WEIGHT_NORMAL"
+                 },
+                 {
+                  "startIndex": 12,
+                  "styleRunExtensions": {
+                   "styleRunColorMapExtension": {
+                    "colorMap": [
+                     {
+                      "key": "USER_INTERFACE_THEME_DARK",
+                      "value": 4289374890
+                     },
+                     {
+                      "key": "USER_INTERFACE_THEME_LIGHT",
+                      "value": 4284506208
+                     }
+                    ]
+                   }
+                  }
+                 }
+                ],
+                "attachmentRuns": [
+                 {
+                  "startIndex": 12,
+                  "length": 0,
+                  "element": {
+                   "type": {
+                    "imageType": {
+                     "image": {
+                      "sources": [
+                       {
+                        "clientResource": {
+                         "imageName": "CHECK_CIRCLE_FILLED"
+                        },
+                        "width": 14,
+                        "height": 14
+                       }
+                      ]
+                     }
+                    }
+                   },
+                   "properties": {
+                    "layoutProperties": {
+                     "height": {
+                      "value": 14,
+                      "unit": "DIMENSION_UNIT_POINT"
+                     },
+                     "width": {
+                      "value": 14,
+                      "unit": "DIMENSION_UNIT_POINT"
+                     },
+                     "margin": {
+                      "left": {
+                       "value": 4,
+                       "unit": "DIMENSION_UNIT_POINT"
+                      }
+                     }
+                    }
+                   }
+                  },
+                  "alignment": "ALIGNMENT_VERTICAL_CENTER"
+                 }
+                ]
+               }
+              }
+             ]
+            },
+            {
+             "metadataParts": [
+              {
+               "text": {
+                "content": "280K views"
+               }
+              },
+              {
+               "text": {
+                "content": "2 years ago"
+               },
+               "accessibilityLabel": "2 years ago"
+              }
+             ]
+            }
+           ],
+           "delimiter": " • "
+          }
+         }
+        }
+       },
+       "contentId": "sIeGIDo9K3Y",
+       "contentType": "LOCKUP_CONTENT_TYPE_VIDEO",
+       "rendererContext": {
+        "accessibilityContext": {
+         "label": "Anna Kendrick Tells ALL: Netflix Show, Surviving Abuse & True Crime Obsession 50 minutes"
+        },
+        "commandContext": {
+         "onTap": {
+          "innertubeCommand": {
+           "commandMetadata": {
+            "webCommandMetadata": {
+             "url": "/watch?v=sIeGIDo9K3Y&list=PLflZOuX0bvC-YrLTNm1iWJFz0tNXAqFln&index=105&pp=iAQB",
+             "webPageType": "WEB_PAGE_TYPE_WATCH",
+             "rootVe": 3832
+            }
+           },
+           "watchEndpoint": {
+            "videoId": "sIeGIDo9K3Y",
+            "playlistId": "PLflZOuX0bvC-YrLTNm1iWJFz0tNXAqFln",
+            "index": 104,
+            "params": "OAI%3D"
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    ],
+    "targetId": "PLflZOuX0bvC-YrLTNm1iWJFz0tNXAqFln"
+   }
+  }
+ ]
+}

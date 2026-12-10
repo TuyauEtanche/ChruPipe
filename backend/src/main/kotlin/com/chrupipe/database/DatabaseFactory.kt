@@ -63,7 +63,11 @@ object DatabaseFactory {
                 MusicPlaylistItemsTable,
                 MusicArtistsTable,
                 MusicSavedTable,
-                PopularHiddenChannelsTable
+                PopularHiddenChannelsTable,
+                PodcastShowsTable,
+                PodcastEpisodesTable,
+                PodcastShowEpisodesTable,
+                PodcastSubscriptionsTable
             )
         }
     }
