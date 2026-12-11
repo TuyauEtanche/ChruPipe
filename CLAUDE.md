@@ -41,7 +41,7 @@ Scripts (Node, no dependencies; Windows, WSL, Linux). Prefer these over hand-ass
 Without the owner's explicit OK in the current conversation, do not: stage, commit, push, create/delete/rename branches, merge, rebase, reset, stash, change CI workflows, touch the server or deploy setup, or delete files. Preserve unrelated work (other checkouts and worktrees, untracked files). Each milestone ends at an owner review gate.
 
 ## Docs
-Product decisions: `docs/UX_REDESIGN_IMPLEMENTATION_PLAN.md` (binding decisions: section 3; roadmap: section 14) and `docs/UX_REDESIGN_SESSION_HANDOFF.md` (current state at the top). Read by section only: grep the heading, then read a line range.
+Read `docs/STATUS.md` first (current state, known issues, queue, open owner decisions). Product decisions: `docs/UX_REDESIGN_IMPLEMENTATION_PLAN.md` by section (binding decisions: section 3; roadmap: section 14; owner decisions: section 16): grep the heading, then read a line range. `docs/archive/` holds history; read it only when asked.
 
 ## Reporting
 End a milestone with the `milestone-report` skill (`.claude/skills/milestone-report/`). Paste `repo-state.mjs` output; never hand-type Git state. Use `review-bundle` when handing off for independent review and `ci-status` to read CI runs.
