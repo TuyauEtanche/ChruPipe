@@ -1,10 +1,11 @@
 package com.chrupipe.services.podcast
 
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.asContextElement
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.runBlocking
+import org.slf4j.LoggerFactory
 import java.io.IOException
 import kotlin.coroutines.CoroutineContext
 
@@ -38,20 +39,23 @@ fun Throwable.gateRefusal(): YouTubeGateRefusal? =
  * (`NewPipeDownloader.execute`, `HttpInnerTubeTransport`), one turn per actual HTTP request;
  * nothing above them takes a turn (a turn inside a turn would wait for itself).
  *
- * - One request at a time, and at least [minGapMs] between one request finishing and the next one
- *   starting. A request in flight is never interrupted by anything that arrives later.
- * - Two lines of waiters, [GatePriority.INTERACTIVE] before [GatePriority.BACKGROUND], except that after
- *   [maxInteractiveStreak] interactive turns in a row (while background work waits) the next turn goes to the
- *   oldest background waiter, so a steady stream of searches can't starve a refresh forever.
- * - Each line is bounded ([interactiveCapacity], [backgroundCapacity]): a request that finds its line full
- *   fails at once with [YouTubeGateBusyException] instead of waiting without limit.
+ * - [GatePriority.INTERACTIVE] (a person is waiting): no fixed gap and never any wait for background work, in
+ *   flight or queued. Up to [maxInteractiveInFlight] at once. A token bucket ([bucketBurst] tokens, refilled at
+ *   [bucketRefillPerSec] per second, one token per request) only guards against a runaway loop: a request that
+ *   finds it empty waits for the next token.
+ * - [GatePriority.BACKGROUND] (server-started work): at most one in flight, at least [minGapMs] between one
+ *   background request finishing and the next starting, and it starts only while no interactive request is
+ *   waiting. A long burst of user activity can therefore hold background work back; that is intended.
+ * - Each line of waiters is bounded ([interactiveCapacity], [backgroundCapacity]): a request that would have to
+ *   wait and finds its line full fails at once with [YouTubeGateBusyException] instead of waiting without limit.
  * - HTTP 429 starts a cooldown (15 min, doubling for each consecutive 429, at most 2 h) that every
- *   request sees. It is checked again inside the turn, right before the request would be sent, so
- *   requests that queued before the 429 are not sent after it ([YouTubeCooldownException]).
+ *   request of either priority sees. It is checked again inside the turn, right before the request would be
+ *   sent, so requests that queued before the 429 are not sent after it ([YouTubeCooldownException]).
  * - Waiting is cancellable (coroutine cancellation or, for blocking callers, a thread interrupt);
- *   the turn is handed on in every case: success, failure, cancellation, timeout.
+ *   the slot is given back in every case: success, failure, cancellation, timeout.
+ * - A request that waited longer than [slowWaitMs] (interactive) or [slowBackgroundWaitMs] (background, which waits by design) is reported through [onSlowWait] (INFO log by default).
  *
- * The lock below only guards the two queues for a few instructions; nothing waits while holding it.
+ * The lock below only guards the counters and the two lines for a few instructions; nothing waits while holding it.
  */
 class RequestGate(
     private val minGapMs: Long = 1_000,
@@ -61,21 +65,40 @@ class RequestGate(
     private val wallMs: () -> Long = { System.currentTimeMillis() },
     private val interactiveCapacity: Int = 64,
     private val backgroundCapacity: Int = 512,
-    private val maxInteractiveStreak: Int = 4,
+    private val maxInteractiveInFlight: Int = 4,
+    private val bucketBurst: Int = 10,
+    private val bucketRefillPerSec: Double = 5.0,
+    private val slowWaitMs: Long = 1_000,
+    private val slowBackgroundWaitMs: Long = 60_000,
+    private val onSlowWait: (SlowWait) -> Unit = { w ->
+        log.info("YouTube gate: {} request waited {} ms (waiting: interactive {}, background {}; in flight: interactive {}, background {})",
+            w.priority.name.lowercase(), w.waitedMs, w.interactiveWaiting, w.backgroundWaiting, w.interactiveInFlight, w.backgroundInFlight)
+    },
 ) {
-    private class Waiter { val granted = CompletableDeferred<Unit>() }
+    /** What is reported when a request waited longer than the threshold */
+    data class SlowWait(
+        val priority: GatePriority, val waitedMs: Long,
+        val interactiveWaiting: Int, val backgroundWaiting: Int, val interactiveInFlight: Int, val backgroundInFlight: Int,
+    )
+
+    private class Waiter { val wake = Channel<Unit>(Channel.CONFLATED) }
 
     private val lock = Any()
     private val interactiveLine = ArrayDeque<Waiter>()
     private val backgroundLine = ArrayDeque<Waiter>()
-    private var busy = false
-    private var streak = 0
-    @Volatile private var lastEnd: Long? = null
+    private var interactiveInFlight = 0
+    private var backgroundInFlight = 0
+    private var tokens = bucketBurst.toDouble()
+    private var tokensAt = nowMs()
+    private var lastBackgroundEnd: Long? = null
     private var consecutive429 = 0
     @Volatile private var cooldownUntil = 0L
 
-    /** Waiting turns (not counting the one in progress), for tests and diagnostics */
+    /** Waiting turns (not counting the ones in progress), for tests and diagnostics */
     fun waiting(priority: GatePriority): Int = synchronized(lock) { line(priority).size }
+
+    /** Requests in progress, for tests and diagnostics */
+    fun inFlight(priority: GatePriority): Int = synchronized(lock) { if (priority == GatePriority.INTERACTIVE) interactiveInFlight else backgroundInFlight }
 
     /**
      * Runs [block], one HTTP request, in its own turn. Throws [YouTubeGateBusyException] when the
@@ -84,20 +107,16 @@ class RequestGate(
     suspend fun <T> turn(priority: GatePriority = currentPriority(), block: suspend () -> T): T {
         acquire(priority)
         try {
-            lastEnd?.let { end ->
-                val wait = end + minGapMs - nowMs()
-                if (wait > 0) delay(wait)
-            }
             // Immediately before sending: a 429 seen while this waited stops it
             val cooling = cooldownRemainingMs()
             if (cooling > 0) throw YouTubeCooldownException(cooling)
             try {
                 return block()
             } finally {
-                lastEnd = nowMs()
+                if (priority == GatePriority.BACKGROUND) synchronized(lock) { lastBackgroundEnd = nowMs() }
             }
         } finally {
-            synchronized(lock) { passTurnOn() }
+            synchronized(lock) { release(priority) }
         }
     }
 
@@ -117,38 +136,73 @@ class RequestGate(
 
     private fun line(priority: GatePriority) = if (priority == GatePriority.INTERACTIVE) interactiveLine else backgroundLine
 
+    /** With [lock] held: 0 when a request of this priority may start now, else ms until it may (-1: only when something finishes or leaves) */
+    private fun startIn(priority: GatePriority, now: Long): Long {
+        if (priority == GatePriority.INTERACTIVE) {
+            tokens = minOf(bucketBurst.toDouble(), tokens + (now - tokensAt).coerceAtLeast(0) * bucketRefillPerSec / 1000.0)
+            tokensAt = now
+            if (interactiveInFlight >= maxInteractiveInFlight) return -1
+            if (tokens >= 1.0) return 0
+            return maxOf(1L, kotlin.math.ceil((1.0 - tokens) * 1000.0 / bucketRefillPerSec).toLong())
+        }
+        if (backgroundInFlight >= 1 || interactiveLine.isNotEmpty()) return -1
+        val gapLeft = (lastBackgroundEnd ?: return 0) + minGapMs - now
+        return maxOf(0L, gapLeft)
+    }
+
+    private fun start(priority: GatePriority) {
+        if (priority == GatePriority.INTERACTIVE) { tokens -= 1.0; interactiveInFlight++ } else backgroundInFlight++
+    }
+
+    /** With [lock] held: the waiter at the front of each line re-checks whether it may go */
+    private fun wakeHeads() {
+        interactiveLine.firstOrNull()?.wake?.trySend(Unit)
+        backgroundLine.firstOrNull()?.wake?.trySend(Unit)
+    }
+
+    private fun release(priority: GatePriority) {
+        if (priority == GatePriority.INTERACTIVE) interactiveInFlight-- else backgroundInFlight--
+        wakeHeads()
+    }
+
     private suspend fun acquire(priority: GatePriority) {
+        val line = line(priority)
         val waiter = Waiter()
+        val began = nowMs()
         synchronized(lock) {
-            if (!busy && interactiveLine.isEmpty() && backgroundLine.isEmpty()) {
-                busy = true
-                return
-            }
-            val line = line(priority)
+            if (line.isEmpty() && startIn(priority, began) == 0L) { start(priority); return }
             val capacity = if (priority == GatePriority.INTERACTIVE) interactiveCapacity else backgroundCapacity
             if (line.size >= capacity) throw YouTubeGateBusyException("Too many YouTube requests are waiting (${priority.name.lowercase()})")
             line.addLast(waiter)
+            wakeHeads()
         }
         try {
-            waiter.granted.await()
-        } catch (e: CancellationException) {
-            synchronized(lock) {
-                // Still in line: just leave. Not in line: the turn had already been handed to us, hand it on.
-                if (!interactiveLine.remove(waiter) && !backgroundLine.remove(waiter)) passTurnOn()
+            while (true) {
+                val slow = synchronized(lock) {
+                    val now = nowMs()
+                    val wait = if (line.first() === waiter) startIn(priority, now) else -1
+                    if (wait == 0L) {
+                        line.removeFirst()
+                        start(priority)
+                        wakeHeads()
+                        val waited = now - began
+                        return@synchronized if (waited > (if (priority == GatePriority.INTERACTIVE) slowWaitMs else slowBackgroundWaitMs)) SlowWait(priority, waited, interactiveLine.size, backgroundLine.size, interactiveInFlight, backgroundInFlight) else null
+                    }
+                    wait
+                }
+                if (slow is SlowWait) {
+                    // A failing report must never cost the slot just taken
+                    runCatching { onSlowWait(slow) }.onFailure { log.warn("YouTube gate: reporting a slow wait failed", it) }
+                    return
+                }
+                if (slow == null) return
+                val waitMs = slow as Long
+                if (waitMs < 0) waiter.wake.receive() else withTimeoutOrNull(waitMs) { waiter.wake.receive() }
             }
+        } catch (e: CancellationException) {
+            synchronized(lock) { line.remove(waiter); wakeHeads() }
             throw e
         }
-    }
-
-    /** Called with [lock] held, by the owner of the turn: give it to the next waiter, or free the gate */
-    private fun passTurnOn() {
-        val background = backgroundLine.isNotEmpty()
-        val next = when {
-            interactiveLine.isEmpty() && !background -> null
-            background && (interactiveLine.isEmpty() || streak >= maxInteractiveStreak) -> { streak = 0; backgroundLine.removeFirst() }
-            else -> { streak = if (background) streak + 1 else 0; interactiveLine.removeFirst() }
-        }
-        if (next == null) busy = false else next.granted.complete(Unit)   // the gate stays busy: the turn changes hands
     }
 
     /** YouTube answered 429: start (or extend) the cooldown. Returns when it ends (wall clock ms). */
@@ -169,6 +223,8 @@ class RequestGate(
     fun cooldownRemainingMs(): Long = (cooldownUntil - wallMs()).coerceAtLeast(0)
 
     companion object {
+        private val log = LoggerFactory.getLogger(RequestGate::class.java)
+
         /** The server's one gate: every YouTube extraction and InnerTube request goes through it */
         val shared = RequestGate()
 

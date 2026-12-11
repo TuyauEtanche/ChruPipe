@@ -128,28 +128,29 @@ class ManualRefreshPriorityTest {
     }
 
     @Test
-    fun `a manual page goes through the gate ahead of a queued background request`() = runBlocking {
+    fun `a manual page is not held back by a background request in flight or queued`() = runBlocking {
         val gate = RequestGate(minGapMs = 0)
         val src = Recording(); val r = refresher(src, gate); val (id, sid) = show()
         val order = Collections.synchronizedList(mutableListOf<String>())
         src.onPage = { order += "manual" }
         val holding = CompletableDeferred<Unit>(); val release = CompletableDeferred<Unit>()
-        val holder = launch(Dispatchers.IO) { gate.turn { holding.complete(Unit); release.await() } }
+        val holder = launch(Dispatchers.IO) { gate.turn(GatePriority.BACKGROUND) { holding.complete(Unit); release.await() } }
         val jobs = mutableListOf(holder)
         try {
-            withTimeout(5_000) { holding.await() }   // the holder owns the gate's one turn
+            withTimeout(5_000) { holding.await() }   // the holder is the one background request in flight
             jobs += launch(Dispatchers.IO) { withContext(RequestGate.background()) { gate.turn { order += "background" } } }
             awaitQueued(gate, GatePriority.BACKGROUND, 1, "the earlier background request is queued behind the holder")
             r.requestRefresh(id, user)
             jobs += launch(Dispatchers.IO) { r.processAll() }
-            awaitQueued(gate, GatePriority.INTERACTIVE, 1, "the manual refresh's page request must queue as INTERACTIVE")
+            withTimeout(10_000) { while (order.isEmpty()) delay(5) }   // the manual page goes out while the holder is still in flight
+            assertTrue("background" !in order, "the earlier background request is still waiting")
             release.complete(Unit)
             withTimeout(10_000) { jobs.joinAll() }
         } finally {
             release.complete(Unit)   // whatever happened above, nothing stays blocked behind the holder
             jobs.forEach { it.cancel() }
         }
-        assertEquals("manual", order.first(), "the person's refresh was served before the earlier background request")
+        assertTrue(order.indexOf("manual") in 0 until order.indexOf("background"), "the person's refresh was served before the earlier background request: $order")
         assertEquals(GatePriority.INTERACTIVE, priorityOf(src, sid))
     }
 }

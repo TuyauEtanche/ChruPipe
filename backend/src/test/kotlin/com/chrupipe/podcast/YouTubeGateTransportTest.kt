@@ -64,7 +64,7 @@ class YouTubeGateTransportTest {
     }) { server ->
         val gate = RequestGate(minGapMs = 250)
         val source = YouTubePodcastSource(transport(server, gate))
-        runCatching { source.resolve(PodcastUrlTarget.Handle("@somebody")) }   // what comes back is not the point; the two requests are
+        runCatching { withContext(RequestGate.background()) { source.resolve(PodcastUrlTarget.Handle("@somebody")) } }   // what comes back is not the point; the two requests are
         assertEquals(2, server.hits.get())
         assertTrue(server.paths[0].endsWith("resolve_url") && server.paths[1].endsWith("browse"), server.paths.toString())
         assertTrue(server.times[1] - server.times[0] >= 245, "between the two actual requests: ${server.times[1] - server.times[0]} ms")
@@ -74,7 +74,7 @@ class YouTubeGateTransportTest {
     fun `episode pages and continuations are each spaced`() = withServer({ ex -> reply(ex, 200, "{}") }) { server ->
         val gate = RequestGate(minGapMs = 150)
         val t = transport(server, gate)
-        repeat(3) { t.post("browse", empty) }
+        withContext(RequestGate.background()) { repeat(3) { t.post("browse", empty) } }
         server.times.zipWithNext { a, b -> b - a }.forEach { assertTrue(it >= 145, "gap $it") }
     }
 
@@ -99,7 +99,7 @@ class YouTubeGateTransportTest {
     fun `a request queued behind a 429 is not sent after it`() {
         val first = CompletableDeferred<Unit>()
         withServer({ ex -> runBlocking { first.await() }; reply(ex, 429, "") }) { server -> coroutineScope {
-            val gate = RequestGate(minGapMs = 0)
+            val gate = RequestGate(minGapMs = 0, maxInteractiveInFlight = 1)
             val t = transport(server, gate)
             val a = async(Dispatchers.Default) { runCatching { t.post("search", empty) } }
             while (server.hits.get() == 0) delay(5)
@@ -150,7 +150,7 @@ class YouTubeGateTransportTest {
     fun `gated hosts are spaced and other hosts are not`() = withServer({ ex -> reply(ex, 200, "ok") }) { server ->
         val url = server.base + "/x"
         withDownloader(RequestGate(minGapMs = 200), { it.startsWith("http://127.0.0.1") }) { d ->
-            repeat(3) { get(d, url) }
+            repeat(3) { RequestGate.asBackground { get(d, url) } }   // the gap is for background work; interactive has none
             server.times.zipWithNext { a, b -> b - a }.forEach { assertTrue(it >= 195, "gated gap $it") }
         }
         server.times.clear()
@@ -193,20 +193,22 @@ class YouTubeGateTransportTest {
     }
 
     @Test
-    fun `background extraction waits behind a person's request`() = withServer({ ex -> Thread.sleep(50); reply(ex, 200, "ok") }) { server ->
-        val gate = RequestGate(minGapMs = 0)
+    fun `background extraction waits behind a person's request that is waiting`() = withServer({ ex -> Thread.sleep(50); reply(ex, 200, "ok") }) { server ->
+        val gate = RequestGate(minGapMs = 0, maxInteractiveInFlight = 1)
         withDownloader(gate, { true }) { d ->
             val order = Collections.synchronizedList(mutableListOf<String>())
             val holding = java.util.concurrent.CountDownLatch(1); val release = java.util.concurrent.CountDownLatch(1)
             val holder = Thread { gate.turnBlocking { holding.countDown(); release.await() } }.apply { start() }
             holding.await()
-            val bg = Thread { RequestGate.asBackground { get(d, server.base + "/bg"); order += "bg" } }.apply { start() }
-            while (gate.waiting(GatePriority.BACKGROUND) < 1) Thread.sleep(5)
             val ia = Thread { get(d, server.base + "/ia"); order += "ia" }.apply { start() }
             while (gate.waiting(GatePriority.INTERACTIVE) < 1) Thread.sleep(5)
+            val bg = Thread { RequestGate.asBackground { get(d, server.base + "/bg"); order += "bg" } }.apply { start() }
+            while (gate.waiting(GatePriority.BACKGROUND) < 1) Thread.sleep(5)
+            assertEquals(0, server.hits.get(), "neither went out while the holder is in flight")
+            assertEquals(1, gate.waiting(GatePriority.BACKGROUND), "the background request is held back while a person waits")
             release.countDown()
             listOf(holder, bg, ia).forEach { it.join(10_000) }
-            assertEquals(listOf("/ia", "/bg"), server.paths.toList())
+            assertEquals(setOf("/ia", "/bg"), server.paths.toSet())   // the person was granted first; once granted, both may be on the wire at once
         }
     }
 }

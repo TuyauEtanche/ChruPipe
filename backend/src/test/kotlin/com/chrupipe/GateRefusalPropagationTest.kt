@@ -96,7 +96,7 @@ class GateRefusalPropagationTest {
     @Test
     fun `a full queue is a 503 lookup_busy, distinct from a cooldown`() = withApi {
         val me = person().also { it.postJson("/auth/setup", """{"username":"Parent","password":"$ADMIN_PASSWORD"}""") }
-        val gate = RequestGate(minGapMs = 0, interactiveCapacity = 0)
+        val gate = RequestGate(minGapMs = 0, maxInteractiveInFlight = 1, interactiveCapacity = 0)
         downloader.gate = gate
         val holding = CountDownLatch(1); val release = CountDownLatch(1)
         val holder = Thread { gate.turnBlocking { holding.countDown(); release.await() } }.apply { start() }

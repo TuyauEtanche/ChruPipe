@@ -13,6 +13,10 @@ class EpisodeWalkerTest {
     private fun walk(source: PodcastSource, limits: WalkLimits = quick, gate: RequestGate = noGap()): WalkResult =
         runBlocking { EpisodeWalker(source, gate, limits).walk(Eps.CRIME) }
 
+    /** As a refresh the server started itself: only background requests are paced by the gap */
+    private fun walkInBackground(source: PodcastSource, limits: WalkLimits = quick, gate: RequestGate = noGap()): WalkResult =
+        runBlocking { withContext(RequestGate.background()) { EpisodeWalker(source, gate, limits).walk(Eps.CRIME) } }
+
     private val invalidArgument get() = Fixtures.read("episodes_continuation_error_invalid_token.json")
 
     // ── Complete ─────────────────────────────────────────────
@@ -301,7 +305,7 @@ class EpisodeWalkerTest {
 
     @Test
     fun `a request that waited for the gate does not go out if the cooldown began while it waited`() {
-        val gate = noGap()
+        val gate = RequestGate(minGapMs = 0, maxInteractiveInFlight = 1)
         val source = ListSource(300)
         runBlocking {
             val holding = CompletableDeferred<Unit>()
@@ -379,7 +383,7 @@ class EpisodeWalkerTest {
     @Test
     fun `waiting for the rate gate counts against the budget`() {
         val gate = RequestGate(minGapMs = 250)
-        val r = walk(GatedSource(ListSource(1000), gate), quick.copy(budgetMs = 400), gate)
+        val r = walkInBackground(GatedSource(ListSource(1000), gate), quick.copy(budgetMs = 400), gate)
         assertEquals(RefreshReason.TIMEOUT, r.reason)
     }
 
@@ -387,7 +391,7 @@ class EpisodeWalkerTest {
     fun `requests are spaced by the gate`() {
         val source = ListSource(250)
         val gate = RequestGate(minGapMs = 60)
-        walk(GatedSource(source, gate), gate = gate)
+        walkInBackground(GatedSource(source, gate), gate = gate)
         source.callTimes.zipWithNext().forEach { (a, b) -> assertTrue(b - a >= 55, "gap ${b - a} ms") }
     }
 

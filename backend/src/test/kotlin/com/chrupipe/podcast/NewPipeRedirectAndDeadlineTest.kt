@@ -70,7 +70,7 @@ class NewPipeRedirectAndDeadlineTest {
             else -> reply(ex, 200, "final")
         } }, RequestGate(minGapMs = 200)) { d, s ->
             base = s.yt
-            val r = get(d, s.yt + "/a")
+            val r = RequestGate.asBackground { get(d, s.yt + "/a") }   // the gap is for background work
             assertEquals(200, r.responseCode()); assertEquals("final", r.responseBody())
             assertEquals(s.yt + "/a", r.latestUrl(), "NewPipe still sees the URL it asked for")
             assertEquals(listOf("/a", "/b", "/c", "/d"), s.hits.map { it.path })
@@ -226,7 +226,7 @@ class NewPipeRedirectAndDeadlineTest {
     @Test
     fun `a request queued behind a dripping one proceeds when the deadline releases the gate`() {
         with({ ex -> if (ex.requestURI.path == "/slow") drip(ex, 100, 20_000) else reply(ex, 200, "next") },
-            RequestGate(minGapMs = 0), deadlineMs = 700) { d, s ->
+            RequestGate(minGapMs = 0, maxInteractiveInFlight = 1), deadlineMs = 700) { d, s ->
             val slow = Thread { runCatching { get(d, s.yt + "/slow") } }.apply { start() }
             val until = System.nanoTime() + 5_000_000_000L
             while (s.hits.isEmpty()) {

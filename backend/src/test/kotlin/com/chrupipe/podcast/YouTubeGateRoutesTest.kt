@@ -64,7 +64,7 @@ class YouTubeGateRoutesTest {
     // ── Pacing ───────────────────────────────────────────────
 
     @Test
-    fun `search and resolve wait for the shared gap`() {
+    fun `a person's lookups have no fixed gap`() {
         val source = TimedSource(onResolve = { show() })
         withGate(source, RequestGate(minGapMs = 250)) {
             val me = signedIn()
@@ -73,12 +73,12 @@ class YouTubeGateRoutesTest {
             assertEquals(HttpStatusCode.OK, me.get("/podcasts/search?q=b").status)
             val gaps = source.starts.zipWithNext { a, b -> b - a }
             assertEquals(2, gaps.size)
-            assertTrue(gaps.all { it >= 240 }, "each lookup starts at least the gap after the last one finished: $gaps")
+            assertTrue(gaps.all { it < 240 }, "interactive lookups are not paced by the background gap: $gaps")
         }
     }
 
     @Test
-    fun `an episode refresh and a lookup share one turn at a time`() {
+    fun `a lookup is not held up by a background refresh request in flight`() {
         val refreshBusy = CompletableDeferred<Unit>()
         val release = CompletableDeferred<Unit>()
         val source = object : PodcastSource {
@@ -90,20 +90,18 @@ class YouTubeGateRoutesTest {
         withGate(source, gate) {
             val me = signedIn()
             coroutineScope {
-                val holder = launch(Dispatchers.Default) { gate.call { refreshBusy.complete(Unit); release.await() } }   // a refresh page in flight
+                val holder = launch(Dispatchers.Default + RequestGate.background()) { gate.call { refreshBusy.complete(Unit); release.await() } }   // a refresh page in flight
                 refreshBusy.await()
                 val lookup = async { me.get("/podcasts/search?q=a") }
-                delay(300)
-                assertEquals(0, source.lookups.get(), "the lookup waits behind the request already using the gate")
-                release.complete(Unit); holder.join()
-                assertEquals(HttpStatusCode.OK, lookup.await().status)
+                assertEquals(HttpStatusCode.OK, withTimeout(5_000) { lookup.await() }.status, "answered while the refresh request is still in flight")
                 assertEquals(1, source.lookups.get())
+                release.complete(Unit); holder.join()
             }
         }
     }
 
     @Test
-    fun `concurrent lookups cannot bypass the pacing`() {
+    fun `concurrent lookups never exceed four at once`() {
         val source = TimedSource(onSearch = { delay(20); ParsedSearchPage(emptyList(), null) }, onResolve = { delay(20); show() })
         withGate(source, RequestGate(minGapMs = 150)) {
             val me = signedIn()
@@ -113,9 +111,7 @@ class YouTubeGateRoutesTest {
             }
             assertTrue(results.all { it.status == HttpStatusCode.OK })
             assertEquals(6, source.calls.get())
-            assertEquals(1, source.maxInside.get(), "never two requests to YouTube at once")
-            val gaps = source.starts.sorted().zipWithNext { a, b -> b - a }
-            assertTrue(gaps.all { it >= 150 }, "starts are at least the gap apart (the gap runs from the end of the last): $gaps")
+            assertTrue(source.maxInside.get() in 1..4, "never more than four requests to YouTube at once: ${source.maxInside.get()}")
         }
     }
 
@@ -162,7 +158,7 @@ class YouTubeGateRoutesTest {
     fun `a request queued behind a 429 is not sent after it`() {
         val first = CompletableDeferred<Unit>()
         val source = TimedSource(onSearch = { first.await(); throw httpError(429) })
-        val gate = RequestGate(minGapMs = 0)
+        val gate = RequestGate(minGapMs = 0, maxInteractiveInFlight = 1)
         withGate(source, gate) {
             val me = signedIn()
             coroutineScope {
@@ -214,7 +210,7 @@ class YouTubeGateRoutesTest {
 
     @Test
     fun `a lookup that waits too long gives up, and a failure or cancellation leaves the gate free`() = runBlocking {
-        val gate = RequestGate(minGapMs = 0)
+        val gate = RequestGate(minGapMs = 0, maxInteractiveInFlight = 1)
         val refresher = PodcastRefresher(source = { TimedSource() }, gate = gate, startupDelayMs = 3_600_000L)
         PodcastRefresh.override = refresher
         val budget = gatedLookupBudgetMs
