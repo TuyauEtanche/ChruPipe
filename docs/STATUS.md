@@ -3,7 +3,7 @@
 Updated 2026-12-10 (after G1). Current state only; history is in `docs/archive/` (read only when asked).
 
 ## Branches and deployment
-- `test` = Dev. A webhook and a 5-minute timer deploy it. Head `9c997b2`.
+- `test` = Dev. A webhook and a 5-minute timer deploy it.
 - `main` and `stable` = `1cb5e80` (v2.24.0), production. `main` is the protected release branch (by PR); `stable` is what production runs.
 - Flow: `feature/*` -> `test` (fast-forward only, never force-push) -> `main` -> `stable`.
 - Local-only, never push: `backup/checkpoint-unsanitized`.
