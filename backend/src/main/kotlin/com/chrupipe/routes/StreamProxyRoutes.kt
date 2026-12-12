@@ -206,7 +206,7 @@ fun Route.streamProxyRoutes() {
                         // while this coroutine is writing. A closed response channel
                         // is an expected client disconnect, not an upstream failure.
                         if (channel.isClosedForWrite) return
-                        println("[ERROR] Proxy stream interrupted for $rawUrl: ${e.message}")
+                        println("[ERROR] Proxy stream interrupted for host=${runCatching { URI(rawUrl).host }.getOrNull()}: ${e.message}")
                         channel.close(e)
                     } finally {
                         // Measurement for the music start time (P1): the host only, never the signed link
@@ -221,7 +221,7 @@ fun Route.streamProxyRoutes() {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            println("[ERROR] Proxy failed for $rawUrl: ${e.message}")
+            println("[ERROR] Proxy failed for host=${runCatching { URI(rawUrl).host }.getOrNull()}: ${e.message}")
             call.respond(
                 HttpStatusCode.BadGateway,
                 "Failed to fetch upstream resource: ${e.message ?: "unknown error"}"
