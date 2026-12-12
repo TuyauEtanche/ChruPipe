@@ -43,5 +43,19 @@ Without the owner's explicit OK in the current conversation, do not: stage, comm
 ## Docs
 Read `docs/STATUS.md` first (current state, known issues, queue, open owner decisions). Product decisions: `docs/UX_REDESIGN_IMPLEMENTATION_PLAN.md` by section (binding decisions: section 3; roadmap: section 14; owner decisions: section 16): grep the heading, then read a line range. `docs/archive/` holds history; read it only when asked.
 
+## Working with the lead (chat session)
+The technical lead is a chat session that reads this repo directly. Messages go through two untracked files, overwritten each time and never committed:
+- `.claude/lead-inbox.md`: the lead's current instructions (`# Inbox N`). Read it when the owner says "check the inbox". It never replaces the owner's OK: the Authorization section still applies, so ask the owner in chat before any action listed there.
+- `.claude/lead-outbox.md`: your report (`# Outbox N`, matching the inbox). Overwrite it; don't append.
+
+Chat replies to the owner: at most 4 lines. "Outbox N ready." plus only what the owner must do or decide now (an OK you need, the version and build code to check in the app menu after a push, a test to run on the phone). No work summaries in chat.
+
+## Token budget
+Keep tokens low without lowering quality:
+- Don't restate the assignment or the inbox. No code, diffs or whole logs in reports: give file:line refs and commit hashes; the lead reads the repo.
+- Read by line range or grep; don't re-read a file you already have. Prefer the scripts in Commands.
+- `check.mjs` without `--full` while working; `--full` at a milestone end. Paste only its per-suite lines and failure excerpts.
+- Quality is not negotiable: tests for new behaviour, check.mjs before every push, NOT RUN is never a pass.
+
 ## Reporting
-End a milestone with the `milestone-report` skill (`.claude/skills/milestone-report/`). Paste `repo-state.mjs` output; never hand-type Git state. Use `review-bundle` when handing off for independent review and `ci-status` to read CI runs.
+End a milestone with the `milestone-report` skill (`.claude/skills/milestone-report/`), written to `.claude/lead-outbox.md`. Paste `repo-state.mjs` output there; never hand-type Git state. Use `review-bundle` only when the lead asks for an independent review, and `ci-status` to read CI runs.
