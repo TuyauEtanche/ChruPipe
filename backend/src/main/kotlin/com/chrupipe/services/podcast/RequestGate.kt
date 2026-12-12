@@ -81,6 +81,14 @@ class RequestGate(
         val interactiveWaiting: Int, val backgroundWaiting: Int, val interactiveInFlight: Int, val backgroundInFlight: Int,
     )
 
+    /** Where the time of the gated requests of one call went (see [tallied]) */
+    class Tally {
+        var requests = 0; private set
+        var waitedMs = 0L; private set
+        var requestMs = 0L; private set
+        internal fun add(waitedMs: Long, requestMs: Long) { requests++; this.waitedMs += waitedMs; this.requestMs += requestMs }
+    }
+
     private class Waiter { val wake = Channel<Unit>(Channel.CONFLATED) }
 
     private val lock = Any()
@@ -123,10 +131,16 @@ class RequestGate(
     /** Same, for blocking callers (NewPipeExtractor's downloader). Waiting ends with the thread's interrupt. */
     fun <T> turnBlocking(priority: GatePriority = currentPriority(), block: () -> T): T {
         check(!inBlockingTurn.get()) { "A YouTube gate turn was asked for inside another one" }
+        val tally = tallyLocal.get()
+        val asked = nowMs()
         return runBlocking {
             turn(priority) {
+                val started = nowMs()
                 inBlockingTurn.set(true)
-                try { block() } finally { inBlockingTurn.set(false) }
+                try { block() } finally {
+                    inBlockingTurn.set(false)
+                    tally?.add(waitedMs = started - asked, requestMs = nowMs() - started)
+                }
             }
         }
     }
@@ -229,6 +243,18 @@ class RequestGate(
         val shared = RequestGate()
 
         private val priorityLocal = ThreadLocal<GatePriority?>()
+        private val tallyLocal = ThreadLocal<Tally?>()
+
+        /**
+         * Measurement only: time spent by the blocking gated requests made on this thread while [block] runs,
+         * split into waiting for the gate and the request itself.
+         */
+        fun <T> tallied(block: (Tally) -> T): T {
+            val before = tallyLocal.get()
+            val tally = Tally()
+            tallyLocal.set(tally)
+            try { return block(tally) } finally { tallyLocal.set(before) }
+        }
         private val inBlockingTurn = ThreadLocal.withInitial { false }
 
         /** The priority of requests made by this thread / coroutine: interactive unless marked background */

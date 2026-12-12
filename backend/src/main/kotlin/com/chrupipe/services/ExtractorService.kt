@@ -246,12 +246,31 @@ object ExtractorService {
     @Suppress("DEPRECATION")
     fun getStreams(url: String): StreamModel {
         val service   = serviceFromUrl(url)
+        val began = System.nanoTime()
+        // Measurement for the music start time (P1): where the time of one lookup goes
+        var tally: com.chrupipe.services.podcast.RequestGate.Tally? = null
         val streamInfo = try {
-            StreamInfo.getInfo(service, url)
+            com.chrupipe.services.podcast.RequestGate.tallied { t -> tally = t; StreamInfo.getInfo(service, url) }
         } catch (e: Exception) {
             e.rethrowGateRefusal()
             throw IllegalArgumentException("Extraction failed for $url: ${e.message}")
         }
+        val extractedAt = System.nanoTime()
+        try {
+            return buildStreamModel(url, service, streamInfo)
+        } finally {
+            val end = System.nanoTime()
+            val t = tally
+            streamLog.info("getStreams {} total={}ms extract={}ms (gate wait={}ms, YouTube requests={}ms in {} requests) build={}ms",
+                extractId(url), (end - began) / 1_000_000, (extractedAt - began) / 1_000_000,
+                t?.waitedMs ?: -1, t?.requestMs ?: -1, t?.requests ?: -1, (end - extractedAt) / 1_000_000)
+        }
+    }
+
+    private val streamLog = org.slf4j.LoggerFactory.getLogger("com.chrupipe.StreamTiming")
+
+    @Suppress("DEPRECATION")
+    private fun buildStreamModel(url: String, service: StreamingService, streamInfo: StreamInfo): StreamModel {
 
         // Combine regular + video-only streams
         val videoStreams = streamInfo.videoStreams.map { s ->

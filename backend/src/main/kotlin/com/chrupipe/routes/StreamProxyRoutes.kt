@@ -28,6 +28,8 @@ private val proxyClient = HttpClient(CIO) {
     }
 }
 
+private val proxyLog = org.slf4j.LoggerFactory.getLogger("com.chrupipe.ProxyTiming")
+
 private const val MAX_SUBTITLE_BYTES = 5L * 1024 * 1024
 private const val MAX_PLAYLIST_BYTES = 4L * 1024 * 1024
 
@@ -129,6 +131,7 @@ fun Route.streamProxyRoutes() {
         }
 
         val rangeHeader = call.request.headers[HttpHeaders.Range]
+        val began = System.nanoTime()
 
         try {
             val upstream = proxyClient.prepareGet(rawUrl) {
@@ -144,6 +147,7 @@ fun Route.streamProxyRoutes() {
             }.let { firstRequest -> followCheckedRedirects(firstRequest, rangeHeader) }
                 ?: return@get call.respond(HttpStatusCode.Forbidden, "URL not allowed")
 
+            val headersAt = System.nanoTime()
             val body = upstream.bodyAsChannel()
             // Only pass through media-like types. Anything else (e.g. an HTML
             // page) is sent as an opaque download type so it can never run as a
@@ -183,11 +187,15 @@ fun Route.streamProxyRoutes() {
                 }
 
                 override suspend fun writeTo(channel: ByteWriteChannel) {
+                    var sent = 0L
+                    var firstByteAt = 0L
                     try {
                         val buffer = ByteArray(8192)
                         while (!body.isClosedForRead) {
                             val read = body.readAvailable(buffer, 0, buffer.size)
                             if (read <= 0) break
+                            if (firstByteAt == 0L) firstByteAt = System.nanoTime()
+                            sent += read
                             channel.writeFully(buffer, 0, read)
                             channel.flush()
                         }
@@ -200,6 +208,13 @@ fun Route.streamProxyRoutes() {
                         if (channel.isClosedForWrite) return
                         println("[ERROR] Proxy stream interrupted for $rawUrl: ${e.message}")
                         channel.close(e)
+                    } finally {
+                        // Measurement for the music start time (P1): the host only, never the signed link
+                        val end = System.nanoTime()
+                        proxyLog.info("proxy host={} range={} status={} upstreamHeaders={}ms firstByte={}ms bytes={} total={}ms",
+                            runCatching { URI(rawUrl).host }.getOrNull(), rangeHeader ?: "none", upstream.status.value,
+                            (headersAt - began) / 1_000_000,
+                            if (firstByteAt == 0L) -1 else (firstByteAt - began) / 1_000_000, sent, (end - began) / 1_000_000)
                     }
                 }
             })

@@ -59,6 +59,8 @@ let audio: HTMLAudioElement | null = null
 let primed = false
 let loadedId: string | null = null
 let loadToken = 0
+/** The song the user just started: the first 'playing' event reports tap-to-sound time (P1) */
+let firstPlay: { token: number; song: string; at: number; from: string; wait: string } | null = null
 let retried = false
 let skipSegments: { start: number; end: number }[] = []
 let lastPositionUpdate = 0
@@ -131,6 +133,11 @@ function el(): HTMLAudioElement {
     'emptied', 'loadedmetadata', 'canplaythrough', 'abort'] as const) {
     a.addEventListener(name, () => musicLog(name, state(a)))
   }
+  a.addEventListener('playing', () => {
+    if (!firstPlay || firstPlay.token !== loadToken || a.src === SILENT) return
+    musicLog('first playing', { song: firstPlay.song, msSinceLoad: Date.now() - firstPlay.at, from: firstPlay.from, wait: firstPlay.wait })
+    firstPlay = null
+  })
   a.addEventListener('error', () => musicLog('error', { code: a.error?.code ?? '?', message: a.error?.message ?? '', ...state(a) }))
   a.addEventListener('play', () => {
     if (a.src === SILENT) return
@@ -389,7 +396,9 @@ const sleep = createSleepController({
 async function songLink(id: string): Promise<string> {
   const cached = links.get(id)
   if (cached && Date.now() - cached.at < LINK_MAX_AGE_MS) return cached.url
+  const linkStarted = Date.now()
   const stream = await extractorApi.getStreamById(id)
+  musicLog('link', { song: id, ms: Date.now() - linkStarted })
   const audioStream = pickAudioStream(stream)
   if (!audioStream) throw new Error('No audio')
   // YouTube's links carry the exact length (dur=226.413)
@@ -407,7 +416,9 @@ const PIECE_BYTES = 1024 * 1024
  * Downloads a file in 1 MB pieces. YouTube answers requests for a range of
  * bytes right away, but can leave a request for the whole file hanging.
  */
-async function fetchInPieces(url: string): Promise<Blob> {
+async function fetchInPieces(url: string): Promise<{ blob: Blob; pieces: number; firstPieceMs: number }> {
+  const began = Date.now()
+  let firstPieceMs = -1
   const parts: ArrayBuffer[] = []
   let type = ''
   let position = 0
@@ -416,6 +427,7 @@ async function fetchInPieces(url: string): Promise<Blob> {
     const response = await fetch(url, { headers: { Range: `bytes=${position}-${position + PIECE_BYTES - 1}` } })
     if (!response.ok) throw new Error(`HTTP ${response.status}`)
     const part = await response.arrayBuffer()
+    if (firstPieceMs < 0) firstPieceMs = Date.now() - began
     type ||= response.headers.get('content-type') ?? ''
     const range = response.headers.get('content-range')
     // A server that ignores ranges sends everything at once
@@ -427,7 +439,7 @@ async function fetchInPieces(url: string): Promise<Blob> {
     parts.push(part)
     position += part.byteLength
   }
-  return new Blob(parts, type ? { type } : undefined)
+  return { blob: new Blob(parts, type ? { type } : undefined), pieces: parts.length, firstPieceMs }
 }
 
 /** Downloads the whole song into memory; resolves to a blob: link */
@@ -450,9 +462,11 @@ function download(id: string): Promise<string> {
       try {
         if (attempt > 0) links.delete(id) // maybe an expired link
         const started = Date.now()
-        const blob = await fetchInPieces(await songLink(id))
+        const link = await songLink(id)
+        const linkMs = Date.now() - started
+        const { blob, pieces, firstPieceMs } = await fetchInPieces(link)
         if (blob.size < 16_000) throw new Error('Too small to be a song')
-        musicLog('downloaded', { song: id, MB: blob.size / 1e6, ms: Date.now() - started, type: blob.type })
+        musicLog('downloaded', { song: id, MB: blob.size / 1e6, ms: Date.now() - started, linkMs, pieces, firstPieceMs, type: blob.type })
         const url = URL.createObjectURL(blob)
         downloaded.set(id, url)
         freeOldSongs()
@@ -484,13 +498,17 @@ function freeOldSongs() {
  * Where to play a song from: its download when ready (or within a few
  * seconds), otherwise straight from the server while the download goes on.
  */
-async function songSource(id: string): Promise<string> {
+async function songSource(id: string): Promise<{ url: string; wait: 'ready' | 'downloaded' | 'timeout' | 'failed' }> {
   const ready = downloaded.get(id)
-  if (ready) return ready
+  if (ready) return { url: ready, wait: 'ready' }
   const job = download(id)
-  const timeout = new Promise<null>(resolve => setTimeout(() => resolve(null), DOWNLOAD_WAIT_MS))
-  const url = await Promise.race([job.catch(() => null), timeout])
-  return url ?? songLink(id)
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const timeout = new Promise<'timeout'>(resolve => { timer = setTimeout(() => resolve('timeout'), DOWNLOAD_WAIT_MS) })
+  const result = await Promise.race([job.catch(() => null), timeout])
+  clearTimeout(timer)
+  if (result === 'timeout') return { url: await songLink(id), wait: 'timeout' }
+  if (result === null) return { url: await songLink(id), wait: 'failed' }
+  return { url: result, wait: 'downloaded' }
 }
 
 /** Loads the song into the audio element, and starts it when `play` */
@@ -517,13 +535,20 @@ async function load(track: MusicTrack, play: boolean, startAt = 0) {
   // the previous song until the new one has loaded
   resetPositionState(track, startAt)
   if (play) set(s => ({ recent: addRecent(s.recent, track) }))
+  const started = Date.now()
+  firstPlay = play ? { token, song: track.id, at: started, from: 'unknown', wait: 'n/a' } : null
   musicLog('load', { song: track.id, play, startAt, hidden: document.hidden })
   try {
-    const started = Date.now()
     const streaming = kindOf(track) === 'podcast'
-    const url = streaming ? await streamSource(track)
-      : retried ? await songLink(track.id) : await songSource(track.id)
-    musicLog('source', { song: track.id, from: url.startsWith('blob:') ? 'memory' : 'stream', ms: Date.now() - started })
+    let wait = 'n/a'
+    let url: string
+    if (streaming) url = await streamSource(track)
+    else if (retried) { url = await songLink(track.id); wait = 'retry' }
+    else { const source = await songSource(track.id); url = source.url; wait = source.wait }
+    const from = url.startsWith('blob:') ? 'memory' : 'stream'
+    // wait: ready (already downloaded), downloaded (waited for it), timeout (the DOWNLOAD_WAIT_MS wait ran out), failed
+    musicLog('source', { song: track.id, from, wait, timeoutFired: wait === 'timeout', ms: Date.now() - started })
+    if (firstPlay?.token === token) { firstPlay.from = from; firstPlay.wait = wait }
     if (token !== loadToken) return
     const a = el()
     a.src = url
