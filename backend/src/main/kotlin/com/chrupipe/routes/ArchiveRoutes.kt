@@ -1,0 +1,104 @@
+package com.chrupipe.routes
+
+import com.chrupipe.database.repositories.ArchiveRepository
+import com.chrupipe.database.repositories.ArchiveVodRow
+import com.chrupipe.models.*
+import com.chrupipe.services.archive.ArchiveSource
+import com.chrupipe.services.archive.ArchiveSources
+import com.chrupipe.services.archive.ArchiveSyncer
+import com.chrupipe.services.archive.SignedUrl
+import com.chrupipe.services.archive.WubbyCatalogueParser
+import io.ktor.http.*
+import io.ktor.server.application.*
+import io.ktor.server.response.*
+import io.ktor.server.routing.*
+import java.util.concurrent.ConcurrentHashMap
+
+/** Signed links kept in memory only, reused until an hour before they expire */
+object ArchivePlayCache {
+    private const val MARGIN_MS = 60 * 60_000L
+    private val cache = ConcurrentHashMap<String, SignedUrl>()
+
+    suspend fun get(source: ArchiveSource, key: String, now: Long = System.currentTimeMillis(), refresh: Boolean = false): SignedUrl {
+        val cacheKey = "${source.id}:$key"
+        val cached = cache[cacheKey]
+        if (!refresh && cached != null && cached.expiresAtMs - MARGIN_MS > now) return cached
+        return source.resolvePlayUrl(key).also { cache[cacheKey] = it }
+    }
+
+    fun clear() = cache.clear()
+}
+
+fun ArchiveVodRow.toModel(source: ArchiveSource): ArchiveVodModel {
+    val unix = streamStartUnix
+    val date = streamDate ?: ""
+    return ArchiveVodModel(
+        video = VideoModel(
+            id = "${source.id}:$key",
+            title = title,
+            uploader = source.displayName,
+            uploaderUrl = "",
+            duration = durationSec ?: 0,
+            viewCount = 0,
+            uploadDate = date,
+            uploadDateTimestamp = (unix ?: date.takeIf { it.isNotEmpty() }?.let {
+                java.time.LocalDate.parse(it).atStartOfDay(WubbyCatalogueParser.LOS_ANGELES).toEpochSecond()
+            })?.times(1000),
+            thumbnailUrl = thumbnailUrl ?: youtubeId?.let { "https://i.ytimg.com/vi/$it/hqdefault.jpg" } ?: "",
+            url = "",
+            service = "archive",
+        ),
+        key = key,
+        originalTitle = originalTitle,
+        platform = platform,
+        sizeBytes = sizeBytes,
+        youtubeUrl = youtubeId?.let { "https://www.youtube.com/watch?v=$it" },
+    )
+}
+
+fun Route.archiveRoutes() {
+    route("/archive") {
+        get("/sources") {
+            call.respond(ArchiveSources.all.map {
+                ArchiveSourceModel(it.id, it.displayName, it.avatarUrl, ArchiveRepository.count(it.id), ArchiveRepository.latestDate(it.id))
+            })
+        }
+
+        get("/{source}/vods") {
+            val source = ArchiveSources.get(call.parameters["source"] ?: "")
+                ?: return@get call.respond(HttpStatusCode.NotFound, mapOf("error" to "Unknown archive"))
+            val year = call.request.queryParameters["year"]?.trim()?.takeIf { it.isNotEmpty() }
+            val query = call.request.queryParameters["q"]?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
+            val vods = ArchiveRepository.all(source.id)
+                .filter { year == null || it.streamDate?.startsWith("$year-") == true }
+                .filter { query == null || it.title.lowercase().contains(query) || it.originalTitle?.lowercase()?.contains(query) == true }
+                .sortedWith(compareByDescending<ArchiveVodRow> { it.streamDate ?: "" }.thenByDescending { it.streamStartUnix ?: 0 })
+            call.respond(vods.map { it.toModel(source) })
+        }
+
+        get("/{source}/play/{key...}") {
+            val source = ArchiveSources.get(call.parameters["source"] ?: "")
+                ?: return@get call.respond(HttpStatusCode.NotFound, mapOf("error" to "Unknown archive"))
+            val key = call.parameters.getAll("key")?.joinToString("/") ?: ""
+            // Only keys we already know are ever sent to the archive host
+            val vod = ArchiveRepository.get(source.id, key)
+                ?: return@get call.respond(HttpStatusCode.NotFound, mapOf("error" to "Unknown VOD"))
+            val refresh = call.request.queryParameters["refresh"] == "1"
+            val signed = try {
+                ArchivePlayCache.get(source, key, refresh = refresh)
+            } catch (e: Exception) {
+                return@get call.respond(HttpStatusCode.BadGateway, mapOf("error" to "The archive didn't give a video link"))
+            }
+            call.respond(ArchivePlayModel(signed.url, signed.expiresAtMs, vod.toModel(source)))
+        }
+
+        adminOnly {
+            post("/{source}/sync") {
+                if (ArchiveSources.get(call.parameters["source"] ?: "") == null)
+                    return@post call.respond(HttpStatusCode.NotFound, mapOf("error" to "Unknown archive"))
+                ArchiveSyncer.requestSync()
+                call.respond(HttpStatusCode.Accepted)
+            }
+        }
+    }
+}

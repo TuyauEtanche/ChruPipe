@@ -51,6 +51,7 @@ fun Application.configureRouting() {
             storageSettingsRoutes()   // GET/POST /settings/storage
             connectRoutes()      // /connect — control playback across devices
             queueRoutes()        // /queue — each profile's Up next
+            archiveRoutes()      // /archive — streamer VOD archives
             pairingApproveRoutes() // POST /pair/approve — sign a TV or console in by its code
         }
     }

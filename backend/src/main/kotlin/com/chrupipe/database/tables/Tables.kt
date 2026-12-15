@@ -249,3 +249,52 @@ object PopularHiddenChannelsTable : Table("popular_hidden_channels") {
     override val primaryKey = PrimaryKey(id)
     init { uniqueIndex("popular_hidden_user_channel_unique", userId, channelKey) }
 }
+
+// ─────────────────────────────────────────────
+// Streamer VOD archives (external archives, e.g. archive.wubby.tv)
+// ─────────────────────────────────────────────
+
+object ArchiveVodsTable : Table("archive_vods") {
+    val id = integer("id").autoIncrement()
+    val archiveSource = varchar("source", 50)
+    val key = varchar("key", 500)
+    val archiveName = varchar("archive_name", 500).default("")
+    val streamStartUnix = long("stream_start_unix").nullable()
+    /** yyyy-mm-dd */
+    val streamDate = varchar("stream_date", 10).nullable().index()
+    val sizeBytes = long("size_bytes").default(0)
+    val durationSec = long("duration_sec").nullable()
+    val title = varchar("title", 500).default("")
+    val originalTitle = varchar("original_title", 500).nullable()
+    /** kick / twitch / both */
+    val platform = varchar("platform", 10).nullable()
+    val youtubeId = varchar("youtube_id", 20).nullable()
+    val kickId = varchar("kick_id", 50).nullable()
+    val thumbnailUrl = varchar("thumbnail_url", 2000).nullable()
+    /** youtube / kick / archive */
+    val titleSource = varchar("title_source", 10).default("archive")
+    val firstSeenAt = long("first_seen_at")
+    override val primaryKey = PrimaryKey(id)
+    init { uniqueIndex("archive_vods_source_key_unique", archiveSource, key) }
+}
+
+object ArchiveYoutubeMetaTable : Table("archive_youtube_meta") {
+    val youtubeId = varchar("youtube_id", 20)
+    val archiveSource = varchar("source", 50)
+    val title = varchar("title", 500)
+    val originalTitle = varchar("original_title", 500).nullable()
+    val streamDate = varchar("stream_date", 10).nullable().index()
+    val platform = varchar("platform", 10).nullable()
+    /** Position in the channel's video list (0 = newest) */
+    val uploadOrder = integer("upload_order").nullable()
+    val descriptionFetched = bool("description_fetched").default(false)
+    val matchedKey = varchar("matched_key", 500).nullable()
+    override val primaryKey = PrimaryKey(youtubeId)
+}
+
+object ArchiveSyncStateTable : Table("archive_sync_state") {
+    val archiveSource = varchar("source", 50)
+    val name = varchar("name", 100)
+    val value = varchar("value", 2000)
+    override val primaryKey = PrimaryKey(archiveSource, name)
+}

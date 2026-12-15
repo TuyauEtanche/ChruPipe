@@ -582,3 +582,30 @@ data class HiddenChannel(
 
 @Serializable
 data class HideChannelRequest(val channelUrl: String, val channelName: String = "")
+
+// ─────────────────────────────────────────────
+// Streamer VOD archives
+// ─────────────────────────────────────────────
+
+@Serializable
+data class ArchiveSourceModel(
+    val id: String,
+    val displayName: String,
+    val avatarUrl: String,
+    val vodCount: Int,
+    val latestDate: String? = null
+)
+
+/** A VOD as a normal video card plus the archive-only details */
+@Serializable
+data class ArchiveVodModel(
+    val video: VideoModel,
+    val key: String = "",
+    val originalTitle: String? = null,
+    val platform: String? = null,
+    val sizeBytes: Long = 0,
+    val youtubeUrl: String? = null
+)
+
+@Serializable
+data class ArchivePlayModel(val url: String, val expiresAt: Long, val vod: ArchiveVodModel)
