@@ -40,6 +40,8 @@ interface ArchiveSource {
     val displayName: String
     val avatarUrl: String
     val metadataSources: List<MetadataSource> get() = emptyList()
+    /** The fan YouTube channel, for the one-time backfill */
+    val youtubeChannelId: String? get() = null
 
     /** One request */
     suspend fun fetchCatalogue(): ArchiveCatalogue

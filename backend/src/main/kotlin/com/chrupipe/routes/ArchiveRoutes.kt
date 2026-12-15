@@ -6,6 +6,7 @@ import com.chrupipe.models.*
 import com.chrupipe.services.archive.ArchiveSource
 import com.chrupipe.services.archive.ArchiveSources
 import com.chrupipe.services.archive.ArchiveSyncer
+import com.chrupipe.services.archive.ArchiveYoutubeBackfill
 import com.chrupipe.services.archive.SignedUrl
 import com.chrupipe.services.archive.WubbyCatalogueParser
 import io.ktor.http.*
@@ -127,6 +128,22 @@ fun Route.archiveRoutes() {
                 if (ArchiveSources.get(call.parameters["source"] ?: "") == null)
                     return@post call.respond(HttpStatusCode.NotFound, mapOf("error" to "Unknown archive"))
                 ArchiveSyncer.requestSync()
+                call.respond(HttpStatusCode.Accepted)
+            }
+
+            // One-time dating of the fan channel's older uploads (resumable; see ArchiveYoutubeBackfill)
+            get("/{source}/backfill") {
+                val source = ArchiveSources.get(call.parameters["source"] ?: "")
+                    ?: return@get call.respond(HttpStatusCode.NotFound, mapOf("error" to "Unknown archive"))
+                call.respond(ArchiveYoutubeBackfill.status(source.id))
+            }
+            post("/{source}/backfill") {
+                val source = ArchiveSources.get(call.parameters["source"] ?: "")
+                    ?: return@post call.respond(HttpStatusCode.NotFound, mapOf("error" to "Unknown archive"))
+                val channel = source.youtubeChannelId
+                    ?: return@post call.respond(HttpStatusCode.BadRequest, mapOf("error" to "This archive has no YouTube channel"))
+                if (!ArchiveYoutubeBackfill.start(source, channel))
+                    return@post call.respond(HttpStatusCode.Conflict, mapOf("error" to "Already running"))
                 call.respond(HttpStatusCode.Accepted)
             }
         }

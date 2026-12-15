@@ -46,6 +46,8 @@ import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import org.schabi.newpipe.extractor.stream.StreamType
 import org.schabi.newpipe.extractor.channel.tabs.ChannelTabs
 import org.schabi.newpipe.extractor.channel.tabs.ChannelTabInfo
+import org.schabi.newpipe.extractor.linkhandler.ListLinkHandler
+import org.schabi.newpipe.extractor.Page
 
 object ExtractorService {
 
@@ -336,6 +338,38 @@ object ExtractorService {
             null // service has no feed extractor, or the feed request failed
         }
         return viaFeed?.takeIf { it.isNotEmpty() } ?: getChannel(url).videos.take(limit)
+    }
+
+    /** One page of a channel's Videos tab: (video id, title) pairs and where the next page is (null = last) */
+    class ChannelVideosPage(val items: List<Pair<String, String>>, val next: ChannelVideosToken?)
+    class ChannelVideosToken(val tab: ListLinkHandler, val page: Page)
+
+    /**
+     * Pages through a channel's Videos tab, one request per call. Pass null for
+     * the first page (that one also loads the channel itself: two requests).
+     */
+    fun channelVideosPage(url: String, token: ChannelVideosToken?): ChannelVideosPage {
+        val service = serviceFromUrl(url)
+        fun pairs(items: List<InfoItem>) = items.filterIsInstance<StreamInfoItem>()
+            .map { extractId(it.url) to (it.name ?: "") }
+        if (token != null) {
+            val more = ChannelTabInfo.getMoreItems(service, token.tab, token.page)
+            return ChannelVideosPage(pairs(more.items), more.nextPage?.let { ChannelVideosToken(token.tab, it) })
+        }
+        val channelInfo = ChannelInfo.getInfo(service, url)
+        val tab = channelInfo.tabs.firstOrNull { it.id == ChannelTabs.VIDEOS } ?: error("Channel has no Videos tab")
+        val tabInfo = ChannelTabInfo.getInfo(service, tab)
+        return ChannelVideosPage(pairs(tabInfo.relatedItems), tabInfo.nextPage?.let { ChannelVideosToken(tab, it) })
+    }
+
+    /**
+     * A video's description without resolving its streams (lighter than [getStreams]:
+     * no stream URL lookups).
+     */
+    fun getVideoDescription(url: String): String {
+        val extractor = serviceFromUrl(url).getStreamExtractor(url)
+        extractor.fetchPage()
+        return extractor.description.content ?: ""
     }
 
     /** Just the channel's avatar (one request; no video list). */

@@ -153,6 +153,7 @@ object ArchiveRepository {
         val platform: String?,
         val uploadOrder: Int?,
         val matchedKey: String?,
+        val descriptionFetched: Boolean = false,
     )
 
     private fun ResultRow.toMeta() = YoutubeMetaRow(
@@ -163,6 +164,7 @@ object ArchiveRepository {
         platform = this[ArchiveYoutubeMetaTable.platform],
         uploadOrder = this[ArchiveYoutubeMetaTable.uploadOrder],
         matchedKey = this[ArchiveYoutubeMetaTable.matchedKey],
+        descriptionFetched = this[ArchiveYoutubeMetaTable.descriptionFetched],
     )
 
     /** Stores uploads not seen before (descriptions already read). Returns how many were new. */
@@ -201,6 +203,49 @@ object ArchiveRepository {
             it[titleSource] = "youtube"
         }
         ArchiveYoutubeMetaTable.update({ ArchiveYoutubeMetaTable.youtubeId eq meta.youtubeId }) { it[matchedKey] = key }
+        Unit
+    }
+
+    // ── One-time YouTube backfill ──
+
+    /** Stores the channel's full video list: new uploads get no date yet, known ones only get their position */
+    fun storeListedUploads(source: String, items: List<VodMetadata>): Int = transaction {
+        val known = ArchiveYoutubeMetaTable.select(ArchiveYoutubeMetaTable.youtubeId)
+            .where { ArchiveYoutubeMetaTable.archiveSource eq source }.map { it[ArchiveYoutubeMetaTable.youtubeId] }.toHashSet()
+        var added = 0
+        for (item in items) {
+            if (item.externalId in known) {
+                ArchiveYoutubeMetaTable.update({ ArchiveYoutubeMetaTable.youtubeId eq item.externalId }) { it[uploadOrder] = item.order }
+            } else {
+                ArchiveYoutubeMetaTable.insert {
+                    it[youtubeId] = item.externalId
+                    it[archiveSource] = source
+                    it[title] = item.title.take(500)
+                    it[platform] = item.platform
+                    it[uploadOrder] = item.order
+                    it[descriptionFetched] = false
+                }
+                known += item.externalId
+                added++
+            }
+        }
+        added
+    }
+
+    /** Gives an upload a stream date learned from the upload sequence (no description read) */
+    fun setYoutubeDate(youtubeId: String, date: String) = transaction {
+        ArchiveYoutubeMetaTable.update({ ArchiveYoutubeMetaTable.youtubeId eq youtubeId }) { it[streamDate] = date }
+        Unit
+    }
+
+    /** Records what an upload's description said; a description without a date stays undated for good */
+    fun setYoutubeDescription(youtubeId: String, meta: VodMetadata) = transaction {
+        ArchiveYoutubeMetaTable.update({ ArchiveYoutubeMetaTable.youtubeId eq youtubeId }) {
+            it[descriptionFetched] = true
+            it[streamDate] = meta.date
+            it[originalTitle] = meta.originalTitle?.take(500)
+            if (meta.platform != null) it[platform] = meta.platform
+        }
         Unit
     }
 }

@@ -87,6 +87,7 @@ class WubbyArchiveSource(
     override val id = "wubby"
     override val displayName = "PaymoneyWubby"
     override val avatarUrl = ""
+    override val youtubeChannelId = WUBBY_YOUTUBE_CHANNEL
 
     override suspend fun fetchCatalogue(): ArchiveCatalogue = WubbyCatalogueParser.parse(getHtml("$BASE/"))
 

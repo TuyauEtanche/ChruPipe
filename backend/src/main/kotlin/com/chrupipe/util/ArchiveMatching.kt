@@ -92,3 +92,55 @@ object ArchiveMatching {
         return result
     }
 }
+
+/**
+ * Backfill planning: dates for old YouTube uploads, from the order they were
+ * uploaded in. Pure, so it is tested without a database or network.
+ */
+object ArchiveBackfillPlan {
+    /** One upload in stream order (oldest first); [date] is known for anchors */
+    data class Upload(val youtubeId: String, val date: String?)
+
+    data class Plan(
+        /** youtubeId → stream date, for stretches where uploads and archive files line up one to one */
+        val assignments: Map<String, String>,
+        /** One undated upload whose description should be read next (splits the first stretch that doesn't line up), or null */
+        val describe: String?,
+    )
+
+    /**
+     * [uploads]: every upload whose date may still be learned, oldest first; those with a date are anchors.
+     * [vodDates]: stream dates of the archive files (any order).
+     *
+     * Between two anchors the unknown uploads are lined up with the archive
+     * files dated strictly between them. Same count = assigned in order;
+     * different count = ambiguous: the middle upload is read from its description
+     * (it becomes a new anchor), then the plan is made again.
+     */
+    fun plan(uploads: List<Upload>, vodDates: List<String>): Plan {
+        val sortedVods = vodDates.sorted()
+        val assignments = LinkedHashMap<String, String>()
+        var describe: String? = null
+        var start = 0
+        var previousDate: String? = null
+        // Walk the sequence; each anchor closes the stretch before it
+        for (index in 0..uploads.size) {
+            val anchor = uploads.getOrNull(index)
+            if (anchor != null && anchor.date == null) continue
+            val stretch = uploads.subList(start, index)
+            val nextDate = anchor?.date
+            if (stretch.isNotEmpty()) {
+                val inRange = sortedVods.filter { (previousDate == null || it > previousDate) && (nextDate == null || it < nextDate) }
+                val consistent = previousDate == null || nextDate == null || previousDate <= nextDate
+                if (consistent && inRange.size == stretch.size) {
+                    stretch.zip(inRange).forEach { (upload, date) -> assignments[upload.youtubeId] = date }
+                } else if (describe == null) {
+                    describe = stretch[stretch.size / 2].youtubeId
+                }
+            }
+            start = index + 1
+            previousDate = nextDate ?: previousDate
+        }
+        return Plan(assignments, describe)
+    }
+}

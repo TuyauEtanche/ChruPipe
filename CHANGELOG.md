@@ -22,6 +22,12 @@ menu. When releasing, bump `version` in `frontend/package.json` and
   - The server checks the archive once an hour (one request for the list,
     one each for Kick and YouTube), only adds what is new, and spaces
     requests to the same site at least 2 seconds apart.
+- Admins can run a one-time job (`POST /api/archive/wubby/backfill`, progress
+  at `GET` on the same address) that dates the fan channel's older uploads so
+  their titles reach the VODs: it lists the channel (2 s per page), lines
+  uploads up with archive files by order, and reads single descriptions
+  (one per 6 s) only where that isn't enough. It resumes after a restart and
+  never guesses a date.
 - Watch progress saving moved into one shared piece used by both players.
 - Tests: archive list parser, Kick and YouTube parsers, matching, incremental
   sync, play route, request spacing (backend); mode, watch links, resume and
