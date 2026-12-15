@@ -29,6 +29,9 @@ import Feed          from './pages/Feed'
 import Downloads     from './pages/Downloads'
 import LocalPlayer   from './pages/LocalPlayer'
 import Settings      from './pages/Settings'
+import ArchivePicker from './pages/ArchivePicker'
+import ArchiveList   from './pages/ArchiveList'
+import ArchivePlayer from './pages/ArchivePlayer'
 import AuthGate      from './components/auth/AuthGate'
 import UpdateBanner  from './components/updates/UpdateBanner'
 import ConnectProvider from './connect/ConnectProvider'
@@ -105,6 +108,9 @@ export default function App() {
                   <Route path="/music/playlist/:id" element={<MusicPlaylist />} />
                   <Route path="/music/artist/:id"   element={<MusicArtist />}   />
                 </Route>
+                <Route path="/archive"        element={<ArchivePicker />} />
+                <Route path="/archive/:source" element={<ArchiveList />}  />
+                <Route path="/archive/:source/*" element={<ArchivePlayer />} />
                 <Route path="/watch"          element={<Watch />}         />
                 <Route path="/watch/:id"      element={<Watch />}         />
                 <Route path="/search"         element={<Search />}        />

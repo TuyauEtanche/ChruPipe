@@ -10,7 +10,7 @@
 import { Link, NavLink } from 'react-router-dom'
 import {
   Home, Flame, SquarePlay, UsersRound, Clock,
-  History, ListVideo, Settings, Heart, Library, MonitorSmartphone, Search,
+  History, ListVideo, Settings, Heart, Library, MonitorSmartphone, Search, Archive,
 } from 'lucide-react'
 import clsx from 'clsx'
 import VersionButton from '../updates/VersionButton'
@@ -36,8 +36,12 @@ export const musicNavItems = [
   { to: '/offline',       icon: MonitorSmartphone, label: 'On this device' },
 ]
 
+export const archiveNavItems = [
+  { to: '/archive',       icon: Archive,    label: 'Streamers'     },
+]
+
 /** Links that light up only on their exact page (not on pages below them) */
-const EXACT = new Set(['/', '/music'])
+const EXACT = new Set(['/', '/music', '/archive'])
 
 interface SidebarProps {
   isOpen: boolean
@@ -48,7 +52,7 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
   // Server downloads (/downloads) are no longer in the menu: "On this device"
   // replaced them; older ones are reached from that page
   const mode = useModeStore(s => s.mode)
-  const items = mode === 'music' ? musicNavItems : videoNavItems
+  const items = mode === 'music' ? musicNavItems : mode === 'archive' ? archiveNavItems : videoNavItems
 
   const navLinkClassName = ({ isActive }: { isActive: boolean }) =>
     clsx(

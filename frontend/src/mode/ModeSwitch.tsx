@@ -1,20 +1,21 @@
 /**
- * The "Videos | Music" switch in the top bar, next to the logo, on both
+ * The "Videos | Music | Archive" switch in the top bar, next to the logo, on both
  * sides and every screen size. Switching goes to the last page you had open
  * on that side (or its home). Music that is playing keeps playing.
  */
 import { useEffect, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { MonitorPlay, Music } from 'lucide-react'
+import { Archive, MonitorPlay, Music } from 'lucide-react'
 import clsx from 'clsx'
 import { useAuth } from '../components/auth/AuthGate'
 import { openingRedirect, switchTarget, useModeStore, type AppMode } from './appMode'
 
-export const MODE_LABELS: Record<AppMode, string> = { videos: 'Videos', music: 'Music' }
+export const MODE_LABELS: Record<AppMode, string> = { videos: 'Videos', music: 'Music', archive: 'Archive' }
 
 const OPTIONS: { mode: AppMode; icon: typeof Music }[] = [
   { mode: 'videos', icon: MonitorPlay },
   { mode: 'music', icon: Music },
+  { mode: 'archive', icon: Archive },
 ]
 
 export default function ModeSwitch() {
@@ -29,7 +30,7 @@ export default function ModeSwitch() {
   }
 
   return (
-    <div role="group" aria-label="Videos or music"
+    <div role="group" aria-label="Videos, music or archive"
       className="flex shrink-0 items-center rounded-full bg-neutral-800 p-0.5">
       {OPTIONS.map(({ mode, icon: Icon }) => {
         const active = mode === current

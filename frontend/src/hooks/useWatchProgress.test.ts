@@ -1,0 +1,73 @@
+import { describe, expect, it } from 'vitest'
+import { progressPayload, resumePosition } from './useWatchProgress'
+import { continueWatching } from '../pages/ArchivePicker'
+import { filterVods } from '../pages/ArchiveList'
+import { formatBytes } from '../pages/ArchivePlayer'
+import type { ArchiveVodModel, HistoryModel } from '../types'
+
+describe('resumePosition', () => {
+  it('resumes from the saved second', () => {
+    expect(resumePosition({ watchedSeconds: 273 }, 3600)).toBe(273)
+    expect(resumePosition({ watchedSeconds: 273 }, undefined)).toBe(273)
+    expect(resumePosition({ watchedSeconds: 273 }, 0)).toBe(273)
+  })
+  it('starts over for nothing saved, the first 10 seconds, or a video watched to the end', () => {
+    expect(resumePosition(undefined, 3600)).toBeNull()
+    expect(resumePosition({ watchedSeconds: 10 }, 3600)).toBeNull()
+    expect(resumePosition({ watchedSeconds: -1 }, 3600)).toBeNull()
+    expect(resumePosition({ watchedSeconds: 3590 }, 3600)).toBeNull()
+    expect(resumePosition({ watchedSeconds: 3584 }, 3600)).toBe(3584)
+  })
+})
+
+describe('progressPayload', () => {
+  it('saves whole seconds under the video id with its service', () => {
+    const payload = progressPayload(
+      { key: 'wubby:dec_2026/14_x.mp4', title: 'T', uploader: 'U', thumbnailUrl: '', duration: 100, service: 'archive' }, 41.9)
+    expect(payload).toEqual({
+      videoId: 'wubby:dec_2026/14_x.mp4', title: 'T', uploader: 'U', thumbnailUrl: '', duration: 100,
+      watchedSeconds: 41, service: 'archive',
+    })
+  })
+})
+
+const entry = (over: Partial<HistoryModel>): HistoryModel => ({
+  id: 1, videoId: 'wubby:a.mp4', title: 'T', uploader: 'U', thumbnailUrl: '', duration: 1000,
+  watchedAt: '2026-12-14T10:00:00', watchedSeconds: 100, service: 'archive', url: '', ...over,
+})
+
+describe('continueWatching', () => {
+  it('lists unfinished archive VODs, newest first', () => {
+    const list = continueWatching([
+      entry({ id: 1, videoId: 'wubby:old.mp4', watchedAt: '2026-12-01T10:00:00' }),
+      entry({ id: 2, videoId: 'wubby:new.mp4', watchedAt: '2026-12-14T10:00:00' }),
+      entry({ id: 3, videoId: 'wubby:done.mp4', watchedSeconds: 990 }),
+      entry({ id: 4, videoId: 'abc123', service: 'youtube' }),
+      entry({ id: 5, videoId: 'nocolon', service: 'archive' }),
+    ])
+    expect(list.map(e => e.videoId)).toEqual(['wubby:new.mp4', 'wubby:old.mp4'])
+  })
+})
+
+const vod = (title: string, date: string, original?: string): ArchiveVodModel => ({
+  video: { id: title, title, uploader: 'U', uploaderUrl: '', duration: 0, viewCount: 0, uploadDate: date, thumbnailUrl: '', isLive: false, url: '', service: 'archive' },
+  key: title, originalTitle: original, sizeBytes: 0,
+})
+
+describe('filterVods', () => {
+  const vods = [vod('Bloodbath', '2026-12-14'), vod('Cop Slop', '2025-10-08', 'Sources say he got stuck'), vod('Stream — 1 Jan 2024', '2024-01-01')]
+  it('filters by year and by title or original title', () => {
+    expect(filterVods(vods, '2025', '').map(v => v.key)).toEqual(['Cop Slop'])
+    expect(filterVods(vods, null, 'BLOOD').map(v => v.key)).toEqual(['Bloodbath'])
+    expect(filterVods(vods, null, 'got stuck').map(v => v.key)).toEqual(['Cop Slop'])
+    expect(filterVods(vods, '2024', 'blood')).toEqual([])
+    expect(filterVods(vods, null, '  ')).toHaveLength(3)
+  })
+})
+
+describe('formatBytes', () => {
+  it('shows GB for big files', () => {
+    expect(formatBytes(38768212400)).toBe('36.1 GB')
+    expect(formatBytes(0)).toBe('')
+  })
+})

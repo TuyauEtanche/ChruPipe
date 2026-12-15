@@ -6,6 +6,27 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.25.0 — 2026-12-15
+
+- New "Archive" side next to Videos and Music: watch streamers' old streams
+  from outside archives. PaymoneyWubby (archive.wubby.tv) is the first one.
+  - Streamers page with a "Continue watching" row; each streamer has year
+    chips, search, a "Latest" button and 48 VODs per page.
+  - Titles come from the fan YouTube channel when it can be matched, else
+    Kick, else the archive's own name (or "Stream — 14 Dec 2026"); the
+    stream's original title shows under it. VODs missing from the archive
+    list but uploaded to YouTube show as normal YouTube videos.
+  - Plays straight from the archive's storage (never through the server),
+    resumes where you stopped, and gets a fresh link by itself if it expired.
+    Progress is saved in History like any other video.
+  - The server checks the archive once an hour (one request for the list,
+    one each for Kick and YouTube), only adds what is new, and spaces
+    requests to the same site at least 2 seconds apart.
+- Watch progress saving moved into one shared piece used by both players.
+- Tests: archive list parser, Kick and YouTube parsers, matching, incremental
+  sync, play route, request spacing (backend); mode, watch links, resume and
+  progress, filters (frontend).
+
 ## 2.24.0 — 2026-12-03
 
 - Subscriber counts are exact to three digits, like YouTube: 759K instead of

@@ -3,7 +3,13 @@ import { useAppStore } from '../store/useAppStore'
 import { ORIGINAL, pickByLanguage } from './languages'
 
 /** Build the watch page path for any service. */
-export function watchPath(video: { id: string; url?: string }): string {
+export function watchPath(video: { id: string; url?: string; service?: string }): string {
+  // Archive VODs: id is "<source>:<key>" and the key has slashes ("dec_2026/14_….mp4")
+  if (video.service === 'archive' && video.id.includes(':')) {
+    const colon = video.id.indexOf(':')
+    const key = video.id.slice(colon + 1).split('/').map(encodeURIComponent).join('/')
+    return `/archive/${encodeURIComponent(video.id.slice(0, colon))}/${key}`
+  }
   if (video.url?.startsWith('http')) {
     return `/watch?url=${encodeURIComponent(video.url)}`
   }

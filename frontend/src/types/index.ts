@@ -365,3 +365,31 @@ export interface FollowedArtist {
   thumbnailUrl: string
   followedAt: number
 }
+
+// ─────────────────────────────────────────────
+// Streamer VOD archives
+// ─────────────────────────────────────────────
+
+export interface ArchiveSourceModel {
+  id: string
+  displayName: string
+  avatarUrl: string
+  vodCount: number
+  latestDate?: string | null
+}
+
+/** A VOD as a video card plus the archive-only details */
+export interface ArchiveVodModel {
+  video: VideoModel
+  key: string
+  originalTitle?: string | null
+  platform?: string | null
+  sizeBytes: number
+  youtubeUrl?: string | null
+}
+
+export interface ArchivePlayModel {
+  url: string
+  expiresAt: number
+  vod: ArchiveVodModel
+}

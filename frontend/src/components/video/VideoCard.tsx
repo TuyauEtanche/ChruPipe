@@ -53,11 +53,15 @@ function formatUploadDate(video: VideoModel): { label: string; title?: string } 
 
 interface VideoCardProps {
   video: VideoModel
+  /** Archive VODs: the stream's original title, shown under the title when different */
+  originalTitle?: string | null
+  /** Archive VODs: the streamer's picture, for the placeholder when there is no thumbnail */
+  avatarUrl?: string
   /** When set, the card gets a "Don't show this channel" button (Popular tab) */
   onHideChannel?: (video: VideoModel) => void
 }
 
-export default function VideoCard({ video, onHideChannel }: VideoCardProps) {
+export default function VideoCard({ video, originalTitle, avatarUrl, onHideChannel }: VideoCardProps) {
   const navigate = useNavigate()
 
   /**
@@ -67,6 +71,7 @@ export default function VideoCard({ video, onHideChannel }: VideoCardProps) {
    */
   const handleClick = () => navigate(watchPath(video))
   const uploaded = formatUploadDate(video)
+  const isArchive = video.service === 'archive'
 
   return (
     // Fills its grid cell (h-full, flex column) so the stats row can sit at the
@@ -75,6 +80,20 @@ export default function VideoCard({ video, onHideChannel }: VideoCardProps) {
 
       {/* Thumbnail */}
       <div className="relative aspect-video bg-neutral-800">
+        {isArchive && !video.thumbnailUrl ? (
+          // Archive files have no thumbnail: the streamer's picture and the date
+          <div className="w-full h-full flex flex-col items-center justify-center gap-1.5 bg-neutral-800 text-neutral-400">
+            {avatarUrl ? (
+              <img src={thumbnailUrl(avatarUrl)} alt="" className="w-12 h-12 rounded-full object-cover"
+                referrerPolicy="no-referrer" onError={e => { e.currentTarget.style.visibility = 'hidden' }} />
+            ) : (
+              <span className="w-12 h-12 rounded-full bg-neutral-700 text-neutral-200 flex items-center justify-center text-xl font-semibold">
+                {video.uploader.trim().charAt(0).toUpperCase() || '?'}
+              </span>
+            )}
+            <span className="text-xs font-mono">{video.uploadDate}</span>
+          </div>
+        ) : (
         <img
           src={thumbnailUrl(video.thumbnailUrl)}
           alt={video.title}
@@ -86,6 +105,7 @@ export default function VideoCard({ video, onHideChannel }: VideoCardProps) {
             image.src = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 9"%3E%3Crect width="16" height="9" fill="%23262626"/%3E%3Cpath d="M5 3.5h6v2H5z" fill="%23525252"/%3E%3C/svg%3E'
           }}
         />
+        )}
 
         {/* Duration badge — bottom right. Hidden for live streams (they get the
             LIVE badge) and when the length isn't known (e.g. feed videos whose
@@ -123,6 +143,9 @@ export default function VideoCard({ video, onHideChannel }: VideoCardProps) {
             title={video.title}>
           {video.title}
         </h3>
+        {originalTitle && originalTitle !== video.title && (
+          <p className="text-xs text-neutral-500 line-clamp-1 mb-0.5" title={originalTitle}>{originalTitle}</p>
+        )}
         <p className="text-xs text-neutral-400 truncate">{video.uploader}</p>
 
         {/* Stats + eye button, pinned to the bottom of the card */}
@@ -133,7 +156,7 @@ export default function VideoCard({ video, onHideChannel }: VideoCardProps) {
             {video.uploadDate && <span title={uploaded.title}>{uploaded.label}</span>}
           </p>
           <span className="flex shrink-0 -my-1 -mr-1.5">
-            <QueueButton video={video} />
+            {!isArchive && <QueueButton video={video} />}
             <WatchedButton video={video} />
             {onHideChannel && video.uploaderUrl && (
               <button

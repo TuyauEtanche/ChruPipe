@@ -116,7 +116,7 @@ export default function Navbar({ onToggleSidebar }: NavbarProps) {
           </div>
 
           {/* Right actions */}
-          <div className="flex items-center gap-1 shrink-0 md:order-3">
+          <div className="flex items-center gap-1 shrink-0 md:order-3 md:ml-auto">
             <button
               onClick={toggleTheme}
               className="p-2 hover:bg-neutral-800 rounded-lg transition-colors"
@@ -131,7 +131,7 @@ export default function Navbar({ onToggleSidebar }: NavbarProps) {
 
             {/* Profile circle: Settings and version, the same on both sides */}
             {/* Phones on the Music side open the menu from the profile circle at the left */}
-            <ProfileMenu username={user.username} phone={mode === 'videos'} />
+            <ProfileMenu username={user.username} phone={mode !== 'music'} />
           </div>
         </div>
 

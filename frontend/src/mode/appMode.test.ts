@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { modeForPath, savedModeState, switchTarget, useModeStore } from './appMode'
+import { modeForPath, openingRedirect, savedModeState, switchTarget, useModeStore } from './appMode'
 import { musicNavItems, videoNavItems } from '../components/layout/Sidebar'
 
 const initial = useModeStore.getState()
@@ -14,10 +14,34 @@ describe('modeForPath', () => {
     expect(modeForPath('/musical')).toBe('videos')
   })
 
+  it('puts /archive pages in Archive', () => {
+    expect(modeForPath('/archive')).toBe('archive')
+    expect(modeForPath('/archive/wubby')).toBe('archive')
+    expect(modeForPath('/archive/wubby/dec_2026/14_no-title_1797241213_000.mp4')).toBe('archive')
+    expect(modeForPath('/archived')).toBe('videos')
+  })
+
   it('leaves shared pages to the current mode', () => {
     expect(modeForPath('/offline')).toBeNull()
     expect(modeForPath('/offline/video/abc')).toBeNull()
     expect(modeForPath('/settings')).toBeNull()
+  })
+})
+
+describe('mode store (archive)', () => {
+  it('follows archive pages and remembers the last one', () => {
+    const { visit } = useModeStore.getState()
+    visit('/archive/wubby')
+    expect(useModeStore.getState().mode).toBe('archive')
+    visit('/feed')
+    expect(switchTarget(useModeStore.getState(), 'archive')).toBe('/archive/wubby')
+    expect(switchTarget(useModeStore.getState(), 'videos')).toBe('/feed')
+  })
+
+  it('reopens on the Archive home when it was the last mode', () => {
+    expect(openingRedirect('archive', '/')).toBe('/archive')
+    expect(openingRedirect('archive', '/archive/wubby')).toBeNull()
+    expect(openingRedirect('archive', '/', true)).toBeNull()
   })
 })
 

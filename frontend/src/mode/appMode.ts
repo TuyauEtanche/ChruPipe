@@ -1,6 +1,7 @@
 /**
- * The app has two faces sharing one login, settings and downloads:
- * "ChruPipe" (videos) and "ChruPipe Music". The selector at the top of the
+ * The app has three faces sharing one login, settings and downloads:
+ * "ChruPipe" (videos), "ChruPipe Music" and "ChruPipe Archive" (streamer VODs
+ * from outside archives). The selector at the top of the
  * menu switches between them; the menu then shows only that side's pages.
  *
  * The mode is remembered (so the app reopens where you left it) and follows
@@ -11,17 +12,19 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
-export type AppMode = 'videos' | 'music'
+export type AppMode = 'videos' | 'music' | 'archive'
 
 export const MODE_NAMES: Record<AppMode, string> = {
   videos: 'ChruPipe',
   music: 'ChruPipe Music',
+  archive: 'ChruPipe Archive',
 }
 
 /** Where each mode starts */
 export const MODE_HOME: Record<AppMode, string> = {
   videos: '/',
   music: '/music',
+  archive: '/archive',
 }
 
 /** Pages both modes use: they keep whichever mode you were in */
@@ -32,6 +35,7 @@ export function modeForPath(pathname: string): AppMode | null {
   const under = (base: string) => pathname === base || pathname.startsWith(base + '/')
   if (SHARED.some(under)) return null
   if (under('/music')) return 'music'
+  if (under('/archive')) return 'archive'
   return 'videos'
 }
 
@@ -79,6 +83,6 @@ export function switchTarget(state: Pick<ModeState, 'lastPath'>, mode: AppMode):
  */
 export function openingRedirect(mode: AppMode, pathname: string, offline = false): string | null {
   if (offline) return null
-  return mode === 'music' && pathname === MODE_HOME.videos ? MODE_HOME.music : null
+  return mode !== 'videos' && pathname === MODE_HOME.videos ? MODE_HOME[mode] : null
 }
 

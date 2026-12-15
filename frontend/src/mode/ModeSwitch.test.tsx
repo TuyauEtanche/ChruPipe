@@ -15,14 +15,15 @@ const render = () => renderToStaticMarkup(<MemoryRouter><ModeSwitch /></MemoryRo
 const pressed = (html: string) => [...html.matchAll(/aria-pressed="true"[^>]*>.*?<\/svg>([^<]+)</g)].map(m => m[1])
 
 describe('ModeSwitch', () => {
-  it('shows both sides, with Videos selected at first', () => {
+  it('shows all three sides, with Videos selected at first', () => {
     const html = render()
-    expect(html).toContain('aria-label="Videos or music"')
+    expect(html).toContain('>Archive<')
+    expect(html).toContain('aria-label="Videos, music or archive"')
     expect(html).toContain('>Music<')
     expect(pressed(html)).toEqual(['Videos'])
   })
   it('the profile circle opens the same menu on both sides', () => {
-    expect(navbar).toMatch(/<ProfileMenu username=\{user\.username\} phone=\{mode === 'videos'\} \/>/)
+    expect(navbar).toMatch(/<ProfileMenu username=\{user\.username\} phone=\{mode !== 'music'\} \/>/)
     expect(navbar).not.toContain("navigate('/settings#account')")
     expect(profileMenu).toContain('<VersionButton />')
     expect(profileMenu).toContain('to="/settings"')

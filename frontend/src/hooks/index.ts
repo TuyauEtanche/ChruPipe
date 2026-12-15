@@ -1,5 +1,5 @@
 import { useQuery, useQueries, useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { storageSettingsApi, extractorApi, youtubeApi, historyApi, watchlistApi, playlistApi, subscriptionApi, feedApi, downloadApi } from '../api/client';
+import { storageSettingsApi, extractorApi, youtubeApi, historyApi, watchlistApi, playlistApi, subscriptionApi, feedApi, downloadApi, archiveApi } from '../api/client';
 
 /** Server-wide settings; only admins can read or change them */
 export function useStorageSettings(enabled = true) {
@@ -379,5 +379,26 @@ export function useResumeDownload() {
   return useMutation({
     mutationFn: (id: number) => downloadApi.resume(id),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['downloads'] }),
+  })
+}
+
+// ─────────────────────────────────────────────
+// Streamer VOD archives
+// ─────────────────────────────────────────────
+
+export function useArchiveSources() {
+  return useQuery({
+    queryKey: ['archive', 'sources'],
+    queryFn: archiveApi.sources,
+    staleTime: 1000 * 60 * 5,
+  })
+}
+
+/** All of a streamer's VODs (filtering by year and text happens on the page: one request) */
+export function useArchiveVods(source: string) {
+  return useQuery({
+    queryKey: ['archive', 'vods', source],
+    queryFn: () => archiveApi.vods(source),
+    staleTime: 1000 * 60 * 5,
   })
 }
