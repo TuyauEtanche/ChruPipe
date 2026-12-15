@@ -6,6 +6,12 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.26.0 — 2026-12-15
+
+- Dev branch `test` is gone: work now goes `feature/*` -> `main` (Dev) -> `stable`
+  (production). This release merges everything that was on `test` (podcasts)
+  with the Archive side from 2.25.0; nothing is removed from either.
+
 ## 2.25.0 — 2026-12-15
 
 - New "Archive" side next to Videos and Music: watch streamers' old streams
