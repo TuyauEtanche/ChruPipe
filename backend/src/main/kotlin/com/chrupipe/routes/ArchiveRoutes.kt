@@ -56,6 +56,30 @@ fun ArchiveVodRow.toModel(source: ArchiveSource): ArchiveVodModel {
     )
 }
 
+fun ArchiveRepository.YoutubeMetaRow.toModel(source: ArchiveSource): ArchiveVodModel {
+    val date = streamDate ?: ""
+    return ArchiveVodModel(
+        video = VideoModel(
+            id = youtubeId,
+            title = title,
+            uploader = source.displayName,
+            uploaderUrl = "",
+            duration = 0,
+            viewCount = 0,
+            uploadDate = date,
+            uploadDateTimestamp = date.takeIf { it.isNotEmpty() }?.let {
+                java.time.LocalDate.parse(it).atStartOfDay(WubbyCatalogueParser.LOS_ANGELES).toEpochSecond() * 1000
+            },
+            thumbnailUrl = "https://i.ytimg.com/vi/$youtubeId/hqdefault.jpg",
+            url = "https://www.youtube.com/watch?v=$youtubeId",
+            service = "youtube",
+        ),
+        originalTitle = originalTitle,
+        platform = platform,
+        youtubeUrl = "https://www.youtube.com/watch?v=$youtubeId",
+    )
+}
+
 fun Route.archiveRoutes() {
     route("/archive") {
         get("/sources") {
@@ -73,7 +97,13 @@ fun Route.archiveRoutes() {
                 .filter { year == null || it.streamDate?.startsWith("$year-") == true }
                 .filter { query == null || it.title.lowercase().contains(query) || it.originalTitle?.lowercase()?.contains(query) == true }
                 .sortedWith(compareByDescending<ArchiveVodRow> { it.streamDate ?: "" }.thenByDescending { it.streamStartUnix ?: 0 })
-            call.respond(vods.map { it.toModel(source) })
+            // Uploads with a date but no archive file (e.g. months the capped catalogue misses) show as plain YouTube items
+            val youtubeOnly = ArchiveRepository.youtubeMeta(source.id)
+                .filter { it.matchedKey == null && it.streamDate != null }
+                .filter { year == null || it.streamDate!!.startsWith("$year-") }
+                .filter { query == null || it.title.lowercase().contains(query) || it.originalTitle?.lowercase()?.contains(query) == true }
+            val items = vods.map { it.toModel(source) to (it.streamDate ?: "") } + youtubeOnly.map { it.toModel(source) to it.streamDate!! }
+            call.respond(items.sortedByDescending { it.second }.map { it.first })
         }
 
         get("/{source}/play/{key...}") {

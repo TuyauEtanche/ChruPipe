@@ -1,6 +1,7 @@
 package com.chrupipe.services.archive
 
 import com.chrupipe.database.repositories.ArchiveRepository
+import com.chrupipe.util.ArchiveMatching
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.sync.Mutex
@@ -59,6 +60,25 @@ object ArchiveSyncer {
         }
         log.info("Archive ${source.id}: $added new VODs")
         ArchiveRepository.setState(source.id, "lastCatalogueSync", System.currentTimeMillis().toString())
+
+        for (metadata in source.metadataSources) {
+            try {
+                val items = metadata.fetchRecent()
+                val count = when (metadata.name) {
+                    "kick" -> ingestKick(source.id, items)
+                    "youtube" -> ingestYoutube(source.id, items)
+                    else -> 0
+                }
+                log.info("Archive ${source.id}: ${metadata.name} gave ${items.size} items, $count new")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                log.warn("Archive ${source.id}: ${metadata.name} failed: ${e.message}")
+                ArchiveRepository.setState(source.id, "lastError", "${metadata.name}: ${e.message}")
+            }
+        }
+        val matched = runMatching(source.id)
+        log.info("Archive ${source.id}: matching linked $matched YouTube uploads")
     }
 
     /**
@@ -71,5 +91,36 @@ object ArchiveSyncer {
         val latest = catalogue.latestKey
         if (latest != null && vods.none { it.key == latest }) vods += WubbyCatalogueParser.fromKey(latest)
         return ArchiveRepository.insertNew(source.id, vods)
+    }
+
+    /** Kick VODs → archive files by start time. Kick ids already stored are skipped. */
+    fun ingestKick(sourceId: String, items: List<VodMetadata>): Int {
+        val known = ArchiveRepository.kickIds(sourceId)
+        return items.filter { it.externalId !in known }.count { ArchiveRepository.applyKick(sourceId, it) }
+    }
+
+    /** New YouTube uploads (title, original title, date, platform) are stored once */
+    fun ingestYoutube(sourceId: String, items: List<VodMetadata>): Int =
+        ArchiveRepository.insertNewYoutubeMeta(sourceId, items)
+
+    /** Links dated, unmatched uploads to archive files. Returns how many links were made. */
+    fun runMatching(sourceId: String): Int {
+        val vods = ArchiveRepository.all(sourceId)
+        val linked = vods.mapNotNull { it.youtubeId }.toSet()
+        val metas = ArchiveRepository.youtubeMeta(sourceId).filter { it.matchedKey == null && it.streamDate != null && it.youtubeId !in linked }
+        if (metas.isEmpty()) return 0
+        val candidates = vods.filter { it.youtubeId == null }.map {
+            ArchiveMatching.Vod(
+                key = it.key, streamStartUnix = it.streamStartUnix, date = it.streamDate,
+                compareTitle = it.originalTitle ?: it.archiveName.takeUnless { name -> name.equals("no-title", ignoreCase = true) },
+            )
+        }
+        val byId = metas.associateBy { it.youtubeId }
+        val matches = ArchiveMatching.match(
+            metas.map { ArchiveMatching.Meta(it.youtubeId, it.streamDate!!, it.title, it.originalTitle, it.uploadOrder) },
+            candidates,
+        )
+        matches.forEach { (youtubeId, key) -> ArchiveRepository.applyYoutubeMatch(sourceId, byId.getValue(youtubeId), key) }
+        return matches.size
     }
 }

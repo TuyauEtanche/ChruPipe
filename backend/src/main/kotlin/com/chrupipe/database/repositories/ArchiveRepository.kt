@@ -1,6 +1,8 @@
 package com.chrupipe.database.repositories
 
 import com.chrupipe.database.tables.ArchiveSyncStateTable
+import com.chrupipe.database.tables.ArchiveYoutubeMetaTable
+import com.chrupipe.services.archive.VodMetadata
 import com.chrupipe.database.tables.ArchiveVodsTable
 import com.chrupipe.services.archive.ArchiveVodRaw
 import com.chrupipe.services.archive.WubbyCatalogueParser
@@ -106,6 +108,99 @@ object ArchiveRepository {
             it[ArchiveSyncStateTable.name] = name
             it[ArchiveSyncStateTable.value] = value.take(2000)
         }
+        Unit
+    }
+
+    // ── Kick ──
+
+    fun kickIds(source: String): Set<String> = transaction {
+        ArchiveVodsTable.select(ArchiveVodsTable.kickId).where { ArchiveVodsTable.archiveSource eq source }
+            .mapNotNull { it[ArchiveVodsTable.kickId] }.toSet()
+    }
+
+    /**
+     * Gives a Kick VOD to the archive file that started within [toleranceSec]
+     * of it (the closest one without a Kick id). The title is only replaced
+     * while the archive's own name is still the title. Returns true if matched.
+     */
+    fun applyKick(source: String, kick: VodMetadata, toleranceSec: Long = 120): Boolean = transaction {
+        val start = kick.startUnix ?: return@transaction false
+        val target = ArchiveVodsTable.selectAll().where {
+            (ArchiveVodsTable.archiveSource eq source) and ArchiveVodsTable.kickId.isNull() and
+                ArchiveVodsTable.streamStartUnix.isNotNull()
+        }.map { it.toVod() }
+            .filter { kotlin.math.abs(it.streamStartUnix!! - start) <= toleranceSec }
+            .minByOrNull { kotlin.math.abs(it.streamStartUnix!! - start) } ?: return@transaction false
+        ArchiveVodsTable.update({ (ArchiveVodsTable.archiveSource eq source) and (ArchiveVodsTable.key eq target.key) }) {
+            it[kickId] = kick.externalId
+            it[durationSec] = kick.durationSec
+            if (target.titleSource == "archive" && kick.title.isNotBlank()) {
+                it[title] = kick.title.take(500)
+                it[originalTitle] = kick.originalTitle?.take(500)
+                it[titleSource] = "kick"
+            }
+        }
+        true
+    }
+
+    // ── YouTube metadata ──
+
+    data class YoutubeMetaRow(
+        val youtubeId: String,
+        val title: String,
+        val originalTitle: String?,
+        val streamDate: String?,
+        val platform: String?,
+        val uploadOrder: Int?,
+        val matchedKey: String?,
+    )
+
+    private fun ResultRow.toMeta() = YoutubeMetaRow(
+        youtubeId = this[ArchiveYoutubeMetaTable.youtubeId],
+        title = this[ArchiveYoutubeMetaTable.title],
+        originalTitle = this[ArchiveYoutubeMetaTable.originalTitle],
+        streamDate = this[ArchiveYoutubeMetaTable.streamDate],
+        platform = this[ArchiveYoutubeMetaTable.platform],
+        uploadOrder = this[ArchiveYoutubeMetaTable.uploadOrder],
+        matchedKey = this[ArchiveYoutubeMetaTable.matchedKey],
+    )
+
+    /** Stores uploads not seen before (descriptions already read). Returns how many were new. */
+    fun insertNewYoutubeMeta(source: String, items: List<VodMetadata>): Int = transaction {
+        val known = ArchiveYoutubeMetaTable.select(ArchiveYoutubeMetaTable.youtubeId)
+            .where { ArchiveYoutubeMetaTable.archiveSource eq source }.map { it[ArchiveYoutubeMetaTable.youtubeId] }.toHashSet()
+        var added = 0
+        for (item in items) {
+            if (!known.add(item.externalId)) continue
+            ArchiveYoutubeMetaTable.insert {
+                it[youtubeId] = item.externalId
+                it[archiveSource] = source
+                it[title] = item.title.take(500)
+                it[originalTitle] = item.originalTitle?.take(500)
+                it[streamDate] = item.date
+                it[platform] = item.platform
+                it[uploadOrder] = item.order
+                it[descriptionFetched] = true
+            }
+            added++
+        }
+        added
+    }
+
+    fun youtubeMeta(source: String): List<YoutubeMetaRow> = transaction {
+        ArchiveYoutubeMetaTable.selectAll().where { ArchiveYoutubeMetaTable.archiveSource eq source }.map { it.toMeta() }
+    }
+
+    /** Links an upload to an archive file and lets its title win (YouTube is the preferred title source) */
+    fun applyYoutubeMatch(source: String, meta: YoutubeMetaRow, key: String) = transaction {
+        ArchiveVodsTable.update({ (ArchiveVodsTable.archiveSource eq source) and (ArchiveVodsTable.key eq key) }) {
+            it[youtubeId] = meta.youtubeId
+            it[title] = meta.title.take(500)
+            it[originalTitle] = meta.originalTitle?.take(500)
+            if (meta.platform != null) it[platform] = meta.platform
+            it[titleSource] = "youtube"
+        }
+        ArchiveYoutubeMetaTable.update({ ArchiveYoutubeMetaTable.youtubeId eq meta.youtubeId }) { it[matchedKey] = key }
         Unit
     }
 }

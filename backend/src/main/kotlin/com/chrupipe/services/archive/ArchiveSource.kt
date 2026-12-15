@@ -31,6 +31,8 @@ data class VodMetadata(
     val durationSec: Long? = null,
     /** kick / twitch / both */
     val platform: String? = null,
+    /** Position in the source's list (0 = newest), when it has one */
+    val order: Int? = null,
 )
 
 interface ArchiveSource {

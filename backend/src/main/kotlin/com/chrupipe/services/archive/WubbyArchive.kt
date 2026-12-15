@@ -82,7 +82,7 @@ object WubbyCatalogueParser {
 /** archive.wubby.tv, the PaymoneyWubby VOD archive */
 class WubbyArchiveSource(
     private val getHtml: suspend (String) -> String = { ArchiveHttp.getText(it) },
-    override val metadataSources: List<MetadataSource> = emptyList(),
+    override val metadataSources: List<MetadataSource> = listOf(KickMetadataSource("paymoneywubby"), YouTubeRssSource(WUBBY_YOUTUBE_CHANNEL)),
 ) : ArchiveSource {
     override val id = "wubby"
     override val displayName = "PaymoneyWubby"
