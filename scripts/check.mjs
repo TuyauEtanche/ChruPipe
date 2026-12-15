@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Runs the tests that matter for what changed against a base ref (default origin/test).
+// Runs the tests that matter for what changed against a base ref (default origin/main).
 // Usage: node scripts/check.mjs [--base <ref>] [--full] [--plan]
 //        node scripts/check.mjs --hook-tsc     (Stop hook: tsc when frontend/src has working-tree changes)
 // Output: one line per suite, then only failure excerpts. Full logs: logs/<suite>.log
@@ -46,7 +46,7 @@ if (flag('--hook-tsc')) {
 }
 
 // ---------- Plan ----------
-const base = opt('--base', 'origin/test');
+const base = opt('--base', 'origin/main');
 let plan;
 if (flag('--full')) plan = fullPlan();
 else {

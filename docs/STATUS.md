@@ -1,14 +1,14 @@
 # ChruPipe: current status
 
-Updated 2026-12-10 (after G1). Current state only; history is in `docs/archive/` (read only when asked).
+Updated 2026-12-15 (Inbox 3: `test` dropped). Current state only; history is in `docs/archive/` (read only when asked).
 
 ## Branches and deployment
-- `test` = Dev. A webhook and a 5-minute timer deploy it.
-- `main` and `stable` = `1cb5e80` (v2.24.0), production. `main` is the protected release branch (by PR); `stable` is what production runs.
-- Flow: `feature/*` -> `test` (fast-forward only, never force-push) -> `main` -> `stable`.
+- `main` = Dev. A webhook and a 5-minute timer deploy it. (`test` is retired; it is deleted after the server moves to `main`.)
+- `stable` = `1cb5e80` (v2.24.0), production: what production runs.
+- Flow: `feature/*` -> `main` (Dev, never force-push) -> `stable` (production).
 - Local-only, never push: `backup/checkpoint-unsanitized`.
 
-## On test, not yet released to production
+## On main, not yet released to production
 - Podcast backend (M5.1a catalog, M5.1b subscriptions and episode sync) and the application-wide YouTube gate. Since G1 the gate is interactive-first: interactive requests have no fixed gap (up to 4 in flight, token bucket burst 10 at 5/s) and never wait for background work; background is 1 in flight with a 1 s gap and starts only when no interactive request is waiting. The 429 cooldown is unchanged.
 - S1 download hardening (address check on client-supplied URLs).
 - Frontend M1-M4a (playback foundation, videos and music gap-fill; podcast UI not started) and search suggestions.
@@ -27,7 +27,7 @@ Updated 2026-12-10 (after G1). Current state only; history is in `docs/archive/`
 1. P1: music start time.
 2. Download pause UX (iPhone).
 3. Updater re-check.
-4. Release `test` -> `main` -> `stable` (needs the owner).
+4. Release `main` -> `stable` (needs the owner).
 5. Real-device checkpoint V1 after the podcast UI (M5.2a).
 Not authorized without the owner: M5.1c, M5.1d, M5.2.
 

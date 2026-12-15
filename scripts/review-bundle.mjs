@@ -8,7 +8,7 @@ import { git, repoRoot, sh, toolVersion, IS_WIN, hasWsl, wslBash } from './lib/c
 import { parseNameStatus } from './lib/check-core.mjs';
 
 const argv = process.argv.slice(2);
-const base = argv.includes('--base') ? argv[argv.indexOf('--base') + 1] : 'origin/test';
+const base = argv.includes('--base') ? argv[argv.indexOf('--base') + 1] : 'origin/main';
 const root = repoRoot();
 if (!root) { console.error('not inside a git repository'); process.exit(2); }
 if (git(['rev-parse', '--verify', '--quiet', base], root) === null) {

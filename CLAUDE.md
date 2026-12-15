@@ -17,7 +17,7 @@ Backend (run in `backend/`; JDK 22):
 Deploy: the Python tests need Linux. On Windows run them in WSL. The server runs Python 3.13 (Debian 13): in `check.mjs --full`, python3.13 is REQUIRED (NOT RUN fails the run); 3.11 and 3.12 are optional. Without `--full`, tests run on the default `python3`.
 
 Scripts (Node, no dependencies; Windows, WSL, Linux). Prefer these over hand-assembled commands:
-- `node scripts/check.mjs` tests for what changed vs `origin/test` (`--base <ref>`, `--full` for everything). Prints one line per suite plus failure excerpts; logs in `logs/`.
+- `node scripts/check.mjs` tests for what changed vs `origin/main` (`--base <ref>`, `--full` for everything). Prints one line per suite plus failure excerpts; logs in `logs/`.
 - `node scripts/repo-state.mjs` Git state in 10 lines (read-only).
 - `node scripts/review-bundle.mjs` writes `review/<timestamp>/` for an independent reviewer.
 - `node scripts/env-check.mjs` versions and missing tools; installs nothing.
@@ -35,7 +35,7 @@ Scripts (Node, no dependencies; Windows, WSL, Linux). Prefer these over hand-ass
 - NOT RUN is not a pass. Report a skipped suite as NOT RUN with the reason.
 
 ## Branches
-`feature/*` -> `test` (Dev; fast-forward only; never force-push) -> `main` (release, by PR) -> `stable` (production).
+`feature/*` -> `main` (Dev; never force-push) -> `stable` (production).
 
 ## Authorization
 Without the owner's explicit OK in the current conversation, do not: stage, commit, push, create/delete/rename branches, merge, rebase, reset, stash, change CI workflows, touch the server or deploy setup, or delete files. Preserve unrelated work (other checkouts and worktrees, untracked files). Each milestone ends at an owner review gate.
