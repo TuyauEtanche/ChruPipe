@@ -1,0 +1,23 @@
+---
+paths:
+  - "backend/**/podcast/**"
+---
+# Podcast rules (binding decisions D3 to D9)
+- Podcasts live inside Music and use the app-wide audio engine. Episodes stream; there is no whole-file download (D3, D5).
+- Raw InnerTube stays isolated under `services/podcast/` behind `PodcastSource` and `InnerTubeTransport`. No InnerTube types or calls outside it (D7).
+- Discovery only from an explicit server-parsed `LOCKUP_CONTENT_TYPE_PODCAST` flag. Manual add is by playlist link with the evidence/override rules. Channels and handles cannot be followed: respond 409 (D6).
+- Refresh rules (D8):
+  - A partial refresh never overwrites an authoritative snapshot.
+  - Only COMPLETE snapshots count misses.
+  - Episodes are never deleted because they disappear; hidden episodes can reappear.
+  - Stale-cursor protection, a bounded queue and rate limits stay in place.
+- Podcast search and resolve go through `RequestGate`.
+- Reset model for user state (M5.1c, design D9, approved but not authorized to implement without the owner):
+  - reset-aware last-writer-wins; independent progress and history gates and epochs;
+  - random reset tokens, not timestamps alone;
+  - per-episode tombstones keyed by `(user_id, video_id)`, max 50,000 per user, never silently evicted;
+  - a rejected stale event is not retried;
+  - clear-all rotates the progress epoch and deletes per-episode tombstones atomically;
+  - import respects the reset model; existing data survives.
+- Never persist stream URLs (D11). Episode playback uses the video-id path.
+- Focused tests: `.\gradlew.bat test --tests "com.chrupipe.podcast.*"`.

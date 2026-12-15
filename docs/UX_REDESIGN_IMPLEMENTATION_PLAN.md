@@ -1,0 +1,119 @@
+# ChruPipe: Consolidated Product Blueprint and Implementation Plan
+
+**Status:** authoritative long-term blueprint, written 2026-12-10 (documentation-only session; no code, test, config or Git change).
+**Supersedes:** the M0 plan's §5, §7 (RSS), §12, §16 milestone order and every older roadmap. The original M0 audit is kept unchanged as **Appendix A** (the handoff still cites it as "Plan §n"). The Expanded Overnight Assessment (six reports, 2026-12-09) is reconciled here; where this document disagrees with them, this document wins and §8/§9 say why.
+Evidence labels used below: **[V]** verified by reading code or by a recorded test run; **[I]** strong inference from code, not executed; **[R]** recommendation; **[?]** unresolved.
+
+---
+
+## 1. Executive assessment
+
+- **Videos and Music are mature and must be preserved.** Most of the original vision for both modes is shipped (v2.24.0) and test-covered at the logic level. Remaining Videos/Music work is gap-filling, not rebuilding.
+- **Podcasts are backend-only.** Catalog, search, link resolution, subscriptions, episode sync and refresh scheduling exist (M5.1a/M5.1b). No user can reach a podcast: there is no podcast UI, no server-side user state, and no podcast entry point in Music. The engine already plays `kind: 'podcast'` items.
+- **M5.1d is much smaller than planned [V].** Episodes are YouTube video ids. The existing engine resolves any video id through `GET /stream/{id}` → googlevideo URL → `/api/proxy` (`frontend/src/music/player.ts:252-253, 389-401`). The `setStreamSourceResolver` hook (`player.ts:257`) existed for RSS enclosures, which the YouTube-only decision removes. M5.1d is therefore a proxy-policy and live-validation slice, not a new streaming path.
+- **One real security defect was found that the earlier audit missed [V]:** `POST /downloads` fetches client-supplied `streamUrl`/`audioStreamUrl`/`subtitleUrl` with no address check and a redirect-following client, and the result can be read back through `/downloads/{id}/file` (`backend/.../routes/DownloadRoutes.kt:40-45, 86, 173-190, 360-412`). Any signed-in profile with download permission can make the server fetch LAN/loopback/metadata URLs. `/proxy` and `/subtitles` are guarded; downloads are not.
+- **One M5.1b data-integrity omission [V]:** deleting a profile does not delete its `podcast_subscriptions` rows (`UserRepository.delete`, `database/repositories/UserRepository.kt:155-175`), so the refresher keeps refreshing shows for deleted profiles (`PodcastEpisodeRepository.dueShows` uses `exists(subscription)`).
+- **The YouTube-only decision simplifies the riskiest code** (provider registry, SoundCloud headers on every proxied request, multi-service search/trending/channel/import paths) and lets the proxy and downloads become YouTube-specific. Legacy non-YouTube records are identifiable without a schema change (their `video_id`/`url` is a full non-YouTube URL) and must be kept readable.
+- **The biggest project risk is still process, not code:** all M1–M5.1b work (two staged renames, 23 modified files, the whole podcast backend, its 217 tests, both planning docs) is uncommitted.
+- **Nothing has been validated on a real iPhone, a real lock screen, or against live YouTube end to end.** Device validation must start as soon as a podcast can be played from the UI (after M5.2a), not at the end.
+
+## 2. Authoritative product vision
+
+ChruPipe is one self-hosted application with two distinct, integrated media experiences over shared infrastructure.
+
+- **Videos (YouTube-inspired):** home and discovery, recommendations from available source data, search with suggestions and filters where the source supports them, playback with quality/subtitles/SponsorBlock/PiP, history and resume, subscriptions and feed, channels, playlists, Watch Later, downloads and on-device copies, comments where supported, responsive layouts.
+- **Music (Spotify-inspired, no Spotify account or API):** Music home, search, artists, albums, tracks, playlists, Liked Songs, saved albums, followed artists, Recently Played, Your Library, queue, persistent playback with mini and expanded players, Media Session, desktop three-panel and phone layouts. **Podcasts live inside Music** (YouTube podcast shows and episodes, played by the same audio engine).
+- **Shared:** app shell and routing, API transport, profiles and auth, extraction (NewPipeExtractor; raw InnerTube only for podcasts, isolated), server persistence (SQLite), preferences, notifications, search infrastructure, playback lifecycle services, responsive and accessibility primitives. Videos and Music keep separate presentation components and players.
+- **Source scope:** YouTube and YouTube Music only (see §3). Spotify is a design reference only.
+- It is an expansion of the existing application. No rewrite of shell, backend, database, or playback engine.
+
+## 3. Superseded and current product decisions
+
+### Current, binding
+| # | Decision | Source |
+|---|---|---|
+| D1 | **YouTube-only:** YouTube, YouTube Music and YouTube podcasts remain; SoundCloud, PeerTube, Bandcamp, media.ccc.de, Odysee are discontinued. Legacy records are preserved, not deleted. | Owner, 2026-12-10 |
+| D2 | Keep the Videos/Music mode switch, the Music tab bar and the desktop three-panel Music layout. No generic bottom nav. | Owner, post-M0 |
+| D3 | Podcasts belong inside Music, using the app-wide audio engine. | Owner, post-M0 |
+| D4 | One audio engine (`music/player.ts`), independent of page lifecycles; video keeps its own player (`Watch.tsx`). No merge. | M0, M2 |
+| D5 | Podcasts stream (no whole-file download); music keeps whole-song blob download + prefetch. | M2(b) |
+| D6 | Podcast discovery only from an explicit server-parsed `LOCKUP_CONTENT_TYPE_PODCAST` flag; manual add by playlist link with evidence/override rules; channels/handles cannot be followed (409). | M5.1a/b |
+| D7 | Raw InnerTube stays isolated under `services/podcast/` behind `PodcastSource`/`InnerTubeTransport`. | M5.0/M5.1a |
+| D8 | Refresh rules: partial refreshes never overwrite an authoritative snapshot; only COMPLETE snapshots count misses; episodes are never deleted for disappearing; hidden episodes can reappear; stale-cursor protection; bounded queue and rate limits. | M5.1b |
+| D9 | M5.1c reset model (v4): reset-aware LWW; independent progress and history gates/epochs; random reset tokens (not timestamps alone); per-episode tombstones keyed by `(user_id, video_id)`, max 50,000 per user, never silently evicted; a rejected stale event is not retried; clear-all rotates the progress epoch and deletes per-episode tombstones atomically; import respects the reset model; existing data survives. | M5.1 design review |
+| D10 | Each milestone ends at an owner review gate. No stage/commit/merge/push without explicit owner authorization. | Standing |
+| D11 | Never persist stream URLs for new features (signed, IP-bound, expiring). | M0 |
+
+### Deferred or excluded (not forgotten; do not implement without a new decision)
+M2(e) queue reorder/clear/manual-vs-context · hover video previews · related artists · singles/EP classification (M4b) · offline podcasts · native iOS (unless device testing proves Safari/PWA insufficient) · channels (UC/UULF uploads) as podcast sources · podcast placeholder/unavailable-episode view · Music search suggestions · playlist drag-and-drop · RSS podcasts (now superseded by D1) · topic/channel chips on Home.
+
+### Superseded
+| Old item | Superseded by |
+|---|---|
+| Plan §7 "design a `provider` column (`youtube`\|`rss`)", `setStreamSourceResolver` for enclosures | D1: no RSS; episode playback uses the video-id path |
+| Carried-forward item "per-host Referer/Origin, preserve SoundCloud behaviour" | D1: replace with a YouTube-specific header policy (§9 S2) |
+| Overnight report F-02/A2 "per-host policy table keeping SoundCloud" | Same |
+| Overnight report R1/B1 "versioned migrations required before M5.1c (non-additive)" | §10: M5.1c tables are new tables, additive; a migration ledger is optional, not a prerequisite |
+| Original M5–M7 sequence | §14 roadmap |
+| Plan §0/§5 statements that podcasts, speed, sleep timer, streaming do not exist | Delivered in M2/M5.1a/b |
+
+## 14. Revised milestone roadmap
+**Proposal, not a decision.** Except for the rows that record approved work (M5.1b-R and the application-wide YouTube gate are done and approved as part of M5.1b), this roadmap is a recommended order. No later milestone (including M5.1c, M5.1d, M5.2) is authorized by it.
+
+Every milestone: owner authorization before starting, review gate at the end, docs updated, no Git action without separate authorization.
+
+| Order | Milestone | Objective | Dependencies | Deliverables / likely files | Tests | Acceptance | Must not change |
+|---|---|---|---|---|---|---|---|
+| 0 | **P0 Blueprint** (this doc) | one authoritative plan | — | this file, handoff | — | owner approval | — |
+| 1 | **G0 Git checkpoint** (owner-run or owner-authorized) | protect M1–M5.1b | P0 | commits per §15.3 | full suites before | `git status` clean except intended; CI green | content of approved work |
+| 2 | **M5.1b-R** | close B1/B2, approve M5.1b (done and approved; see "Current status and branch scope") | G0 | `UserRepository.kt`, `PodcastRoutes.kt`, `RequestGate.kt`, tests | focused podcast + full backend | 217+ podcast tests pass; new tests fail without the fix | D8 rules |
+| 3 | **T0 Test hygiene** | trustworthy green | G0 | `FeedAndDownloadsTest.kt`, `Repositories.kt` (history order) | 10 consecutive full backend runs on Windows | 0 failures | test intent |
+| 4 | **S1 Download hardening** | remove SSRF | G0 | `DownloadRoutes.kt` (+ `ExtractorService` reuse), `StartDownloadRequest`, frontend download call | SSRF refusal tests, resume/retry tests | private/loopback/redirect-to-private refused; downloads still work | phone MP4/MKV behaviour |
+| 5 | **Y1 YouTube-only, stage 1** | simplify safely | S1 | §7.1 ADAPT/REMOVE items | legacy-record tests (list, export, delete), search/stream reject non-YouTube | no provider selector; legacy rows visible and removable; no data loss | user data |
+| 6 | **S2 Proxy policy** | YouTube-specific, safe proxy | Y1 | `StreamProxyRoutes.kt` | header/hop/Range/idle-timeout/log-redaction tests; existing 9 Range tests | music, video, podcast playback unchanged in smoke | Range semantics, `Accept-Ranges` fix |
+| 7 | **D1 SQLite hardening** | safe concurrent writes | G0 | `DatabaseFactory.kt` | real-DB-copy upgrade, concurrent writers | no "database is locked" under test load; data intact | schema |
+| 8 | **M5.1c** | podcast user state | M5.1b-R, D1, O3, O5 | §11 | §11 | §11 + migration test | D9 |
+| 9 | **M5.1d** | podcast streaming validated | S2 | §11 | §11 | one live long-episode run recorded | engine streaming logic |
+| 10 | **M5.2a** | usable podcasts in Music | M5.1c, M5.1d | §11 | render tests, smoke m5 | add/follow/play/resume/speed/skip/sleep work at 3 widths | D2, D4, music UX |
+| 11 | **V1 device checkpoint** | early real-device evidence | M5.2a | handoff record | owner checklist §13 | results recorded | — |
+| 12 | **M5.2b** | podcast library | M5.2a, V1 | §11 | render + smoke | — | — |
+| 13 | **P5 Videos/Music gap-fill** | §12 items 3–6 | Y1 | per item | per item | per item | shipped features |
+| 14 | **M6 Platform** | §13 | M5.2b | manifest, `sw.js`, docs | device matrix | recorded | — |
+| 15 | **M7 Release** | regression and release | all | CHANGELOG, versions (`frontend/package.json`, `backend/build.gradle.kts`), README, OpenAPI, Tauri status | full suites Win+Linux, Docker build/run, real-DB migration copy, smoke | green; documented unsupported items | — |
+| opt | **Y2**, **S3**, M2(e), Connect for audio, offline podcasts | only by separate decision | — | — | — | — | — |
+
+## 15. Testing and acceptance criteria
+
+### 15.1 Commands (Windows dev machine)
+- Frontend: `NODE_OPTIONS=--no-experimental-webstorage npx pnpm test` (Node 26 needs the flag), `npx tsc --noEmit`, `npx pnpm build`.
+- Backend: `.\gradlew.bat test` (JDK 22); focused: `.\gradlew.bat test --tests "com.chrupipe.podcast.*"`.
+- Smoke (manual, mocked API, Edge + playwright-core): `frontend/smoke/*.mjs` per `frontend/smoke/README.md`.
+- Baseline as of 2026-12-09 for this exact tree: frontend 53 files / 427 pass, `tsc` clean; backend 390 tests, 1 known failure (`FeedAndDownloadsTest` path); `LibraryApiTest` intermittent.
+
+### 15.2 General acceptance rules
+Focused tests after each change, full suites at each milestone end; new behaviour has a test that fails without it; no new dependency without a stated need; record exact results and known failures in the handoff; device/live claims only with a recorded run; CI (`build_check.yml`, Linux) green before any release.
+
+### 15.3 Safe Git checkpoint plan [R] (a proposal; the agreed integration path for M5.1a/M5.1b is the isolated `feature/m5-1b` worktree described in "Current status and branch scope"; this plan was not executed as written)
+State [V]: HEAD `1cb5e80`; staged: two renames (`connectSheet.ts` → `connectSheetState.ts`, `connectSheet.test.ts` → `connectSheetState.test.ts`; the test also has unstaged edits); 23 modified tracked files (+740/−83); untracked: podcast backend (8 main files + `services/podcast/`), backend tests (`SearchSuggestionsTest`, `StreamProxyRangeTest`, `podcast/`, `src/test/resources/`), frontend new modules/tests (M2, M3, M4a), `frontend/smoke/`, `docs/`.
+Overlaps that prevent clean per-milestone commits without hunk staging: `music/player.ts` and `useMusicStore.ts` (M2a–d), `Navbar.tsx` (M1 + M3), `Tables.kt`/`DatabaseFactory.kt`/`Routing.kt` (M5.1a + M5.1b), `types/index.ts` (M2a), `StreamProxyRoutes.kt` (M2b only).
+Recommended (on a new branch, e.g. `redesign/m1-m5.1b`, not `main`): (1) portability rename + import fixes; (2) M1; (3) M2(a–d) as one commit (shared `player.ts`); (4) M3 (`Navbar.tsx` carries M1+M3 hunks; acceptable to note in the message, or commit M1+M3 together); (5) M4a; (6) M5.1a+M5.1b backend as one commit (shared schema files); (7) smoke scripts; (8) docs. Before committing: full suites; afterwards: push the branch only when authorized. Alternative minimum: one "WIP checkpoint" commit on a branch, refined later. Interactive staging (`git add -p`) is unavailable in this environment; finer splits need the owner's own tooling.
+
+## 16. Outstanding owner decisions
+Open questions unless marked resolved. **Resolved 2026-12-10:** O2 (M5.1b approved). **Partially addressed:** O1 (Git checkpoint and grouping): the isolated `feature/m5-1b` worktree path was agreed and prepared for M5.1a/M5.1b, but commit and push remain unapproved, and nothing is committed or pushed. The rest are still open.
+
+| Id | Decision | Blocks |
+|---|---|---|
+| O1 | Authorize the Git checkpoint and its grouping (§15.3) | all further implementation (risk, not technically) |
+| O2 | Approve M5.1b after M5.1b-R | M5.1c |
+| O3 | Provide or approve the full v4 reset-design text to record in `docs/` (only a summary exists in the repo) | M5.1c |
+| O4 | Allow episode lists for flagged shows without following (read-only preview, triggers a fetch) or keep follow-only | M5.2a show page |
+| O5 | Meaning of "New episodes" without publish dates: first seen after you followed (additive `first_seen_at`) vs. show order only | M5.1c schema, M5.2b |
+| O6 | YouTube-only staging (Y1 now, Y2 later) and the legacy policy in §7.2 | Y1 |
+| O7 | Connect for music/podcasts: in or out (default out; podcast resume via server progress) | none now |
+| O8 | Tauri: declare unsupported in docs (recommended) or fund a real desktop target | M7 |
+| O9 | Priority of S1 (recommended immediately after G0) | S1 |
+None of these block this plan; O1–O3 block the next implementation steps.
+
+---
+
+> Sections 4-13, 17-18, Appendix A, the "Current status" block and the implementation records were moved unchanged to `docs/archive/UX_REDESIGN_IMPLEMENTATION_PLAN_archive.md` (read only when asked). Current state: `docs/STATUS.md`.

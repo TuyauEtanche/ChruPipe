@@ -91,7 +91,11 @@ class PerProfileFeaturesTest {
     @Test
     fun `new profiles can't download until an admin allows it`() = withApi {
         val (admin, kid, kidId) = twoPeople()
-        val start = """{"videoId":"v","title":"T","uploader":"U","thumbnailUrl":"","streamUrl":"https://example.invalid/v.mp4","quality":"720p"}"""
+        val start = """{"videoId":"dQw4w9WgXcQ","title":"T","uploader":"U","thumbnailUrl":"","streamUrl":"https://rr1---sn-x.googlevideo.com/videoplayback?itag=18","quality":"720p"}"""
+        // The background job must not reach YouTube from a test
+        val source = com.chrupipe.routes.downloadStreamSource
+        com.chrupipe.routes.downloadStreamSource = { throw IllegalStateException("offline test") }
+        try {
 
         val owner = admin.get("/auth/status").json().jsonObject["user"]!!.jsonObject
         assertTrue(owner["canDownload"]!!.jsonPrimitive.boolean, "the server owner can download")
@@ -128,6 +132,9 @@ class PerProfileFeaturesTest {
         // No limit when the quota is cleared; off again when switched off
         admin.put("/users/$kidId/downloads") { contentType(ContentType.Application.Json); setBody("""{"canDownload":false}""") }
         assertEquals(HttpStatusCode.Forbidden, kid.postJson("/downloads", start).status)
+        } finally {
+            com.chrupipe.routes.downloadStreamSource = source
+        }
     }
 
     @Test

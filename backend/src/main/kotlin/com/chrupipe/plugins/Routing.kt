@@ -39,6 +39,7 @@ fun Application.configureRouting() {
             trendingRoutes()     // GET /trending?service=
             commentRoutes()      // GET /comments?url= or /comments/{youtubeId}
             musicRoutes()        // /music — YouTube Music search, albums, radio
+            podcastRoutes()      // /podcasts — search, resolve a link, catalog shows
 
             // Local database routes (each user's own data)
             historyRoutes()      // GET/POST/DELETE /history

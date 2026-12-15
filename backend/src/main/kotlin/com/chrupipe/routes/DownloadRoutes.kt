@@ -1,9 +1,14 @@
 package com.chrupipe.routes
 
 import com.chrupipe.database.repositories.DownloadRepository
+import com.chrupipe.models.DownloadModel
 import com.chrupipe.models.StartDownloadRequest
+import com.chrupipe.models.StreamModel
 import com.chrupipe.services.DownloadNotAllowedException
 import com.chrupipe.services.DownloadQuota
+import com.chrupipe.services.DownloadSafety
+import com.chrupipe.services.ExtractorService
+import io.ktor.client.plugins.HttpTimeout
 import com.chrupipe.util.resolveDataDir
 import com.chrupipe.util.resolveDownloadsDir
 import io.ktor.client.*
@@ -37,12 +42,99 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 
-private val httpClient = HttpClient(CIO) {
+/**
+ * The client downloads use. Redirects are followed by hand ([fetchChecked]) so every
+ * hop is checked before it is requested. Connect and idle (between reads) timeouts,
+ * but no total timeout: a long download may take as long as it needs while data flows.
+ */
+internal fun newDownloadHttpClient(connectTimeoutMs: Long = 10_000, idleTimeoutMs: Long = 60_000) = HttpClient(CIO) {
     expectSuccess = false
+    followRedirects = false
+    install(HttpTimeout) {
+        connectTimeoutMillis = connectTimeoutMs
+        socketTimeoutMillis = idleTimeoutMs
+        requestTimeoutMillis = HttpTimeout.INFINITE_TIMEOUT_MS
+    }
     engine {
         requestTimeout = 0
     }
 }
+
+internal var downloadHttpClient: HttpClient = newDownloadHttpClient()
+
+/** Where a download's streams come from: a fresh server-side extraction of its YouTube id. Tests replace it. */
+internal var downloadStreamSource: (videoId: String) -> StreamModel = { id ->
+    ExtractorService.getStreams("https://www.youtube.com/watch?v=$id")
+}
+
+/** The check every fetched link (and every redirect hop) must pass. Tests swap it to reach a local upstream. */
+internal var downloadUrlGuard: (String, DownloadSafety.Target) -> Boolean = DownloadSafety::isAllowedFetch
+
+/** Puts the downloaded tracks into one file (FFmpeg). Tests replace it. */
+internal var muxRunner: suspend (downloadId: Int, video: File, audio: File?, subtitle: File?, subtitleLanguage: String?, output: File, forPhone: Boolean) -> Unit =
+    { id, v, a, s, lang, out, phone -> muxLocalTracks(id, v, a, s, lang, out, phone) }
+
+private const val MAX_REDIRECTS = 5
+
+private val CANT_RESTART = mapOf("error" to "This download can't be restarted safely. Start it again from the video.")
+
+/** A download that can't go on, with a reason safe to log (no signed links) */
+internal class DownloadFailure(message: String) : Exception(message)
+
+internal typealias DownloadPlan = DownloadSafety.Plan
+
+/** The plan stored for a download, or null when a safe one can't be recovered (old or non-YouTube records) */
+private fun storedPlan(download: DownloadModel): DownloadPlan? =
+    DownloadSafety.storedPlan(download.videoId, download.streamUrl, download.audioStreamUrl, download.subtitleUrl)
+
+/**
+ * Fetches [url], following up to [MAX_REDIRECTS] redirects by hand. Every link,
+ * the first and each redirect target, must pass [downloadUrlGuard] before it is
+ * requested; a refused hop is never contacted. [block] gets the final response
+ * (status not checked here) while its body can still be streamed.
+ */
+internal suspend fun <T> fetchChecked(
+    url: String,
+    target: DownloadSafety.Target,
+    post: Boolean = false,
+    headers: HeadersBuilder.() -> Unit = {},
+    block: suspend (HttpResponse) -> T,
+): T {
+    var current = url
+    var hops = 0
+    while (true) {
+        if (!downloadUrlGuard(current, target)) {
+            throw DownloadFailure("Refused to fetch ${DownloadSafety.redact(current)}")
+        }
+        val statement = if (post) {
+            downloadHttpClient.preparePost(current) { headers(headers); setBody(ByteArray(0)) }
+        } else {
+            downloadHttpClient.prepareGet(current) { headers(headers) }
+        }
+        var next: String? = null
+        var result: Result<T>? = null
+        statement.execute { response ->
+            if (response.status.value in 300..399) {
+                val location = response.headers[HttpHeaders.Location]
+                    ?: throw DownloadFailure("Redirect (${response.status.value}) without a target")
+                next = try {
+                    URI(current).resolve(location).toString()
+                } catch (_: Exception) {
+                    throw DownloadFailure("Unreadable redirect target")
+                }
+            } else {
+                result = Result.success(block(response))
+            }
+        }
+        result?.let { return it.getOrThrow() }
+        if (++hops > MAX_REDIRECTS) throw DownloadFailure("Too many redirects")
+        current = next!!
+    }
+}
+
+/** Start of the byte range in a `Content-Range: bytes 100-199/1000` header, or null */
+private fun contentRangeStart(header: String?): Long? =
+    header?.let { Regex("^bytes (\\d+)-\\d+/(\\d+|\\*)$").find(it.trim())?.groupValues?.get(1)?.toLongOrNull() }
 
 private val downloadJobs = ConcurrentHashMap<Int, Job>()
 private const val DOWNLOAD_BUFFER_SIZE = 64 * 1024
@@ -66,63 +158,40 @@ private suspend fun ApplicationCall.mayStartDownload(): Boolean = try {
 
 private fun Application.launchDownload(
     downloadId: Int,
-    streamUrl: String,
-    audioStreamUrl: String?,
-    subtitleUrl: String?,
+    videoId: String,
+    plan: DownloadPlan,
     subtitleLanguage: String?,
     filePath: String,
     resume: Boolean,
     forPhone: Boolean = false
 ): Job = launch(Dispatchers.IO, start = CoroutineStart.LAZY) {
     try {
+        // Fresh links from our own extraction of the video; the selectors only say which ones
+        val stream = try {
+            downloadStreamSource(videoId)
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            throw DownloadFailure("Couldn't read the video's formats (${e.javaClass.simpleName})")
+        }
+        val video = DownloadSafety.pickStream(stream.videoStreams + stream.audioStreams, plan.video)
+            ?: throw DownloadFailure("The chosen format is no longer offered for this video")
+        val audio = plan.audio?.let {
+            DownloadSafety.pickStream(stream.audioStreams, it)
+                ?: throw DownloadFailure("The chosen audio track is no longer offered for this video")
+        }
+        val subtitle = plan.subtitle?.let {
+            DownloadSafety.pickSubtitle(stream.subtitles, it)
+                ?: throw DownloadFailure("The chosen captions are no longer offered for this video")
+        }
+
         val outputFile = File(filePath)
-        if (audioStreamUrl != null || subtitleUrl != null) {
-            muxDownload(downloadId, streamUrl, audioStreamUrl, subtitleUrl, subtitleLanguage, outputFile, forPhone)
+        if (audio != null || subtitle != null) {
+            muxDownload(downloadId, video.url, audio?.url, subtitle?.url, subtitleLanguage, outputFile, forPhone)
             DownloadRepository.markCompleted(downloadId, outputFile.length())
             return@launch
         }
-
-        val existingBytes = if (resume && outputFile.exists()) outputFile.length() else 0L
-        val response = httpClient.get(streamUrl) {
-            headers {
-                append(HttpHeaders.UserAgent, defaultStreamUserAgent())
-                if (existingBytes > 0) append(HttpHeaders.Range, "bytes=$existingBytes-")
-            }
-        }
-        val appendToFile = existingBytes > 0 && response.status == HttpStatusCode.PartialContent
-        val startingBytes = if (appendToFile) existingBytes else 0L
-        val responseLength = response.contentLength() ?: -1L
-        val contentLength = if (responseLength > 0) responseLength + startingBytes else responseLength
-        var downloadedBytes = startingBytes
-
-        response.bodyAsChannel().also { channel ->
-            BufferedOutputStream(
-                FileOutputStream(outputFile, appendToFile),
-                DOWNLOAD_BUFFER_SIZE
-            ).use { outputStream ->
-                val buffer = ByteArray(DOWNLOAD_BUFFER_SIZE)
-                var lastProgressUpdateAt = System.currentTimeMillis()
-                var lastProgressUpdateBytes = startingBytes
-                while (!channel.isClosedForRead) {
-                    currentCoroutineContext().ensureActive()
-                    val read = channel.readAvailable(buffer, 0, buffer.size)
-                    if (read > 0) {
-                        outputStream.write(buffer, 0, read)
-                        downloadedBytes += read.toLong()
-                        val now = System.currentTimeMillis()
-                        if (downloadedBytes - lastProgressUpdateBytes >= PROGRESS_UPDATE_BYTES ||
-                            now - lastProgressUpdateAt >= PROGRESS_UPDATE_INTERVAL_MS
-                        ) {
-                            reportProgress(downloadId, downloadedBytes, contentLength)
-                            lastProgressUpdateAt = now
-                            lastProgressUpdateBytes = downloadedBytes
-                        }
-                    }
-                }
-            }
-        }
-
-        DownloadRepository.markCompleted(downloadId, downloadedBytes)
+        val size = singleFileDownload(downloadId, video.url, outputFile, resume)
+        DownloadRepository.markCompleted(downloadId, size)
     } catch (e: DownloadNotAllowedException) {
         // Over the limit (or downloads turned off): drop the partial file
         println("Download $downloadId stopped: ${e.message}")
@@ -130,12 +199,68 @@ private fun Application.launchDownload(
         DownloadRepository.markFailed(downloadId)
     } catch (e: Exception) {
         if (e is kotlinx.coroutines.CancellationException) throw e
-        println("Download failed for $downloadId: ${e.message}")
-        e.printStackTrace()
+        // Never log links with their signed query strings (or stack traces that carry them)
+        println("Download $downloadId failed: ${DownloadSafety.redact(e.toString())}")
         DownloadRepository.markFailed(downloadId)
     } finally {
         downloadJobs.remove(downloadId)
         DownloadQuota.finished(downloadId)
+    }
+}
+
+/**
+ * One stream straight into the file. With [resume] and a partial file, asks for the
+ * rest (Range) and appends only when the server answers 206 from exactly that byte;
+ * a 200 starts the file over. Anything else, or a body shorter than announced, fails.
+ * @return the file's size
+ */
+private suspend fun singleFileDownload(downloadId: Int, url: String, outputFile: File, resume: Boolean): Long {
+    val existingBytes = if (resume && outputFile.exists()) outputFile.length() else 0L
+    return fetchChecked(url, DownloadSafety.Target.MEDIA, headers = {
+        append(HttpHeaders.UserAgent, defaultStreamUserAgent())
+        if (existingBytes > 0) append(HttpHeaders.Range, "bytes=$existingBytes-")
+    }) { response ->
+        val appendToFile = when (response.status) {
+            HttpStatusCode.OK -> false
+            HttpStatusCode.PartialContent -> {
+                if (existingBytes == 0L || contentRangeStart(response.headers[HttpHeaders.ContentRange]) != existingBytes) {
+                    throw DownloadFailure("Unexpected partial answer from the media host")
+                }
+                true
+            }
+            else -> throw DownloadFailure("Media host answered HTTP ${response.status.value}")
+        }
+        val startingBytes = if (appendToFile) existingBytes else 0L
+        val responseLength = response.contentLength()
+        val contentLength = if (responseLength != null && responseLength > 0) responseLength + startingBytes else -1L
+        var downloadedBytes = startingBytes
+
+        val channel = response.bodyAsChannel()
+        BufferedOutputStream(FileOutputStream(outputFile, appendToFile), DOWNLOAD_BUFFER_SIZE).use { outputStream ->
+            val buffer = ByteArray(DOWNLOAD_BUFFER_SIZE)
+            var lastProgressUpdateAt = System.currentTimeMillis()
+            var lastProgressUpdateBytes = startingBytes
+            while (!channel.isClosedForRead) {
+                currentCoroutineContext().ensureActive()
+                val read = channel.readAvailable(buffer, 0, buffer.size)
+                if (read > 0) {
+                    outputStream.write(buffer, 0, read)
+                    downloadedBytes += read.toLong()
+                    val now = System.currentTimeMillis()
+                    if (downloadedBytes - lastProgressUpdateBytes >= PROGRESS_UPDATE_BYTES ||
+                        now - lastProgressUpdateAt >= PROGRESS_UPDATE_INTERVAL_MS
+                    ) {
+                        reportProgress(downloadId, downloadedBytes, contentLength)
+                        lastProgressUpdateAt = now
+                        lastProgressUpdateBytes = downloadedBytes
+                    }
+                }
+            }
+        }
+        if (responseLength != null && downloadedBytes - startingBytes != responseLength) {
+            throw DownloadFailure("The media host sent ${downloadedBytes - startingBytes} of $responseLength bytes")
+        }
+        downloadedBytes
     }
 }
 
@@ -153,16 +278,16 @@ private suspend fun muxDownload(
     val audioFile = audioUrl?.let { File.createTempFile("newpipe-audio-", ".stream", outputFile.parentFile) }
     val subtitleFile = subtitleUrl?.let { File.createTempFile("newpipe-subtitle-", ".vtt", outputFile.parentFile) }
     try {
-        val videoBytes = downloadMuxInput(videoUrl, videoFile, downloadId, 0)
+        val videoBytes = downloadMuxInput(videoUrl, DownloadSafety.Target.MEDIA, videoFile, downloadId, 0)
         val audioBytes = if (audioUrl != null && audioFile != null) {
-            downloadMuxInput(audioUrl, audioFile, downloadId, videoBytes)
+            downloadMuxInput(audioUrl, DownloadSafety.Target.MEDIA, audioFile, downloadId, videoBytes)
         } else {
             0L
         }
         if (subtitleUrl != null && subtitleFile != null) {
-            downloadMuxInput(subtitleUrl, subtitleFile, downloadId, videoBytes + audioBytes)
+            downloadMuxInput(subtitleUrl, DownloadSafety.Target.SUBTITLE, subtitleFile, downloadId, videoBytes + audioBytes)
         }
-        muxLocalTracks(downloadId, videoFile, audioFile, subtitleFile, subtitleLanguage, outputFile, forPhone)
+        muxRunner(downloadId, videoFile, audioFile, subtitleFile, subtitleLanguage, outputFile, forPhone)
     } finally {
         videoFile.delete()
         audioFile?.delete()
@@ -170,54 +295,112 @@ private suspend fun muxDownload(
     }
 }
 
+/** Size of each ranged request for a muxed media input; YouTube cuts off (and throttles) one long unranged read. Tests lower it. */
+internal var muxChunkBytes: Long = 8L * 1024 * 1024
+
+/** A parsed `Content-Range: bytes start-end/total` */
+internal data class ContentRange(val start: Long, val end: Long, val total: Long)
+
+/** Strict `bytes start-end/total`: all three numbers present (no `*`), start <= end < total; otherwise null */
+internal fun parseContentRange(header: String?): ContentRange? {
+    val m = header?.let { Regex("^bytes (\\d+)-(\\d+)/(\\d+)$").find(it.trim()) } ?: return null
+    val start = m.groupValues[1].toLongOrNull() ?: return null
+    val end = m.groupValues[2].toLongOrNull() ?: return null
+    val total = m.groupValues[3].toLongOrNull() ?: return null
+    return if (start <= end && end < total) ContentRange(start, end, total) else null
+}
+
+/**
+ * One input of a muxed download, whole, into [outputFile].
+ *
+ * Media is asked for in ranged pieces and every piece must be exactly what was asked for:
+ * HTTP 206 (a 200 means the host ignored the range and is refused, first piece included),
+ * a Content-Range that starts at the requested byte, names a known total (the same total
+ * in every piece), and ends exactly at the requested end or at the resource's last byte,
+ * and a body of exactly that length. A piece is read whole into memory (at most
+ * [muxChunkBytes]) and appended to [outputFile] only once all of that holds, so unchecked
+ * bytes never reach the output. Captions are small and sent without a range: a 200 whose
+ * length matches. Anything else fails.
+ */
 private suspend fun downloadMuxInput(
     url: String,
+    target: DownloadSafety.Target,
     outputFile: File,
     downloadId: Int,
     priorBytes: Long
 ): Long {
     val client = streamClient(url)
     val userAgent = userAgentForStream(client)
-    val response = if (client in setOf("ANDROID", "IOS", "VISIONOS")) {
-        httpClient.post(url) {
-            header(HttpHeaders.UserAgent, userAgent)
-            setBody(ByteArray(0))
-        }
-    } else {
-        httpClient.get(url) {
-            headers {
-                append(HttpHeaders.UserAgent, userAgent)
-                append(HttpHeaders.Referrer, "https://www.youtube.com/")
-                append(HttpHeaders.Origin, "https://www.youtube.com")
-                append(HttpHeaders.Accept, "*/*")
-            }
-        }
-    }
-    if (!response.status.isSuccess()) {
-        throw IllegalStateException("YouTube stream request failed with HTTP ${response.status.value}")
-    }
-
-    var downloadedBytes = 0L
+    val post = client in setOf("ANDROID", "IOS", "VISIONOS")
+    val ranged = target == DownloadSafety.Target.MEDIA
+    val chunkBytes = muxChunkBytes
+    var position = 0L
+    var total: Long? = null
     var lastProgressUpdateBytes = priorBytes
-    val channel = response.bodyAsChannel()
     BufferedOutputStream(FileOutputStream(outputFile), DOWNLOAD_BUFFER_SIZE).use { outputStream ->
         val buffer = ByteArray(DOWNLOAD_BUFFER_SIZE)
-        while (!channel.isClosedForRead) {
-            currentCoroutineContext().ensureActive()
-            val read = channel.readAvailable(buffer, 0, buffer.size)
-            if (read > 0) {
-                outputStream.write(buffer, 0, read)
-                downloadedBytes += read
-                val totalDownloaded = priorBytes + downloadedBytes
-                if (totalDownloaded - lastProgressUpdateBytes >= PROGRESS_UPDATE_BYTES) {
-                    reportProgress(downloadId, totalDownloaded, -1)
-                    lastProgressUpdateBytes = totalDownloaded
+        do {
+            val from = position
+            val chunkEnd = from + chunkBytes - 1
+            val chunk = fetchChecked(url, target, post = post, headers = {
+                append(HttpHeaders.UserAgent, userAgent)
+                if (!post) {
+                    append(HttpHeaders.Referrer, "https://www.youtube.com/")
+                    append(HttpHeaders.Origin, "https://www.youtube.com")
+                    append(HttpHeaders.Accept, "*/*")
                 }
+                if (ranged) append(HttpHeaders.Range, "bytes=$from-$chunkEnd")
+            }) { response ->
+                val expected: Long
+                if (ranged) {
+                    if (response.status != HttpStatusCode.PartialContent) {
+                        throw DownloadFailure("YouTube answered HTTP ${response.status.value} to a range request (expected 206)")
+                    }
+                    val range = parseContentRange(response.headers[HttpHeaders.ContentRange])
+                        ?: throw DownloadFailure("YouTube sent a missing, malformed or unknown-total Content-Range")
+                    if (range.start != from) throw DownloadFailure("YouTube answered from byte ${range.start}, not the requested $from")
+                    if (total != null && range.total != total) throw DownloadFailure("YouTube changed the resource size from $total to ${range.total}")
+                    val wantedEnd = minOf(chunkEnd, range.total - 1)
+                    if (range.end != wantedEnd) throw DownloadFailure("YouTube ended the piece at byte ${range.end}, not the expected $wantedEnd")
+                    total = range.total
+                    expected = range.end - range.start + 1
+                } else {
+                    if (response.status != HttpStatusCode.OK) {
+                        throw DownloadFailure("YouTube stream request failed with HTTP ${response.status.value}")
+                    }
+                    expected = response.contentLength() ?: -1L
+                }
+
+                // Read the piece whole (never more than announced), check it, and only then hand it on
+                val body = java.io.ByteArrayOutputStream(if (expected in 0..chunkBytes) expected.toInt() else DOWNLOAD_BUFFER_SIZE)
+                var got = 0L
+                val channel = response.bodyAsChannel()
+                while (!channel.isClosedForRead) {
+                    currentCoroutineContext().ensureActive()
+                    val read = channel.readAvailable(buffer, 0, buffer.size)
+                    if (read > 0) {
+                        got += read
+                        if (expected >= 0 && got > expected) throw DownloadFailure("YouTube sent more than the announced $expected bytes")
+                        body.write(buffer, 0, read)
+                        val totalDownloaded = priorBytes + from + got
+                        if (totalDownloaded - lastProgressUpdateBytes >= PROGRESS_UPDATE_BYTES) {
+                            reportProgress(downloadId, totalDownloaded, -1)
+                            lastProgressUpdateBytes = totalDownloaded
+                        }
+                    }
+                }
+                if (expected >= 0 && got != expected) throw DownloadFailure("YouTube sent ${from + got} of ${from + expected} bytes")
+                if (got == 0L) throw DownloadFailure("YouTube sent an empty piece")
+                body
             }
-        }
+            chunk.writeTo(outputStream)
+            position += chunk.size()
+            if (!ranged) total = position
+        } while (position < total!!)
     }
-    reportProgress(downloadId, priorBytes + downloadedBytes, -1)
-    return downloadedBytes
+    if (position != total) throw DownloadFailure("YouTube sent $position of $total bytes")
+    reportProgress(downloadId, priorBytes + position, -1)
+    return position
 }
 
 private fun streamClient(url: String): String? = URI(url).rawQuery
@@ -301,6 +484,13 @@ private suspend fun muxLocalTracks(
  * any codec and subtitles. For a phone, an MP4 with the index at the start
  * ("faststart"), which iPhones play; it has no subtitles.
  */
+/**
+ * Put before every FFmpeg input: it may only read local files. A downloaded "video"
+ * that is really a playlist or a concat list then can't make FFmpeg fetch other
+ * addresses. Output and `-progress pipe:1` are not inputs and are unaffected.
+ */
+internal val LOCAL_INPUT_ONLY = arrayOf("-protocol_whitelist", "file")
+
 internal fun muxCommand(
     ffmpeg: String,
     videoFile: File,
@@ -313,14 +503,14 @@ internal fun muxCommand(
     val command = mutableListOf(
         ffmpeg,
         "-y", "-loglevel", "error", "-stats_period", "0.5", "-progress", "pipe:1",
-        "-i", videoFile.absolutePath
+        *LOCAL_INPUT_ONLY, "-i", videoFile.absolutePath
     )
     var nextInputIndex = 1
     val audioInputIndex = if (audioFile != null) nextInputIndex++ else null
-    if (audioFile != null) command.addAll(listOf("-i", audioFile.absolutePath))
+    if (audioFile != null) command.addAll(listOf(*LOCAL_INPUT_ONLY, "-i", audioFile.absolutePath))
     val withSubtitles = subtitleFile != null && !forPhone
     val subtitleInputIndex = if (withSubtitles) nextInputIndex else null
-    if (withSubtitles) command.addAll(listOf("-i", subtitleFile!!.absolutePath))
+    if (withSubtitles) command.addAll(listOf(*LOCAL_INPUT_ONLY, "-i", subtitleFile!!.absolutePath))
 
     command.addAll(listOf("-map", "0:v:0"))
     command.addAll(if (audioInputIndex != null) {
@@ -360,6 +550,25 @@ fun Route.downloadRoutes() {
         post {
             val request = call.receive<StartDownloadRequest>()
             if (!call.mayStartDownload()) return@post
+            if (!DownloadSafety.isValidVideoId(request.videoId)) {
+                return@post call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Invalid video id"))
+            }
+            // The links the client sent are never fetched: they only say which format and
+            // caption track it chose. The server extracts the video again and uses its own links.
+            val videoSelector = DownloadSafety.streamSelector(request.streamUrl)
+                ?: return@post call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Unsupported stream link"))
+            val audioSelector = request.audioStreamUrl?.let {
+                DownloadSafety.streamSelector(it)
+                    ?: return@post call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Unsupported audio stream link"))
+            }
+            // Phones get no subtitles (an MP4 can't carry the same kind)
+            val subtitleSelector = request.subtitleUrl.takeUnless { request.forPhone }?.let {
+                DownloadSafety.subtitleSelector(it)
+                    ?: return@post call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Unsupported subtitle link"))
+            }
+            val subtitleLanguage = request.subtitleLanguage?.takeIf { Regex("^[A-Za-z0-9-]{1,35}$").matches(it) }
+            val plan = DownloadPlan(videoSelector, audioSelector, subtitleSelector)
+
             // Each profile gets its own folder, so two people downloading the
             // same video don't share (or delete) one file
             val downloadsDir = DownloadQuota.userFolder(call.userId)
@@ -367,13 +576,11 @@ fun Route.downloadRoutes() {
             // A phone saves its videos itself: copies made for it are deleted
             // once it has them, and any left behind after a day
             deleteLeftoverPhoneCopies(call.userId)
-            // Phones get no subtitles (an MP4 can't carry the same kind)
-            val subtitleUrl = request.subtitleUrl.takeUnless { request.forPhone }
 
             val ext = when {
                 request.forPhone -> "mp4"
                 request.isAudioOnly -> "m4a"
-                request.audioStreamUrl != null || subtitleUrl != null -> "mkv"
+                audioSelector != null || subtitleSelector != null -> "mkv"
                 else -> "mp4"
             }
             val safeTitle = request.title.replace(Regex("[^a-zA-Z0-9._-]"), "_").take(100)
@@ -390,19 +597,19 @@ fun Route.downloadRoutes() {
                 filePath = filePath,
                 quality = request.quality,
                 isAudioOnly = request.isAudioOnly,
-                streamUrl = request.streamUrl,
-                audioStreamUrl = request.audioStreamUrl,
-                subtitleUrl = subtitleUrl,
-                subtitleLanguage = request.subtitleLanguage,
+                // Selectors, never the signed links
+                streamUrl = plan.video,
+                audioStreamUrl = plan.audio,
+                subtitleUrl = plan.subtitle,
+                subtitleLanguage = subtitleLanguage,
                 forPhone = request.forPhone
             )
 
             val downloadJob = call.application.launchDownload(
                 downloadId,
-                request.streamUrl,
-                request.audioStreamUrl,
-                subtitleUrl,
-                request.subtitleLanguage,
+                request.videoId,
+                plan,
+                subtitleLanguage,
                 filePath,
                 resume = false,
                 forPhone = request.forPhone
@@ -448,18 +655,19 @@ fun Route.downloadRoutes() {
             if (download.status != "PAUSED") {
                 return@post call.respond(HttpStatusCode.Conflict, "Only paused downloads can be resumed")
             }
-            val streamUrl = download.streamUrl
-                ?: return@post call.respond(HttpStatusCode.UnprocessableEntity, "No stream URL stored")
+            // Never the stored link: the stored choice of format, with fresh links from a new extraction
+            val plan = storedPlan(download)
+                ?: return@post call.respond(HttpStatusCode.UnprocessableEntity, CANT_RESTART)
+            DownloadRepository.storeSelectors(id, plan.video, plan.audio, plan.subtitle)
 
             DownloadRepository.markPending(id)
             val downloadJob = call.application.launchDownload(
                 id,
-                streamUrl,
-                download.audioStreamUrl,
-                download.subtitleUrl,
+                download.videoId,
+                plan,
                 download.subtitleLanguage,
                 download.filePath,
-                resume = download.audioStreamUrl == null,
+                resume = plan.audio == null && plan.subtitle == null,
                 forPhone = download.forPhone
             )
             downloadJobs[id] = downloadJob
@@ -492,16 +700,14 @@ fun Route.downloadRoutes() {
                 )
             }
 
-            val streams = DownloadRepository.resetForRetry(id)
-                ?: return@post call.respond(
-                    HttpStatusCode.UnprocessableEntity,
-                    "No stream URL stored for this download, please restart it from the watch page"
-                )
+            val plan = storedPlan(download)
+                ?: return@post call.respond(HttpStatusCode.UnprocessableEntity, CANT_RESTART)
+            DownloadRepository.storeSelectors(id, plan.video, plan.audio, plan.subtitle)
+            DownloadRepository.resetForRetry(id)
             val downloadJob = call.application.launchDownload(
                 id,
-                streams.first,
-                streams.second,
-                download.subtitleUrl,
+                download.videoId,
+                plan,
                 download.subtitleLanguage,
                 download.filePath,
                 resume = false,
@@ -595,7 +801,7 @@ private suspend fun extractSubtitles(source: File, target: File): Boolean = with
     try {
         val process = ProcessBuilder(
             ffmpeg, "-y", "-loglevel", "error",
-            "-i", source.absolutePath,
+            *LOCAL_INPUT_ONLY, "-i", source.absolutePath,
             "-map", "0:s:0", "-f", "webvtt", tmp.absolutePath
         ).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start()
         if (!process.waitFor(60, TimeUnit.SECONDS)) {

@@ -644,26 +644,38 @@ object DownloadRepository {
             .map { it.toDownloadModel() }
     }
 
-    /**
-     * Resets a FAILED download back to PENDING so it can be re-queued.
-     * Returns the streamUrl needed to restart the background job, or null if
-     * none was stored (e.g. old records created before this column existed).
-     */
-    fun resetForRetry(id: Int): Pair<String, String?>? = transaction {
-        val row = DownloadsTable.selectAll()
-            .where { DownloadsTable.id eq id }
-            .firstOrNull() ?: return@transaction null
-        val videoUrl = row[DownloadsTable.streamUrl] ?: return@transaction null
-        val audioUrl = row[DownloadsTable.audioStreamUrl]
+    /** Resets a FAILED download back to PENDING so it can be re-queued */
+    fun resetForRetry(id: Int) = transaction {
         DownloadsTable.update({ DownloadsTable.id eq id }) {
             it[status] = "PENDING"
             it[downloadedBytes] = 0
             it[fileSize] = -1
         }
-        videoUrl to audioUrl
     }
 
-    private fun ResultRow.toDownloadModel() = DownloadModel(
+    /**
+     * Replaces what is stored about a download's streams with selectors (see DownloadSafety).
+     * Old records kept the signed links themselves; this drops them once they've been read.
+     */
+    fun storeSelectors(id: Int, stream: String, audio: String?, subtitle: String?) = transaction {
+        DownloadsTable.update({ DownloadsTable.id eq id }) {
+            it[streamUrl] = stream
+            it[audioStreamUrl] = audio
+            it[subtitleUrl] = subtitle
+        }
+    }
+
+    private fun ResultRow.toDownloadModel(): DownloadModel {
+        val videoId = this[DownloadsTable.videoId]
+        val stream = this[DownloadsTable.streamUrl]
+        val audio = this[DownloadsTable.audioStreamUrl]
+        val subtitle = this[DownloadsTable.subtitleUrl]
+        return toDownloadModel(
+            canRetry = com.chrupipe.services.DownloadSafety.storedPlan(videoId, stream, audio, subtitle) != null,
+        )
+    }
+
+    private fun ResultRow.toDownloadModel(canRetry: Boolean) = DownloadModel(
         id = this[DownloadsTable.id],
         videoId = this[DownloadsTable.videoId],
         title = this[DownloadsTable.title],
@@ -680,7 +692,9 @@ object DownloadRepository {
         audioStreamUrl = this[DownloadsTable.audioStreamUrl],
         subtitleUrl = this[DownloadsTable.subtitleUrl],
         subtitleLanguage = this[DownloadsTable.subtitleLanguage],
-        forPhone = this[DownloadsTable.forPhone]
+        forPhone = this[DownloadsTable.forPhone],
+        canRetry = canRetry,
+        hasSubtitles = this[DownloadsTable.subtitleUrl] != null
     )
 }
 

@@ -66,7 +66,11 @@ object DatabaseFactory {
                 PopularHiddenChannelsTable,
                 ArchiveVodsTable,
                 ArchiveYoutubeMetaTable,
-                ArchiveSyncStateTable
+                ArchiveSyncStateTable,
+                PodcastShowsTable,
+                PodcastEpisodesTable,
+                PodcastShowEpisodesTable,
+                PodcastSubscriptionsTable
             )
         }
     }

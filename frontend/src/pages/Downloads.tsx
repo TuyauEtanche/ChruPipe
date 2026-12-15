@@ -236,8 +236,8 @@ export default function Downloads() {
                 <button
                   id={`retry-download-${dl.id}`}
                   onClick={() => retry.mutate(dl.id)}
-                  disabled={!dl.streamUrl || retry.isPending}
-                  title={dl.streamUrl ? 'Retry download' : 'No stream URL stored, restart from the watch page'}
+                  disabled={!dl.canRetry || retry.isPending}
+                  title={dl.canRetry ? 'Retry download' : "This download can't be retried, start it again from the video"}
                   className="p-2 hover:bg-neutral-700 rounded-lg transition-colors
                     disabled:opacity-40 disabled:cursor-not-allowed
                     text-amber-400 hover:text-amber-300 disabled:text-neutral-500"

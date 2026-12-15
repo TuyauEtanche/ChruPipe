@@ -44,6 +44,12 @@ expect pending "one check still running (e.g. screenshots)" \
   "{\"total_count\": 2, \"check_runs\": [$(run completed '"success"'), $(run in_progress null)]}"
 expect pending "checks queued" \
   "{\"total_count\": 1, \"check_runs\": [$(run queued null)]}"
+expect passed "a finished run whose status GitHub left at in_progress" \
+  "{\"total_count\": 2, \"check_runs\": [$(run completed '"success"'), $(run in_progress '"success"')]}"
+expect failed "a failed run whose status GitHub left at in_progress" \
+  "{\"total_count\": 2, \"check_runs\": [$(run completed '"success"'), $(run in_progress '"failure"')]}"
+expect pending "a stale status on one run doesn't hide another that is still running" \
+  "{\"total_count\": 3, \"check_runs\": [$(run in_progress '"success"'), $(run completed '"success"'), $(run queued null)]}"
 expect none "no checks started yet" '{"total_count": 0, "check_runs": []}'
 expect unreachable "GitHub can't be reached" -
 

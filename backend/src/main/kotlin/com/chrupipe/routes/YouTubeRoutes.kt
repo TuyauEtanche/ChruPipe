@@ -14,6 +14,7 @@
 
 package com.chrupipe.routes
 
+import com.chrupipe.services.podcast.rethrowGateRefusal
 import com.chrupipe.database.repositories.PopularHiddenRepository
 import com.chrupipe.models.HideChannelRequest
 import com.chrupipe.models.ServiceInfoModel
@@ -56,6 +57,17 @@ fun Route.searchRoutes() {
         val results = ExtractorService.search(query, service)
         call.respond(results)
     }
+
+    // Autocomplete for the search box: GET /search/suggestions?q=lo&service=youtube
+    // Returns a JSON array of strings; a failing source answers 502 (the app then just shows no suggestions).
+    get("/search/suggestions") {
+        val query = call.parameters["q"] ?: ""
+        val service = call.parameters["service"] ?: "youtube"
+        runCatching { ExtractorService.suggestions(query, service) }.fold(
+            onSuccess = { call.respond(it) },
+            onFailure = { it.rethrowGateRefusal(); call.respond(HttpStatusCode.BadGateway, mapOf("error" to "Suggestions are unavailable right now.")) },
+        )
+    }
 }
 
 /**
@@ -71,6 +83,7 @@ fun Route.streamRoutes() {
             val stream = ExtractorService.getStreams(url)
             call.respond(stream)
         } catch (e: Exception) {
+            e.rethrowGateRefusal()
             val errorMsg = StreamExtractionErrorClassifier.describe(url, e)
             println("[ERROR] Stream extraction failed: $errorMsg")
             e.printStackTrace()
@@ -88,6 +101,7 @@ fun Route.streamRoutes() {
             val stream = ExtractorService.getStreams(url)
             call.respond(stream)
         } catch (e: Exception) {
+            e.rethrowGateRefusal()
             val errorMsg = StreamExtractionErrorClassifier.describe(url, e)
             println("[ERROR] YouTube stream extraction failed: $errorMsg")
             e.printStackTrace()

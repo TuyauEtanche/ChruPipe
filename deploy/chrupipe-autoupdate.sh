@@ -36,7 +36,16 @@ check_result() {
   if [[ -z "$total" || "$total" == "0" ]]; then echo "none"; return; fi
   statuses="$(grep -oE '"status": *"[a-z_]+"' <<<"$body" | sed -E 's/.*"([a-z_]+)"$/\1/')"
   conclusions="$(grep -oE '"conclusion": *("[a-z_]+"|null)' <<<"$body" | sed -E 's/.*: *"?([a-z_]+)"?$/\1/')"
-  if grep -qvx completed <<<"$statuses"; then echo "pending"; return; fi
+  # One status and one conclusion per check run, in the same order. If the counts
+  # differ, the reply isn't understood: wait rather than deploy.
+  if [[ "$(wc -l <<<"$statuses")" != "$(wc -l <<<"$conclusions")" ]]; then echo "pending"; return; fi
+  # A run is finished when its status is "completed" OR it already has a
+  # conclusion: GitHub sometimes leaves a finished run's status at in_progress.
+  local pairs
+  pairs="$(paste -d ' ' <(printf '%s\n' "$statuses") <(printf '%s\n' "$conclusions"))"
+  if awk '$1 != "completed" && $2 == "null" { found = 1 } END { exit !found }' <<<"$pairs"; then
+    echo "pending"; return
+  fi
   if grep -qvxE 'success|skipped|neutral' <<<"$conclusions"; then echo "failed"; return; fi
   echo "passed"
 }

@@ -15,8 +15,8 @@ import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { Shuffle } from 'lucide-react'
 import { extractorApi, servicesApi } from '../api/client'
-import VideoGrid from '../components/video/VideoGrid'
-import { LoadingSpinner, ErrorMessage } from '../components/common'
+import VideoGrid, { VideoGridSkeleton } from '../components/video/VideoGrid'
+import { ErrorMessage } from '../components/common'
 import { useHideChannel, usePopularSeed, useUnhideChannel } from '../popular/hidden'
 import type { VideoModel } from '../types'
 
@@ -102,7 +102,7 @@ export default function Popular() {
       )}
 
       {/* Content */}
-      {isLoading && <LoadingSpinner text={`Loading ${activeService} trending...`} />}
+      {isLoading && <VideoGridSkeleton label={`Loading ${activeService} trending`} />}
       {isError   && <ErrorMessage message="Could not load trending content." onRetry={refetch} />}
       {!isLoading && !isError && data && data.length === 0 && (
         <ErrorMessage message="No trending content available for this service." onRetry={refetch} />

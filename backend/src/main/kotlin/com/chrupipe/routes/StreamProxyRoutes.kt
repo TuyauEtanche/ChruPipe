@@ -28,6 +28,8 @@ private val proxyClient = HttpClient(CIO) {
     }
 }
 
+private val proxyLog = org.slf4j.LoggerFactory.getLogger("com.chrupipe.ProxyTiming")
+
 private const val MAX_SUBTITLE_BYTES = 5L * 1024 * 1024
 private const val MAX_PLAYLIST_BYTES = 4L * 1024 * 1024
 
@@ -124,11 +126,12 @@ fun Route.streamProxyRoutes() {
         val rawUrl = call.parameters["url"]?.trim()?.takeIf { it.isNotBlank() }
             ?: return@get call.respond(HttpStatusCode.BadRequest, "Missing 'url' parameter")
 
-        if (!isAllowedProxyUrl(rawUrl)) {
+        if (!proxyUrlGuard(rawUrl)) {
             return@get call.respond(HttpStatusCode.Forbidden, "URL not allowed")
         }
 
         val rangeHeader = call.request.headers[HttpHeaders.Range]
+        val began = System.nanoTime()
 
         try {
             val upstream = proxyClient.prepareGet(rawUrl) {
@@ -144,6 +147,7 @@ fun Route.streamProxyRoutes() {
             }.let { firstRequest -> followCheckedRedirects(firstRequest, rangeHeader) }
                 ?: return@get call.respond(HttpStatusCode.Forbidden, "URL not allowed")
 
+            val headersAt = System.nanoTime()
             val body = upstream.bodyAsChannel()
             // Only pass through media-like types. Anything else (e.g. an HTML
             // page) is sent as an opaque download type so it can never run as a
@@ -153,7 +157,12 @@ fun Route.streamProxyRoutes() {
                     ?.takeIf(::isProxyableContentType)
                     ?: ContentType.Application.OctetStream
 
+            // Say "bytes" only when the source honours ranges. A source that ignored
+            // the Range header (answered 200 to it) must not be advertised as
+            // seekable, or players would ask for a byte offset and get the file
+            // from the start. With no Range asked and nothing said, keep "bytes".
             val upstreamAcceptRanges = upstream.headers[HttpHeaders.AcceptRanges]
+                ?: if (rangeHeader != null && upstream.status != HttpStatusCode.PartialContent) "none" else null
             val upstreamContentRange = upstream.headers[HttpHeaders.ContentRange]
             val titleParam = call.parameters["title"]
 
@@ -178,11 +187,15 @@ fun Route.streamProxyRoutes() {
                 }
 
                 override suspend fun writeTo(channel: ByteWriteChannel) {
+                    var sent = 0L
+                    var firstByteAt = 0L
                     try {
                         val buffer = ByteArray(8192)
                         while (!body.isClosedForRead) {
                             val read = body.readAvailable(buffer, 0, buffer.size)
                             if (read <= 0) break
+                            if (firstByteAt == 0L) firstByteAt = System.nanoTime()
+                            sent += read
                             channel.writeFully(buffer, 0, read)
                             channel.flush()
                         }
@@ -193,15 +206,22 @@ fun Route.streamProxyRoutes() {
                         // while this coroutine is writing. A closed response channel
                         // is an expected client disconnect, not an upstream failure.
                         if (channel.isClosedForWrite) return
-                        println("[ERROR] Proxy stream interrupted for $rawUrl: ${e.message}")
+                        println("[ERROR] Proxy stream interrupted for host=${runCatching { URI(rawUrl).host }.getOrNull()}: ${e.message}")
                         channel.close(e)
+                    } finally {
+                        // Measurement for the music start time (P1): the host only, never the signed link
+                        val end = System.nanoTime()
+                        proxyLog.info("proxy host={} range={} status={} upstreamHeaders={}ms firstByte={}ms bytes={} total={}ms",
+                            runCatching { URI(rawUrl).host }.getOrNull(), rangeHeader ?: "none", upstream.status.value,
+                            (headersAt - began) / 1_000_000,
+                            if (firstByteAt == 0L) -1 else (firstByteAt - began) / 1_000_000, sent, (end - began) / 1_000_000)
                     }
                 }
             })
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            println("[ERROR] Proxy failed for $rawUrl: ${e.message}")
+            println("[ERROR] Proxy failed for host=${runCatching { URI(rawUrl).host }.getOrNull()}: ${e.message}")
             call.respond(
                 HttpStatusCode.BadGateway,
                 "Failed to fetch upstream resource: ${e.message ?: "unknown error"}"
@@ -220,7 +240,7 @@ private suspend fun followCheckedRedirects(request: HttpStatement, rangeHeader: 
     while (response.status.value in 300..399 && hops < 5) {
         val location = response.headers[HttpHeaders.Location] ?: return response
         val next = URI(response.request.url.toString()).resolve(location).toString()
-        if (!isAllowedProxyUrl(next)) return null
+        if (!proxyUrlGuard(next)) return null
         hops++
         response = proxyClient.prepareGet(next) {
             headers {
@@ -231,6 +251,13 @@ private suspend fun followCheckedRedirects(request: HttpStatement, rangeHeader: 
     }
     return response
 }
+
+/**
+ * The address check /proxy applies before connecting (and at every redirect).
+ * Always [isAllowedProxyUrl] in production; tests swap it to reach a local
+ * upstream, since the real check refuses loopback addresses.
+ */
+internal var proxyUrlGuard: (String) -> Boolean = ::isAllowedProxyUrl
 
 /** Media, subtitle and playlist types the player needs; everything else is downgraded */
 internal fun isProxyableContentType(type: ContentType): Boolean {

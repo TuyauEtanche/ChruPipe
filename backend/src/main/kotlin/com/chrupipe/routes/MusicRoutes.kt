@@ -1,5 +1,6 @@
 package com.chrupipe.routes
 
+import com.chrupipe.services.podcast.rethrowGateRefusal
 import com.chrupipe.database.repositories.MusicLibraryRepository
 import com.chrupipe.database.repositories.MusicLibraryRepository.LimitReached
 import com.chrupipe.models.MusicAddTracksRequest
@@ -44,7 +45,7 @@ fun Route.musicRoutes() {
             }
             result.fold(
                 onSuccess = { call.respond(it) },
-                onFailure = { call.respond(HttpStatusCode.BadGateway, mapOf("error" to "YouTube Music search failed. Try again.")) },
+                onFailure = { it.rethrowGateRefusal(); call.respond(HttpStatusCode.BadGateway, mapOf("error" to "YouTube Music search failed. Try again.")) },
             )
         }
 
@@ -56,7 +57,7 @@ fun Route.musicRoutes() {
             val result = withContext(Dispatchers.IO) { runCatching { MusicService.collection(url) } }
             result.fold(
                 onSuccess = { call.respond(it) },
-                onFailure = { call.respond(HttpStatusCode.BadGateway, mapOf("error" to "Couldn't load this album or playlist")) },
+                onFailure = { it.rethrowGateRefusal(); call.respond(HttpStatusCode.BadGateway, mapOf("error" to "Couldn't load this album or playlist")) },
             )
         }
 
@@ -68,7 +69,7 @@ fun Route.musicRoutes() {
             val result = withContext(Dispatchers.IO) { runCatching { MusicService.radio(id) } }
             result.fold(
                 onSuccess = { call.respond(MusicRadioModel(seedId = id, tracks = it)) },
-                onFailure = { call.respond(HttpStatusCode.BadGateway, mapOf("error" to "Couldn't start a radio for this song")) },
+                onFailure = { it.rethrowGateRefusal(); call.respond(HttpStatusCode.BadGateway, mapOf("error" to "Couldn't start a radio for this song")) },
             )
         }
 
@@ -80,7 +81,7 @@ fun Route.musicRoutes() {
             val result = withContext(Dispatchers.IO) { runCatching { MusicService.artist(id) } }
             result.fold(
                 onSuccess = { call.respond(it) },
-                onFailure = { call.respond(HttpStatusCode.BadGateway, mapOf("error" to "Couldn't load this artist")) },
+                onFailure = { it.rethrowGateRefusal(); call.respond(HttpStatusCode.BadGateway, mapOf("error" to "Couldn't load this artist")) },
             )
         }
 

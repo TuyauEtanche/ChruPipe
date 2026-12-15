@@ -9,8 +9,8 @@
 import { useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { extractorApi } from '../api/client'
-import VideoGrid from '../components/video/VideoGrid'
-import { LoadingSpinner, ErrorMessage, EmptyState } from '../components/common'
+import VideoGrid, { VideoGridSkeleton } from '../components/video/VideoGrid'
+import { ErrorMessage, EmptyState } from '../components/common'
 
 export default function Search() {
   const [params]  = useSearchParams()
@@ -25,7 +25,7 @@ export default function Search() {
   })
 
   if (!query)            return <EmptyState icon="🔍" title="Search for something" />
-  if (isLoading)         return <LoadingSpinner text={`Searching ${service} for "${query}"...`} />
+  if (isLoading)         return <div className="p-6"><VideoGridSkeleton label={`Searching ${service} for "${query}"`} /></div>
   if (isError)           return <ErrorMessage message="Search failed." onRetry={refetch} />
   if (!data?.items.length) return (
     <EmptyState icon="😕" title="No results found"

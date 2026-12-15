@@ -234,7 +234,6 @@ export interface DownloadModel {
   title: string
   uploader: string
   thumbnailUrl: string
-  filePath: string
   fileSize: number
   downloadedBytes: number
   status: DownloadStatus
@@ -242,8 +241,10 @@ export interface DownloadModel {
   isAudioOnly: boolean
   createdAt: string
   service: string
-  streamUrl?: string | null  // stored for retry; null on legacy records
-  subtitleUrl?: string | null
+  /** It can be retried (or resumed) from what the server stored */
+  canRetry?: boolean
+  /** It was made with captions */
+  hasSubtitles?: boolean
   subtitleLanguage?: string | null
   /** Made for a phone to save (see src/offline); never listed on the Downloads page */
   forPhone?: boolean
@@ -279,6 +280,9 @@ export interface AuthStatus {
 // ─────────────────────────────────────────────
 
 /** A song; plays as audio only */
+/** What the audio engine is playing: songs, or podcast episodes (speed, skip, progress) */
+export type PlaybackKind = 'music' | 'podcast'
+
 export interface MusicTrack {
   id: string
   title: string
@@ -286,6 +290,8 @@ export interface MusicTrack {
   artistUrl?: string
   duration: number        // seconds
   thumbnailUrl: string
+  /** Absent means 'music' */
+  kind?: PlaybackKind
 }
 
 export interface MusicCollection {

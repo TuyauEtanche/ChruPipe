@@ -24,6 +24,7 @@
 
 package com.chrupipe.services
 
+import com.chrupipe.services.podcast.rethrowGateRefusal
 import com.chrupipe.util.Popular
 import com.chrupipe.util.chaptersOf
 
@@ -167,6 +168,7 @@ object ExtractorService {
                 service.searchQHFactory.fromQuery(query)
             )
         } catch (e: Exception) {
+            e.rethrowGateRefusal()
             return SearchModel(query = query, service = serviceName, items = emptyList())
         }
 
@@ -191,6 +193,7 @@ object ExtractorService {
                         service      = serviceName
                     )
                 } catch (e: Exception) {
+                    e.rethrowGateRefusal()
                     null
                 }
             }
@@ -201,6 +204,35 @@ object ExtractorService {
             items    = items,
             nextPage = searchInfo.nextPage?.url
         )
+    }
+
+    // ─────────────────────────────────────────────────────────
+    // SEARCH SUGGESTIONS
+    // ─────────────────────────────────────────────────────────
+
+    const val SUGGESTION_MIN_CHARS = 2
+    const val SUGGESTION_MAX_CHARS = 100
+    const val SUGGESTION_LIMIT = 8
+
+    /** Where suggestions come from; tests replace it so nothing touches the network. */
+    internal var suggestionSource: (serviceName: String, query: String) -> List<String> = { serviceName, query ->
+        resolveService(serviceName).suggestionExtractor.suggestionList(query)
+    }
+
+    /**
+     * Autocomplete phrases for a half-typed search, from NewPipeExtractor's
+     * SuggestionExtractor (0.26.4: `StreamingService.getSuggestionExtractor().suggestionList(String)`).
+     * Too-short queries give an empty list without any request; blanks and
+     * repeats are dropped and the list is capped. Extractor errors propagate.
+     */
+    fun suggestions(query: String, serviceName: String = "youtube"): List<String> {
+        val q = query.trim()
+        if (q.length < SUGGESTION_MIN_CHARS) return emptyList()
+        return suggestionSource(serviceName, q.take(SUGGESTION_MAX_CHARS))
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .distinct()
+            .take(SUGGESTION_LIMIT)
     }
 
     // ─────────────────────────────────────────────────────────
@@ -216,11 +248,31 @@ object ExtractorService {
     @Suppress("DEPRECATION")
     fun getStreams(url: String): StreamModel {
         val service   = serviceFromUrl(url)
+        val began = System.nanoTime()
+        // Measurement for the music start time (P1): where the time of one lookup goes
+        var tally: com.chrupipe.services.podcast.RequestGate.Tally? = null
         val streamInfo = try {
-            StreamInfo.getInfo(service, url)
+            com.chrupipe.services.podcast.RequestGate.tallied { t -> tally = t; StreamInfo.getInfo(service, url) }
         } catch (e: Exception) {
+            e.rethrowGateRefusal()
             throw IllegalArgumentException("Extraction failed for $url: ${e.message}")
         }
+        val extractedAt = System.nanoTime()
+        try {
+            return buildStreamModel(url, service, streamInfo)
+        } finally {
+            val end = System.nanoTime()
+            val t = tally
+            streamLog.info("getStreams {} total={}ms extract={}ms (gate wait={}ms, YouTube requests={}ms in {} requests) build={}ms",
+                extractId(url), (end - began) / 1_000_000, (extractedAt - began) / 1_000_000,
+                t?.waitedMs ?: -1, t?.requestMs ?: -1, t?.requests ?: -1, (end - extractedAt) / 1_000_000)
+        }
+    }
+
+    private val streamLog = org.slf4j.LoggerFactory.getLogger("com.chrupipe.StreamTiming")
+
+    @Suppress("DEPRECATION")
+    private fun buildStreamModel(url: String, service: StreamingService, streamInfo: StreamInfo): StreamModel {
 
         // Combine regular + video-only streams
         val videoStreams = streamInfo.videoStreams.map { s ->
@@ -271,6 +323,7 @@ object ExtractorService {
                         service      = serviceKeyFromExtractorId(service.serviceId)
                     )
                 } catch (e: Exception) {
+                    e.rethrowGateRefusal()
                     null
                 }
             }
@@ -335,6 +388,7 @@ object ExtractorService {
                     )
                 }
         } catch (e: Exception) {
+            e.rethrowGateRefusal()
             null // service has no feed extractor, or the feed request failed
         }
         return viaFeed?.takeIf { it.isNotEmpty() } ?: getChannel(url).videos.take(limit)
@@ -388,6 +442,7 @@ object ExtractorService {
             try {
                 ChannelTabInfo.getInfo(service, videosTab).relatedItems
             } catch (e: Exception) {
+                e.rethrowGateRefusal()
                 emptyList()
             }
         } else {
@@ -416,6 +471,7 @@ object ExtractorService {
                         service      = service.serviceInfo.name.lowercase()
                     )
                 } catch (e: Exception) {
+                    e.rethrowGateRefusal()
                     null
                 }
             }
@@ -488,6 +544,7 @@ object ExtractorService {
                 fetchKioskVideos(service, kioskUrl, normalizedService, TRENDING_POOL_LIMIT)
             }
         } catch (e: Exception) {
+            e.rethrowGateRefusal()
             println("ERROR: getTrending($serviceName) failed - ${e.message}")
             e.printStackTrace()
             emptyList()
@@ -503,7 +560,7 @@ object ExtractorService {
             val country = ContentCountry(countryCode)
             NewPipe.setupLocalization(Localization("en", countryCode), country)
             service.kioskList.forceContentCountry(country)
-        } catch (_: Exception) {
+        } catch (e: Exception) {
             // Ignore invalid country codes and fall back to extractor defaults.
         }
     }
@@ -534,6 +591,7 @@ object ExtractorService {
                     }
                 }
             } catch (e: Exception) {
+                e.rethrowGateRefusal()
                 println("WARN: YouTube kiosk $kioskUrl failed - ${e.message}")
             }
         }
@@ -578,7 +636,8 @@ object ExtractorService {
                         url          = item.url ?: "",
                         service      = serviceName
                     )
-                } catch (_: Exception) {
+                } catch (e: Exception) {
+                    e.rethrowGateRefusal()
                     null
                 }
             }
@@ -619,6 +678,7 @@ object ExtractorService {
                         publishedDate       = comment.textualUploadDate ?: ""
                     )
                 } catch (e: Exception) {
+                    e.rethrowGateRefusal()
                     null
                 }
             }
