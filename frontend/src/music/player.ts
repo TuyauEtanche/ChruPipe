@@ -38,6 +38,7 @@ import {
   freshRecovery, recordFailure, recovered, retryDelayMs, STALL_MS, type RecoveryState,
 } from './streamRecovery'
 import { probeRangeSupport } from './rangeProbe'
+import { fetchInPieces } from './pieces'
 import {
   addRecent, insertAfter, nextIndex, previousIndex, QUEUE_LIMIT,
   radioAdditions, removeAt, shuffleUpcoming, songsToKeep,
@@ -407,39 +408,6 @@ async function songLink(id: string): Promise<string> {
   const url = proxyMediaUrl(audioStream.url)
   links.set(id, { url, at: Date.now() })
   return url
-}
-
-/** Size of each piece a song is downloaded in */
-const PIECE_BYTES = 1024 * 1024
-
-/**
- * Downloads a file in 1 MB pieces. YouTube answers requests for a range of
- * bytes right away, but can leave a request for the whole file hanging.
- */
-async function fetchInPieces(url: string): Promise<{ blob: Blob; pieces: number; firstPieceMs: number }> {
-  const began = Date.now()
-  let firstPieceMs = -1
-  const parts: ArrayBuffer[] = []
-  let type = ''
-  let position = 0
-  let total = Infinity
-  while (position < total) {
-    const response = await fetch(url, { headers: { Range: `bytes=${position}-${position + PIECE_BYTES - 1}` } })
-    if (!response.ok) throw new Error(`HTTP ${response.status}`)
-    const part = await response.arrayBuffer()
-    if (firstPieceMs < 0) firstPieceMs = Date.now() - began
-    type ||= response.headers.get('content-type') ?? ''
-    const range = response.headers.get('content-range')
-    // A server that ignores ranges sends everything at once
-    total = response.status === 206 && range ? Number(range.split('/')[1]) : part.byteLength
-    if (!Number.isFinite(total) || part.byteLength === 0) {
-      if (part.byteLength > 0) parts.push(part)
-      break
-    }
-    parts.push(part)
-    position += part.byteLength
-  }
-  return { blob: new Blob(parts, type ? { type } : undefined), pieces: parts.length, firstPieceMs }
 }
 
 /** Downloads the whole song into memory; resolves to a blob: link */
