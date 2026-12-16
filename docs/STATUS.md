@@ -1,9 +1,9 @@
 # ChruPipe: current status
 
-Updated 2026-12-15 (Inbox 3: `test` dropped). Current state only; history is in `docs/archive/` (read only when asked).
+Updated 2026-12-15 (Inbox 4: `test` deleted). Current state only; history is in `docs/archive/` (read only when asked).
 
 ## Branches and deployment
-- `main` = Dev. A webhook and a 5-minute timer deploy it. (`test` is retired; it is deleted after the server moves to `main`.)
+- `main` = Dev. A webhook and a 5-minute timer deploy it. (The `test` branch is deleted. `main` and `stable` block force pushes and deletion.)
 - `stable` = `1cb5e80` (v2.24.0), production: what production runs.
 - Flow: `feature/*` -> `main` (Dev, never force-push) -> `stable` (production).
 - Local-only, never push: `backup/checkpoint-unsanitized`.
