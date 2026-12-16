@@ -6,6 +6,13 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.26.2 — 2026-12-16
+
+- Music taps start faster and smoother: the next song is not looked up until
+  the tapped one is audible, a second tap on the song already loading is
+  ignored, and a stream that started playing no longer jumps to the memory
+  copy just because it stalled before it was heard.
+
 ## 2.26.1 — 2026-12-15
 
 - Music and playback are faster: pieces of a page load in parallel, a stale

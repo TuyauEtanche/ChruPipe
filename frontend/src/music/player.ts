@@ -154,9 +154,17 @@ function el(): HTMLAudioElement {
     a.addEventListener(name, () => musicLog(name, state(a)))
   }
   a.addEventListener('playing', () => {
-    if (!firstPlay || firstPlay.token !== loadToken || a.src === SILENT) return
+    if (a.src === SILENT) return
+    // Sound is back: a switch that waited only for a stall before anything was heard is no longer needed.
+    // Hidden-screen and seek reasons stay; a new stall asks again.
+    if (streamMusic?.want === 'stream stalled' && streamMusic.token === loadToken) {
+      musicLog('switch to memory dropped', { song: streamMusic.id, reason: 'playing' })
+      streamMusic.want = null
+    }
+    if (!firstPlay || firstPlay.token !== loadToken) return
     musicLog('first playing', { song: firstPlay.song, msSinceLoad: Date.now() - firstPlay.at, from: firstPlay.from, wait: firstPlay.wait })
     firstPlay = null
+    void prefetchNext() // held back until the tapped song was audible
   })
   a.addEventListener('error', () => musicLog('error', { code: a.error?.code ?? '?', message: a.error?.message ?? '', ...state(a) }))
   a.addEventListener('play', () => {
@@ -594,6 +602,13 @@ async function songSource(id: string): Promise<{ url: string; wait: 'ready' | 'd
 
 /** Loads the song into the audio element, and starts it when `play` */
 async function load(track: MusicTrack, play: boolean, startAt = 0) {
+  // The same song is already loading for play and nothing was heard yet: a second request changes nothing
+  if (play && startAt === 0 && !retried && firstPlay && firstPlay.song === track.id && firstPlay.token === loadToken
+    && loadedId === track.id && kindOf(track) !== 'podcast' && recoveringId !== track.id
+    && !get().error && !get().needsTap) {
+    musicLog('load ignored', { song: track.id, reason: 'already loading' })
+    return
+  }
   const token = ++loadToken
   interruption = intentChanged(interruption) // a new song: nothing left to resume
   saveProgress(true) // the song being left, before loadedId moves on
@@ -695,6 +710,8 @@ async function loadSkipSegments(id: string, token: number) {
 
 /** Fetches the next song's link ahead of time, so it starts right away */
 async function prefetchNext() {
+  // The tapped song gets the whole connection until it is audible (the 'playing' handler calls this again)
+  if (firstPlay && firstPlay.token === loadToken) return
   const { queue, index, repeat } = get()
   const n = nextIndex(queue.length, index, repeat, false)
   // Episodes are never downloaded whole: only their link is made ready

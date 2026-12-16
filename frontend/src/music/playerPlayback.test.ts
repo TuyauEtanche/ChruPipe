@@ -350,6 +350,8 @@ describe('tapping a song cancels the stale prefetch (P1)', () => {
     const songs = [ep('a', 'music'), ep('b', 'music'), ep('c', 'music')]
     p.playTracks(songs, 0)
     await settle()
+    FakeAudio.last.fire('playing') // the next song is only fetched once this one is audible
+    await settle()
     expect(get).toHaveBeenCalledTimes(1) // the prefetch of b, hanging
     const prefetchSignal = (get.mock.calls[0] as unknown as [string, RequestInit])[1].signal!
     expect(prefetchSignal.aborted).toBe(false)
@@ -370,6 +372,8 @@ describe('tapping a song cancels the stale prefetch (P1)', () => {
     vi.stubGlobal('fetch', get)
     const songs = [ep('a', 'music'), ep('b', 'music')]
     p.playTracks(songs, 0)
+    await settle()
+    FakeAudio.last.fire('playing') // the next song is only fetched once this one is audible
     await settle()
     const signal = (get.mock.calls[0] as unknown as [string, RequestInit])[1].signal!
     p.playTracks(songs, 1)
@@ -441,6 +445,51 @@ describe('stream first for a tapped song (P1)', () => {
     a.loaded(200)
     expect(a.currentTime).toBe(42)
     expect(a.paused).toBe(false)
+  })
+
+  it('a stall before anything was heard does not switch once the stream is playing', async () => {
+    const a = await tapSong()
+    a.fire('waiting')
+    await vi.advanceTimersByTimeAsync(3000) // want recorded: no copy yet
+    a.fire('playing') // the stream started after all
+    finish(); await settle()
+    expect(a.src).toBe('u')
+  })
+
+  it('a new stall while playing still switches', async () => {
+    const a = await tapSong()
+    a.fire('waiting')
+    await vi.advanceTimersByTimeAsync(3000)
+    a.fire('playing')
+    a.fire('waiting')
+    await vi.advanceTimersByTimeAsync(3000)
+    finish(); await settle()
+    expect(a.src.startsWith('blob:')).toBe(true)
+  })
+
+  it('a second tap on the song that is loading is ignored', async () => {
+    p.playTracks([ep('song', 'music')], 0)
+    await settle()
+    const a = FakeAudio.last
+    const play = vi.spyOn(a, 'play')
+    p.playTracks([ep('song', 'music')], 0)
+    await settle()
+    expect(play).not.toHaveBeenCalled()
+    expect(a.src).toBe('u')
+  })
+
+  it('the next song is not looked up until the tapped one is audible', async () => {
+    const { extractorApi } = await import('../api/client')
+    const lookup = extractorApi.getStreamById as unknown as ReturnType<typeof vi.fn>
+    p.playTracks([ep('song', 'music'), ep('next', 'music')], 0)
+    await settle()
+    const a = FakeAudio.last
+    a.loaded(200)
+    await settle()
+    expect(lookup.mock.calls.some(c => c[0] === 'next')).toBe(false)
+    a.fire('playing')
+    await settle()
+    expect(lookup.mock.calls.some(c => c[0] === 'next')).toBe(true)
   })
 
   it('a short wait that resolves does not switch', async () => {
