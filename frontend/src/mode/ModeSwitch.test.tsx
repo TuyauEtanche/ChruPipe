@@ -22,6 +22,33 @@ describe('ModeSwitch', () => {
     expect(html).toContain('>Music<')
     expect(pressed(html)).toEqual(['Videos'])
   })
+  it('phones: only the active pill shows its label; the others are 40 px icon buttons named by aria-label', () => {
+    const html = render()
+    const buttons = [...html.matchAll(/<button[^>]*>.*?<\/button>/g)].map(m => m[0])
+    expect(buttons).toHaveLength(3)
+    for (const b of buttons) {
+      expect(b).toMatch(/aria-label="(Videos|Music|Archive)"/)
+      expect(b).toContain('min-h-10')
+    }
+    const [videos, music, archive] = buttons
+    expect(videos).toContain('aria-pressed="true"')
+    expect(videos).not.toContain('sr-only') // active: plain label
+    for (const b of [music, archive]) {
+      expect(b).toContain('min-w-10')
+      expect(b).toMatch(/<span class="sr-only md:not-sr-only">(Music|Archive)<\/span>/)
+    }
+    // md and up: padding and height are back to the labelled pill
+    expect(music).toContain('md:px-3')
+    expect(music).toContain('md:min-h-0')
+  })
+
+  it('the pills and the profile circle never shrink, so the circle stays on a 375 px screen', () => {
+    expect(render()).toContain('flex shrink-0 items-center rounded-full')
+    expect(profileMenu).toMatch(/h-8 w-8 shrink-0/)
+    expect(profileMenu).toMatch(/relative ml-1 shrink-0/)
+    expect(navbar).toMatch(/h-8 w-8 shrink-0 items-center justify-center rounded-full bg-red-600/)
+  })
+
   it('the profile circle opens the same menu on both sides', () => {
     expect(navbar).toMatch(/<ProfileMenu username=\{user\.username\} phone=\{mode !== 'music'\} \/>/)
     expect(navbar).not.toContain("navigate('/settings#account')")

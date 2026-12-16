@@ -35,13 +35,15 @@ export default function ModeSwitch() {
       {OPTIONS.map(({ mode, icon: Icon }) => {
         const active = mode === current
         return (
-          <button key={mode} type="button" onClick={() => choose(mode)} aria-pressed={active}
+          // Phones: the pill you are on keeps its label, the others are just an icon (40 px square to tap),
+          // so three modes fit next to the profile circle. md and up: every pill has its label.
+          <button key={mode} type="button" onClick={() => choose(mode)} aria-pressed={active} aria-label={MODE_LABELS[mode]}
             className={clsx(
-              'flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold transition-colors',
-              active ? 'bg-red-600 text-white' : 'text-neutral-400 hover:text-primary',
+              'flex min-h-10 items-center justify-center gap-1.5 rounded-full text-sm font-semibold transition-colors md:min-h-0 md:min-w-0 md:px-3 md:py-1.5',
+              active ? 'bg-red-600 px-3 text-white' : 'min-w-10 text-neutral-400 hover:text-primary',
             )}>
             <Icon size={16} aria-hidden="true" />
-            {MODE_LABELS[mode]}
+            {active ? MODE_LABELS[mode] : <span className="sr-only md:not-sr-only">{MODE_LABELS[mode]}</span>}
           </button>
         )
       })}

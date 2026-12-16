@@ -11,10 +11,10 @@ export default function ProfileMenu({ username, phone = true }: { username: stri
   const [open, setOpen] = useState(false)
   const close = () => setOpen(false)
   return (
-    <div className={phone ? 'relative ml-1' : 'relative ml-1 hidden md:block'}>
+    <div className={phone ? 'relative ml-1 shrink-0' : 'relative ml-1 hidden shrink-0 md:block'}>
       <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open}
         aria-label={`Account: ${username}`} title={`Signed in as ${username}`}
-        className="flex h-8 w-8 items-center justify-center rounded-full bg-red-600 text-sm font-semibold text-white">
+        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-red-600 text-sm font-semibold text-white">
         {username.trim().charAt(0).toUpperCase()}
       </button>
       {open && (
