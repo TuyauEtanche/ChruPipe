@@ -11,20 +11,35 @@ test('parsePorcelain: modified, untracked, staged, renamed, spaces', () => {
 import path from 'node:path';
 const ID = { toplevel: path.resolve('/r'), originUrl: 'u', rootCommit: 'c0' };
 const B = (over = {}) => ({ version: 1, sessionId: null, repo: { ...ID }, entries: [], ...over });
+const S1 = '11111111-2222-4333-8444-555555555555';
+const S2 = '66666666-7777-4888-9999-aaaaaaaaaaaa';
 test('checkBaseline: usable, missing, corrupt', () => {
-  assert.equal(checkBaseline(B(), ID, 's1').ok, true);
-  assert.equal(checkBaseline(null, ID, 's1').ok, false);
-  assert.equal(checkBaseline({ version: 2, entries: [] }, ID, 's1').ok, false);
-  assert.equal(checkBaseline({ version: 1, repo: ID }, ID, 's1').ok, false);
+  assert.equal(checkBaseline(B({ sessionId: S1 }), ID, S1).ok, true);
+  assert.equal(checkBaseline(null, ID, S1).ok, false);
+  assert.equal(checkBaseline({ version: 2, entries: [] }, ID, S1).ok, false);
+  assert.equal(checkBaseline({ version: 1, repo: ID }, ID, S1).ok, false);
 });
 test('checkBaseline: repository identity must match (path, origin, root commit)', () => {
-  for (const k of ['toplevel', 'originUrl', 'rootCommit']) assert.equal(checkBaseline(B({ repo: { ...ID, [k]: 'other' } }), ID, 's1').ok, false, k);
-  assert.equal(checkBaseline(B(), null, 's1').ok, false);
+  for (const k of ['toplevel', 'originUrl', 'rootCommit']) assert.equal(checkBaseline(B({ sessionId: S1, repo: { ...ID, [k]: 'other' } }), ID, S1).ok, false, k);
+  assert.equal(checkBaseline(B({ sessionId: S1 }), null, S1).ok, false);
 });
-test('checkBaseline: session association is never silently dropped', () => {
-  assert.equal(checkBaseline(B({ sessionId: 's1' }), ID, 's1').ok, true);
-  const r = checkBaseline(B({ sessionId: 's1' }), ID, 's2');
-  assert.equal(r.ok, false);
-  assert.match(r.reason, /another session/);
-  assert.match(r.reason, /replace --yes/);
+test('checkBaseline: only an explicitly bound, matching session is usable (fail closed)', () => {
+  assert.equal(checkBaseline(B({ sessionId: S1 }), ID, S1).ok, true);
+  assert.equal(checkBaseline(B({ sessionId: S1.toUpperCase() }), ID, S1).ok, true, 'case-insensitive uuid');
+  const other = checkBaseline(B({ sessionId: S1 }), ID, S2);
+  assert.equal(other.ok, false);
+  assert.match(other.reason, /another session/);
+  assert.match(other.reason, /rebind --session/);
+  const unbound = checkBaseline(B(), ID, S1);
+  assert.equal(unbound.ok, false);
+  assert.match(unbound.reason, /not bound/);
+  assert.match(unbound.reason, /bind --session/);
+  for (const sid of [null, undefined, '']) {
+    assert.equal(checkBaseline(B({ sessionId: S1 }), ID, sid).ok, false, `bound baseline, missing session id ${sid}`);
+    assert.equal(checkBaseline(B(), ID, sid).ok, false, `unbound baseline, missing session id ${sid}`);
+  }
+});
+test('checkBaseline: records with and without boundAt both work', () => {
+  assert.equal(checkBaseline(B({ sessionId: S1, boundAt: '2026-12-16T00:00:00.000Z' }), ID, S1).ok, true);
+  assert.equal(checkBaseline(B({ sessionId: S1 }), ID, S1).ok, true);
 });

@@ -4,10 +4,14 @@
 //   init     capture now (refuses if one exists; it never silently replaces)
 //   show     print the baseline
 //   verify   compare the current tree with it: baseline files changed since capture, and files that are new since
-//   replace --yes   owner only: replace the baseline with the current state
-import { writeFileSync, existsSync } from 'node:fs';
+//   replace --yes   owner only: replace the baseline with the current state (this clears the session binding)
+//   bind --session <uuid>           bind an unbound baseline to a Claude Code session (start it with `claude --session-id <uuid>`).
+//                                   Same id again: no-op success. A different id: refused.
+//   rebind --session <uuid> --yes   owner only: change an existing binding. Paths and hashes are kept.
+// The hook never binds. Until `bind` is run, git add/commit ask. All writes use a lock file and an atomic replace; a leftover
+// lock is never removed automatically (the error names it; the owner deletes it by hand after checking nothing is running).
 import path from 'node:path';
-import { baselinePath, captureBaseline, readBaseline, parsePorcelain } from './lib/git-state.mjs';
+import { baselinePath, captureBaseline, readBaseline, parsePorcelain, saveBaseline, bindBaseline } from './lib/git-state.mjs';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync, statSync } from 'node:fs';
@@ -19,11 +23,19 @@ if (!file) { console.error('not a git repository'); process.exit(2); }
 const sha = (p) => { try { return statSync(p).isFile() ? createHash('sha256').update(readFileSync(p)).digest('hex') : null; } catch { return null; } };
 
 if (cmd === 'init' || cmd === 'replace') {
-  if (cmd === 'init' && existsSync(file)) { console.error(`baseline already exists (${file}); refusing to replace it. The owner can run: replace --yes`); process.exit(2); }
   if (cmd === 'replace' && !flags.includes('--yes')) { console.error('replace needs --yes'); process.exit(2); }
   const b = captureBaseline(cwd, null);
-  writeFileSync(file, `${JSON.stringify(b, null, 2)}\n`);
-  console.log(`baseline ${cmd === 'init' ? 'captured' : 'replaced'}: ${b.entries.length} entries on ${b.repo.branch || 'detached HEAD'} @ ${b.repo.head.slice(0, 8)} (${file})`);
+  const r = saveBaseline(cwd, b, { replace: cmd === 'replace' });
+  if (!r.ok) { console.error(r.reason); process.exit(2); }
+  console.log(`baseline ${cmd === 'init' ? 'captured' : 'replaced'}: ${b.entries.length} entries on ${b.repo.branch || 'detached HEAD'} @ ${b.repo.head.slice(0, 8)} (${file}); not bound to a session: run bind --session <uuid>`);
+} else if (cmd === 'bind' || cmd === 'rebind') {
+  const i = flags.indexOf('--session');
+  const id = i >= 0 ? flags[i + 1] : undefined;
+  if (!id || id.startsWith('-')) { console.error(`${cmd} needs --session <uuid>`); process.exit(2); }
+  if (cmd === 'rebind' && !flags.includes('--yes')) { console.error('rebind needs --yes (it changes which session the baseline protects)'); process.exit(2); }
+  const r = bindBaseline(cwd, id, { rebind: cmd === 'rebind' });
+  if (!r.ok) { console.error(r.reason); process.exit(2); }
+  console.log(`baseline ${r.reason}${r.changed ? '' : ' (no change)'}`);
 } else if (cmd === 'show' || cmd === 'verify') {
   const { baseline: b } = readBaseline(cwd);
   if (!b) { console.error('no baseline'); process.exit(2); }
@@ -38,6 +50,6 @@ if (cmd === 'init' || cmd === 'replace') {
     for (const e of parsePorcelain(now)) if (!known.has(e.path)) console.log(`new since capture (feature work): ${e.index}${e.work} ${e.path}`);
   }
 } else {
-  console.error('usage: git-guard-baseline.mjs init | show | verify | replace --yes');
+  console.error('usage: git-guard-baseline.mjs init | show | verify | bind --session <uuid> | rebind --session <uuid> --yes | replace --yes');
   process.exit(2);
 }

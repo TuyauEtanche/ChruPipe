@@ -3,7 +3,9 @@
 // Every function degrades to "unknown" (null / ok:false) on error; the rules turn unknown into an approval prompt.
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, fsyncSync, openSync, readFileSync, realpathSync, renameSync, statSync, unlinkSync, writeSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
+import os from 'node:os';
 import path from 'node:path';
 
 const IS_WIN = process.platform === 'win32';
@@ -51,7 +53,7 @@ export function baselinePath(cwd) {
 
 const sha256 = (file) => { try { return statSync(file).isFile() ? createHash('sha256').update(readFileSync(file)).digest('hex') : null; } catch { return null; } };
 
-/** Snapshot of everything that is dirty right now, with repository identity. sessionId may be null (bound by the hook on first use). */
+/** Snapshot of everything that is dirty right now, with repository identity. sessionId stays null until the owner runs `bind`. */
 export function captureBaseline(cwd, sessionId = null) {
   const id = repoIdentity(cwd);
   const raw = git(['status', '--porcelain=v1', '-z', '-uall'], cwd);
@@ -72,21 +74,114 @@ export function readBaseline(cwd) {
   try { return { file: p, baseline: JSON.parse(readFileSync(p, 'utf8')) }; } catch { return { file: p, baseline: null, corrupt: true }; }
 }
 
-/** Is the stored baseline usable for this repository and session? Never repairs or replaces it. */
+export const BIND_CMD = 'node scripts/git-guard-baseline.mjs bind --session <uuid>';
+export const SESSION_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+/**
+ * Is the stored baseline usable for this repository and session? Never repairs, replaces or binds it.
+ * Fail closed: only a baseline explicitly bound to exactly this session (and a hook input that carries a session id) is usable.
+ */
 export function checkBaseline(baseline, identity, sessionId) {
   if (!baseline || baseline.version !== 1 || !Array.isArray(baseline.entries)) return { ok: false, reason: 'no dirty-file baseline for this repository; run `node scripts/git-guard-baseline.mjs init` before changing files' };
   const r = baseline.repo ?? {};
   if (!identity || path.resolve(String(r.toplevel ?? '')) !== identity.toplevel || r.originUrl !== identity.originUrl || r.rootCommit !== identity.rootCommit) return { ok: false, reason: 'the dirty-file baseline belongs to a different repository' };
-  if (baseline.sessionId && sessionId && baseline.sessionId !== sessionId) return { ok: false, reason: `the dirty-file baseline was captured by another session (${String(baseline.sessionId).slice(0, 8)}); the owner must refresh it with \`node scripts/git-guard-baseline.mjs replace --yes\`` };
+  if (!baseline.sessionId) return { ok: false, reason: `the dirty-file baseline is not bound to a session; the owner must run \`${BIND_CMD}\` (Claude Code started with \`--session-id <uuid>\`)` };
+  if (!sessionId) return { ok: false, reason: 'the hook input carries no session id, so the dirty-file baseline cannot be matched to this session' };
+  if (String(baseline.sessionId).toLowerCase() !== String(sessionId).toLowerCase()) return { ok: false, reason: `the dirty-file baseline is bound to another session (${String(baseline.sessionId).slice(0, 8)}); the owner must run \`node scripts/git-guard-baseline.mjs rebind --session <uuid> --yes\`` };
   return { ok: true, reason: '' };
 }
 
-/** First hook call of a session binds a session-less baseline to that session (association only; paths are never changed). */
-function bindSession(file, baseline, sessionId) {
-  if (!sessionId || baseline.sessionId) return baseline;
-  const next = { ...baseline, sessionId, boundAt: new Date().toISOString() };
-  try { writeFileSync(file, `${JSON.stringify(next, null, 2)}\n`); } catch { /* read-only: stay unbound */ }
-  return next;
+const sleep = (ms) => { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms); };
+
+/** Exclusive lock file next to the baseline. Never stolen automatically: a leftover lock needs the owner (see message). */
+function acquireLock(lockFile, waitMs) {
+  const end = Date.now() + waitMs;
+  for (;;) {
+    try {
+      const fd = openSync(lockFile, 'wx');
+      writeSync(fd, JSON.stringify({ pid: process.pid, host: os.hostname(), at: new Date().toISOString() }));
+      closeSync(fd);
+      return { ok: true };
+    } catch (e) {
+      if (e.code !== 'EEXIST') return { ok: false, reason: `cannot create lock file ${lockFile} (${e.code ?? e.message})` };
+      if (Date.now() >= end) {
+        let who = 'unknown owner';
+        try {
+          const l = JSON.parse(readFileSync(lockFile, 'utf8'));
+          let alive = 'unknown';
+          if (l.host === os.hostname() && Number.isInteger(l.pid)) { try { process.kill(l.pid, 0); alive = 'running'; } catch (k) { alive = k.code === 'EPERM' ? 'running' : 'not running'; } }
+          who = `pid ${l.pid} on ${l.host} since ${l.at}, process ${alive}`;
+        } catch { /* unreadable lock: still held */ }
+        return { ok: false, reason: `the baseline is locked (${who}). Nothing was changed. If no bind/rebind is running, the owner removes the lock by hand: delete ${lockFile}` };
+      }
+      sleep(25);
+    }
+  }
+}
+
+/** Replace `file` with `text` without ever removing the original first: temp file in the same folder, flushed, then renamed over it. */
+function atomicReplace(file, text) {
+  const tmp = `${file}.tmp-${process.pid}-${randomBytes(4).toString('hex')}`;
+  try {
+    const fd = openSync(tmp, 'wx');
+    try { writeSync(fd, text); fsyncSync(fd); } finally { closeSync(fd); }
+    let last;
+    for (let i = 0; i < 20; i++) { // Windows: rename fails with EPERM/EBUSY while a reader holds the file; retry briefly
+      try { renameSync(tmp, file); return { ok: true }; } catch (e) { last = e; if (!['EPERM', 'EBUSY', 'EACCES'].includes(e.code)) break; sleep(25); }
+    }
+    return { ok: false, reason: `could not replace the baseline file (${last?.code ?? last?.message}); the original is unchanged` };
+  } catch (e) {
+    return { ok: false, reason: `could not write the baseline (${e.code ?? e.message}); the original is unchanged` };
+  } finally {
+    try { unlinkSync(tmp); } catch { /* already renamed or never created */ }
+  }
+}
+
+/** init/replace: store a freshly captured baseline under the same lock and atomic replacement. init never overwrites an existing file. */
+export function saveBaseline(cwd, baseline, { replace = false, lockWaitMs = 2000 } = {}) {
+  const file = baselinePath(cwd);
+  if (!file) return { ok: false, reason: 'not a git repository' };
+  const lock = `${file}.lock`;
+  const got = acquireLock(lock, lockWaitMs);
+  if (!got.ok) return got;
+  try {
+    if (!replace && existsSync(file)) return { ok: false, reason: `baseline already exists (${file}); refusing to replace it. The owner can run: replace --yes` };
+    return { ...atomicReplace(file, `${JSON.stringify(baseline, null, 2)}\n`), file };
+  } finally {
+    try { unlinkSync(lock); } catch { /* lock already gone */ }
+  }
+}
+
+/**
+ * Explicitly bind the baseline to a Claude Code session id. Only the baseline CLI calls this; the hook never does.
+ *   bind:   unbound -> bound; same id again is a no-op success; a different id is refused.
+ *   rebind: replaces an existing binding (caller must have checked --yes).
+ * Entries, repo identity, createdAt and the format version are kept as they are. Fail closed on every error.
+ */
+export function bindBaseline(cwd, sessionId, { rebind = false, lockWaitMs = 2000 } = {}) {
+  if (typeof sessionId !== 'string' || !SESSION_ID_RE.test(sessionId)) return { ok: false, reason: `not a valid session id (UUID expected): ${String(sessionId).slice(0, 60)}` };
+  const id = sessionId.toLowerCase();
+  const file = baselinePath(cwd);
+  if (!file) return { ok: false, reason: 'not a git repository' };
+  const lock = `${file}.lock`;
+  const got = acquireLock(lock, lockWaitMs);
+  if (!got.ok) return got;
+  try {
+    const { baseline: b, corrupt } = readBaseline(cwd); // re-read while holding the lock
+    if (corrupt) return { ok: false, reason: 'the baseline file is corrupt; nothing was changed' };
+    if (!b) return { ok: false, reason: 'no baseline for this repository; run `node scripts/git-guard-baseline.mjs init` first' };
+    const chk = checkBaseline({ ...b, sessionId: id }, repoIdentity(cwd), id); // identity and format checks only; the id compares equal to itself
+    if (!chk.ok) return { ok: false, reason: chk.reason };
+    const cur = b.sessionId ? String(b.sessionId).toLowerCase() : null;
+    if (cur === id) return { ok: true, changed: false, reason: `already bound to ${id}` };
+    if (cur && !rebind) return { ok: false, reason: `the baseline is already bound to another session (${cur}); changing it needs: rebind --session <uuid> --yes` };
+    const next = { ...b, sessionId: id, boundAt: new Date().toISOString() };
+    const w = atomicReplace(file, `${JSON.stringify(next, null, 2)}\n`);
+    if (!w.ok) return w;
+    return { ok: true, changed: true, reason: `${cur ? `rebound from ${cur}` : 'bound'} to ${id}` };
+  } finally {
+    try { unlinkSync(lock); } catch { /* lock already gone */ }
+  }
 }
 
 export function liveState(cwd) {
@@ -140,9 +235,8 @@ export function makeContext({ cwd = process.cwd(), sessionId = null } = {}) {
       if (baseline === undefined) {
         identity = repoIdentity(cwd);
         const { file, baseline: b } = readBaseline(cwd);
-        const bound = b && file ? bindSession(file, b, sessionId) : b;
-        const chk = checkBaseline(bound, identity, sessionId);
-        baseline = { ...chk, paths: chk.ok ? bound.entries.map((e) => e.path) : [] };
+        const chk = checkBaseline(b, identity, sessionId);
+        baseline = { ...chk, paths: chk.ok ? b.entries.map((e) => e.path) : [] };
       }
       return baseline;
     },

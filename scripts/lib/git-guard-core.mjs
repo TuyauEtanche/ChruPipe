@@ -395,6 +395,7 @@ function containsCd(command, depth = 0) {
   return false;
 }
 
+const BASELINE_WRITES = new Set(['bind', 'rebind', 'replace']);
 function segmentDecision(tokens, ctx, depth, mentionsGit, cwdChanged) {
   let t = tokens.slice();
   let envExec = false;
@@ -424,7 +425,7 @@ function segmentDecision(tokens, ctx, depth, mentionsGit, cwdChanged) {
     if (idx > 0 && t[idx + 1] !== undefined) return decideAt(t.slice(idx + 1).join(' '), ctx, depth + 1, cwdChanged);
   }
   if (NEUTRAL.has(exe)) return OK('directory change');
-  if (exe === 'node' && t.some((x) => /git-guard-baseline/.test(x)) && t.includes('replace')) return ask('replacing the dirty-file baseline discards the record of pre-existing changes; needs the owner\'s OK');
+  if (exe === 'node' && t.some((x) => /git-guard-baseline/.test(x)) && t.some((x) => BASELINE_WRITES.has(x.toLowerCase()))) return ask('changing the dirty-file baseline (bind/rebind/replace) changes which session and which files are protected; needs the owner\'s OK');
   return ALLOW;
 }
 
