@@ -1,4 +1,4 @@
-import test from 'node:test';
+import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdtempSync, readFileSync, readdirSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
@@ -17,8 +17,13 @@ const S1 = '11111111-2222-4333-8444-555555555555';
 const S2 = '66666666-7777-4888-9999-aaaaaaaaaaaa';
 const git = (cwd, ...a) => { const r = spawnSync('git', a, { cwd, encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); return r.stdout; };
 
+// Every temp folder is recorded and removed after this file's tests (best effort: a failed removal never fails a test).
+const made = [];
+const tmp = (prefix) => { const d = mkdtempSync(path.join(os.tmpdir(), prefix)); made.push(d); return d; };
+after(() => { for (const d of made) { try { rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }); } catch { /* left for the OS temp cleaner */ } } });
+
 function repo({ dirty = true, init = true, origin = 'https://example.invalid/r.git' } = {}) {
-  const d = mkdtempSync(path.join(os.tmpdir(), 'bind-test-'));
+  const d = tmp('bind-test-');
   git(d, 'init', '-q', '-b', 'main');
   git(d, 'config', 'user.email', 't@example.invalid'); git(d, 'config', 'user.name', 't'); git(d, 'config', 'commit.gpgsign', 'false');
   git(d, 'remote', 'add', 'origin', origin);
@@ -130,7 +135,7 @@ test('missing and corrupt baselines are refused and not created or repaired', ()
   assert.notEqual(cli(wrong, 'bind', '--session', S1).status, 0);
 });
 test('not a repository is refused', () => {
-  const d = mkdtempSync(path.join(os.tmpdir(), 'bind-norepo-'));
+  const d = tmp('bind-norepo-');
   assert.notEqual(cli(d, 'bind', '--session', S1).status, 0);
 });
 test('unwritable baseline: refused, original intact, no temp or lock left', { skip: process.platform === 'win32' ? false : false }, () => {
