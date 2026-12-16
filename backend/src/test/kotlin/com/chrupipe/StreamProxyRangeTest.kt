@@ -8,6 +8,9 @@ import io.ktor.client.request.*
 import io.ktor.client.statement.*
 import io.ktor.client.call.body
 import io.ktor.http.*
+import com.chrupipe.models.StreamModel
+import com.chrupipe.models.StreamUrl
+import com.chrupipe.services.ExtractorService
 import io.ktor.server.testing.ApplicationTestBuilder
 import java.net.InetSocketAddress
 import kotlin.test.Test
@@ -45,6 +48,7 @@ class StreamProxyRangeTest {
             val end = minOf(m.groupValues[2].toIntOrNull() ?: (size - 1), size - 1)
             send(ex, 206, fullFile.copyOfRange(start, end + 1), mapOf("Accept-Ranges" to "bytes", "Content-Range" to "bytes $start-$end/$size"))
         }
+        server.createContext("/gone") { ex -> send(ex, 403, ByteArray(0), emptyMap(), -1) }
         // A host that ignores Range and doesn't say it supports it
         server.createContext("/plain.mp3") { ex -> send(ex, 200, fullFile) }
         server.createContext("/go") { ex ->
@@ -81,6 +85,21 @@ class StreamProxyRangeTest {
     }
 
     private fun proxied(base: String, path: String) = "/proxy?url=${"$base$path".encodeURLParameter()}"
+
+    @Test
+    fun `a 403 from upstream drops that link's cached lookup so the retry gets fresh links`() = withUpstream { base ->
+        val me = signedIn()
+        val link = "$base/gone?expire=${System.currentTimeMillis() / 1000 + 3600}"
+        val model = StreamModel(
+            id = "v1", title = "t", uploader = "u", duration = 10, subtitles = emptyList(), relatedVideos = emptyList(),
+            videoStreams = emptyList(), audioStreams = listOf(StreamUrl(url = link, quality = "128kbps", format = "M4A", isVideoOnly = false)),
+        )
+        ExtractorService.streamCache.clear()
+        ExtractorService.streamCache.put("https://www.youtube.com/watch?v=v1", model)
+        assertEquals(model, ExtractorService.streamCache.get("https://www.youtube.com/watch?v=v1"))
+        assertEquals(HttpStatusCode.Forbidden, me.get("/proxy?url=${link.encodeURLParameter()}").status)
+        assertEquals(null, ExtractorService.streamCache.get("https://www.youtube.com/watch?v=v1"))
+    }
 
     @Test
     fun `a byte range is passed through as 206 with the right bytes and headers`() = withUpstream { base ->

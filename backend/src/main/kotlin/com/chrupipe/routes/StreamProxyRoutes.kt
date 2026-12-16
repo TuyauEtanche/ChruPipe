@@ -1,5 +1,6 @@
 package com.chrupipe.routes
 
+import com.chrupipe.services.ExtractorService
 import io.ktor.client.*
 import io.ktor.client.engine.cio.*
 import io.ktor.client.request.*
@@ -148,6 +149,11 @@ fun Route.streamProxyRoutes() {
                 ?: return@get call.respond(HttpStatusCode.Forbidden, "URL not allowed")
 
             val headersAt = System.nanoTime()
+            // A refused link (expired or revoked) must not be handed out again from the lookup cache
+            if (upstream.status.value == 403 || upstream.status.value == 410) {
+                val dropped = ExtractorService.streamCache.dropByStreamUrl(rawUrl)
+                proxyLog.info("proxy host={} status={} dropped {} cached lookup(s)", runCatching { URI(rawUrl).host }.getOrNull(), upstream.status.value, dropped)
+            }
             val body = upstream.bodyAsChannel()
             // Only pass through media-like types. Anything else (e.g. an HTML
             // page) is sent as an opaque download type so it can never run as a

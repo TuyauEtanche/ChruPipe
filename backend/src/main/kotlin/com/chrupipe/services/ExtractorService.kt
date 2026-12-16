@@ -245,8 +245,19 @@ object ExtractorService {
      *
      * @param url Full content URL (e.g. YouTube watch URL, SoundCloud track URL)
      */
-    @Suppress("DEPRECATION")
     fun getStreams(url: String): StreamModel {
+        streamCache.get(url)?.let {
+            streamLog.info("getStreams {} cached", extractId(url))
+            return it
+        }
+        return extractStreams(url).also { streamCache.put(url, it) }
+    }
+
+    /** Recent lookups, so a replay or a tap on a prefetched song needs no new extraction */
+    val streamCache = StreamInfoCache()
+
+    @Suppress("DEPRECATION")
+    private fun extractStreams(url: String): StreamModel {
         val service   = serviceFromUrl(url)
         val began = System.nanoTime()
         // Measurement for the music start time (P1): where the time of one lookup goes
