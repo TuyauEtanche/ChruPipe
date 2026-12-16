@@ -18,6 +18,9 @@ const READ_ONLY = new Set([
   'status', 'log', 'diff', 'show', 'rev-parse', 'ls-files', 'ls-tree', 'ls-remote', 'cat-file', 'blame', 'grep',
   'describe', 'merge-base', 'shortlog', 'fetch', 'help', 'version',
 ]);
+// Everyday writes that run without asking (owner decision 2026-12-15). Push is handled separately: force = deny, remote deletion = ask.
+// Branch/tag deletion, reset, rebase, stash, worktree changes and config writes still ask.
+const NORMAL_WRITE = new Set(['add', 'commit', 'pull', 'switch', 'checkout', 'merge', 'restore']);
 // Options of otherwise read-only commands that write files or run programs.
 const EXEC_OPT = /^--(output|open-files-in-pager|upload-pack|receive-pack|exec|ext-diff|config-env)(=|$)/;
 const INDIRECT = new Set(['find', 'xargs', 'fd', 'fdfind', 'parallel', 'watch', 'timeout', 'nice', 'ionice', 'setsid', 'stdbuf', 'busybox', 'script', 'ssh']);
@@ -117,6 +120,11 @@ function forcePushArg(a) {
   return a === '--force' || a === '-f' || a.startsWith('--force') || /^-[a-zA-Z]*f[a-zA-Z]*$/.test(a) || a.startsWith('+') || /:\+/.test(a);
 }
 
+// Remote branch deletion: --delete, -d, --prune, or a ":branch" refspec.
+function deleteRefArg(a) {
+  return a === '--delete' || a === '-d' || a === '--prune' || /^:[^:]/.test(a);
+}
+
 function gitDecision(args, envExec = false) {
   let i = 0;
   let cfg = false;
@@ -133,11 +141,17 @@ function gitDecision(args, envExec = false) {
   const rest = args.slice(i + 1);
   if (sub === 'push') {
     const f = rest.find(forcePushArg);
-    return f !== undefined ? deny(`git push with force (${f}) is not allowed`) : ask('git push needs the owner\'s OK');
+    if (f !== undefined) return deny(`git push with force (${f}) is not allowed`);
+    const d = rest.find(deleteRefArg);
+    if (d !== undefined) return ask(`git push deleting a remote branch (${d}) needs the owner's OK`);
+    if (cfg) return ask('git with -c/--config-env can set aliases or run programs; needs the owner\'s OK');
+    if (envExec) return ask('git with a program-running GIT_* variable needs the owner\'s OK');
+    return ALLOW;
   }
   if (cfg) return ask('git with -c/--config-env can set aliases or run programs; needs the owner\'s OK');
   if (envExec) return ask('git with a program-running GIT_* variable needs the owner\'s OK');
   if (readOnlyForm(sub, rest)) return ALLOW;
+  if (NORMAL_WRITE.has(sub)) return ALLOW;
   return ask(`git ${sub} is not on the read-only allowlist; needs the owner's OK`);
 }
 

@@ -28,7 +28,7 @@ Scripts (Node, no dependencies; Windows, WSL, Linux). Prefer these over hand-ass
 - `LibraryApiTest` "watching again moves a video to the top" is intermittent. `check.mjs` reruns just that test once: PASS (flaky, passed on retry) or FAIL. A build that fails for any other reason is a FAIL.
 - Backend mapping: any change under `backend/src/main/**` or build files runs the full backend suite; the podcast subset runs only for changes under `backend/src/test/**/podcast/**`.
 - Deploy Python tests run on `python3`; `--full` adds each of python3.11/3.12/3.13 that exists.
-- `scripts/git-guard.mjs` (PreToolUse hook) is an allowlist: only read-only git forms (status, log, diff, show, rev-parse, ls-files, ls-tree, ls-remote, cat-file, blame, grep, describe, merge-base, shortlog, reflog show/list, fetch, remote -v/get-url, branch/tag list forms, stash list, worktree list, config get/list, help, version) run without asking. Every other git use asks (add, pull, apply, gc, config writes, aliases, `-c`), force pushes are denied, and indirect use (`find/xargs -exec git`, `$VAR` as command, unparseable text mentioning git) asks. Also asks before rm/Remove-Item.
+- `scripts/git-guard.mjs` (PreToolUse hook): read-only git plus everyday writes (add, commit, pull, switch, checkout, merge, restore, non-force push) run without asking. Force pushes are denied. Asks for: remote branch deletion (`push --delete`, `:ref`), branch/tag deletion, reset, rebase, stash, worktree changes, config writes, aliases, `-c`, indirect use (`find/xargs -exec git`, `$VAR` as command, unparseable text mentioning git), and rm/Remove-Item.
 - `*.sh` files must be LF (`.gitattributes` enforces it). CRLF breaks them in WSL/Linux.
 - The `lint` script is broken (ESLint is not installed). Do not use it.
 - Read big files by line range or grep, never whole. Never read `node_modules`, build output, `data/`, `downloads/`, `backups/` (denied in settings).
@@ -38,7 +38,7 @@ Scripts (Node, no dependencies; Windows, WSL, Linux). Prefer these over hand-ass
 `feature/*` -> `main` (Dev; never force-push) -> `stable` (production).
 
 ## Authorization
-Without the owner's explicit OK in the current conversation, do not: stage, commit, push, create/delete/rename branches, merge, rebase, reset, stash, change CI workflows, touch the server or deploy setup, or delete files. Preserve unrelated work (other checkouts and worktrees, untracked files). Each milestone ends at an owner review gate.
+Stage, commit and non-force push freely (owner decision 2026-12-15). Without the owner's explicit OK in the current conversation, do not: force-push, create/delete/rename branches, merge, rebase, reset, stash, change CI workflows, touch the server or deploy setup, or delete files. Preserve unrelated work (other checkouts and worktrees, untracked files). Each milestone ends at an owner review gate.
 
 ## Docs
 Read `docs/STATUS.md` first (current state, known issues, queue, open owner decisions). Product decisions: `docs/UX_REDESIGN_IMPLEMENTATION_PLAN.md` by section (binding decisions: section 3; roadmap: section 14; owner decisions: section 16): grep the heading, then read a line range. `docs/archive/` holds history; read it only when asked.
