@@ -86,7 +86,9 @@ export function checkBaseline(baseline, identity, sessionId) {
   const r = baseline.repo ?? {};
   if (!identity || path.resolve(String(r.toplevel ?? '')) !== identity.toplevel || r.originUrl !== identity.originUrl || r.rootCommit !== identity.rootCommit) return { ok: false, reason: 'the dirty-file baseline belongs to a different repository' };
   if (!baseline.sessionId) return { ok: false, reason: `the dirty-file baseline is not bound to a session; the owner must run \`${BIND_CMD}\` (Claude Code started with \`--session-id <uuid>\`)` };
+  if (typeof baseline.sessionId !== 'string' || !SESSION_ID_RE.test(baseline.sessionId)) return { ok: false, reason: `the dirty-file baseline's stored session id is not a valid UUID; the owner must run \`${BIND_CMD}\`` };
   if (!sessionId) return { ok: false, reason: 'the hook input carries no session id, so the dirty-file baseline cannot be matched to this session' };
+  if (typeof sessionId !== 'string' || !SESSION_ID_RE.test(sessionId)) return { ok: false, reason: 'the hook input session id is not a valid UUID, so the dirty-file baseline cannot be matched to this session' };
   if (String(baseline.sessionId).toLowerCase() !== String(sessionId).toLowerCase()) return { ok: false, reason: `the dirty-file baseline is bound to another session (${String(baseline.sessionId).slice(0, 8)}); the owner must run \`node scripts/git-guard-baseline.mjs rebind --session <uuid> --yes\`` };
   return { ok: true, reason: '' };
 }
