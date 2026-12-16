@@ -6,6 +6,15 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.26.1 — 2026-12-15
+
+- Music and playback are faster: pieces of a page load in parallel, a stale
+  prefetch is cancelled when you move on, stream links are cached, the music
+  stream lookup is lighter (1.3-2.0 s -> 0.5 s live), and a tapped song starts
+  from the stream at once. The silent unlock clip now has real samples (fixes
+  Firefox error 4 and Safari error 3). On phones, inactive mode pills are
+  icon-only and the profile circle no longer shrinks.
+
 ## 2.26.0 — 2026-12-15
 
 - Dev branch `test` is gone: work now goes `feature/*` -> `main` (Dev) -> `stable`

@@ -36,6 +36,7 @@ Scripts (Node, no dependencies; Windows, WSL, Linux). Prefer these over hand-ass
 
 ## Branches
 `feature/*` -> `main` (Dev; never force-push) -> `stable` (production).
+Every push to main that changes the app bumps the version (fix: patch, feature: minor): `frontend/package.json` + `backend/build.gradle.kts` + a CHANGELOG entry, in the same commit or a final one before the push.
 
 ## Authorization
 Stage, commit and non-force push freely (owner decision 2026-12-15). Without the owner's explicit OK in the current conversation, do not: force-push, create/delete/rename branches, merge, rebase, reset, stash, change CI workflows, touch the server or deploy setup, or delete files. Preserve unrelated work (other checkouts and worktrees, untracked files). Each milestone ends at an owner review gate.
