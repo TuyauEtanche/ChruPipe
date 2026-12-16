@@ -70,6 +70,8 @@ const links = new Map<string, { url: string; at: number }>()
 /** Songs downloaded into memory: song id → blob: link */
 const downloaded = new Map<string, string>()
 const downloading = new Map<string, Promise<string>>()
+/** Songs being fetched ahead of time (not tapped), with the way to stop them */
+const prefetching = new Map<string, AbortController>()
 /** Each song's exact length from YouTube (seconds), see realDuration() */
 const lengths = new Map<string, number>()
 /** The song whose real end was already handled (see onTimeUpdate) */
@@ -411,11 +413,13 @@ async function songLink(id: string): Promise<string> {
 }
 
 /** Downloads the whole song into memory; resolves to a blob: link */
-function download(id: string): Promise<string> {
+function download(id: string, ahead = false): Promise<string> {
   const ready = downloaded.get(id)
   if (ready) return Promise.resolve(ready)
   const pending = downloading.get(id)
   if (pending) return pending
+  const controller = new AbortController()
+  if (ahead) prefetching.set(id, controller)
   const job = (async () => {
     const saved = await savedSongFile(id).catch(() => null)
     if (saved) {
@@ -432,7 +436,7 @@ function download(id: string): Promise<string> {
         const started = Date.now()
         const link = await songLink(id)
         const linkMs = Date.now() - started
-        const { blob, pieces, firstPieceMs } = await fetchInPieces(link)
+        const { blob, pieces, firstPieceMs } = await fetchInPieces(link, controller.signal)
         if (blob.size < 16_000) throw new Error('Too small to be a song')
         musicLog('downloaded', { song: id, MB: blob.size / 1e6, ms: Date.now() - started, linkMs, pieces, firstPieceMs, type: blob.type })
         const url = URL.createObjectURL(blob)
@@ -441,14 +445,29 @@ function download(id: string): Promise<string> {
         return url
       } catch (e) {
         lastError = e
+        if (controller.signal.aborted) { musicLog('download cancelled', { song: id }); break }
         musicLog('download failed', { song: id, error: String(e) })
       }
     }
     throw lastError
   })()
   downloading.set(id, job)
-  job.then(() => downloading.delete(id), () => downloading.delete(id))
+  const finished = () => { downloading.delete(id); if (prefetching.get(id) === controller) prefetching.delete(id) }
+  job.then(finished, finished)
   return job
+}
+
+/**
+ * A song the user just started gets the whole connection: any song being
+ * fetched ahead is stopped (the right one is fetched again afterwards).
+ */
+function cancelPrefetchesExcept(id: string) {
+  for (const [other, controller] of prefetching) {
+    if (other === id) continue
+    musicLog('prefetch cancelled', { song: other, for: id })
+    controller.abort()
+    prefetching.delete(other)
+  }
 }
 
 /** Frees downloaded songs that aren't playing, next or previous */
@@ -512,7 +531,7 @@ async function load(track: MusicTrack, play: boolean, startAt = 0) {
     let url: string
     if (streaming) url = await streamSource(track)
     else if (retried) { url = await songLink(track.id); wait = 'retry' }
-    else { const source = await songSource(track.id); url = source.url; wait = source.wait }
+    else { cancelPrefetchesExcept(track.id); const source = await songSource(track.id); url = source.url; wait = source.wait }
     const from = url.startsWith('blob:') ? 'memory' : 'stream'
     // wait: ready (already downloaded), downloaded (waited for it), timeout (the DOWNLOAD_WAIT_MS wait ran out), failed
     musicLog('source', { song: track.id, from, wait, timeoutFired: wait === 'timeout', ms: Date.now() - started })
@@ -570,7 +589,7 @@ async function prefetchNext() {
   const n = nextIndex(queue.length, index, repeat, false)
   // Episodes are never downloaded whole: only their link is made ready
   if (n >= 0 && n !== index && kindOf(queue[n]) === 'podcast') void streamSource(queue[n]).catch(() => {})
-  else if (n >= 0 && n !== index) await download(queue[n].id).catch(() => {})
+  else if (n >= 0 && n !== index) await download(queue[n].id, true).catch(() => {})
   freeOldSongs()
 }
 

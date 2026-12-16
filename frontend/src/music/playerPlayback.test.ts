@@ -331,6 +331,53 @@ describe('existing music behaviour is unchanged', () => {
   })
 })
 
+describe('tapping a song cancels the stale prefetch (P1)', () => {
+  const savedSongFile = async () => (await import('../offline/files')).savedSongFile as unknown as ReturnType<typeof vi.fn>
+  const settle = async () => { for (let i = 0; i < 60; i++) await Promise.resolve() }
+  afterEach(async () => {
+    ;(await savedSongFile()).mockImplementation(async () => ({ url: 'blob:saved', duration: 3600 }))
+  })
+
+  it('aborts the next-song download when another song is tapped, and never the tapped one', async () => {
+    const saved = await savedSongFile()
+    // only "a" is already on the phone; b and c have to be fetched
+    saved.mockImplementation(async (id: string) => (id === 'a' ? { url: 'blob:saved', duration: 3600 } : null))
+    const get = vi.fn((_url: string, init: RequestInit) => new Promise((_, reject) => {
+      init.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
+    }))
+    vi.stubGlobal('fetch', get)
+    const songs = [ep('a', 'music'), ep('b', 'music'), ep('c', 'music')]
+    p.playTracks(songs, 0)
+    await settle()
+    expect(get).toHaveBeenCalledTimes(1) // the prefetch of b, hanging
+    const prefetchSignal = (get.mock.calls[0] as unknown as [string, RequestInit])[1].signal!
+    expect(prefetchSignal.aborted).toBe(false)
+
+    p.playTracks(songs, 2) // tap c while b is still downloading
+    await settle()
+    expect(prefetchSignal.aborted).toBe(true)
+    const tappedSignal = (get.mock.calls[1] as unknown as [string, RequestInit])[1].signal!
+    expect(tappedSignal.aborted).toBe(false)
+  })
+
+  it('tapping the song that is already being prefetched keeps that download', async () => {
+    const saved = await savedSongFile()
+    saved.mockImplementation(async (id: string) => (id === 'a' ? { url: 'blob:saved', duration: 3600 } : null))
+    const get = vi.fn((_url: string, init: RequestInit) => new Promise((_, reject) => {
+      init.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
+    }))
+    vi.stubGlobal('fetch', get)
+    const songs = [ep('a', 'music'), ep('b', 'music')]
+    p.playTracks(songs, 0)
+    await settle()
+    const signal = (get.mock.calls[0] as unknown as [string, RequestInit])[1].signal!
+    p.playTracks(songs, 1)
+    await settle()
+    expect(signal.aborted).toBe(false)
+    expect(get).toHaveBeenCalledTimes(1)
+  })
+})
+
 describe('streaming long episodes (M2b)', () => {
   const fetchSpy = vi.fn(async () => ({ status: 206, headers: new Headers({ 'content-range': 'bytes 0-0/90000000' }), body: null }))
   beforeEach(() => { fetchSpy.mockClear(); vi.stubGlobal('fetch', fetchSpy) })
