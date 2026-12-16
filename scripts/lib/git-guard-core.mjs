@@ -11,7 +11,12 @@ const WRAPPERS = new Set(['command', 'sudo', 'env', 'time', 'nohup', 'exec', 'bu
 const SHELLS = new Set(['bash', 'sh', 'zsh', 'dash', 'cmd', 'powershell', 'pwsh']);
 const EVALS = new Set(['eval', 'iex', 'invoke-expression']);
 const SHELL_RM = new Set(['rm', 'del', 'erase', 'rd', 'rmdir', 'ri', 'remove-item', 'unlink']);
-const NEUTRAL = new Set(['cd', 'pushd', 'popd', 'set-location', 'sl', 'true']);
+const NEUTRAL = new Set(['cd', 'pushd', 'popd', 'set-location', 'sl', 'push-location', 'pop-location', 'chdir', 'true']);
+// Commands that change the working directory. The hook only knows the directory it started in, so any git write in an invocation
+// that contains one of these cannot have its paths or branch checked and asks.
+const CWD_CHANGE = new Set(['cd', 'chdir', 'pushd', 'popd', 'set-location', 'sl', 'push-location', 'pop-location']);
+const CWD_TOKEN = /^(cd|chdir|sl)(\.\.|[\\/])|^[a-z]:$/i; // cd.. / cd\ / cmd drive switch (D:)
+const GIT_WRITES = ['push', 'add', 'commit', 'restore', 'checkout', 'switch', 'pull', 'merge'];
 
 const GLOBAL_WITH_ARG = new Set(['-C', '-c', '--git-dir', '--work-tree', '--namespace', '--super-prefix', '--config-env', '--attr-source']);
 const GLOBAL_NO_ARG = new Set([
@@ -319,7 +324,7 @@ function pushDecision(rest, ctx, redirected) {
   return result;
 }
 
-function gitDecision(args, ctx, envExec = false) {
+function gitDecision(args, ctx, envExec = false, cwdChanged = false) {
   let i = 0;
   let cfg = false;
   let redirected = false;
@@ -335,7 +340,12 @@ function gitDecision(args, ctx, envExec = false) {
   const sub = args[i];
   if (!sub) return ALLOW;
   const rest = args.slice(i + 1);
-  const writes = ['push', 'add', 'commit', 'restore', 'checkout', 'switch', 'pull', 'merge'].includes(sub);
+  const writes = GIT_WRITES.includes(sub);
+  if (writes && cwdChanged) {
+    // Paths, branch and staged files are resolved from the hook's starting directory, which the command changes. Deny stays deny.
+    const base = gitDecision(args, ctx, envExec, false);
+    return base.decision === 'deny' ? base : ask(`git ${sub} in a command that changes the working directory (cd/pushd/Set-Location): paths and branch cannot be checked; run it from the repository without cd, or get the owner's OK`);
+  }
   if (writes || readOnlyForm(sub, rest)) {
     if (cfg) return ask('git with -c/--config-env can set aliases or run programs; needs the owner\'s OK');
     if (envExec) return ask('git with a program-running GIT_* variable needs the owner\'s OK');
@@ -357,7 +367,35 @@ function gitDecision(args, ctx, envExec = false) {
   return ask(`git ${sub} is not on the read-only allowlist; needs the owner's OK`);
 }
 
-function segmentDecision(tokens, ctx, depth, mentionsGit) {
+function stripPrefix(tokens) {
+  const t = tokens.slice();
+  for (;;) {
+    if (t.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(t[0])) { t.shift(); continue; }
+    if (t.length && WRAPPERS.has(exeName(t[0]))) { t.shift(); while (t.length && t[0].startsWith('-')) t.shift(); continue; }
+    return t;
+  }
+}
+
+/** Does this invocation change the working directory anywhere, including inside recognized shell wrappers and eval? */
+function containsCd(command, depth = 0) {
+  if (typeof command !== 'string' || !command.trim()) return false;
+  for (const seg of tokenize(command).segments) {
+    const t = stripPrefix(seg);
+    if (!t.length) continue;
+    if (CWD_CHANGE.has(exeName(t[0])) || CWD_TOKEN.test(t[0])) return true;
+    if (depth < 3) {
+      const exe = exeName(t[0]);
+      if (EVALS.has(exe) && containsCd(t.slice(1).join(' '), depth + 1)) return true;
+      if (SHELLS.has(exe)) {
+        const idx = t.findIndex((a, k) => k > 0 && /^(-c|-command|\/c|-lc|-ec)$/i.test(a));
+        if (idx > 0 && t[idx + 1] !== undefined && containsCd(t.slice(idx + 1).join(' '), depth + 1)) return true;
+      }
+    }
+  }
+  return false;
+}
+
+function segmentDecision(tokens, ctx, depth, mentionsGit, cwdChanged) {
   let t = tokens.slice();
   let envExec = false;
   for (;;) {
@@ -377,26 +415,26 @@ function segmentDecision(tokens, ctx, depth, mentionsGit) {
   if (!t.length) return ALLOW;
   if (mentionsGit && /[$%]/.test(t[0])) return ask('command name comes from a variable and the command mentions git/gh; needs the owner\'s OK');
   const exe = exeName(t[0]);
-  if (exe === 'git') return gitDecision(t.slice(1), ctx, envExec);
-  if (exe === 'gh') return ghDecision(t.slice(1), ctx);
+  if (exe === 'git') return gitDecision(t.slice(1), ctx, envExec, cwdChanged);
+  if (exe === 'gh') { const g = ghDecision(t.slice(1), ctx); return cwdChanged && g.explicit && /^(PR targeting|required checks)/.test(g.reason) ? ask('gh pr create/merge in a command that changes the working directory: the repository cannot be verified; needs the owner\'s OK') : g; }
   if (SHELL_RM.has(exe)) return ask(`${t[0]} deletes files and needs the owner's OK`);
-  if (EVALS.has(exe) && depth < 3) return decideAt(t.slice(1).join(' '), ctx, depth + 1);
+  if (EVALS.has(exe) && depth < 3) return decideAt(t.slice(1).join(' '), ctx, depth + 1, cwdChanged);
   if (SHELLS.has(exe) && depth < 3) {
     const idx = t.findIndex((a, k) => k > 0 && /^(-c|-command|\/c|-lc|-ec)$/i.test(a));
-    if (idx > 0 && t[idx + 1] !== undefined) return decideAt(t.slice(idx + 1).join(' '), ctx, depth + 1);
+    if (idx > 0 && t[idx + 1] !== undefined) return decideAt(t.slice(idx + 1).join(' '), ctx, depth + 1, cwdChanged);
   }
   if (NEUTRAL.has(exe)) return OK('directory change');
   if (exe === 'node' && t.some((x) => /git-guard-baseline/.test(x)) && t.includes('replace')) return ask('replacing the dirty-file baseline discards the record of pre-existing changes; needs the owner\'s OK');
   return ALLOW;
 }
 
-function decideAt(command, ctx, depth) {
+function decideAt(command, ctx, depth, cwdChanged) {
   if (typeof command !== 'string' || !command.trim()) return ALLOW;
   const { segments, unparseable } = tokenize(command);
   const mentionsGit = /git|\bgh\b/i.test(command);
   let result = null;
   for (const s of segments) {
-    const d = segmentDecision(s, ctx, depth, mentionsGit);
+    const d = segmentDecision(s, ctx, depth, mentionsGit, cwdChanged);
     result = result ? worse(result, d) : d;
   }
   result ??= ALLOW;
@@ -405,5 +443,5 @@ function decideAt(command, ctx, depth) {
 }
 
 export function decide(command, ctx = NEUTRAL_CTX) {
-  return decideAt(command, ctx, 0);
+  return decideAt(command, ctx, 0, containsCd(command));
 }

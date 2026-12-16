@@ -7,7 +7,7 @@ const d = (c) => decide(c).decision;
 const cases = [
   ['git -C ..\\x commit -m a', 'ask'],
   ['git -c user.name=x commit', 'ask'],
-  ['cd x && git commit', 'allow'],
+  ['cd x && git commit', 'ask'],
   ['GIT_DIR=.git git push -f', 'deny'],
   ['git push origin +main', 'deny'],
   ['git push --force-with-lease', 'deny'],

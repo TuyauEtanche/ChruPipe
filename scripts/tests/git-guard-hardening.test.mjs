@@ -69,7 +69,7 @@ table('routine ok', [
   ['git commit -m "fix: a b"', 'ok'], ['git commit -m "use -a flag"', 'ok'], ['git commit -F msg.txt', 'ok'], ['git commit -m x --signoff', 'ok'], ['git commit -sm x', 'ok'], ['git commit --message=x', 'ok'],
   ['git switch -c feature/z', 'ok'], ['git switch feature/y', 'ok'], ['git checkout feature/y', 'ok'], ['git checkout -b feature/z', 'ok'], ['git checkout main', 'ok'],
   ['git restore --staged a.ts', 'ok'], ['git restore -S a.ts', 'ok'], ['git pull --ff-only', 'ok'], ['git pull --ff-only origin main', 'ok'], ['git merge --ff-only main', 'ok'],
-  ['git status', 'ok'], ['git diff', 'ok'], ['git log --oneline -5', 'ok'], ['git fetch origin', 'ok'], ['cd frontend && git add src/a.ts', 'ok'], ['git add frontend/src/a.ts && git commit -m x', 'ok'],
+  ['git status', 'ok'], ['git diff', 'ok'], ['git log --oneline -5', 'ok'], ['git fetch origin', 'ok'], ['cd frontend && git add src/a.ts', 'ask'], ['cd frontend && git status', 'ok'], ['git add frontend/src/a.ts && git commit -m x', 'ok'],
   ['npm test', 'silent'], ['git add frontend/src/a.ts && npm run evil', 'silent'], ['', 'silent'],
 ]);
 test('commit with new-only staged files is ok', () => assert.equal(kind('git commit -m x', ctx({ staged: ['scripts/lib/a.mjs'] })), 'ok'));
