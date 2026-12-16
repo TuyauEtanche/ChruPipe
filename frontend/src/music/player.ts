@@ -38,14 +38,19 @@ import {
   freshRecovery, recordFailure, recovered, retryDelayMs, STALL_MS, type RecoveryState,
 } from './streamRecovery'
 import { probeRangeSupport } from './rangeProbe'
+import { silentWavDataUrl } from './silentWav'
 import { fetchInPieces } from './pieces'
 import {
   addRecent, insertAfter, nextIndex, previousIndex, QUEUE_LIMIT,
   radioAdditions, removeAt, shuffleUpcoming, songsToKeep,
 } from './queue'
 
-/** 44-byte silent WAV, used to unlock the audio element on the first tap */
-const SILENT = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA='
+/**
+ * A quarter second of silence as a WAV (used to unlock the audio element on the first tap). It has real
+ * samples: the old 44-byte file with an empty data chunk was refused by Firefox ("Failed to open media",
+ * error 4) and by Safari ("Media failed to decode", error 3).
+ */
+const SILENT = silentWavDataUrl()
 /** Song links stop working after a while; fetch a fresh one after this */
 const LINK_MAX_AGE_MS = 10 * 60_000
 /** "Previous" restarts the song instead after this many seconds */
