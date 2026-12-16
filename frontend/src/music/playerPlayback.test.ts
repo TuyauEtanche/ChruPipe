@@ -489,6 +489,33 @@ describe('stream first for a tapped song (P1)', () => {
   })
 })
 
+describe('Safari reports YouTube audio at twice its length (P1)', () => {
+  const setPositionState = vi.fn()
+  beforeEach(() => {
+    setPositionState.mockClear()
+    vi.stubGlobal('navigator', { userAgent: 'test', mediaSession: { setPositionState, setActionHandler() {}, metadata: null } })
+    vi.stubGlobal('MediaMetadata', class { constructor(public init: unknown) {} })
+  })
+
+  it('the progress bar and the lock screen use the known length, not the element\'s', async () => {
+    const a = await startPlaying([ep('a', 'music'), ep('b', 'music')]) // known length 3600 s
+    a.duration = 7200
+    a.fire('durationchange')
+    expect(store.getState().duration).toBe(3600)
+    expect(setPositionState).toHaveBeenCalled()
+    for (const [state] of setPositionState.mock.calls) expect((state as { duration: number }).duration).toBe(3600)
+  })
+
+  it('the song ends at its real length and moves on', async () => {
+    const a = await startPlaying([ep('a', 'music'), ep('b', 'music')])
+    a.duration = 7200
+    a.currentTime = 3599.95
+    a.fire('timeupdate')
+    await flush()
+    expect(store.getState().index).toBe(1)
+  })
+})
+
 describe('the music lookup is the light one (P1)', () => {
   it('asks the server for the music variant of the stream info', async () => {
     const client = await import('../api/client')
