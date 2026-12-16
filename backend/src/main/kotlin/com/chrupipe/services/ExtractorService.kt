@@ -24,6 +24,8 @@
 
 package com.chrupipe.services
 
+import com.chrupipe.NewPipeDownloader
+
 import com.chrupipe.services.podcast.rethrowGateRefusal
 import com.chrupipe.util.Popular
 import com.chrupipe.util.chaptersOf
@@ -245,12 +247,19 @@ object ExtractorService {
      *
      * @param url Full content URL (e.g. YouTube watch URL, SoundCloud track URL)
      */
-    fun getStreams(url: String): StreamModel {
-        streamCache.get(url)?.let {
+    /**
+     * @param forMusic only the audio matters (the music player): YouTube's `next` request is skipped, which saves
+     *  more than half the lookup time. The result has no related videos, chapters or channel details; it is cached
+     *  apart from the full one (a full result is good for either).
+     */
+    fun getStreams(url: String, forMusic: Boolean = false): StreamModel {
+        val lightKey = "music:$url"
+        (streamCache.get(url) ?: if (forMusic) streamCache.get(lightKey) else null)?.let {
             streamLog.info("getStreams {} cached", extractId(url))
             return it
         }
-        return extractStreams(url).also { streamCache.put(url, it) }
+        if (!forMusic) return extractStreams(url).also { streamCache.put(url, it) }
+        return NewPipeDownloader.withoutNextRequest { extractStreams(url) }.also { streamCache.put(lightKey, it) }
     }
 
     /** Recent lookups, so a replay or a tap on a prefetched song needs no new extraction */
@@ -277,6 +286,7 @@ object ExtractorService {
             streamLog.info("getStreams {} total={}ms extract={}ms (gate wait={}ms, YouTube requests={}ms in {} requests) build={}ms",
                 extractId(url), (end - began) / 1_000_000, (extractedAt - began) / 1_000_000,
                 t?.waitedMs ?: -1, t?.requestMs ?: -1, t?.requests ?: -1, (end - extractedAt) / 1_000_000)
+            streamLog.info("getStreams {} requests: {}", extractId(url), t?.calls?.joinToString("; ") ?: "-")
         }
     }
 

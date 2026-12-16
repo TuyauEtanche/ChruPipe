@@ -378,6 +378,22 @@ describe('tapping a song cancels the stale prefetch (P1)', () => {
   })
 })
 
+describe('the music lookup is the light one (P1)', () => {
+  it('asks the server for the music variant of the stream info', async () => {
+    const client = await import('../api/client')
+    const get = client.extractorApi.getStreamById as unknown as ReturnType<typeof vi.fn>
+    get.mockClear()
+    const saved = (await import('../offline/files')).savedSongFile as unknown as ReturnType<typeof vi.fn>
+    saved.mockImplementation(async () => null)
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('offline') }))
+    p.playTracks([ep('song', 'music')], 0)
+    for (let i = 0; i < 60; i++) await Promise.resolve()
+    saved.mockImplementation(async () => ({ url: 'blob:saved', duration: 3600 }))
+    expect(get).toHaveBeenCalled()
+    for (const call of get.mock.calls) expect(call[1]).toBe(true)
+  })
+})
+
 describe('streaming long episodes (M2b)', () => {
   const fetchSpy = vi.fn(async () => ({ status: 206, headers: new Headers({ 'content-range': 'bytes 0-0/90000000' }), body: null }))
   beforeEach(() => { fetchSpy.mockClear(); vi.stubGlobal('fetch', fetchSpy) })

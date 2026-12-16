@@ -125,8 +125,8 @@ export const extractorApi = {
   /**
    * Get stream URLs for a YouTube video by ID (legacy shorthand).
    */
-  getStreamById: (id: string) =>
-    api.get<StreamModel>(`/stream/${id}`).then(r => r.data),
+  getStreamById: (id: string, forMusic = false) =>
+    api.get<StreamModel>(`/stream/${id}`, forMusic ? { params: { for: 'music' } } : undefined).then(r => r.data),
 
   /**
    * Get channel/artist info by full URL.

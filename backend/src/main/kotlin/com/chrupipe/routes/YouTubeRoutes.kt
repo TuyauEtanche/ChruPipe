@@ -98,7 +98,7 @@ fun Route.streamRoutes() {
             ?: return@get call.respond(HttpStatusCode.BadRequest, "Missing video id")
         val url = "https://www.youtube.com/watch?v=$id"
         try {
-            val stream = ExtractorService.getStreams(url)
+            val stream = ExtractorService.getStreams(url, forMusic = call.parameters["for"] == "music")
             call.respond(stream)
         } catch (e: Exception) {
             e.rethrowGateRefusal()

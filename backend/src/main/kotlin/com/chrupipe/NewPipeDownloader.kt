@@ -44,6 +44,25 @@ class NewPipeDownloader private constructor() : Downloader() {
 
         private var instance: NewPipeDownloader? = null
 
+        /** An empty answer, padded: the extractor refuses a reply shorter than a few dozen characters */
+        private val EMPTY_NEXT_REPLY = "{" + " ".repeat(100) + "}"
+
+        private val skipNextRequest = ThreadLocal<Boolean>()
+
+        /**
+         * Runs [block] without YouTube's `next` request (title, related videos, comments: about 0.65 s of the ~1.3 s a
+         * lookup takes). The player answers carry everything playback needs, so the music player's lookup uses this.
+         * `next` is answered with an empty object on this thread only.
+         */
+        fun <T> withoutNextRequest(block: () -> T): T {
+            val before = skipNextRequest.get()
+            skipNextRequest.set(true)
+            try { return block() } finally { skipNextRequest.set(before) }
+        }
+
+        internal fun isNextRequest(url: String): Boolean =
+            runCatching { URI(url).path.endsWith("/youtubei/v1/next") }.getOrDefault(false)
+
         fun getInstance(): NewPipeDownloader {
             if (instance == null) {
                 instance = NewPipeDownloader()
@@ -71,6 +90,9 @@ class NewPipeDownloader private constructor() : Downloader() {
      * (the 3xx is returned, as [HttpURLConnection] did). NewPipe still sees the URL it asked for as `latestUrl`.
      */
     override fun execute(request: Request): Response {
+        if (skipNextRequest.get() == true && isNextRequest(request.url())) {
+            return Response(200, "OK", mapOf("content-type" to listOf("application/json")), EMPTY_NEXT_REPLY, request.url())
+        }
         var target = request.url()
         var method = request.httpMethod()
         var body: ByteArray? = request.dataToSend()
@@ -103,7 +125,7 @@ class NewPipeDownloader private constructor() : Downloader() {
     /** One actual HTTP request: a gated one inside its own turn, with the total deadline; any other goes straight out */
     private fun exchange(request: Request, target: String, method: String, body: ByteArray?, headers: Map<String, List<String>>): Response {
         if (!isGated(target)) return send(request, target, method, body, headers, null)
-        return gate.turnBlocking {
+        return gate.turnBlocking(label = "$method ${runCatching { URI(target).let { it.host + it.path } }.getOrDefault("?")}") {
             // Only the transport that sees the 429 starts the cooldown, and it does so before the next hop can be sent
             send(request, target, method, body, headers, totalDeadlineMs)
                 .also { if (it.responseCode() == 429) gate.note429() else gate.noteOk() }

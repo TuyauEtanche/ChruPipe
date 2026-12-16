@@ -400,7 +400,7 @@ async function songLink(id: string): Promise<string> {
   const cached = links.get(id)
   if (cached && Date.now() - cached.at < LINK_MAX_AGE_MS) return cached.url
   const linkStarted = Date.now()
-  const stream = await extractorApi.getStreamById(id)
+  const stream = await extractorApi.getStreamById(id, true)
   musicLog('link', { song: id, ms: Date.now() - linkStarted })
   const audioStream = pickAudioStream(stream)
   if (!audioStream) throw new Error('No audio')

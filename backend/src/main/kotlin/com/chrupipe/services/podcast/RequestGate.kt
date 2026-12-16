@@ -86,7 +86,12 @@ class RequestGate(
         var requests = 0; private set
         var waitedMs = 0L; private set
         var requestMs = 0L; private set
-        internal fun add(waitedMs: Long, requestMs: Long) { requests++; this.waitedMs += waitedMs; this.requestMs += requestMs }
+        /** What each request was (method, host and path, never the query) and how long it took */
+        val calls = mutableListOf<String>()
+        internal fun add(waitedMs: Long, requestMs: Long, label: String = "") {
+            requests++; this.waitedMs += waitedMs; this.requestMs += requestMs
+            if (label.isNotEmpty()) calls += "$label ${requestMs}ms"
+        }
     }
 
     private class Waiter { val wake = Channel<Unit>(Channel.CONFLATED) }
@@ -129,7 +134,7 @@ class RequestGate(
     }
 
     /** Same, for blocking callers (NewPipeExtractor's downloader). Waiting ends with the thread's interrupt. */
-    fun <T> turnBlocking(priority: GatePriority = currentPriority(), block: () -> T): T {
+    fun <T> turnBlocking(priority: GatePriority = currentPriority(), label: String = "", block: () -> T): T {
         check(!inBlockingTurn.get()) { "A YouTube gate turn was asked for inside another one" }
         val tally = tallyLocal.get()
         val asked = nowMs()
@@ -139,7 +144,7 @@ class RequestGate(
                 inBlockingTurn.set(true)
                 try { block() } finally {
                     inBlockingTurn.set(false)
-                    tally?.add(waitedMs = started - asked, requestMs = nowMs() - started)
+                    tally?.add(waitedMs = started - asked, requestMs = nowMs() - started, label = label)
                 }
             }
         }
