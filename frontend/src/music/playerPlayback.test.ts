@@ -27,6 +27,7 @@ class FakeAudio extends EventTarget {
   defaultPlaybackRate = 1
   error = null
   networkState = 0
+  buffered: { length: number; end: (i: number) => number } = { length: 0, end: () => 0 }
   constructor() { super(); FakeAudio.last = this }
   setAttribute() {}
   removeAttribute() { this.src = '' }
@@ -375,6 +376,116 @@ describe('tapping a song cancels the stale prefetch (P1)', () => {
     await settle()
     expect(signal.aborted).toBe(false)
     expect(get).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('stream first for a tapped song (P1)', () => {
+  const savedSongFile = async () => (await import('../offline/files')).savedSongFile as unknown as ReturnType<typeof vi.fn>
+  const settle = async () => { for (let i = 0; i < 80; i++) await Promise.resolve() }
+  let listeners: Record<string, (() => void)[]>
+  let doc: { hidden: boolean }
+  /** The download of the song: held back until finish() */
+  let finish: () => void
+
+  beforeEach(async () => {
+    ;(await savedSongFile()).mockImplementation(async () => null)
+    let release!: () => void
+    const gate = new Promise<void>(r => { release = r })
+    finish = release
+    vi.stubGlobal('fetch', vi.fn(async () => {
+      await gate
+      return { ok: true, status: 200, headers: new Headers({ 'content-type': 'audio/mp4' }), arrayBuffer: async () => new ArrayBuffer(40_000) }
+    }))
+    listeners = {}
+    doc = { hidden: false, querySelectorAll: () => [], addEventListener: (n: string, f: () => void) => { (listeners[n] ??= []).push(f) } } as never
+    vi.stubGlobal('document', doc)
+    vi.stubGlobal('window', { addEventListener() {} })
+    vi.stubGlobal('navigator', { userAgent: 'test' })
+    p.initMusicPlayer()
+  })
+  afterEach(async () => {
+    ;(await savedSongFile()).mockImplementation(async () => ({ url: 'blob:saved', duration: 3600 }))
+  })
+
+  const hide = () => { doc.hidden = true; listeners.visibilitychange?.forEach(f => f()) }
+
+  async function tapSong() {
+    p.playTracks([ep('song', 'music')], 0)
+    await settle()
+    const a = FakeAudio.last
+    a.loaded(200)
+    a.currentTime = 42
+    await settle()
+    return a
+  }
+
+  it('starts from the stream at once, without waiting for the download', async () => {
+    const a = await tapSong()
+    expect(a.src).toBe('u')
+    expect(a.paused).toBe(false)
+  })
+
+  it('stays on the stream when nothing calls for the memory copy, even after it is ready', async () => {
+    const a = await tapSong()
+    finish(); await settle()
+    expect(a.src).toBe('u')
+  })
+
+  it('a stall moves to the memory copy at the same position once it is ready', async () => {
+    const a = await tapSong()
+    a.fire('waiting')
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(a.src).toBe('u') // no copy yet: waits for it
+    finish(); await settle()
+    expect(a.src.startsWith('blob:')).toBe(true)
+    a.loaded(200)
+    expect(a.currentTime).toBe(42)
+    expect(a.paused).toBe(false)
+  })
+
+  it('a short wait that resolves does not switch', async () => {
+    const a = await tapSong()
+    finish(); await settle()
+    a.fire('waiting')
+    await vi.advanceTimersByTimeAsync(1000)
+    a.fire('playing')
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(a.src).toBe('u')
+  })
+
+  it('the screen locking before the stream is buffered switches (immediately when the copy is ready)', async () => {
+    const a = await tapSong()
+    finish(); await settle()
+    hide()
+    expect(a.src.startsWith('blob:')).toBe(true)
+    a.loaded(200)
+    expect(a.currentTime).toBe(42)
+  })
+
+  it('the screen locking after the stream is fully buffered keeps the stream', async () => {
+    const a = await tapSong()
+    a.buffered = { length: 1, end: () => 200 }
+    finish(); await settle()
+    hide()
+    expect(a.src).toBe('u')
+  })
+
+  it('a seek on a locked screen switches to the memory copy at the seek target', async () => {
+    const a = await tapSong()
+    a.buffered = { length: 1, end: () => 200 } // fully buffered: hiding alone does not switch
+    finish(); await settle()
+    hide()
+    expect(a.src).toBe('u')
+    p.seek(100)
+    expect(a.src.startsWith('blob:')).toBe(true)
+    a.loaded(200)
+    expect(a.currentTime).toBe(100)
+  })
+
+  it('a song already in memory plays from memory, as before', async () => {
+    ;(await savedSongFile()).mockImplementation(async () => ({ url: 'blob:saved', duration: 3600 }))
+    const a = await tapSong()
+    expect(a.src).toBe('blob:saved')
   })
 })
 

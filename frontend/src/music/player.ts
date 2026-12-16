@@ -72,6 +72,18 @@ const downloaded = new Map<string, string>()
 const downloading = new Map<string, Promise<string>>()
 /** Songs being fetched ahead of time (not tapped), with the way to stop them */
 const prefetching = new Map<string, AbortController>()
+/**
+ * A tapped song playing from the stream while its memory copy downloads. It
+ * moves to the memory copy (same spot) only when needed: the stream stalls,
+ * a seek happens with the screen locked, or the screen locks before the
+ * stream has buffered to the end. `want` is the reason a switch is waiting
+ * for the download to finish.
+ */
+let streamMusic: { id: string; token: number; want: string | null } | null = null
+/** The element is changing over to the memory copy: its time is not the listener's position yet */
+let swapping = false
+/** How long a music stream may buffer before the memory copy takes over */
+const MUSIC_STALL_MS = 2500
 /** Each song's exact length from YouTube (seconds), see realDuration() */
 const lengths = new Map<string, number>()
 /** The song whose real end was already handled (see onTimeUpdate) */
@@ -194,6 +206,7 @@ function prime() {
 
 function onTimeUpdate() {
   const a = el()
+  if (swapping) return
   const now = Date.now()
   sleep.check()
   // Skip non-music parts of music videos (SponsorBlock "music_offtopic")
@@ -281,8 +294,58 @@ function clearStall() {
   if (stallTimer !== null) { clearTimeout(stallTimer); stallTimer = null }
 }
 
+/** True when the stream has already buffered to (nearly) the end, so nothing more is needed from the network */
+function streamFullyBuffered(a: HTMLAudioElement): boolean {
+  const end = a.buffered.length ? a.buffered.end(a.buffered.length - 1) : 0
+  const length = realDuration() || (Number.isFinite(a.duration) ? a.duration : 0)
+  return length > 0 && end >= length - 1
+}
+
+/**
+ * A tapped song that started from the stream moves to its memory copy, at the
+ * same spot. Without the copy yet, the switch waits for the download.
+ */
+function swapToMemory(reason: string) {
+  const s = streamMusic
+  if (!s || s.token !== loadToken || !audio) return
+  const url = downloaded.get(s.id)
+  if (!url) {
+    if (!s.want) musicLog('switch to memory waits for the download', { song: s.id, reason })
+    s.want = reason
+    return
+  }
+  streamMusic = null
+  clearStall()
+  const a = audio
+  const at = a.currentTime
+  const wasPlaying = !a.paused
+  const began = Date.now()
+  musicLog('switch to memory', { song: s.id, reason, at, hidden: document.hidden })
+  swapping = true
+  a.addEventListener('loadedmetadata', () => {
+    if (loadToken !== s.token) return
+    a.currentTime = at
+    swapping = false
+  }, { once: true })
+  if (wasPlaying) a.addEventListener('playing', () => musicLog('switched to memory', { song: s.id, reason, gapMs: Date.now() - began }), { once: true })
+  a.src = url
+  if (wasPlaying) void tryPlay()
+}
+
+/** Music playing from the stream: buffering for too long hands over to the memory copy */
+function watchMusicStall() {
+  const s = streamMusic
+  if (!s || s.token !== loadToken || !audio) return
+  stallTimer = setTimeout(() => {
+    stallTimer = null
+    if (!audio || audio.paused || streamMusic?.token !== s.token) return
+    swapToMemory('stream stalled')
+  }, MUSIC_STALL_MS)
+}
+
 function watchStall() {
   clearStall()
+  if (streamMusic) { watchMusicStall(); return }
   const track = selectCurrentTrack(get())
   if (!audio || !track || kindOf(track) !== 'podcast' || track.id !== loadedId) return
   const token = loadToken
@@ -396,9 +459,22 @@ const sleep = createSleepController({
   onChange: timer => set({ sleep: timer }),
 })
 
-async function songLink(id: string): Promise<string> {
+const linkJobs = new Map<string, Promise<string>>()
+
+/** One lookup at a time per song: the stream and the download of a tapped song ask together */
+function songLink(id: string): Promise<string> {
   const cached = links.get(id)
-  if (cached && Date.now() - cached.at < LINK_MAX_AGE_MS) return cached.url
+  if (cached && Date.now() - cached.at < LINK_MAX_AGE_MS) return Promise.resolve(cached.url)
+  const running = linkJobs.get(id)
+  if (running) return running
+  const job = lookUpLink(id)
+  linkJobs.set(id, job)
+  const done = () => { if (linkJobs.get(id) === job) linkJobs.delete(id) }
+  job.then(done, done)
+  return job
+}
+
+async function lookUpLink(id: string): Promise<string> {
   const linkStarted = Date.now()
   const stream = await extractorApi.getStreamById(id, true)
   musicLog('link', { song: id, ms: Date.now() - linkStarted })
@@ -410,6 +486,19 @@ async function songLink(id: string): Promise<string> {
   const url = proxyMediaUrl(audioStream.url)
   links.set(id, { url, at: Date.now() })
   return url
+}
+
+/** The song's memory copy when it is ready, or the one saved on this phone; null when it has to come from the network */
+async function localCopy(id: string): Promise<string | null> {
+  const ready = downloaded.get(id)
+  if (ready) return ready
+  const saved = await savedSongFile(id).catch(() => null)
+  if (!saved) return null
+  if (saved.duration > 0) lengths.set(id, saved.duration)
+  musicLog('from phone', { song: id })
+  downloaded.set(id, saved.url)
+  freeOldSongs()
+  return saved.url
 }
 
 /** Downloads the whole song into memory; resolves to a blob: link */
@@ -505,6 +594,8 @@ async function load(track: MusicTrack, play: boolean, startAt = 0) {
   saveProgress(true) // the song being left, before loadedId moves on
   attached = null
   clearStall()
+  streamMusic = null
+  swapping = false
   if (recoveringId !== track.id) recovery = freshRecovery() // a new episode, not a reload of the same one
   recoveringId = null
   loadedId = track.id
@@ -531,6 +622,19 @@ async function load(track: MusicTrack, play: boolean, startAt = 0) {
     let url: string
     if (streaming) url = await streamSource(track)
     else if (retried) { url = await songLink(track.id); wait = 'retry' }
+    else if (play) {
+      // Playing now: the memory copy when there is one, otherwise the stream right away while the copy downloads
+      cancelPrefetchesExcept(track.id)
+      const local = await localCopy(track.id)
+      if (local) { url = local; wait = 'ready' }
+      else {
+        const copy = download(track.id)
+        url = await songLink(track.id)
+        wait = 'stream'
+        streamMusic = { id: track.id, token, want: null }
+        copy.then(() => { if (streamMusic?.token === token && streamMusic.want) swapToMemory(streamMusic.want) }, () => {})
+      }
+    }
     else { cancelPrefetchesExcept(track.id); const source = await songSource(track.id); url = source.url; wait = source.wait }
     const from = url.startsWith('blob:') ? 'memory' : 'stream'
     // wait: ready (already downloaded), downloaded (waited for it), timeout (the DOWNLOAD_WAIT_MS wait ran out), failed
@@ -538,6 +642,7 @@ async function load(track: MusicTrack, play: boolean, startAt = 0) {
     if (firstPlay?.token === token) { firstPlay.from = from; firstPlay.wait = wait }
     if (token !== loadToken) return
     const a = el()
+    swapping = false
     a.src = url
     applyRate(track)
     if (streaming) void probeStream(url, track.id, token)
@@ -746,8 +851,11 @@ export function initMusicPlayer() {
   musicLog('start', { ua: navigator.userAgent.slice(0, 120) })
   document.addEventListener('visibilitychange', () => {
     musicLog(document.hidden ? 'screen hidden' : 'screen visible', audio ? state(audio) : undefined)
-    if (document.hidden) saveProgress(true)
-    else { healAfterHiddenSeek(); sleep.check() }
+    if (document.hidden) {
+      saveProgress(true)
+      // The screen locked before the stream was fully buffered: it may starve in the background
+      if (streamMusic && audio && !streamFullyBuffered(audio)) swapToMemory('screen hidden before the stream was buffered')
+    } else { healAfterHiddenSeek(); sleep.check() }
   })
   window.addEventListener('pagehide', () => { musicLog('pagehide'); saveProgress(true) })
   window.addEventListener('pageshow', () => { musicLog('pageshow'); sleep.check() })
@@ -976,6 +1084,11 @@ export function seek(seconds: number) {
   a.currentTime = Math.min(Math.max(0, seconds), Math.max(0, duration - 0.25))
   streamPos = a.currentTime
   set({ position: a.currentTime })
+  // A seek on a locked screen can't be served by a stream the lock froze: use the memory copy
+  if (document.hidden && streamMusic) {
+    swapToMemory('seek while hidden')
+    if (!streamMusic) seekedWhileHidden = false
+  }
 }
 
 /** Podcast speed (music stays at 1x); remembered on this device */
