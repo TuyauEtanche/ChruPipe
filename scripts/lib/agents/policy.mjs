@@ -62,6 +62,8 @@ export function isExpired(task, now) {
   return !TERMINAL.has(task.state) && now > task.createdAt + task.ttl_hours * 3600_000
 }
 
+const sameSet = (a = [], b = []) => a.length === b.length && [...a].sort().join('\0') === [...b].sort().join('\0')
+
 export const openTasks = (ledger, now) => ledger.tasks.filter((t) => !TERMINAL.has(t.state) && t.state !== 'reviewed' && !isExpired(t, now))
 
 /**
@@ -76,7 +78,18 @@ export function decide(msg, ledger, reg, ctx) {
   if (msg.kind === 'halt') return { action: 'record', reason: 'halt requested', halt: true }
   if (msg.kind !== 'request') {
     if (!known && msg.kind !== 'handoff' && msg.kind !== 'decision-request') return { action: 'reject', reason: 'unknown task' }
-    if (!known) return { action: 'record', reason: 'standalone escalation recorded' }
+    if (msg.parent && !ledger.tasks.some((t) => t.task_id === msg.parent)) return { action: 'reject', reason: 'unknown parent' }
+    if (!known) {
+      const dupAsk = ledger.tasks.find((t) => t.dedup_key === msg.dedup_key && (t.kinds.includes('handoff') || t.kinds.includes('decision-request')) && !isExpired(t, ctx.now))
+      if (dupAsk) return { action: 'reject', reason: `duplicate of ${dupAsk.task_id} (one owner request per ask)` }
+      const parent = msg.parent && ledger.tasks.find((t) => t.task_id === msg.parent)
+      if (parent && msg.from !== parent.from && msg.from !== parent.to) return { action: 'reject', reason: 'sender is not a party to the referenced task' }
+      return { action: 'record', reason: 'standalone escalation recorded' }
+    }
+    // Ownership: responses travel between the two parties of the task only (task.from = requester, task.to = executor).
+    if (['claim', 'report'].includes(msg.kind) && !(msg.from === known.to && msg.to === known.from)) return { action: 'reject', reason: 'sender or recipient is not a party to the task (report goes from the executor to the requester)' }
+    if (msg.kind === 'review' && !(msg.from === known.from && msg.to === known.to)) return { action: 'reject', reason: 'sender or recipient is not a party to the task (review comes from the requester)' }
+    if ((msg.kind === 'handoff' || msg.kind === 'decision-request') && msg.from !== known.from && msg.from !== known.to) return { action: 'reject', reason: 'sender is not a party to the task' }
     if (msg.kind === 'report' && known.kinds.includes('report') && known.state !== 'failed') return { action: 'reject', reason: 'one report per task' }
     if (msg.kind === 'review' && (known.kinds.includes('review') || known.state !== 'reported')) return { action: 'reject', reason: 'one review per task, only after a report' }
     if (msg.hop > known.hop + 2) return { action: 'reject', reason: 'hop jump' }
@@ -90,6 +103,8 @@ export function decide(msg, ledger, reg, ctx) {
   } else if (msg.hop !== 0) return { action: 'reject', reason: 'root request must have hop 0' }
   if (known) {
     if (known.dedup_key !== msg.dedup_key) return { action: 'reject', reason: 'task_id reused with different content' }
+    if (msg.from !== known.from || msg.to !== known.to) return { action: 'reject', reason: 'retry must come from the original requester to the original executor' }
+    if (known.scope && !sameSet(msg.scope, known.scope)) return { action: 'reject', reason: 'scope changed on retry' }
     if (msg.attempt <= known.attempts) return { action: 'reject', reason: 'duplicate attempt' }
     if (known.state !== 'failed') return { action: 'reject', reason: 'retry only after failure' }
     if (msg.attempt > reg.limits.max_attempts) return { action: 'reject', reason: 'attempt limit exceeded' }
@@ -97,13 +112,14 @@ export function decide(msg, ledger, reg, ctx) {
   }
   const dup = ledger.tasks.find((t) => t.dedup_key === msg.dedup_key && !isExpired(t, ctx.now) && !['failed', 'expired'].includes(t.state))
   const inProgress = dup && ['open', 'claimed'].includes(dup.state)
-  // A finished task is reused only while its evidence is provably fresh; unknown freshness means re-investigate.
-  if (dup && (inProgress || ctx.taskFresh?.(dup) === true)) return { action: 'reuse', reason: `duplicate of ${dup.task_id}`, reuse: dup.task_id }
-  const fresh = ctx.freshReport?.(msg.dedup_key, msg.scope)
-  if (fresh) return { action: 'reuse', reason: `fresh stored report ${fresh.task_id}`, reuse: fresh.task_id, report: fresh }
   const day = ctx.now - 24 * 3600_000
   const posted = ledger.comments.filter((c) => c.createdAt >= day).length
-  if (posted >= reg.limits.max_comments_per_issue_per_24h) return { action: 'defer', reason: 'comment cap reached' }
+  const capped = posted >= reg.limits.max_comments_per_issue_per_24h // a reuse pointer is still a comment: the cap applies to it too
+  // A finished task is reused only while its evidence is provably fresh; unknown freshness means re-investigate.
+  if (dup && (inProgress || ctx.taskFresh?.(dup) === true)) return capped ? { action: 'defer', reason: 'comment cap reached' } : { action: 'reuse', reason: `duplicate of ${dup.task_id}`, reuse: dup.task_id }
+  const fresh = ctx.freshReport?.(msg.dedup_key, msg.scope)
+  if (fresh) return capped ? { action: 'defer', reason: 'comment cap reached' } : { action: 'reuse', reason: `fresh stored report ${fresh.task_id}`, reuse: fresh.task_id, report: fresh }
+  if (capped) return { action: 'defer', reason: 'comment cap reached' }
   if (openTasks(ledger, ctx.now).length >= reg.limits.max_open_tasks_per_issue) return { action: 'defer', reason: 'open task cap reached' }
   return { action: 'process', reason: 'new task' }
 }
