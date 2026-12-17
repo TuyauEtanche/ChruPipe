@@ -202,10 +202,14 @@ test('registry: may_send_to never lists a recipient without a route', () => {
   for (const [id, a] of Object.entries(reg.agents)) for (const t of a.may_send_to ?? []) assert.ok(reg.routes.some((r) => r.from === id && r.to === t), `${id} declares ${t} but no route exists`)
 })
 
-test('static: the agent code has no hosted-model or Anthropic API path (Claude cannot spend tokens from here)', () => {
+// Supplementary tripwire only, NOT a network sandbox: it rejects known hosted-model endpoints, SDK imports, key variable names and
+// literal fetch( calls in the agent sources. Other network access (http/https/net modules, dynamic strings, subprocesses) is not detected.
+// The primary guarantee is that no code launches Claude (previous test) and Claude sessions are owner-initiated only.
+test('static tripwire: agent sources name no Anthropic/OpenAI endpoint, SDK import, key variable or fetch call', () => {
   for (const p of agentSources) {
     const src = stripComments(read(p))
-    assert.doesNotMatch(src, /api\.anthropic\.com|@anthropic-ai|ANTHROPIC_(API_KEY|AUTH_TOKEN)|api\.openai\.com|\bfetch\s*\(/i, `${rel(p)} has a hosted-model or network path`)
+    assert.doesNotMatch(src, /api\.anthropic\.com|api\.openai\.com|ANTHROPIC_(API_KEY|AUTH_TOKEN)|OPENAI_(API_KEY|ORG|BASE_URL)|\bfetch\s*\(/i, `${rel(p)} names a hosted-model endpoint, key variable or fetch call`)
+    assert.doesNotMatch(src, /(from|import|require\s*\()\s*\(?\s*['"`](@anthropic-ai\/[^'"`]*|anthropic|openai)['"`]/i, `${rel(p)} imports a hosted-model SDK`)
   }
 })
 
