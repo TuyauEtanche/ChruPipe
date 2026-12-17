@@ -121,3 +121,6 @@ __pycache__/
 logs/
 review/
 CLAUDE.local.md
+
+# Agent coordination: local halt switch
+.claude/agents.halt
