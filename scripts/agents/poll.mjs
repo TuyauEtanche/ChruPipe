@@ -57,8 +57,8 @@ let saved = { processed: [] }
 if (existsSync(statePath)) {
   try { saved = JSON.parse(readFileSync(statePath, 'utf8')); if (!Array.isArray(saved.processed)) throw new Error('shape') } catch { console.error('refused: logs/agents/state.json is unreadable; inspect or move it aside'); process.exit(4) }
 }
-const state = { processed: new Set(saved.processed), attempts: {}, outcomes: saved.outcomes ?? {}, inflight: saved.inflight ?? {} }
-const persist = () => { const tmp = statePath + '.tmp'; writeFileSync(tmp, JSON.stringify({ processed: [...state.processed], outcomes: state.outcomes, inflight: state.inflight })); renameSync(tmp, statePath) }
+const state = { processed: new Set(saved.processed), rejected: new Set(saved.rejected ?? []), attempts: {}, outcomes: saved.outcomes ?? {}, inflight: saved.inflight ?? {} }
+const persist = () => { const tmp = statePath + '.tmp'; writeFileSync(tmp, JSON.stringify({ processed: [...state.processed], rejected: [...state.rejected], outcomes: state.outcomes, inflight: state.inflight })); renameSync(tmp, statePath) }
 const audit = (rec) => appendFileSync(join(logDir, 'audit.jsonl'), JSON.stringify({ ts: new Date().toISOString(), ...rec }) + '\n')
 const emit = (o) => {
   const f = join(logDir, 'outbox', `${o.issue}-${o.file ?? o.type + '-' + o.label}.md`)

@@ -58,8 +58,15 @@ scope`, `cost note`. Posted with label `needs-owner`. Claude acts only when the 
 ## Loop and runaway prevention
 - `hop` max 3 per chain; `attempt` max 2 per task; then `failed` and a single `decision-request`, no more retries.
 - One report and one review per task. A `review` never triggers another `request` automatically.
+- Ownership: a task has two parties, the requester (`from` of the request) and the executor (`to`). A `claim` or `report` must go from the executor to the
+  requester; a `review` from the requester to the executor; a `handoff` or `decision-request` may only be raised by a party. A retry (`attempt` 2) must come
+  from the requester with the same `dedup_key` and the same `scope`. Anything else is refused.
+- A `handoff` or `decision-request` that names a `parent` must reference a task that exists in the issue's ledger. One owner request per `dedup_key`:
+  repeats are refused, so the owner gets a single `needs-owner` label request per ask.
+- Refused messages never count: they are recorded as rejected (`state.rejected`) and excluded from the ledger, so they cannot consume an attempt,
+  change a task's state or block the legitimate message.
 - Replies to `report`, `review`, `claim`, `halt` and `handoff` are never created by agents, except one `review`.
-- Per issue: max 10 agent comments per 24 h and max 3 open tasks; excess is queued locally, not posted.
+- Per issue: max 10 agent comments per 24 h and max 3 open tasks; excess is queued locally, not posted. The comment cap also applies to pointer replies for duplicate requests.
 - Agents never answer their own messages; a sender/receiver pair must be allowed in the registry.
 - Kill switch: label `agents:halt` on the issue, or file `.claude/agents.halt` locally. Either stops posting.
 - Ledger: one pinned comment per issue, edited by the runner, with the task table and counters (the audit index).

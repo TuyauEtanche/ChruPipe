@@ -47,7 +47,10 @@ export async function pollIssue(issue, deps) {
     if (!state.processed.has(c.id)) fresh.push({ c, entry })
   }
   for (const f of fresh) { if (f.bad) { audit({ issue: issue.number, comment: f.c.id, event: 'rejected', errors: f.bad }); state.processed.add(f.c.id); summary.skipped.push(f.c.id) } }
-  const ledger = buildLedger(entries.filter((e) => state.processed.has(e.id)))
+  // Messages the policy refused must never count: a rejected hijack, misdirected report or bogus retry would otherwise poison the task's
+  // attempt counter and state, and block the legitimate message that follows.
+  state.rejected ??= new Set()
+  const ledger = buildLedger(entries.filter((e) => state.processed.has(e.id) && !state.rejected.has(e.id)))
   state.outcomes ??= {}
   for (const task of ledger.tasks) { const o = state.outcomes[task.task_id]; if (o && ['open', 'claimed'].includes(task.state)) { task.state = o.state; task.evidence_commit = o.evidence_commit; task.reportAt = o.at } }
   for (const f of fresh.filter((x) => x.entry)) {
@@ -57,12 +60,12 @@ export async function pollIssue(issue, deps) {
     audit({ issue: issue.number, comment: entry.id, task: msg.task_id, kind: msg.kind, decision: d.action, reason: d.reason })
     if (d.action === 'defer') { summary.skipped.push(entry.id); continue } // not marked processed: retried when allowed
     state.processed.add(entry.id)
-    if (d.action === 'reject') { summary.skipped.push(entry.id); continue }
+    if (d.action === 'reject') { state.rejected.add(entry.id); summary.skipped.push(entry.id); continue }
     summary.processed++
     if (d.halt) { emit({ issue: issue.number, type: 'label', label: HALT_LABEL, note: 'halt requested by agent message' }); continue }
     ledger.tasks.length // keep ledger in sync below
     const prior = ledger.tasks.find((t) => t.task_id === msg.task_id)
-    if (!prior) ledger.tasks.push({ task_id: msg.task_id, dedup_key: msg.dedup_key, from: msg.from, to: msg.to, hop: msg.hop, createdAt: entry.createdAt, ttl_hours: msg.ttl_hours, state: 'open', attempts: msg.attempt, kinds: ['request'], scope: msg.scope })
+    if (!prior) ledger.tasks.push({ task_id: msg.task_id, dedup_key: msg.dedup_key, from: msg.from, to: msg.to, hop: msg.hop, createdAt: entry.createdAt, ttl_hours: msg.ttl_hours, state: 'open', attempts: msg.attempt, kinds: [msg.kind], scope: msg.scope })
     ledger.comments.push({ id: entry.id, createdAt: entry.createdAt, msg })
     if ((msg.kind === 'handoff' || msg.kind === 'decision-request') && msg.to === 'owner') emit({ issue: issue.number, type: 'label', label: 'needs-owner', note: `${msg.kind} from ${msg.from}; only the owner can act (Claude is never started automatically)` })
     if (msg.kind !== 'request' || msg.to !== 'qwen') continue
