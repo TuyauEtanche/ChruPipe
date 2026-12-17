@@ -126,6 +126,17 @@ test('integrity violation fails the task, halts further work and escalates', asy
   assert.ok(m.out.audit.some((a) => a.event === 'integrity-violation'))
 })
 
+test('integrity violation with status ok is still a failed task: halt, needs-owner, nothing stored', async () => {
+  const stored = []
+  const m = mk({ qwen: async () => ({ status: 'ok', text: 'looks fine', integrity: 'violated', reason: 'repository changed during run' }), store: (...a) => stored.push(a) })
+  await pollIssue(issue([comment(f())]), m.deps)
+  assert.equal(m.out.halted, true)
+  assert.ok(m.out.emitted.some((e) => e.label === 'agents:halt'))
+  assert.ok(m.out.emitted.some((e) => e.label === 'needs-owner'), 'a violation must always reach the owner')
+  assert.match(m.out.emitted.find((e) => /-report$/.test(e.file ?? '')).body, /status: failed/)
+  assert.equal(stored.length, 0, 'a violated run is never stored as a reusable report')
+})
+
 test('handoff and decision-request only label needs-owner; ledger is rendered; claude is never addressed', async () => {
   const m = mk()
   await pollIssue(issue([comment(f({ kind: 'handoff', from: 'qwen', to: 'owner', scope: [] }), 'ask: review the probe')]), m.deps)

@@ -17,7 +17,7 @@
       "role": "engineering lead: architecture, implementation, hard debugging, security, final acceptance",
       "execution": "owner-initiated sessions only",
       "can_authorize": false,
-      "may_send_to": ["owner", "qwen", "chatgpt"],
+      "may_send_to": ["owner", "qwen"],
       "may_write_repo": "only inside an owner-approved feature",
       "cost_class": "expensive"
     },
@@ -26,7 +26,7 @@
       "execution": "local runner, one bounded run per task (Phase 3)",
       "model": "ollama/qwen3.5:4b",
       "can_authorize": false,
-      "may_send_to": ["chatgpt", "owner"],
+      "may_send_to": ["chatgpt", "claude", "owner"],
       "permissions": { "read": "repo except protected paths", "write": "report output file only, outside the repo tree", "network": false, "shell": false },
       "protected_paths": ["data/", "downloads/", "backups/", ".env*", ".git/", "node_modules/"],
       "cost_class": "free-local"

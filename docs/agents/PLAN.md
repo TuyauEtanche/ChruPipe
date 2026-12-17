@@ -14,7 +14,8 @@ relaying text. Claude implementation stays owner-initiated. Messages never autho
 | 6 | Dry-run demo (`scripts/agents/demo.mjs`) | Run and reviewed 2026-12-17. Posting stays disabled |
 | M1 | Offline safety guards (`scripts/tests/agents-guards.test.mjs`): registry validation, static "stays disabled" guards, token-efficiency assertions | Done, merged (PR #23) |
 | M2 | Offline handoff validation (`scripts/tests/agents-handoff.test.mjs`): ownership, duplicates, stale and malformed input, bounded payloads, restart consistency | Done, see "Milestone 2" below |
-| M3 | Owner-supervised rehearsal: real GitHub reads, `scripts/agents/check-thread.mjs`, in-pass ledger fix | Done except owner-run Qwen/ChatGPT/Claude relays (pending), see `M3_REHEARSAL.md` |
+| M3 | Owner-supervised rehearsal: real GitHub reads, `scripts/agents/check-thread.mjs`, in-pass ledger fix | Done, merged (PR #26), closed with a documented limitation: no real T16-101 request/report envelopes were captured, so no full-thread validation (see `M3_REHEARSAL.md`) |
+| M4 | Activation prerequisites and token-safety hardening, posting still disabled | Done on `feature/m4-activation`, see "Milestone 4" below |
 
 ## Phase 3: Qwen read-only runner (reuses ETS security work)
 - One run = one task. Command shape from verified bridge facts: `opencode run --standalone --format json` with
@@ -76,10 +77,18 @@ Qwen process, a fake git and an in-memory issue thread. Nothing is posted, no mo
   implemented); real Qwen output quality; ChatGPT session behavior; the `poll.mjs` CLI end to end (it has no offline stub and writes real
   state); wall-clock timing and concurrency of two pollers beyond the lock file.
 - **Still deliberately disabled:** posting and comments, scheduled polling, autonomous Claude invocation, any live model call, unattended runs.
-- **Known leftovers:** `registry.json` `qwen.may_send_to` omits the required `qwen -> claude` report route and `claude.may_send_to` lists
-  `chatgpt` without a route (documentation mismatch, pinned in `agents-guards.test.mjs`); the inbox import described for ChatGPT is not implemented.
+- **Known leftovers:** the registry `may_send_to` mismatch was fixed in M4; the inbox import described for ChatGPT is not implemented.
 - **Next logical milestone:** owner-supervised live rehearsal in dry-run (real `gh` reads, real ChatGPT session pasting envelopes, outbox review),
   plus the registry cleanup above. Enabling posting or polling stays a separate owner decision.
+
+## Milestone 4: activation prerequisites, posting still disabled
+Decisions (security first; the owner approved M4 and delegated them):
+- **Posting and scheduled polling stay disabled** (`rules.posting_enabled: false`, `--post` refused). Reason: all comments would carry the owner's GitHub identity, `from` is self-declared, and 4B-model reports are unverified; an unattended loop adds risk with no benefit while the owner is the only relay that matters. Enabling needs a separate decision after a captured real thread (below).
+- **No path for this system to spend Claude tokens.** Primary guarantee: no code launches Claude (static guard: no `claude` spawn or CLI string) and Claude sessions stay owner-initiated. Supplementary tripwire, not a network sandbox: the agent sources name no Anthropic/OpenAI endpoint, SDK import, key variable or literal `fetch(` call (other network access is not detected). Claude receives only `report` data and acts only in owner-opened sessions. Cost bounds on what reaches the owner: handoff text <= 8000 characters, <= 3 open tasks and <= 10 comments per issue per 24 h, one `needs-owner` per ask, hop <= 3, attempt <= 2. Handoffs cite reports by task id and commit, never paste them. Owner practice: open a Claude session only for a `needs-owner` item and give it the handoff, not the thread.
+- **Claude reports:** the owner-held, unmarked review artifact (see `M3_REHEARSAL.md`, limitation 1). No `claude -> owner` party-rule exception.
+- **Fixes:** a Qwen run with `integrity: violated` is now always a failed task (`poll-core.mjs`), so it halts, escalates with `needs-owner`, and is never stored for reuse even if the run claimed `status: ok` (test plus mutation check); `registry.json` `may_send_to` now matches the routes (guard added; the old pinned exception is gone).
+- **Labels:** `needs-owner`, `agents:queue`, `agents:halt` exist on GitHub (verified 2026-12-17 with `gh label list`; description "Agent coordination (#16)", so they were created by the owner after the M3 read, which found none). No issue carries `agents:queue` or `agents:halt`; nothing polls automatically.
+- **Still needed before enabling posting:** one real, owner-supervised thread from a ChatGPT-authored fenced request through `poll.mjs --once --issue 16` (dry-run, local Qwen) with the request, report and handoff envelopes saved and checked by `check-thread.mjs`; this closes the M3 gap. That needs ChatGPT to author the request; it cannot be produced by Claude without forging `from`.
 
 ## Minimum owner actions
 1. Approve adding the `statusLine` probe to `.claude/settings.local.json` (one key), run normal sessions about 3 days.
