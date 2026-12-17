@@ -2,7 +2,7 @@ name: Build check
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, stable]
   # Also check every push to main (deployed to dev) and to work branches, so
   # compile errors show up on GitHub before the server's auto-update tries to
   # build them.
