@@ -8,8 +8,9 @@
 #
 # Safety:
 #   - Only deploys a commit once its GitHub Actions checks (the build and the
-#     unit tests) have passed. Failed or still-running commits are skipped
-#     until a commit passes. Override with --force or CHRUPIPE_SKIP_CHECKS=1.
+#     unit tests: scripts, backend and frontend) have all passed. Failed,
+#     still-running or never-checked commits are skipped until a commit
+#     passes. Override with --force or CHRUPIPE_SKIP_CHECKS=1.
 #   - Skips the run if the working tree has uncommitted changes.
 #   - Only fast-forwards (never merges or overwrites local commits).
 #   - Backs up data/ (the database) to backups/ before switching to a new
@@ -24,30 +25,111 @@
 
 # Prints "passed", "failed", "pending", "none" or "unreachable" for the
 # GitHub check runs (Actions) on commit $2 of the GitHub repo at remote URL $1.
+#
+# "passed" needs ALL of the checks below to have succeeded, as runs of
+# GitHub Actions itself (app id 15368); same-named runs from any other app, and
+# every other workflow (Screenshots, PR size label ...), can never stand in for
+# them. A required check with no run at all gives "none", so a commit that was
+# never checked is never deployed. They are the job names in build_check.yml
+# (tests/autoupdate-checks.test.sh keeps the two in step) and the required
+# status checks of the main and stable rulesets.
+#
+# One required check can have several runs on a commit: a rerun, or the same
+# job from two workflow runs (push, pull_request, a manual dispatch). The
+# newest one (latest started_at) decides, so a flaky failure that was later
+# rerun or re-dispatched green doesn't block the commit for good. Runs that
+# started at the same moment must ALL have succeeded, as must all of them if a
+# start time is missing. A run that is still unfinished always holds the deploy
+# back. filter=latest is only a courtesy to keep the reply small: nothing here
+# depends on what it drops.
+#
+# Never trusted, so "pending": a reply that isn't the expected shape, one that
+# lists fewer or more runs than its total_count (e.g. over the 100 per page),
+# or any run whose head_sha is not the commit asked about. On top of the
+# above, as before, any other failed or unfinished check run on the commit
+# (not one of the required names) still holds the deploy back.
 check_result() {
-  local url="$1" sha="$2" slug body
+  local url="$1" sha="$2" slug body py verdict
   slug="$(sed -E 's#^(https://|git@)github\.com[:/]##; s#\.git$##' <<<"$url")"
   if [[ "$slug" == "$url" ]]; then echo "passed"; return; fi # not on GitHub: nothing to check
   body="$(curl -fsS --max-time 20 -H "Accept: application/vnd.github+json" \
-    "https://api.github.com/repos/$slug/commits/$sha/check-runs?per_page=100" 2>/dev/null)" \
+    "https://api.github.com/repos/$slug/commits/$sha/check-runs?per_page=100&filter=latest" 2>/dev/null)" \
     || { echo "unreachable"; return; }
-  local total statuses conclusions
-  total="$(grep -oE '"total_count": *[0-9]+' <<<"$body" | grep -oE '[0-9]+$' | head -1)"
-  if [[ -z "$total" || "$total" == "0" ]]; then echo "none"; return; fi
-  statuses="$(grep -oE '"status": *"[a-z_]+"' <<<"$body" | sed -E 's/.*"([a-z_]+)"$/\1/')"
-  conclusions="$(grep -oE '"conclusion": *("[a-z_]+"|null)' <<<"$body" | sed -E 's/.*: *"?([a-z_]+)"?$/\1/')"
-  # One status and one conclusion per check run, in the same order. If the counts
-  # differ, the reply isn't understood: wait rather than deploy.
-  if [[ "$(wc -l <<<"$statuses")" != "$(wc -l <<<"$conclusions")" ]]; then echo "pending"; return; fi
-  # A run is finished when its status is "completed" OR it already has a
-  # conclusion: GitHub sometimes leaves a finished run's status at in_progress.
-  local pairs
-  pairs="$(paste -d ' ' <(printf '%s\n' "$statuses") <(printf '%s\n' "$conclusions"))"
-  if awk '$1 != "completed" && $2 == "null" { found = 1 } END { exit !found }' <<<"$pairs"; then
-    echo "pending"; return
-  fi
-  if grep -qvxE 'success|skipped|neutral' <<<"$conclusions"; then echo "failed"; return; fi
-  echo "passed"
+  command -v python3 >/dev/null 2>&1 || { echo "unreachable"; return; }
+  read -r -d '' py <<'PY' || true
+import json, sys
+required, app_id, sha = sys.argv[1].split(), int(sys.argv[2]), sys.argv[3].lower()
+try:
+    data = json.load(sys.stdin)
+    total, runs = data["total_count"], data["check_runs"]
+    if type(total) is not int or not isinstance(runs, list):
+        raise ValueError
+    if not all(isinstance(r, dict) for r in runs):
+        raise ValueError
+except Exception:
+    print("pending")  # a reply we don't understand: wait rather than deploy
+    sys.exit(0)
+if total == 0 and not runs:
+    print("none")
+    sys.exit(0)
+if len(runs) != total:
+    print("pending")  # truncated or inconsistent reply: can't judge the commit
+    sys.exit(0)
+if any(not isinstance(r.get("head_sha"), str) or r["head_sha"].lower() != sha for r in runs):
+    print("pending")  # not the runs of the commit we asked about
+    sys.exit(0)
+def concluded(r):  # finished, though GitHub sometimes leaves the status at in_progress
+    return r.get("status") == "completed" or r.get("conclusion") is not None
+def ours(r, name):
+    app = r.get("app")
+    return isinstance(app, dict) and app.get("id") == app_id and r.get("name") == name
+def required_run(r):
+    return any(ours(r, name) for name in required)
+if any(not concluded(r) for r in runs):
+    print("pending")
+    sys.exit(0)
+if any(r.get("conclusion") not in ("success", "skipped", "neutral")
+       for r in runs if not required_run(r)):
+    print("failed")
+    sys.exit(0)
+missing = False
+for name in required:
+    mine = [r for r in runs if ours(r, name)]
+    if not mine:
+        missing = True
+        continue
+    starts = [r.get("started_at") for r in mine]
+    if len(mine) > 1 and all(isinstance(t, str) and t for t in starts):
+        newest = max(starts)
+        mine = [r for r in mine if r["started_at"] == newest]
+    if any(r.get("conclusion") != "success" for r in mine):
+        print("failed")  # also a skipped or neutral required check
+        sys.exit(0)
+print("none" if missing else "passed")
+PY
+  verdict="$(python3 -c "$py" "scripts backend frontend" 15368 "$sha" <<<"$body" 2>/dev/null)" || verdict=""
+  case "$verdict" in
+    passed|failed|pending|none) echo "$verdict" ;;
+    *) echo "pending" ;;
+  esac
+}
+
+# What to do with a check_result verdict: prints "deploy" for "passed" and
+# "blocked" for "failed"; anything else (pending, none, unreachable, or a
+# word nobody knows) is "wait". Only "passed" ever deploys.
+deploy_gate_action() {
+  case "${1:-}" in
+    passed) echo "deploy" ;;
+    failed) echo "blocked" ;;
+    *) echo "wait" ;;
+  esac
+}
+
+# Succeeds when the commit must pass the GitHub checks before deploying:
+# $1 = --force given (true/false), $2 = weekly rebuild of the running commit
+# (true/false). CHRUPIPE_SKIP_CHECKS=1 skips the checks too.
+checks_required() {
+  [[ "${1:-false}" == false && "${2:-false}" == false && "${CHRUPIPE_SKIP_CHECKS:-0}" != "1" ]]
 }
 
 # Copies data/ into backups/$2 using the freshly built backend image (the files
@@ -130,12 +212,12 @@ main() {
 
   # Only deploy commits whose tests passed on GitHub (Actions "Build check").
   # Skipped with --force or CHRUPIPE_SKIP_CHECKS=1.
-  if [[ "$force" == false && "$refresh" == false && "${CHRUPIPE_SKIP_CHECKS:-0}" != "1" ]]; then
+  if checks_required "$force" "$refresh"; then
     local verdict
     verdict="$(check_result "$(git remote get-url "$remote")" "$target")"
-    case "$verdict" in
-      passed) ;;
-      failed)
+    case "$(deploy_gate_action "$verdict")" in
+      deploy) ;;
+      blocked)
         echo "Tests failed on GitHub for $(git --no-pager log -1 --format='%h %s' "$target"); not deploying it."
         echo "The current version keeps running. A fixed commit will deploy once its tests pass."
         return 0 ;;
