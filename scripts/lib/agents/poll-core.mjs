@@ -88,7 +88,7 @@ export async function pollIssue(issue, deps) {
       audit({ issue: issue.number, task: msg.task_id, event: 'integrity-violation', reason: res.reason })
       emit({ issue: issue.number, type: 'label', label: HALT_LABEL, note: res.reason })
     }
-    const failed = res.status !== 'ok'
+    const failed = res.status !== 'ok' || res.integrity === 'violated' // a violation is never a success, whatever the status says
     const report = renderEnvelope({ task_id: msg.task_id, kind: 'report', from: 'qwen', to: msg.from, hop: msg.hop + 1, attempt: msg.attempt, dedup_key: msg.dedup_key, ttl_hours: msg.ttl_hours, evidence_commit: head, status: failed ? 'failed' : 'ok', scope: msg.scope }, failed ? `Failed: ${res.reason}` : `${res.text}\n\nVerified by: unverified (local ${MODEL})`)
     emit({ issue: issue.number, type: 'comment', file: `${msg.task_id}-report`, body: report })
     state.outcomes[msg.task_id] = { state: failed ? 'failed' : 'reported', evidence_commit: head, at: now }

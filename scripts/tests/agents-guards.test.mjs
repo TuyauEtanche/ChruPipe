@@ -93,10 +93,9 @@ test('registry: no route is wider than the sender declares (known exception is p
   // may_send_to is documentation, routes are what the code enforces. A route to an agent the sender does not declare would be
   // an unnoticed widening. qwen -> claude (report, data only) predates this guard and is pinned here explicitly; adding any
   // other undeclared route fails this test and forces a conscious decision.
-  const KNOWN_UNDECLARED = new Set(['qwen>claude'])
+  const KNOWN_UNDECLARED = new Set()
   const undeclared = reg.routes.filter((r) => reg.agents[r.from]?.may_send_to && !reg.agents[r.from].may_send_to.includes(r.to)).map((r) => `${r.from}>${r.to}`)
   assert.deepEqual(undeclared.filter((x) => !KNOWN_UNDECLARED.has(x)), [])
-  assert.deepEqual(undeclared.filter((x) => KNOWN_UNDECLARED.has(x)), ['qwen>claude'], 'the pinned exception still exists; remove it from KNOWN_UNDECLARED if the registry is cleaned up')
   const claude = reg.routes.find((r) => r.from === 'qwen' && r.to === 'claude')
   assert.deepEqual(claude.kinds, ['report'], 'claude only ever receives data')
   assert.ok(!reg.routes.some((r) => r.to === 'claude' && r.from !== 'qwen' && r.kinds.includes('request')), 'nothing requests claude')
@@ -197,6 +196,17 @@ test('static: the only gh calls are read-only issue list/view, and only poll.mjs
   assert.equal([...poll.matchAll(/\bgh\(\s*\[/g)].length, 2, 'exactly two gh call sites (list, view)')
   const spawns = [...poll.matchAll(/spawnSync\(\s*['"]([^'"]+)['"]/g)].map((m) => m[1]).sort()
   assert.deepEqual(spawns, ['gh', 'git'])
+})
+
+test('registry: may_send_to never lists a recipient without a route', () => {
+  for (const [id, a] of Object.entries(reg.agents)) for (const t of a.may_send_to ?? []) assert.ok(reg.routes.some((r) => r.from === id && r.to === t), `${id} declares ${t} but no route exists`)
+})
+
+test('static: the agent code has no hosted-model or Anthropic API path (Claude cannot spend tokens from here)', () => {
+  for (const p of agentSources) {
+    const src = stripComments(read(p))
+    assert.doesNotMatch(src, /api\.anthropic\.com|@anthropic-ai|ANTHROPIC_(API_KEY|AUTH_TOKEN)|api\.openai\.com|\bfetch\s*\(/i, `${rel(p)} has a hosted-model or network path`)
+  }
 })
 
 test('static: nothing in the agent scripts can start Claude', () => {
