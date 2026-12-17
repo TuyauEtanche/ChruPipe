@@ -32,6 +32,20 @@ export function checkMessage(msg, reg) {
   return errs
 }
 
+/** Apply one accepted message to its task. Shared by the ledger rebuild and the in-pass update, so both always agree. */
+export function applyMessage(t, msg, createdAt) {
+  t.kinds.push(msg.kind)
+  t.attempts = Math.max(t.attempts, msg.attempt)
+  if (msg.kind === 'claim' && t.state === 'open') t.state = 'claimed'
+  if (msg.kind === 'report') {
+    t.state = msg.status === 'failed' ? 'failed' : 'reported'
+    t.reportAt = createdAt
+    t.evidence_commit = msg.evidence_commit ?? t.evidence_commit
+  }
+  if (msg.kind === 'review' && t.state === 'reported') t.state = 'reviewed'
+  if (msg.kind === 'handoff' || msg.kind === 'decision-request') t.state = t.state === 'failed' ? 'failed' : 'escalated'
+}
+
 /**
  * Build the per-issue ledger from parsed comments: [{id, createdAt(ms), msg}] in chronological order.
  * Tasks are keyed by task_id; the first `request` fixes owner, dedup_key and createdAt.
@@ -44,16 +58,7 @@ export function buildLedger(entries) {
       t = { task_id: msg.task_id, dedup_key: msg.dedup_key, from: msg.from, to: msg.to, hop: msg.hop, createdAt, ttl_hours: msg.ttl_hours, state: 'open', attempts: 0, kinds: [], reportAt: null, evidence_commit: null, scope: msg.scope }
       tasks.set(msg.task_id, t)
     }
-    t.kinds.push(msg.kind)
-    t.attempts = Math.max(t.attempts, msg.attempt)
-    if (msg.kind === 'claim' && t.state === 'open') t.state = 'claimed'
-    if (msg.kind === 'report') {
-      t.state = msg.status === 'failed' ? 'failed' : 'reported'
-      t.reportAt = createdAt
-      t.evidence_commit = msg.evidence_commit ?? t.evidence_commit
-    }
-    if (msg.kind === 'review' && t.state === 'reported') t.state = 'reviewed'
-    if (msg.kind === 'handoff' || msg.kind === 'decision-request') t.state = t.state === 'failed' ? 'failed' : 'escalated'
+    applyMessage(t, msg, createdAt)
   }
   return { tasks: [...tasks.values()], comments: entries }
 }

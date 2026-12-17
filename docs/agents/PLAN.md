@@ -14,6 +14,7 @@ relaying text. Claude implementation stays owner-initiated. Messages never autho
 | 6 | Dry-run demo (`scripts/agents/demo.mjs`) | Run and reviewed 2026-12-17. Posting stays disabled |
 | M1 | Offline safety guards (`scripts/tests/agents-guards.test.mjs`): registry validation, static "stays disabled" guards, token-efficiency assertions | Done, merged (PR #23) |
 | M2 | Offline handoff validation (`scripts/tests/agents-handoff.test.mjs`): ownership, duplicates, stale and malformed input, bounded payloads, restart consistency | Done, see "Milestone 2" below |
+| M3 | Owner-supervised rehearsal: real GitHub reads, `scripts/agents/check-thread.mjs`, in-pass ledger fix | Done except owner-run Qwen/ChatGPT/Claude relays (pending), see `M3_REHEARSAL.md` |
 
 ## Phase 3: Qwen read-only runner (reuses ETS security work)
 - One run = one task. Command shape from verified bridge facts: `opencode run --standalone --format json` with

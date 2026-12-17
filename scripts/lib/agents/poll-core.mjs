@@ -1,6 +1,6 @@
 // One polling pass over one issue. Dry-run is the only mode while registry.rules.posting_enabled is false:
 // results go to the local outbox, never to GitHub. All GitHub/Qwen/git side effects are injected.
-import { buildLedger, checkMessage, decide, protectedNames } from './policy.mjs'
+import { buildLedger, checkMessage, decide, protectedNames, applyMessage } from './policy.mjs'
 import { parseEnvelope, renderEnvelope } from './envelope.mjs'
 import { runQwenTask, MODEL } from './qwen.mjs'
 import { isFresh, writeReport } from './reports.mjs'
@@ -64,8 +64,10 @@ export async function pollIssue(issue, deps) {
     summary.processed++
     if (d.halt) { emit({ issue: issue.number, type: 'label', label: HALT_LABEL, note: 'halt requested by agent message' }); continue }
     ledger.tasks.length // keep ledger in sync below
-    const prior = ledger.tasks.find((t) => t.task_id === msg.task_id)
-    if (!prior) ledger.tasks.push({ task_id: msg.task_id, dedup_key: msg.dedup_key, from: msg.from, to: msg.to, hop: msg.hop, createdAt: entry.createdAt, ttl_hours: msg.ttl_hours, state: 'open', attempts: msg.attempt, kinds: [msg.kind], scope: msg.scope })
+    // Update the task exactly as a rebuild would, so a second report or review in the same pass meets the same one-per-task rule.
+    let prior = ledger.tasks.find((t) => t.task_id === msg.task_id)
+    if (!prior) { prior = { task_id: msg.task_id, dedup_key: msg.dedup_key, from: msg.from, to: msg.to, hop: msg.hop, createdAt: entry.createdAt, ttl_hours: msg.ttl_hours, state: 'open', attempts: 0, kinds: [], reportAt: null, evidence_commit: null, scope: msg.scope }; ledger.tasks.push(prior) }
+    applyMessage(prior, msg, entry.createdAt)
     ledger.comments.push({ id: entry.id, createdAt: entry.createdAt, msg })
     if ((msg.kind === 'handoff' || msg.kind === 'decision-request') && msg.to === 'owner') emit({ issue: issue.number, type: 'label', label: 'needs-owner', note: `${msg.kind} from ${msg.from}; only the owner can act (Claude is never started automatically)` })
     if (msg.kind !== 'request' || msg.to !== 'qwen') continue
