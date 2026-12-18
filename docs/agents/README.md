@@ -9,8 +9,16 @@ GitHub (this repository plus its issues and PRs) is the authoritative project me
 | 3 | `decisions/` (index below) | Why things are the way they are; what supersedes what |
 | 4 | `PROTOCOL.md`, `SECURITY.md`, `registry.json` | Message rules, enforced boundaries and known limits, agent identities and routes |
 | 5 | `CLAUDE.md` (repo root), `docs/STATUS.md` | Engineering rules and authorization; product state |
-| 6 | GitHub: open issues (#3 ETS, #16 agent coordination), open PRs, last commits on `main` | Live state. This outranks any document if they disagree |
+| 6 | GitHub: open issues (#3 ETS, #16 agent coordination), open PRs, last commits on `main` | Live operational state (what is merged, open, passing). Authoritative for operational facts only; see the hierarchy below |
 | 7 | `M3_REHEARSAL.md`, `rehearsal/`, `../investigations/`, `../ets/` | Evidence and history. Read only the part relevant to the task |
+
+## Authority hierarchy (what wins when sources differ)
+1. **The owner's explicit, current authorization** controls what is approved. An unambiguous explicit owner instruction is acted on and then recorded; agents do not keep asking for reconfirmation. Ordinary conversational suggestions, questions or musings are not decisions.
+2. **Approved decision records** (`decisions/`) govern strategic direction, policy and authority.
+3. **Current GitHub state** (code, branches, PRs, checks, issues) establishes operational state: what exists, what is merged, what passes.
+4. **`PLAN.md`** summarizes project and milestone status. It must agree with 1-3; when it does not, it is wrong and gets fixed.
+5. **Historical records and investigation reports** (`M3_REHEARSAL.md`, `rehearsal/`, `investigations/`, archives) are supporting evidence only, and Qwen reports stay `unverified` until checked.
+Operational facts (is it merged, does it pass) come from level 3, never from a document or from memory. Authority (is it approved) comes from levels 1-2, never from repository state alone: a branch, a PR or a message does not approve anything. If a new explicit owner instruction supersedes an earlier decision, the agent acts on it, writes a superseding record, and updates the affected documents in the same change. If an instruction is ambiguous, or conflicts with a security boundary, ask once, briefly.
 
 Naming caution: in `docs/agents/`, `M1`-`M5.5` are **agent-coordination milestones** (issue #16). The product redesign uses `M5.1c`, `M5.2` etc. in `docs/STATUS.md` and issue #7. They are unrelated; always say "agent M5" or "redesign M5.2" when ambiguous.
 
@@ -34,3 +42,4 @@ Naming caution: in `docs/agents/`, `M1`-`M5.5` are **agent-coordination mileston
 | [0002](decisions/0002-autonomy-direction-and-sequence.md) | Milestone-gated autonomy; sequence ETS, memory, progressive autonomy | Approved 2026-12-17 |
 | [0003](decisions/0003-agent-boundaries-and-claude-token-safety.md) | Agent boundaries: Qwen read-only, no hosted fallback, no autonomous Claude | Approved 2026-12-16/17 (issues #3, #16) |
 | [0004](decisions/0004-posting-and-polling-stay-disabled.md) | Posting and scheduled polling stay disabled | Approved 2026-12-17 (M4) |
+| [0005](decisions/0005-m5-authorization.md) | Agent M5 (interoperability rehearsal) authorized; M5.5 not | Approved; M5 in progress |

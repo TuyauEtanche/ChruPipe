@@ -41,11 +41,8 @@ Every push to main that changes the app bumps the version (fix: patch, feature: 
 ## Authorization
 Stage, commit and non-force push freely (owner decision 2026-12-15). Without the owner's explicit OK in the current conversation, do not: force-push, create/delete/rename branches, merge, rebase, reset, stash, change CI workflows, touch the server or deploy setup, or delete files. Preserve unrelated work (other checkouts and worktrees, untracked files). Each milestone ends at an owner review gate.
 
-## Project memory
-GitHub is the authoritative project memory. Before substantive work on agents, autonomy, ETS or any milestone, read `docs/agents/README.md` (reading order, decision index, how to keep it current) and `docs/agents/AUTONOMY_DIRECTION.md`. Separate verified repository facts from assumptions; never change approved direction or widen authority on your own; record approved decisions in `docs/agents/decisions/`.
-
 ## Docs
-Read `docs/STATUS.md` first (current state, known issues, queue, open owner decisions). Product decisions: `docs/UX_REDESIGN_IMPLEMENTATION_PLAN.md` by section (binding decisions: section 3; roadmap: section 14; owner decisions: section 16): grep the heading, then read a line range. `docs/archive/` holds history; read it only when asked.
+Read `docs/STATUS.md` first (current state, known issues, queue, open owner decisions). Product decisions: `docs/UX_REDESIGN_IMPLEMENTATION_PLAN.md` by section (binding decisions: section 3; roadmap: section 14; owner decisions: section 16): grep the heading, then read a line range. `docs/archive/` holds history; read it only when asked. Project memory: GitHub is authoritative; for agents, autonomy, ETS or milestone work read `docs/agents/README.md` and `docs/agents/AUTONOMY_DIRECTION.md` first, separate verified facts from assumptions, never widen authority on your own, and record approved decisions in `docs/agents/decisions/`.
 
 ## Working with the lead (chat session)
 The technical lead is a chat session that reads this repo directly. Messages go through two untracked files, overwritten each time and never committed:
