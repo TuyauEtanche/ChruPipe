@@ -28,11 +28,11 @@ Envelope parser, policy, ledger, report freshness check, Qwen runner, halt and a
 
 ## 3. Proposed phases (all **Proposed**)
 
-Common gate for every phase: ETS signal validated (or ETS explicitly accepted as Conservation-only by the owner), M5 resolved by the owner, a decision record, an owner-approved scope. Acceptance of a phase is the owner's.
+Common gate for every phase: ETS signal validated (or, if the signal cannot be validated, the owner explicitly accepts Conservation-only: this lets the readiness assessment proceed with no automatic Tight/Critical modes and no automatic mode changes, and waives no other Phase 0 prerequisite), M5 resolved by the owner, a decision record, an owner-approved scope. Acceptance of a phase is the owner's.
 
 ### Phase 0: baseline and readiness (documentation and measurement; no new capability)
 - Work: close M5 (commit the dedup fix via PR when the owner says); reconcile the ETS probe copies; collect the ETS evidence window; define readiness metrics below; enable branch protection (#2) with the owner.
-- Readiness metrics: ETS evidence reviewed; one captured real thread passing `check-thread.mjs`; `main` protected with required `Build check`; all agent tests green in CI; known limitations in `SECURITY.md` each marked accepted or fixed.
+- Readiness metrics: ETS evidence reviewed; one real ChatGPT-authored thread captured and validated by `check-thread.mjs` (validation is evidence only; it does not enable posting or polling, which stay disabled under decision 0004 until a separate owner decision); `main` protected with required `Build check`; all agent tests green in CI; known limitations in `SECURITY.md` each marked accepted or fixed.
 - Acceptance: owner signs the readiness list. Depends on: ETS (#3), M5, #2.
 
 ### Phase 1: read-only GitHub monitoring (manual `--once` runs only)
@@ -41,10 +41,10 @@ Common gate for every phase: ETS signal validated (or ETS explicitly accepted as
 
 ### Phase 2: coordination and routing
 - Work: validate envelopes and handoffs on a real ChatGPT-authored thread (closes decision 0004 gap); route read-only requests to Qwen; reuse reports before running; unsafe-retry prevention already exists, add cross-agent duplicate detection against the digest.
-- Acceptance: one owner-supervised real thread passes `check-thread.mjs`; duplicate request answered by pointer; no Claude start path exists (guards stay green). Posting stays off unless the owner separately decides (0004). Depends on: Phase 1.
+- Acceptance: one owner-supervised real thread passes `check-thread.mjs`; duplicate request answered by pointer; no Claude start path exists (guards stay green). Passing `check-thread.mjs` does not enable posting or polling; they stay off unless the owner separately decides (0004). Depends on: Phase 1.
 
 ### Phase 3: bounded execution
-- Work: owner-approved task envelope (scope, acceptance criteria, budget) drives a Claude session that the **owner opens**; Claude implements on a `feature/*` branch, runs `check.mjs`, opens a PR; an independent `reviewer` agent and CI verify. Agents never merge or deploy.
+- Work: owner-approved task envelope (scope, acceptance criteria, budget) drives a Claude session that the **owner opens**; Claude implements on a `feature/*` branch, runs `check.mjs`, opens a PR; an independent `reviewer` agent and CI verify. Agents prepare PRs and verify checks; merging stays owner-controlled. Agents never deploy.
 - Acceptance: a full approved feature runs with no scope outside the envelope (diff vs declared paths checked mechanically); any failure or ambiguity ends in `halt` plus one owner request; protections verified by an attempted-violation test. Depends on: Phase 2, #2 enforced, #19.
 
 ### Phase 4: milestone lifecycle automation
@@ -61,7 +61,7 @@ Common gate for every phase: ETS signal validated (or ETS explicitly accepted as
 | Coordinate, review (advice) | yes | yes | yes | claims/reports | validates |
 | Implement, test, commit to feature branch, open PR | yes | **only inside an owner-approved feature, owner-opened session** | no | no | no |
 | Post comments | yes | yes (human-directed) | no (decision 0004) | no | no (disabled) |
-| Merge to `main` | yes | per `CLAUDE.md` for an approved feature after required checks | no | no | no |
+| Merge to `main` | yes | **no under this roadmap**: prepares the PR and verifies checks; the owner merges. (`CLAUDE.md` today lets Claude merge an approved feature; this roadmap proposes no change and does not expand it, but Phase 3 agents do not rely on it) | no | no | no |
 | Promote to `stable`, deploy production | yes, explicitly | no | no | no | no |
 | Start Claude, enable polling/posting/scheduling, change models, secrets, CI, protections | yes | no | no | no | no |
 
