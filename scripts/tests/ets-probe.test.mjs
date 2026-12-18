@@ -39,6 +39,20 @@ test('record: rate limit, sample cap, expiry, corrupt tail', () => {
   assert.equal(record(file, s, NOW + 9 * MIN_GAP_MS), false, 'cap reached')
 })
 
+test('record: installed settings are 1000 samples, 240 s gap, expiry 2027-01-07', () => {
+  assert.equal(MAX_SAMPLES, 1000)
+  assert.equal(MIN_GAP_MS, 240_000)
+  assert.equal(EXPIRES, Date.parse('2027-01-07T00:00:00Z'))
+  const file = join(mkdtempSync(join(tmpdir(), 'probe-')), 'p.jsonl')
+  const s = summarize({ version: '1' }, NOW)
+  assert.equal(record(file, s, NOW), true)
+  assert.equal(record(file, s, NOW + 239_000), false, 'under 240 s')
+  assert.equal(record(file, s, NOW + 240_000), true, 'exactly 240 s')
+  writeFileSync(file, '{"ts":"2026-01-01T00:00:00Z"}\n'.repeat(999))
+  assert.equal(record(file, s, NOW + 10 * MIN_GAP_MS), true, 'sample 1000 is written')
+  assert.equal(record(file, s, NOW + 20 * MIN_GAP_MS), false, 'sample 1001 is refused')
+})
+
 test('CLI: exits 0 on garbage, honours --log, writes nothing else, no network modules', () => {
   const dir = mkdtempSync(join(tmpdir(), 'probe-cli-'))
   const log = join(dir, 'out.jsonl')

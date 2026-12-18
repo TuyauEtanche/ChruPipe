@@ -7,9 +7,9 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-export const MAX_SAMPLES = 300
+export const MAX_SAMPLES = 1000
 export const EXPIRES = Date.parse('2027-01-07T00:00:00Z')
-export const MIN_GAP_MS = 60_000 // at most one sample per minute
+export const MIN_GAP_MS = 240_000 // at most one sample per 4 minutes (status line refreshes every 5)
 
 export function summarize(input, now = Date.now()) {
   const rl = input && typeof input === 'object' ? input.rate_limits : undefined
