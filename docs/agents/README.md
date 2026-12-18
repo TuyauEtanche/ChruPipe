@@ -43,4 +43,4 @@ Naming caution: in `docs/agents/`, `M1`-`M5.5` are **agent-coordination mileston
 | [0002](decisions/0002-autonomy-direction-and-sequence.md) | Milestone-gated autonomy; sequence ETS, memory, progressive autonomy | Approved 2026-12-17 |
 | [0003](decisions/0003-agent-boundaries-and-claude-token-safety.md) | Agent boundaries: Qwen read-only, no hosted fallback, no autonomous Claude | Approved 2026-12-16/17 (issues #3, #16) |
 | [0004](decisions/0004-posting-and-polling-stay-disabled.md) | Posting and scheduled polling stay disabled | Approved 2026-12-17 (M4) |
-| [0005](decisions/0005-m5-authorization.md) | Agent M5 (interoperability rehearsal) authorized; M5.5 not | Approved; M5 in progress |
+| [0005](decisions/0005-m5-authorization.md) | Agent M5 (interoperability rehearsal) authorized; M5.5 not | Approved; M5 implementation merged (PR #30), partially met, not complete |
