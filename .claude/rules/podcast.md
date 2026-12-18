@@ -12,12 +12,13 @@ paths:
   - Episodes are never deleted because they disappear; hidden episodes can reappear.
   - Stale-cursor protection, a bounded queue and rate limits stay in place.
 - Podcast search and resolve go through `RequestGate`.
-- Reset model for user state (M5.1c, design D9, approved but not authorized to implement without the owner):
+- Reset model for user state (M5.1c, design D9, implemented; contract and interpretation in `docs/PODCAST_USER_STATE.md`):
   - reset-aware last-writer-wins; independent progress and history gates and epochs;
   - random reset tokens, not timestamps alone;
   - per-episode tombstones keyed by `(user_id, video_id)`, max 50,000 per user, never silently evicted;
   - a rejected stale event is not retried;
   - clear-all rotates the progress epoch and deletes per-episode tombstones atomically;
   - import respects the reset model; existing data survives.
+- Per-user podcast tables must be removed in `UserRepository.delete`. `first_seen_at` is when the server first saw an episode, never a publication date.
 - Never persist stream URLs (D11). Episode playback uses the video-id path.
 - Focused tests: `.\gradlew.bat test --tests "com.chrupipe.podcast.*"`.

@@ -54,6 +54,10 @@ data class PodcastApiError(
     val retryAfterSeconds: Int? = null,
     /** needs_override: YouTube's podcast-page evidence for the link (false) */
     val evidence: Boolean? = null,
+    /** stale_epoch: the gate's current epoch; the stale request changed nothing */
+    val epoch: String? = null,
+    /** tombstone_limit and the other caps: the limit that was hit */
+    val limit: Int? = null,
 )
 
 /** How a show's episode refresh is going. Freshness of the episodes is `lastRefreshedAt`. */
@@ -105,6 +109,12 @@ data class PodcastEpisodeModel(
     val position: Int? = null,
     /** With include=all: "listed" or "missing" (an episode that stayed missing for several complete refreshes) */
     val status: String? = null,
+    /**
+     * When this server first saw the episode in the show's list (ISO local time). NOT a publication date (YouTube's
+     * list gives none) and not "new for you": compare with the follow's `subscribedAt` for that. Null for episodes
+     * that were already known before this field existed.
+     */
+    val firstSeenAt: String? = null,
 )
 
 @Serializable
@@ -123,4 +133,114 @@ data class PodcastRefreshResponse(
     val status: String,
     /** cooling_down: when YouTube may be asked again */
     val notBefore: String? = null,
+)
+
+// ── User state (M5.1c) ────────────────────────────────────────────────────────
+
+/** One episode's progress. `at` is the device's clock in ms and decides last-writer-wins. */
+@Serializable
+data class PodcastProgressItem(
+    val videoId: String,
+    val position: Double,
+    val duration: Double = 0.0,
+    val done: Boolean = false,
+    val at: Long,
+    /** The reset token this device last saw for the episode (null: none). A mismatch means the episode was reset since. */
+    val resetToken: String? = null,
+)
+
+@Serializable
+data class PodcastProgressPage(
+    val epoch: String,
+    val items: List<PodcastProgressItem>,
+    val nextCursor: String? = null,
+)
+
+@Serializable
+data class PodcastProgressPutRequest(val epoch: String, val items: List<PodcastProgressItem>)
+
+/** Per item: applied | ignored (the server has a newer one: `current`) | stale (reset since: `resetToken` is the current one) | unknown_episode | limit */
+@Serializable
+data class PodcastItemResult(
+    val videoId: String,
+    val status: String,
+    val resetToken: String? = null,
+    val current: PodcastProgressItem? = null,
+)
+
+@Serializable
+data class PodcastSyncResponse(val epoch: String, val results: List<PodcastItemResult>)
+
+@Serializable
+data class PodcastResetRequest(val epoch: String, val videoIds: List<String>)
+
+@Serializable
+data class PodcastEpochResponse(val epoch: String)
+
+@Serializable
+data class PodcastHistoryItem(val videoId: String, val at: Long)
+
+@Serializable
+data class PodcastHistoryEntry(
+    val videoId: String,
+    val at: Long,
+    val title: String,
+    val durationSeconds: Long? = null,
+    val thumbnailUrl: String = "",
+)
+
+@Serializable
+data class PodcastHistoryPage(val epoch: String, val items: List<PodcastHistoryEntry>, val nextCursor: String? = null)
+
+@Serializable
+data class PodcastHistoryPutRequest(val epoch: String, val items: List<PodcastHistoryItem>)
+
+@Serializable
+data class PodcastSavedEntry(
+    val videoId: String,
+    val savedAt: Long,
+    val title: String,
+    val durationSeconds: Long? = null,
+    val thumbnailUrl: String = "",
+)
+
+@Serializable
+data class PodcastSavedPage(val items: List<PodcastSavedEntry>, val nextCursor: String? = null)
+
+/** A reset: the episode's current token and when (server clock, ms) */
+@Serializable
+data class PodcastResetItem(val videoId: String, val token: String, val resetAt: Long)
+
+@Serializable
+data class PodcastSavedItem(val videoId: String, val savedAt: Long)
+
+/**
+ * The podcast section of the data export / import. Every field has a default so older and partial files import.
+ * `lineage`, the generations and the epochs let an import tell its own state from an old backup of it.
+ */
+@Serializable
+data class PodcastStateExport(
+    val lineage: String? = null,
+    val progressGen: Int? = null,
+    val progressEpoch: String? = null,
+    val historyGen: Int? = null,
+    val historyEpoch: String? = null,
+    val progress: List<PodcastProgressItem> = emptyList(),
+    val resets: List<PodcastResetItem> = emptyList(),
+    val saved: List<PodcastSavedItem> = emptyList(),
+    val history: List<PodcastHistoryItem> = emptyList(),
+)
+
+@Serializable
+data class PodcastImportSummary(
+    val progressApplied: Int = 0,
+    val progressIgnored: Int = 0,
+    val progressRejectedStale: Int = 0,
+    val resetsApplied: Int = 0,
+    val savedAdded: Int = 0,
+    val historyApplied: Int = 0,
+    val historyIgnored: Int = 0,
+    val skippedUnknownEpisode: Int = 0,
+    /** Sections an older backup of this same profile was refused for: "progress", "history" */
+    val staleSections: List<String> = emptyList(),
 )

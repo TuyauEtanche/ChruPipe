@@ -277,7 +277,9 @@ data class CombinedExportEnvelope(
     val subscriptions: List<SubscriptionModel> = emptyList(),
     val playlists: List<PlaylistWithVideos> = emptyList(),
     val history: List<HistoryModel> = emptyList(),
-    val watchlist: List<WatchlistModel> = emptyList()
+    val watchlist: List<WatchlistModel> = emptyList(),
+    /** Schema 2 (M5.1c). Absent in older exports, which still import. */
+    val podcasts: PodcastStateExport? = null
 )
 
 @Serializable
@@ -285,7 +287,8 @@ data class CombinedImportSummary(
     val subscriptions: SubscriptionImportSummary = SubscriptionImportSummary(0, 0),
     val playlists: CategoryImportSummary = CategoryImportSummary(),
     val history: CategoryImportSummary = CategoryImportSummary(),
-    val watchlist: CategoryImportSummary = CategoryImportSummary()
+    val watchlist: CategoryImportSummary = CategoryImportSummary(),
+    val podcasts: PodcastImportSummary? = null
 )
 
 // ─────────────────────────────────────────────

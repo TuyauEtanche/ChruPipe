@@ -97,6 +97,8 @@ fun Route.podcastRoutes() {
 
         get("/shows/{id}/episodes") { episodeList() }
 
+        podcastStateRoutes()
+
         route("/subscriptions") {
             get {
                 val userId = call.userId

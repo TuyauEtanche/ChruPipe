@@ -58,7 +58,7 @@ M2(e) queue reorder/clear/manual-vs-context · hover video previews · related a
 | Plan §0/§5 statements that podcasts, speed, sleep timer, streaming do not exist | Delivered in M2/M5.1a/b |
 
 ## 14. Revised milestone roadmap
-**Proposal, not a decision.** Except for the rows that record approved work (M5.1b-R and the application-wide YouTube gate are done and approved as part of M5.1b), this roadmap is a recommended order. No later milestone (including M5.1c, M5.1d, M5.2) is authorized by it.
+**Proposal, not a decision.** Except for the rows that record approved work (M5.1b-R and the application-wide YouTube gate are done and approved as part of M5.1b), this roadmap is a recommended order. No later milestone is authorized by it. M5.1c was authorized separately by the owner in GitHub issue #8, is implemented and is **owner-approved** (see `docs/PODCAST_USER_STATE.md` for the accepted limitations). M5.2 and production deployment are not authorized by the M5.1 approval.
 
 Every milestone: owner authorization before starting, review gate at the end, docs updated, no Git action without separate authorization.
 
@@ -72,7 +72,7 @@ Every milestone: owner authorization before starting, review gate at the end, do
 | 5 | **Y1 YouTube-only, stage 1** | simplify safely | S1 | §7.1 ADAPT/REMOVE items | legacy-record tests (list, export, delete), search/stream reject non-YouTube | no provider selector; legacy rows visible and removable; no data loss | user data |
 | 6 | **S2 Proxy policy** | YouTube-specific, safe proxy | Y1 | `StreamProxyRoutes.kt` | header/hop/Range/idle-timeout/log-redaction tests; existing 9 Range tests | music, video, podcast playback unchanged in smoke | Range semantics, `Accept-Ranges` fix |
 | 7 | **D1 SQLite hardening** | safe concurrent writes | G0 | `DatabaseFactory.kt` | real-DB-copy upgrade, concurrent writers | no "database is locked" under test load; data intact | schema |
-| 8 | **M5.1c** | podcast user state | M5.1b-R, D1, O3, O5 | §11 | §11 | §11 + migration test | D9 |
+| 8 | **M5.1c** (owner-approved; implemented on `feature/podcast-user-state`) | podcast user state | M5.1b-R, D1, O3, O5 | §11 | §11 | §11 + migration test | D9 |
 | 9 | **M5.1d** | podcast streaming validated | S2 | §11 | §11 | one live long-episode run recorded | engine streaming logic |
 | 10 | **M5.2a** | usable podcasts in Music | M5.1c, M5.1d | §11 | render tests, smoke m5 | add/follow/play/resume/speed/skip/sleep work at 3 widths | D2, D4, music UX |
 | 11 | **V1 device checkpoint** | early real-device evidence | M5.2a | handoff record | owner checklist §13 | results recorded | — |
