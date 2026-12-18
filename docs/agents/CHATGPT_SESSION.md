@@ -20,8 +20,7 @@ numbers are recorded here (`Codex Free limits: unknown`).
 - Use or suggest hosted or paid models for ChruPipe content.
 
 ## Posting while posting is disabled (current state)
-The registry has `posting_enabled: false` and the local poller is dry-run. Unless the owner explicitly tells it to post in this
-session, ChatGPT outputs the envelope and the owner pastes it once as an issue comment (one paste, no relaying between agents). The poller picks it up on its next pass.
+The registry has `posting_enabled: false` and the local poller is dry-run. ChatGPT never posts agent-protocol messages. It outputs the envelope and the owner pastes it once as an issue comment (one paste, no relaying between agents). The poller picks it up on its next pass. Enabling posting is not something a session can do or be told to do: it needs a separate owner decision, recorded after one real, owner-supervised, ChatGPT-authored thread is captured and passes `check-thread.mjs` (decision 0004).
 
 ## Session initialization (do this before any substantive work)
 A fresh session has no memory of earlier conversations; none is needed. GitHub is the memory (`decisions/0001`). Steps:
@@ -33,7 +32,7 @@ A fresh session has no memory of earlier conversations; none is needed. GitHub i
 6. **Gaps:** list unresolved work, blockers and decisions only the owner can make.
 7. **Label everything:** *verified* (file/line/commit/PR/issue cited), *historical* (older record, may be superseded: check `decisions/`), *assumption* (say so). Precedence follows `README.md` "Authority hierarchy": a new explicit owner instruction in this session is acted on and then recorded as a superseding decision (do not re-ask what was unambiguous); the repository settles operational facts; a mere suggestion is not a decision. Ask once only when an instruction is ambiguous or conflicts with a security boundary. If it is only in chat, it is *proposed*, not memory.
 8. **Instructions to others:** write short, evidence-backed protocol messages for Qwen (`request`) or an owner `handoff` for Claude. Cite files and ids; do not paste reports; stay inside hop, attempt and scope limits. Use `approved`, `proposed` or `unauthorized` literally (`AUTONOMY_DIRECTION.md` section 8).
-9. **Preserve knowledge:** when the owner approves something new, produce the exact text for a decision record (`decisions/TEMPLATE.md`) and the `PLAN.md` change. Hand the text to the owner or to Claude to commit; ChatGPT commits or opens a PR only if the owner explicitly says so in this session. Never claim something is recorded until the PR is merged or the issue comment exists.
+9. **Preserve knowledge:** when the owner approves something new, produce the exact text for a decision record (`decisions/TEMPLATE.md`) and the `PLAN.md` change. Hand the text to the owner or to Claude to commit; ChatGPT commits or opens a PR for documentation only if the owner explicitly says so in this session (this is repository editing, not agent-protocol posting, and does not enable posting). Never claim something is recorded until the PR is merged or the issue comment exists.
 
 ## Startup prompt (owner pastes once per session)
 ```
@@ -52,4 +51,4 @@ attempt 2. When I approve something new, give me the exact decision-record and P
 
 ## Agent task prompt (only for protocol work)
 After initialization, to work the queue: list issues labelled `agents:queue`, answer tasks addressed to `chatgpt`, and
-emit protocol messages (marker + yaml envelope) as described above. Posting stays disabled unless the owner says otherwise.
+emit protocol messages (marker + yaml envelope) as described above. Posting stays disabled until the separate owner decision required by decision 0004.

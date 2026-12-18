@@ -66,11 +66,11 @@ relaying text. Claude implementation stays owner-initiated. Messages never autho
 - A `handoff` for Claude only sets label `needs-owner`; nothing launches Claude.
 
 ## Phase 5: ChatGPT participation (historical plan; current rules in `CHATGPT_SESSION.md` and decision 0004)
-Superseded details below: posting is disabled (`posting_enabled: false`), nothing polls on a schedule, and ChatGPT emits envelopes for the owner to paste unless the owner explicitly says otherwise in that session. Enabling any of it is a separate owner decision.
+Superseded details below: posting is disabled (`posting_enabled: false`), nothing polls on a schedule, and ChatGPT only emits envelopes for the owner to paste. Enabling posting or scheduling is a separate owner decision that requires the captured, validated real thread (decision 0004).
 - No background execution, no API credits, no assumed Codex quota (unverified; document actual limits when the owner
   checks them). ChatGPT acts only while the owner has a session open.
 - `docs/agents/CHATGPT_SESSION.md` is a one-paste startup prompt (written; now also does session initialization from GitHub memory): read PROTOCOL.md and the ledger, list open
-  tasks addressed to `chatgpt`, emit protocol messages (post them only when the owner explicitly says so in that session; see the note above), stop at
+  tasks addressed to `chatgpt`, emit protocol messages (the owner pastes them; ChatGPT does not post, see the note above), stop at
   the session's end. If the session has no GitHub write access, it outputs the envelope and the local runner imports
   it from `logs/agents/inbox/` (one paste, still no relay between agents).
 - Pending tasks simply wait; Qwen tasks never depend on ChatGPT being online.
