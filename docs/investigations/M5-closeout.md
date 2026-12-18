@@ -19,7 +19,7 @@ Artifacts (outside the repo, `scratch/m5-artifacts/`): request, fixture wrapper,
 - Focused agent suites (handoff, policy, poll, guards, envelope, checkthread): 87 tests, 87 pass, 0 fail, 0 skipped.
 - Full `node --test scripts/tests/`: 1218 tests, 1216 pass, 0 fail, **2 skipped** (opencode-binary-required assertion and the LIVE real-Qwen enforcement test, both gated by `OPENCODE_REQUIRED=1`; not run in this pass).
 - Mutation check (fix removed, copy restored byte-identical afterwards): handoff file 26/27 pass, **1 fail** — the unit-level test "with proven-fresh evidence, a reused dedup_key is a pointer only for the same scope…". 
-- **Gap:** the other new test (poll-level, "new task_id reusing a dedup_key with a different scope is new work") **passes even with the fix removed**, because the fake git gives no proven-fresh evidence, so it does not guard this defect. Only the `decide()` unit test does. Suggest strengthening or dropping it (owner/Claude follow-up; not changed in this pass).
+- **Resolved:** the poll-level test passed even with the fix removed (fake git gives no proven-fresh evidence), so it was removed; the `decide()` unit test now also covers the in-progress (claimed) case. Re-run after merging `origin/main` (b2c2492): handoff file 26 tests pass; with the fix removed it still fails 1.
 
 ## What the rehearsal proves / does not
 Proves: the dry-run poll → local Qwen → report → ledger path works on a real run; the Qwen→Claude review loop caught an actual policy defect the 4B model missed; fix is regression-tested at unit level.
@@ -33,6 +33,5 @@ Decision 0005 records no acceptance criteria. Against what it does evidence (reh
 
 ## Owner decisions remaining
 1. Declare M5 complete as-is (documenting the fixture limitation, as M3 did), or require a real ChatGPT-authored thread first.
-2. Authorize commit/push/PR of: `policy.mjs`, `agents-handoff.test.mjs`, `docs/investigations/T16-201.md`, this report (nothing is committed).
-3. Whether to tidy the non-guarding poll-level test.
-4. After merge, `PLAN.md` and decision 0005 (still say "uncommitted, no PR") need a matching update; not edited here.
+2. Review and merge the PR (merge is the owner's).
+3. (Done under delegated authority: non-guarding test removed; T16-201 report en-dash mojibake repaired; `PLAN.md` and decision 0005 updated.)
