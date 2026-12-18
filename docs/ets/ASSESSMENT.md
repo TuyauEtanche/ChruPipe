@@ -25,7 +25,7 @@ The probe below answers these from real data. No undocumented or private files a
 ## Probe (temporary, enabled locally since 2026-12-17)
 `scripts/ets-probe.mjs` reads the status-line JSON on stdin and records only the version (max 32 chars) and the two rate-limit
 windows (`used_percentage`, `resets_at`). It prints one status line, always exits 0, imports only Node built-ins (no network,
-no child processes, no environment access), and stops after 300 samples or 2027-01-07. At most one sample per minute. A corrupt log
+no child processes, no environment access), and stops after 1000 samples or 2027-01-07, whichever comes first (the expiry is independent of the cap). At most one sample per 4 minutes (240 s; the status line refreshes every 5 minutes, so about 3.5 days of open Claude Code fits in 1000 samples). A corrupt log
 tail does not stop recording. Tests: `scripts/tests/ets-probe.test.mjs`.
 
 ### Probe path and transition to the merged repository
@@ -41,6 +41,7 @@ and writes its log there too (so the log can never reach CI artifacts, review bu
    `node F:/Claude/Repositories/ChruPipe/scripts/ets-probe.mjs --log C:/Users/admin/.claude/ets/ets-probe.jsonl`. Data collection continues in one file.
 3. Remove `C:/Users/admin/.claude/ets/ets-probe.mjs`. When the probe period ends (2027-01-07 or after review), delete the `statusLine` key.
 Until step 2, edits to the repo script do not affect the running probe; re-copy the file to the installed location if it changes.
+The installed copy is the active collector; the repository file is its reviewed source and must stay behaviourally identical (same cap, gap and expiry). They were out of sync (repo 300 samples / 60 s, installed 1000 / 240 s) until this was corrected; the installed values are the intended ones. Historical observation only: the first few samples in the log (2026-12-17 to 2026-12-18) include three gaps of 1.1-2.4 minutes, below the current 4-minute minimum, probably from before the 240 s gap was installed. The log is unmodified and those entries are valid.
 
 ## Proposed modes (to adopt only if the probe shows the signal is reliable)
 Conservation is the permanent floor at any usage. Stricter modes can only add restraint, never relax it.
