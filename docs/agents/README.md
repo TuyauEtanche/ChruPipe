@@ -6,6 +6,7 @@ GitHub (this repository plus its issues and PRs) is the authoritative project me
 |---|---|---|
 | 1 | `AUTONOMY_DIRECTION.md` | Permanent direction, who decides what, the approved/proposed/unauthorized distinction |
 | 2 | `PLAN.md` | Milestones and their actual status (done / in progress / proposed), ETS state, open owner decisions |
+| 2b | `AUTONOMY_ROADMAP.md` | **Proposed** phased roadmap and readiness assessment for milestone-gated autonomy (authorizes nothing) |
 | 3 | `decisions/` (index below) | Why things are the way they are; what supersedes what |
 | 4 | `PROTOCOL.md`, `SECURITY.md`, `registry.json` | Message rules, enforced boundaries and known limits, agent identities and routes |
 | 5 | `CLAUDE.md` (repo root), `docs/STATUS.md` | Engineering rules and authorization; product state |
