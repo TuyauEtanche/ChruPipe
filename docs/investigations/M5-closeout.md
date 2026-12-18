@@ -16,8 +16,8 @@ Artifacts (outside the repo, `scratch/m5-artifacts/`): request, fixture wrapper,
 `scripts/lib/agents/policy.mjs:119`: duplicate lookup now also requires `sameSet(t.scope, msg.scope)`. Same dedup_key + same scope (any sender) is still a pointer (intended, existing test "concurrent identical requests from two agents run once"); different scope is new work; same-task_id retries unchanged.
 
 ## Regression coverage (verified here)
-- Focused agent suites (handoff, policy, poll, guards, envelope, checkthread): 87 tests, 87 pass, 0 fail, 0 skipped.
-- Full `node --test scripts/tests/`: 1218 tests, 1216 pass, 0 fail, **2 skipped** (opencode-binary-required assertion and the LIVE real-Qwen enforcement test, both gated by `OPENCODE_REQUIRED=1`; not run in this pass).
+- **Earlier run** (before removing the non-guarding test and before merging `origin/main`): focused agent suites 87 tests, 87 pass; full `node --test scripts/tests/` 1218 tests, 1216 pass, 0 fail, 2 skipped.
+- **Final post-merge run** (branch merged with `origin/main` b2c2492, test removal included): full suite **1217 tests, 1215 pass, 0 fail, 2 skipped** (opencode-binary-required assertion and the LIVE real-Qwen enforcement test, both gated by `OPENCODE_REQUIRED=1`; not run).
 - Mutation check (fix removed, copy restored byte-identical afterwards): handoff file 26/27 pass, **1 fail** — the unit-level test "with proven-fresh evidence, a reused dedup_key is a pointer only for the same scope…". 
 - **Resolved:** the poll-level test passed even with the fix removed (fake git gives no proven-fresh evidence), so it was removed; the `decide()` unit test now also covers the in-progress (claimed) case. Re-run after merging `origin/main` (b2c2492): handoff file 26 tests pass; with the fix removed it still fails 1.
 

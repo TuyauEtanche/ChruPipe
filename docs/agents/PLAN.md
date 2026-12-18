@@ -1,19 +1,19 @@
 # Plan and actual status (issues #3, #16)
 
-Direction: `AUTONOMY_DIRECTION.md`. Index and rules for keeping this file current: `README.md`. Last reconciled with GitHub: 2026-12-17 (`main` = `08ebea1`, PR #27 merged; no open PRs). Status words: **Done** (merged, evidence cited), **In progress** (work exists, not merged or not accepted), **Authorized, not started** (owner approved, no work), **Proposed** (not approved), **Needs separate authorization**.
+Direction: `AUTONOMY_DIRECTION.md`. Index and rules for keeping this file current: `README.md`. Last reconciled with GitHub: `main` = `b2c2492` (PRs #27, #28 and #29 merged); PR #30 (agent M5) is open and unmerged. Re-check GitHub for current state. Status words: **Done** (merged, evidence cited), **In progress** (work exists, not merged or not accepted), **Authorized, not started** (owner approved, no work), **Proposed** (not approved), **Needs separate authorization**.
 
 ## Strategic sequence (decision 0002)
 | Step | State |
 |---|---|
 | 1. ETS (#3) | **In progress.** Assessment and local status-line probe done; probe enabled locally by the owner (about 3 days of data wanted). Not built: the `ets` command, thresholds, stale/missing-signal tests. Issue open |
-| 2. GitHub-based memory | **In progress.** This documentation (decisions 0001-0004, `README.md`, `AUTONOMY_DIRECTION.md`, session init) is delivered as a PR awaiting owner review |
+| 2. GitHub-based memory | **In progress.** This documentation (decisions 0001-0004, `README.md`, `AUTONOMY_DIRECTION.md`, session init) was delivered in PR #28 (merged); the roadmap proposal (PR #29, merged) is Proposed only and authorizes nothing |
 | 3. Progressive autonomy (#16) | **In progress**, milestone by milestone below; every further milestone needs its own owner approval |
 
 ## Agent-coordination milestones (issue #16): actual status
 | Milestone | Status | Evidence |
 |---|---|---|
 | Phases 0-6, M1, M2, M3, M4 | **Done** (see table below). M3 closed with a documented limitation (no captured real T16-101 thread) | PRs #22-#27 merged |
-| M5 (interoperability rehearsal; branch `feature/m5-interop-rehearsal`) | **Approved and in progress; not complete.** The owner authorized the whole of M5 (decision 0005). It had not formally begun during worktree preparation and preflight; the T16-201 rehearsal was then actually executed (2026-12-17, local Qwen, dry-run), and Claude investigated and implemented a fix for the regression it exposed (scope-aware duplicate check, `policy.mjs`, with tests). That work is committed on the branch and awaiting PR review: **partially met, not complete**. Blocked on decision 0004's real ChatGPT-authored thread (the rehearsal used a local fixture); `check-thread.mjs` not run on real evidence. Not merged; completion is the owner's call | decision 0005; `docs/investigations/T16-201.md`, `docs/investigations/M5-closeout.md` (branch `feature/m5-interop-rehearsal`) |
+| M5 (interoperability rehearsal; branch `feature/m5-interop-rehearsal`) | **Approved and in progress; not complete.** The owner authorized the whole of M5 (decision 0005). It had not formally begun during worktree preparation and preflight; the T16-201 rehearsal was then actually executed (2026-12-17, local Qwen, dry-run), and Claude investigated and implemented a fix for the regression it exposed (scope-aware duplicate check, `policy.mjs`, with tests). That work is committed on the branch and awaiting review in PR #30 (open): **partially met, not complete**. Blocked on decision 0004's real ChatGPT-authored thread (the rehearsal used a local fixture); `check-thread.mjs` not run on real evidence. Not merged; completion is the owner's call | decision 0005; `docs/investigations/T16-201.md`, `docs/investigations/M5-closeout.md` (branch `feature/m5-interop-rehearsal`) |
 | M5.5 assisted-automation pilot | **Proposed.** Future work only; not authorized by this documentation task or anywhere else. Needs the owner's explicit approval and a decision record before any work. Posting, polling, scheduling and autonomous Claude stay disabled until then | none |
 
 Still unmet before posting may be enabled (decision 0004): one real ChatGPT-authored, owner-supervised thread captured and checked by `check-thread.mjs`.
