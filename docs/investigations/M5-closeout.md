@@ -1,4 +1,4 @@
-# Agent M5 closeout report (2026-12-17) — prepared for owner review, not a completion claim
+# Agent M5 closeout report (2026-12-17) — implementation merged (PR #30, `f57926e`); NOT a completion claim
 
 Scope: decision 0005. Branch `feature/m5-interop-rehearsal`, worktree `worktrees/m5`, base `08ebea1`. Naming: this is *agent* M5 (issue #16), not redesign M5.x.
 
@@ -33,5 +33,5 @@ Decision 0005 records no acceptance criteria. Against what it does evidence (reh
 
 ## Owner decisions remaining
 1. Declare M5 complete as-is (documenting the fixture limitation, as M3 did), or require a real ChatGPT-authored thread first.
-2. Review and merge the PR (merge is the owner's).
+2. ~~Review and merge the PR~~ Done: PR #30 merged as `f57926e`. This is implementation merged only; M5 remains partially met, and `check-thread.mjs` has not passed against a qualifying real thread.
 3. (Done under delegated authority: non-guarding test removed; T16-201 report en-dash mojibake repaired; `PLAN.md` and decision 0005 updated.)
