@@ -115,7 +115,8 @@ export function decide(msg, ledger, reg, ctx) {
     if (msg.attempt > reg.limits.max_attempts) return { action: 'reject', reason: 'attempt limit exceeded' }
     return { action: 'process', reason: 'retry' }
   }
-  const dup = ledger.tasks.find((t) => t.dedup_key === msg.dedup_key && !isExpired(t, ctx.now) && !['failed', 'expired'].includes(t.state))
+  // A pointer is only honest when it answers the same question: the same dedup_key with a different scope is new work (as findFresh already assumes).
+  const dup = ledger.tasks.find((t) => t.dedup_key === msg.dedup_key && sameSet(t.scope, msg.scope) && !isExpired(t, ctx.now) && !['failed', 'expired'].includes(t.state))
   const inProgress = dup && ['open', 'claimed'].includes(dup.state)
   const day = ctx.now - 24 * 3600_000
   const posted = ledger.comments.filter((c) => c.createdAt >= day).length

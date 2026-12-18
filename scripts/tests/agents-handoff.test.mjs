@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, existsSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { loadRegistry, checkMessage } from '../lib/agents/policy.mjs'
+import { loadRegistry, checkMessage, decide, buildLedger } from '../lib/agents/policy.mjs'
 import { renderEnvelope, parseEnvelope, MAX_BODY, MAX_TEXT_LINES } from '../lib/agents/envelope.mjs'
 import { pollIssue } from '../lib/agents/poll-core.mjs'
 import { writeReport, parseReport, findFresh, isFresh, REPORT_DIR } from '../lib/agents/reports.mjs'
@@ -208,6 +208,25 @@ test('duplicates: concurrent identical requests from two agents run once; each r
   const to = Object.fromEntries(r.comments.map((c) => [c.file, parsed(c).msg.to]))
   assert.deepEqual(to, { 'T16-001-report': 'chatgpt', 'T16-002-reuse': 'claude', 'T16-003-reuse': 'chatgpt' })
   for (const c of r.comments.filter((c) => c.file.endsWith('-reuse'))) assert.match(c.body, /Reused T16-001/)
+})
+
+test('duplicates: with proven-fresh evidence, a reused dedup_key is a pointer only for the same scope; other scope is new work, changed identity on the same task_id is refused (M5 finding)', () => {
+  const now = Date.now()
+  const req = (o = {}) => ({ task_id: 'T16-001', kind: 'request', from: 'chatgpt', to: 'qwen', hop: 0, attempt: 1, dedup_key: 'investigate:fresh:1', ttl_hours: 24, scope: ['docs/a.md'], ...o })
+  const ledger = buildLedger([{ id: 'c1', createdAt: now - 1000, msg: req() }])
+  Object.assign(ledger.tasks[0], { state: 'reported', evidence_commit: 'abc1234', reportAt: now - 500 })
+  const ctx = { now, taskFresh: () => true, freshReport: () => null }
+  const d = (m) => decide(m, ledger, reg, ctx)
+  assert.equal(d(req({ task_id: 'T16-002' })).action, 'reuse', 'same question: pointer')
+  assert.equal(d(req({ task_id: 'T16-003', scope: ['docs/b.md'] })).action, 'process', 'other scope: never a pointer to the first report')
+  // Same guard while the first task is still in progress: another scope is not told to wait for it.
+  ledger.tasks[0].state = 'claimed'
+  assert.equal(d(req({ task_id: 'T16-004', scope: ['docs/b.md'] })).action, 'process', 'in progress, other scope: new work, not a wait pointer')
+  ledger.tasks[0].state = 'reported'
+  assert.match(d(req({ from: 'claude' })).reason, /original requester/)
+  assert.match(d(req({ to: 'owner' })).reason, /original requester/)
+  assert.match(d(req({ scope: ['docs/b.md'], attempt: 2 })).reason, /scope changed/)
+  assert.match(d(req({ dedup_key: 'investigate:other:2', attempt: 2 })).reason, /task_id reused with different content/)
 })
 
 test('duplicates: the same dedup_key with a different task_id for different content is not silently merged; same task_id with other content is refused', async () => {
