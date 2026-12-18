@@ -27,6 +27,7 @@ Naming caution: in `docs/agents/`, `M1`-`M5.5` are **agent-coordination mileston
 - **Claude Code:** `CLAUDE.md` is loaded automatically and points here ("Project memory" section).
 - **ChatGPT:** the owner pastes the startup prompt in `CHATGPT_SESSION.md`; it needs repository read access only.
 - **Qwen:** loads no project instruction files (disabled by the runner, `SECURITY.md`). Its task envelope must carry what it needs; it never reads this memory on its own.
+- **Local Claude Code subagents** (`.claude/agents/`, e.g. `reviewer`, `code-explorer`): run inside an owner-initiated Claude session, are governed by their definition and tool allowlist, and are not protocol participants. They need no `registry.json` entry unless they become one.
 - **Any other agent:** add a `registry.json` entry and point it at this file.
 
 ## Maintenance rules

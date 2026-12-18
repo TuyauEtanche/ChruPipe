@@ -6,7 +6,7 @@ description: Make a routine code change in ChruPipe (feature, fix, test, doc upd
 
 1. Confirm scope against `docs/STATUS.md` and the binding decisions (`docs/UX_REDESIGN_IMPLEMENTATION_PLAN.md` section 3). If the change needs a new decision, stop and ask the owner.
 2. Read only the files you will change plus their direct tests (`codebase-exploration` if unknown).
-3. Write the failing test first, then the change. Reuse existing modules; no new dependency, file move or speculative abstraction.
+3. Write the failing test first, then the change. Reuse existing modules and avoid speculative abstraction. A new dependency or file move is allowed only when an approved milestone plan or owner decision explicitly requires it; cite it.
 4. Run the focused test after each change; `node scripts/check.mjs` before commit (see `verification`).
 5. Version bump and CHANGELOG entry when pushing an app change to `main` (see `CLAUDE.md`, Branches).
 6. Stage named files only. Never `git add -A`. Do not touch unrelated working-tree changes.

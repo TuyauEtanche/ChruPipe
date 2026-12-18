@@ -6,10 +6,10 @@ Navigation only. Each row names the authoritative document; read that one, not a
 |---|---|
 | Current state, known issues, queue, open owner decisions | `docs/STATUS.md` |
 | Product decisions (binding: section 3), roadmap (section 14), acceptance criteria (section 15), owner decisions (section 16) | `docs/UX_REDESIGN_IMPLEMENTATION_PLAN.md` (grep the heading, read a line range) |
-| Latest session handoff | `docs/UX_REDESIGN_SESSION_HANDOFF.md` |
+| Start-here pointer (repeats the `CLAUDE.md` Docs section) | `docs/UX_REDESIGN_SESSION_HANDOFF.md` |
 | Agents, autonomy, project memory (GitHub is authoritative) | `docs/agents/README.md`, `docs/agents/AUTONOMY_DIRECTION.md` |
 | Approved decisions and agent boundaries | `docs/agents/decisions/` (index: its `README.md`) |
-| Agent protocol, security, plan, roadmap | `docs/agents/PROTOCOL.md`, `SECURITY.md`, `PLAN.md`, `AUTONOMY_ROADMAP.md` |
+| Agent protocol, security, plan, roadmap | `docs/agents/PROTOCOL.md`, `docs/agents/SECURITY.md`, `docs/agents/PLAN.md`, `docs/agents/AUTONOMY_ROADMAP.md` |
 | M3 rehearsal and M5 close-out evidence | `docs/agents/M3_REHEARSAL.md`, `docs/investigations/M5-closeout.md` |
 | Investigation records | `docs/investigations/` |
 | ETS assessment | `docs/ets/ASSESSMENT.md` |

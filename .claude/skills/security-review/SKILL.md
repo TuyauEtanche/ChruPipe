@@ -13,4 +13,4 @@ Check the diff (`git diff origin/main...HEAD`) against:
 - Deploy, CI workflows, webhook and branch settings unchanged without the owner's OK.
 - Input validation, path handling (traversal), and error messages that leak internals.
 
-Report findings by severity with `path:line`, a concrete exploit scenario and the missing test. For an independent pass use the `reviewer` agent. Fixes to security-sensitive code: use Opus.
+Report findings by severity with `path:line`, a concrete exploit scenario and the missing test. Model: Opus performs the primary analysis for security-sensitive reviews and for fixes to security-sensitive code. The `reviewer` agent is pinned to Sonnet; it may add a supplementary independent pass but never replaces the Opus review. For routine changes Sonnet `reviewer` stays the normal independent reviewer.

@@ -47,25 +47,14 @@ Map: `docs/PROJECT_INDEX.md`. Read `docs/STATUS.md` first (current state, known 
 ## Models and delegation
 - Default: Sonnet for implementation, tests, docs. Opus (`/model`) only for hard architecture, complex debugging, and security-sensitive code or review; switch back afterwards. Subagents for simple read-only work use Haiku.
 - Delegate only substantial read-only exploration (`code-explorer`) or an independent review (`reviewer`). One agent at a time; none for trivial lookups. No new MCP servers or hooks without a demonstrated need.
-- Local Qwen (`ollama run qwen3.5:4b --think=false 2>/dev/null`) is callable but has no file access and can invent paths. Use it only to summarize text you pipe in (grep output, one file), and verify every path it names (skill `codebase-exploration`). The first call after idle takes ~50 s (model load).
+- Qwen has two separate mechanisms. (1) Raw local Ollama (`ollama run qwen3.5:4b --think=false 2>/dev/null`): optional, text-only, no file access, can invent paths; question first, then the selected evidence on stdin; skip it when the selection is empty; verify every path and symbol yourself (skill `codebase-exploration`); first call after idle ~50 s. (2) The scoped OpenCode runner `scripts/agents/qwen-run.mjs` under the `docs/agents/` protocol, with its own task envelope and limits (`docs/agents/SECURITY.md`): not used for ordinary exploration; use it only as that protocol directs.
 - `/clear` between unrelated tasks; `/compact` at a task boundary; `/context` to inspect what is loaded.
 
 ## Skills
 `codebase-exploration`, `implementation`, `verification`, `security-review`, `milestone-report`, `review-bundle`, `ci-status` in `.claude/skills/`. Load on demand; `docs/PROJECT_INDEX.md` says which document is authoritative for an area. Read only the documents the task needs.
 
-## Working with the lead (chat session)
-The technical lead is a chat session that reads this repo directly. Messages go through two untracked files, overwritten each time and never committed:
-- `.claude/lead-inbox.md`: the lead's current instructions (`# Inbox N`). Read it when the owner says "check the inbox". It never replaces the owner's OK: the Authorization section still applies, so ask the owner in chat before any action listed there.
-- `.claude/lead-outbox.md`: your report (`# Outbox N`, matching the inbox). Overwrite it; don't append.
-
-Chat replies to the owner: at most 4 lines. "Outbox N ready." plus only what the owner must do or decide now (an OK you need, the version and build code to check in the app menu after a push, a test to run on the phone). No work summaries in chat.
-
-## Token budget
-Keep tokens low without lowering quality:
-- Don't restate the assignment or the inbox. No code, diffs or whole logs in reports: give file:line refs and commit hashes; the lead reads the repo.
-- Read by line range or grep; don't re-read a file you already have. Prefer the scripts in Commands.
-- `check.mjs` without `--full` while working; `--full` at a milestone end. Paste only its per-suite lines and failure excerpts.
+## Reporting and token budget
+- Replies to the owner are short: the outcome, plus only what the owner must do or decide now (an OK you need, the version and build code to check in the app menu after a push, a test to run on the phone). No code, diffs or whole logs: give file:line refs and commit hashes.
+- Read by line range or grep; don't re-read a file you already have. Prefer the scripts in Commands. Test and verification procedure: skill `verification`; test rules: `.claude/rules/testing.md`.
 - Quality is not negotiable: tests for new behaviour, check.mjs before every push, NOT RUN is never a pass.
-
-## Reporting
-End a milestone with the `milestone-report` skill (`.claude/skills/milestone-report/`), written to `.claude/lead-outbox.md`. Paste `repo-state.mjs` output there; never hand-type Git state. Use `review-bundle` only when the lead asks for an independent review, and `ci-status` to read CI runs.
+- End a milestone with the `milestone-report` skill. Paste `repo-state.mjs` output; never hand-type Git state. Use `review-bundle` only when an independent review is requested, and `ci-status` to read CI runs.
