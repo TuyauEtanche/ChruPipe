@@ -1,4 +1,27 @@
-# Phased plan: autonomous agent communication (issues #3, #16)
+# Plan and actual status (issues #3, #16)
+
+Direction: `AUTONOMY_DIRECTION.md`. Index and rules for keeping this file current: `README.md`. Last reconciled with GitHub: 2026-12-17 (`main` = `08ebea1`, PR #27 merged; no open PRs). Status words: **Done** (merged, evidence cited), **In progress** (work exists, not merged or not accepted), **Authorized, not started** (owner approved, no work), **Proposed** (not approved), **Needs separate authorization**.
+
+## Strategic sequence (decision 0002)
+| Step | State |
+|---|---|
+| 1. ETS (#3) | **In progress.** Assessment and local status-line probe done; probe enabled locally by the owner (about 3 days of data wanted). Not built: the `ets` command, thresholds, stale/missing-signal tests. Issue open |
+| 2. GitHub-based memory | **In progress.** This documentation (decisions 0001-0004, `README.md`, `AUTONOMY_DIRECTION.md`, session init) is delivered as a PR awaiting owner review |
+| 3. Progressive autonomy (#16) | **In progress**, milestone by milestone below; every further milestone needs its own owner approval |
+
+## Agent-coordination milestones (issue #16): actual status
+| Milestone | Status | Evidence |
+|---|---|---|
+| Phases 0-6, M1, M2, M3, M4 | **Done** (see table below). M3 closed with a documented limitation (no captured real T16-101 thread) | PRs #22-#27 merged |
+| M5 (interoperability rehearsal; branch `feature/m5-interop-rehearsal`) | **Approved and in progress; not complete.** The owner authorized the whole of M5 (decision 0005). It had not formally begun during worktree preparation and preflight; the T16-201 rehearsal was then actually executed (2026-12-17, local Qwen, dry-run), and Claude investigated and implemented a fix for the regression it exposed (scope-aware duplicate check, `policy.mjs`, with tests). That work is uncommitted in the M5 worktree (branch equals `main`, no PR): **not merged and not accepted as complete**. Completion is the owner's call | decision 0005; `docs/investigations/T16-201.md` (untracked, M5 worktree) |
+| M5.5 assisted-automation pilot | **Proposed.** Future work only; not authorized by this documentation task or anywhere else. Needs the owner's explicit approval and a decision record before any work. Posting, polling, scheduling and autonomous Claude stay disabled until then | none |
+
+Still unmet before posting may be enabled (decision 0004): one real ChatGPT-authored, owner-supervised thread captured and checked by `check-thread.mjs`.
+
+## Other open issues (not part of this sequence)
+#2, #4, #5, #6 (tooling/infra, not started or partial), #7-#9 and #14 (product redesign and features awaiting approval), #13, #18-#20 (bugs). See GitHub; `docs/STATUS.md` for product state. None is authorized by this file.
+
+## Phase history (reference)
 
 Goal: routine read-only investigation requests and reports flow between ChatGPT, Qwen and Claude without the owner
 relaying text. Claude implementation stays owner-initiated. Messages never authorize anything.
@@ -15,7 +38,7 @@ relaying text. Claude implementation stays owner-initiated. Messages never autho
 | M1 | Offline safety guards (`scripts/tests/agents-guards.test.mjs`): registry validation, static "stays disabled" guards, token-efficiency assertions | Done, merged (PR #23) |
 | M2 | Offline handoff validation (`scripts/tests/agents-handoff.test.mjs`): ownership, duplicates, stale and malformed input, bounded payloads, restart consistency | Done, see "Milestone 2" below |
 | M3 | Owner-supervised rehearsal: real GitHub reads, `scripts/agents/check-thread.mjs`, in-pass ledger fix | Done, merged (PR #26), closed with a documented limitation: no real T16-101 request/report envelopes were captured, so no full-thread validation (see `M3_REHEARSAL.md`) |
-| M4 | Activation prerequisites and token-safety hardening, posting still disabled | Done on `feature/m4-activation`, see "Milestone 4" below |
+| M4 | Activation prerequisites and token-safety hardening, posting still disabled | Done, merged (PR #27), see "Milestone 4" below |
 
 ## Phase 3: Qwen read-only runner (reuses ETS security work)
 - One run = one task. Command shape from verified bridge facts: `opencode run --standalone --format json` with
@@ -35,18 +58,19 @@ relaying text. Claude implementation stays owner-initiated. Messages never autho
 - Mechanism: the existing `gh` CLI plus one Node script `scripts/agents/poll.mjs --once`. No daemon, no server. It
   lists issues labelled `agents:queue`, finds tasks addressed to `qwen`, runs Phase 3, posts the report, updates the
   ledger. Review of a Qwen report is requested from ChatGPT (when a session is active) or left pending.
-- Trigger options, least infrastructure first: (a) owner or Claude runs one command; (b) Windows Task Scheduler
+- **Historical Phase 4 plan, partly superseded by decision 0004 (posting and scheduled polling are disabled; not approved):** trigger options, least infrastructure first: (a) owner or Claude runs one command; (b) Windows Task Scheduler
   entry running `--once` every N minutes, enabled only after Phase 6 and with owner approval.
 - Controls: protocol limits (hop 3, attempts 2, 10 comments/24 h, 3 open tasks), `agents:halt` label and local halt
   file, dry-run default (writes `logs/agents/outbox/` instead of posting), every action appended to
   `logs/agents/audit.jsonl`. Inbound issue text is treated as untrusted and is never executed.
 - A `handoff` for Claude only sets label `needs-owner`; nothing launches Claude.
 
-## Phase 5: ChatGPT participation
+## Phase 5: ChatGPT participation (historical plan; current rules in `CHATGPT_SESSION.md` and decision 0004)
+Superseded details below: posting is disabled (`posting_enabled: false`), nothing polls on a schedule, and ChatGPT only emits envelopes for the owner to paste. Enabling posting or scheduling is a separate owner decision that requires the captured, validated real thread (decision 0004).
 - No background execution, no API credits, no assumed Codex quota (unverified; document actual limits when the owner
   checks them). ChatGPT acts only while the owner has a session open.
-- `docs/agents/CHATGPT_SESSION.md` (to write) is a one-paste boot prompt: read PROTOCOL.md and the ledger, list open
-  tasks addressed to `chatgpt`, post only protocol messages through whatever GitHub access that session has, stop at
+- `docs/agents/CHATGPT_SESSION.md` is a one-paste startup prompt (written; now also does session initialization from GitHub memory): read PROTOCOL.md and the ledger, list open
+  tasks addressed to `chatgpt`, emit protocol messages (the owner pastes them; ChatGPT does not post, see the note above), stop at
   the session's end. If the session has no GitHub write access, it outputs the envelope and the local runner imports
   it from `logs/agents/inbox/` (one paste, still no relay between agents).
 - Pending tasks simply wait; Qwen tasks never depend on ChatGPT being online.
@@ -90,10 +114,11 @@ Decisions (security first; the owner approved M4 and delegated them):
 - **Labels:** `needs-owner`, `agents:queue`, `agents:halt` exist on GitHub (verified 2026-12-17 with `gh label list`; description "Agent coordination (#16)", so they were created by the owner after the M3 read, which found none). No issue carries `agents:queue` or `agents:halt`; nothing polls automatically.
 - **Still needed before enabling posting:** one real, owner-supervised thread from a ChatGPT-authored fenced request through `poll.mjs --once --issue 16` (dry-run, local Qwen) with the request, report and handoff envelopes saved and checked by `check-thread.mjs`; this closes the M3 gap. That needs ChatGPT to author the request; it cannot be produced by Claude without forging `from`.
 
-## Minimum owner actions
+## Minimum owner actions (historical, 2026-12-17: items 1 and 3 are done; the labels exist and the probe is enabled; the rest stay open and are owner decisions)
 1. Approve adding the `statusLine` probe to `.claude/settings.local.json` (one key), run normal sessions about 3 days.
 2. Approve starting Phase 2-4 code (a feature branch and PR; the working tree currently holds unrelated uncommitted
    permissions-hardening work, so this should branch from `origin/main`).
+   (Historical list: it describes the pre-M4 plan; item 5 below remains open and unauthorized.)
 3. Create labels `agents:queue`, `agents:halt`, `needs-owner` (or approve Claude creating them).
 4. Per ChatGPT session: paste the boot prompt (Phase 5). Optional: a separate GitHub bot account so agent comments
    are distinguishable from the owner's; not required because of the marker plus ledger.
