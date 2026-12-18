@@ -42,7 +42,16 @@ Every push to main that changes the app bumps the version (fix: patch, feature: 
 Stage, commit and non-force push freely (owner decision 2026-12-15). Without the owner's explicit OK in the current conversation, do not: force-push, create/delete/rename branches, merge, rebase, reset, stash, change CI workflows, touch the server or deploy setup, or delete files. Preserve unrelated work (other checkouts and worktrees, untracked files). Each milestone ends at an owner review gate.
 
 ## Docs
-Read `docs/STATUS.md` first (current state, known issues, queue, open owner decisions). Product decisions: `docs/UX_REDESIGN_IMPLEMENTATION_PLAN.md` by section (binding decisions: section 3; roadmap: section 14; owner decisions: section 16): grep the heading, then read a line range. `docs/archive/` holds history; read it only when asked. Project memory: GitHub is authoritative; for agents, autonomy, ETS or milestone work read `docs/agents/README.md` and `docs/agents/AUTONOMY_DIRECTION.md` first, separate verified facts from assumptions, never widen authority on your own, and record approved decisions in `docs/agents/decisions/`.
+Map: `docs/PROJECT_INDEX.md`. Read `docs/STATUS.md` first (current state, known issues, queue, open owner decisions). Product decisions: `docs/UX_REDESIGN_IMPLEMENTATION_PLAN.md` by section (binding decisions: section 3; roadmap: section 14; owner decisions: section 16): grep the heading, then read a line range. `docs/archive/` holds history; read it only when asked. Project memory: GitHub is authoritative; for agents, autonomy, ETS or milestone work read `docs/agents/README.md` and `docs/agents/AUTONOMY_DIRECTION.md` first, separate verified facts from assumptions, never widen authority on your own, and record approved decisions in `docs/agents/decisions/`.
+
+## Models and delegation
+- Default: Sonnet for implementation, tests, docs. Opus (`/model`) only for hard architecture, complex debugging, and security-sensitive code or review; switch back afterwards. Subagents for simple read-only work use Haiku.
+- Delegate only substantial read-only exploration (`code-explorer`) or an independent review (`reviewer`). One agent at a time; none for trivial lookups. No new MCP servers or hooks without a demonstrated need.
+- Local Qwen (`ollama run qwen3.5:4b --think=false 2>/dev/null`) is callable but has no file access and can invent paths. Use it only to summarize text you pipe in (grep output, one file), and verify every path it names (skill `codebase-exploration`). The first call after idle takes ~50 s (model load).
+- `/clear` between unrelated tasks; `/compact` at a task boundary; `/context` to inspect what is loaded.
+
+## Skills
+`codebase-exploration`, `implementation`, `verification`, `security-review`, `milestone-report`, `review-bundle`, `ci-status` in `.claude/skills/`. Load on demand; `docs/PROJECT_INDEX.md` says which document is authoritative for an area. Read only the documents the task needs.
 
 ## Working with the lead (chat session)
 The technical lead is a chat session that reads this repo directly. Messages go through two untracked files, overwritten each time and never committed:
