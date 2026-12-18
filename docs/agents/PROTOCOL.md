@@ -12,7 +12,8 @@ service. Any agent that can read and write a GitHub comment can join by adding a
 3. No autonomous path starts a Claude session. Claude is reached only through a `handoff` the owner chooses to act on.
 4. No automatic fallback to hosted or paid models, for any agent.
 5. Qwen is read-only (enforced by the runner, Phase 3). ChatGPT can coordinate and review, not authorize.
-6. Posting is dry-run (local outbox only) until the owner enables it after the Phase 6 demo.
+6. Posting is dry-run (local outbox only). Enabling it is a separate owner decision after one real, supervised thread is captured and validated (`PLAN.md` Milestone 4; `decisions/0004`).
+7. Authoritative project memory and direction: `docs/agents/README.md`, `AUTONOMY_DIRECTION.md`. These rules never widen an agent's authority.
 
 ## Task identity
 - `task_id`: `T<issue>-<NNN>`, the next number in that issue's ledger comment. Example `T16-004`.
