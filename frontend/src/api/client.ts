@@ -497,3 +497,35 @@ export const archiveApi = {
       params: refresh ? { refresh: 1 } : undefined,
     }).then(r => r.data),
 }
+
+// ─────────────────────────────────────────────
+// Podcast user state (M5.1c): progress sync. Gates and error codes: docs/PODCAST_USER_STATE.md
+// ─────────────────────────────────────────────
+
+export interface PodcastProgressItem {
+  videoId: string
+  position: number
+  duration: number
+  done: boolean
+  at: number
+  resetToken?: string | null
+}
+export interface PodcastItemResult {
+  videoId: string
+  status: string
+  resetToken?: string | null
+  current?: PodcastProgressItem | null
+}
+
+export const podcastStateApi = {
+  getProgress: (cursor: string | null) =>
+    api.get<{ epoch: string; items: PodcastProgressItem[]; nextCursor?: string | null }>('/podcasts/progress', {
+      params: { limit: 500, ...(cursor ? { cursor } : {}) },
+    }).then(r => ({ epoch: r.data.epoch, items: r.data.items, nextCursor: r.data.nextCursor ?? null })),
+  putProgress: (epoch: string, items: PodcastProgressItem[]) =>
+    api.put<{ epoch: string; results: PodcastItemResult[] }>('/podcasts/progress', { epoch, items }).then(r => r.data),
+  resetProgress: (epoch: string, videoIds: string[]) =>
+    api.post<{ epoch: string; results: PodcastItemResult[] }>('/podcasts/progress/reset', { epoch, videoIds }).then(r => r.data),
+  clearProgress: (epoch: string | null) =>
+    api.post<{ epoch: string }>('/podcasts/progress/clear', epoch ? { epoch } : {}).then(r => r.data),
+}

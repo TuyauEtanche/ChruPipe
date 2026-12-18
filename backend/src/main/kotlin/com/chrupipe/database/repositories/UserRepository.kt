@@ -171,6 +171,8 @@ object UserRepository {
         // Follows only: the shared show catalog and its episodes belong to everyone and stay. A show nobody
         // follows any more is no longer due (PodcastEpisodeRepository.dueShows) and is skipped if already queued.
         PodcastSubscriptionsTable.deleteWhere { PodcastSubscriptionsTable.userId eq userId }
+        // Podcast user state (M5.1c): everything keyed by this profile, in the same transaction
+        PodcastUserStateRepository.deleteAll(userId)
         MusicLibraryRepository.deleteAll(userId)
         PopularHiddenRepository.deleteAll(userId)
         SessionsTable.deleteWhere { SessionsTable.userId eq userId }

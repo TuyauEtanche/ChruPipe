@@ -357,6 +357,9 @@ object PodcastShowEpisodesTable : Table("podcast_show_episodes") {
     val missedRefreshes = integer("missed_refreshes").default(0)
     // Set by a COMPLETE refresh once an episode stayed missing long enough; cleared when seen again
     val hidden = bool("hidden").default(false)
+    // When THIS SERVER first saw the episode in this show's list (M5.1c, O5). Not a publication date: YouTube's
+    // list gives none. NULL for rows that existed before the column was added (their first sighting is unknown).
+    val firstSeenAt = datetime("first_seen_at").nullable()
     override val primaryKey = PrimaryKey(id)
     init { uniqueIndex("podcast_show_episodes_unique", showId, videoId) }
 }
@@ -371,4 +374,64 @@ object PodcastSubscriptionsTable : Table("podcast_subscriptions") {
     val subscribedAt = datetime("subscribed_at")
     override val primaryKey = PrimaryKey(id)
     init { uniqueIndex("podcast_subscriptions_user_show_unique", userId, showId) }
+}
+
+// ── Podcast user state (M5.1c, design D9) ─────────────────────────────────────
+
+/**
+ * One row per profile: the synchronization gates. Progress and history have independent epochs (random tokens,
+ * rotated by "clear all") and generation counters (monotonic, lets an import tell an OLD backup from a current one).
+ * `lineage` is random and fixed for the profile's life; it names "this profile on this server" in exports.
+ */
+object PodcastUserStateTable : Table("podcast_user_state") {
+    val userId = integer("user_id")
+    val lineage = varchar("lineage", 32)
+    val progressEpoch = varchar("progress_epoch", 32)
+    val progressGen = integer("progress_gen").default(0)
+    val historyEpoch = varchar("history_epoch", 32)
+    val historyGen = integer("history_gen").default(0)
+    override val primaryKey = PrimaryKey(userId)
+}
+
+/** Listening progress per profile and episode. `client_at` (ms) is the last-writer-wins clock, set by the device. */
+object PodcastProgressTable : Table("podcast_progress") {
+    val id = integer("id").autoIncrement()
+    val userId = integer("user_id").index()
+    val videoId = varchar("video_id", 32)
+    val positionS = double("position_s")
+    val durationS = double("duration_s")
+    val done = bool("done").default(false)
+    val clientAt = long("client_at")
+    override val primaryKey = PrimaryKey(id)
+    init { uniqueIndex("podcast_progress_user_video_unique", userId, videoId) }
+}
+
+/** Per-episode reset protection: progress for the episode is accepted only while it carries this token (max 50,000 per profile) */
+object PodcastResetTombstonesTable : Table("podcast_reset_tombstones") {
+    val id = integer("id").autoIncrement()
+    val userId = integer("user_id").index()
+    val videoId = varchar("video_id", 32)
+    val token = varchar("token", 32)
+    val resetAt = long("reset_at")
+    override val primaryKey = PrimaryKey(id)
+    init { uniqueIndex("podcast_tombstones_user_video_unique", userId, videoId) }
+}
+
+object PodcastSavedTable : Table("podcast_saved") {
+    val id = integer("id").autoIncrement()
+    val userId = integer("user_id").index()
+    val videoId = varchar("video_id", 32)
+    val savedAt = long("saved_at")
+    override val primaryKey = PrimaryKey(id)
+    init { uniqueIndex("podcast_saved_user_video_unique", userId, videoId) }
+}
+
+/** One row per profile and episode: when it was last listened to (ms, last-writer-wins) */
+object PodcastHistoryTable : Table("podcast_history") {
+    val id = integer("id").autoIncrement()
+    val userId = integer("user_id").index()
+    val videoId = varchar("video_id", 32)
+    val listenedAt = long("listened_at")
+    override val primaryKey = PrimaryKey(id)
+    init { uniqueIndex("podcast_history_user_video_unique", userId, videoId) }
 }

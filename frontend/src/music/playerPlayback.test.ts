@@ -57,6 +57,7 @@ const fakeStorage = {
   clear: () => memory.clear(),
 }
 
+const PROGRESS_KEY_USER_1 = 'chrupipe-episode-progress:user-1'
 let p: typeof import('./player')
 let store: typeof import('./useMusicStore')['useMusicStore']
 let progress: typeof import('./episodeProgress')['episodeProgress']
@@ -73,6 +74,7 @@ beforeEach(async () => {
   p = await import('./player')
   store = (await import('./useMusicStore')).useMusicStore
   progress = (await import('./episodeProgress')).episodeProgress
+  progress.bind(1) // the cache belongs to the signed-in profile (M5.1c); its key carries the profile id
   store.setState({ queue: [], index: -1, rate: 1, sleep: null, resumeAt: 0 })
 })
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals() })
@@ -187,11 +189,11 @@ describe('episode progress', () => {
     const a = await startPlaying([ep('a')])
     spy.mockClear()
     for (let i = 1; i <= 20; i++) { vi.advanceTimersByTime(1100); a.currentTime = 100 + i; a.fire('timeupdate') }
-    const progressWrites = () => spy.mock.calls.filter(c => c[0] === 'chrupipe-episode-progress').length
+    const progressWrites = () => spy.mock.calls.filter(c => c[0] === PROGRESS_KEY_USER_1).length
     expect(progressWrites()).toBeLessThanOrEqual(2) // 22 s of ticks: one 15 s flush at most
     a.pause()
     expect(progressWrites()).toBeGreaterThanOrEqual(1)
-    expect(JSON.parse(fakeStorage.getItem('chrupipe-episode-progress')!).a.position).toBe(120)
+    expect(JSON.parse(fakeStorage.getItem(PROGRESS_KEY_USER_1)!).entries.a.position).toBe(120)
   })
 
   it('a finished episode starts from the beginning next time', async () => {

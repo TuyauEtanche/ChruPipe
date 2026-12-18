@@ -209,7 +209,7 @@ object PodcastEpisodeRepository {
                 m == null -> {
                     PodcastShowEpisodesTable.insert {
                         it[this.showId] = showId; it[videoId] = e.videoId; it[position] = index
-                        it[lastSeenAt] = now; it[missedRefreshes] = 0; it[hidden] = false
+                        it[lastSeenAt] = now; it[missedRefreshes] = 0; it[hidden] = false; it[firstSeenAt] = now
                     }
                     changed = true; added++
                 }
@@ -254,7 +254,7 @@ object PodcastEpisodeRepository {
             if (m == null) {
                 PodcastShowEpisodesTable.insert {
                     it[this.showId] = showId; it[videoId] = e.videoId; it[position] = null
-                    it[lastSeenAt] = now; it[missedRefreshes] = 0; it[hidden] = false
+                    it[lastSeenAt] = now; it[missedRefreshes] = 0; it[hidden] = false; it[firstSeenAt] = now
                 }
                 changed = true; added++
             } else {
@@ -391,6 +391,7 @@ object PodcastEpisodeRepository {
                     durationSeconds = it[PodcastEpisodesTable.durationSeconds],
                     thumbnailUrl = it[PodcastEpisodesTable.thumbnailUrl], position = it[p.position],
                     status = if (includeAll) (if (it[p.hidden]) "missing" else "listed") else null,
+                    firstSeenAt = it[p.firstSeenAt]?.toString(),
                 )
             },
             next,

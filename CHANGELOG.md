@@ -6,6 +6,13 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.27.0 — 2026-12-18
+
+- Podcasts remember where you are per profile: listening progress, followed
+  shows and which new episodes you have seen are stored on the server and
+  synced when you sign in, and they are part of export and import. No new
+  screens yet; the podcast pages that use this come in a later release.
+
 ## 2.26.2 — 2026-12-16
 
 - Music taps start faster and smoother: the next song is not looked up until

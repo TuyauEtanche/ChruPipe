@@ -29,14 +29,14 @@ Updated 2026-12-15 (Inbox 4: `test` deleted). Current state only; history is in 
 3. Updater re-check.
 4. Release `main` -> `stable` (needs the owner).
 5. Real-device checkpoint V1 after the podcast UI (M5.2a).
-Not authorized without the owner: M5.1c, M5.1d, M5.2.
+M5.1c (podcast user state) is **owner-approved and implemented** on `feature/podcast-user-state` (owner authorization: GitHub issue #8): see `docs/PODCAST_USER_STATE.md`. Accepted, documented limitations: no live-device or live-server verification; the original D9 v4 design text is still unrecovered (O3); the crash window before an acknowledgement is persisted remains. M5.2 and production deployment are not authorized by the M5.1 approval.
 
 ## Open owner decisions (plan section 16; O1, O2 and O9 are resolved)
 | Id | Decision | Blocks |
 |---|---|---|
-| O3 | Provide or approve the full v4 reset-design text to record in `docs/` (only a summary exists in the repo) | M5.1c |
+| O3 | Full v4 reset-design text is still not in the repo; M5.1c was built on the binding summary and the interpretation recorded in `docs/PODCAST_USER_STATE.md`. Provide the text to check it. | review of M5.1c |
 | O4 | Allow episode lists for flagged shows without following (read-only preview, triggers a fetch) or keep follow-only | M5.2a show page |
-| O5 | Meaning of "New episodes" without publish dates: first seen after you followed (additive `first_seen_at`) vs. show order only | M5.1c schema, M5.2b |
+| O5 | Implemented as additive `first_seen_at` (first seen by this server, not a publication date; null for older rows); confirm for the M5.2b "New episodes" rule | M5.2b |
 | O6 | YouTube-only staging (Y1 now, Y2 later) and the legacy policy in section 7.2 (archive) | Y1 |
 | O7 | Connect for music/podcasts: in or out (default out; podcast resume via server progress) | none now |
 | O8 | Tauri: declare unsupported in docs (recommended) or fund a real desktop target | M7 |

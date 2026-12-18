@@ -70,7 +70,12 @@ object DatabaseFactory {
                 PodcastShowsTable,
                 PodcastEpisodesTable,
                 PodcastShowEpisodesTable,
-                PodcastSubscriptionsTable
+                PodcastSubscriptionsTable,
+                PodcastUserStateTable,
+                PodcastProgressTable,
+                PodcastResetTombstonesTable,
+                PodcastSavedTable,
+                PodcastHistoryTable
             )
         }
     }
