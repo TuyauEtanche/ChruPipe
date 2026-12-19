@@ -38,6 +38,8 @@ export interface WatchProgressOptions {
   elementKey: string | undefined
   /** Changes when the playback source changes (resume is tried again for the same video once only) */
   sourceKey: string | undefined
+  /** Finds the saved position when it isn't simply the entry under `info.key` (e.g. a stitched archive entry) */
+  resolveEntry?: (history: HistoryModel[]) => Pick<HistoryModel, 'watchedSeconds'> | undefined
 }
 
 /** Where to resume from, or null (nothing saved, under 10 s, or watched to the end) */
@@ -62,7 +64,7 @@ export function progressPayload(info: WatchProgressInfo, seconds: number) {
 export function useWatchProgress(
   videoRef: RefObject<HTMLVideoElement | null>,
   info: WatchProgressInfo | null,
-  { pendingPositionRef, elementKey, sourceKey }: WatchProgressOptions,
+  { pendingPositionRef, elementKey, sourceKey, resolveEntry }: WatchProgressOptions,
 ) {
   const { data: history, isFetchedAfterMount: historyFresh } = useHistory()
   const addToHistory = useAddToHistory()
@@ -87,7 +89,8 @@ export function useWatchProgress(
     // Sent from another device with its position: that wins over History
     if (hasPendingPosition(key)) return
 
-    const position = resumePosition(history.find(h => h.videoId === key), progressInfo.current?.duration)
+    const entry = resolveEntry ? resolveEntry(history) : history.find(h => h.videoId === key)
+    const position = resumePosition(entry, progressInfo.current?.duration)
     if (position !== null) {
       const video = videoRef.current
       if (video.readyState >= HTMLMediaElement.HAVE_METADATA) {

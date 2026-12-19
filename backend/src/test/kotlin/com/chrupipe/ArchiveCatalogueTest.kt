@@ -121,7 +121,7 @@ class ArchiveCatalogueTest {
     }
 
     private fun row(key: String, start: Long, part: Int, date: String? = null) = com.chrupipe.database.repositories.ArchiveVodRow(
-        "fake", key, "no-title", start, part, null, date, 0, null, "", null, null, null, null, null, "archive")
+        "fake", key, "no-title", start, part, null, null, date, 0, null, "", null, null, null, null, null, "archive")
 
     private fun <T> withApiLess(block: () -> T): T {
         var out: T? = null

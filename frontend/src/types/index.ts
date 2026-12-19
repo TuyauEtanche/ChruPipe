@@ -395,6 +395,17 @@ export interface ArchiveVodModel {
   youtubeUrl?: string | null
   /** Only a YouTube upload with no archive file: the card opens YouTube. Everything else opens the archive file. */
   notOnArchive?: boolean
+  /** Files stitched into this entry (restarts and parts of one broadcast); 1 or missing = a normal file */
+  parts?: number
+}
+
+/** One file of a stitched entry on the combined timeline */
+export interface ArchiveChainPart {
+  key: string
+  offsetSec: number
+  durationSec: number
+  /** Permanent link to this file */
+  publicUrl?: string | null
 }
 
 export interface ArchivePlayModel {
@@ -405,4 +416,6 @@ export interface ArchivePlayModel {
   hlsUrl?: string | null
   /** Permanent unsigned archive link, the one to share (the signed `url` is for playing only) */
   publicUrl?: string | null
+  /** Set for a stitched entry (2+ files): plays only as HLS (hls.js where the browser has no native HLS) */
+  chain?: ArchiveChainPart[] | null
 }

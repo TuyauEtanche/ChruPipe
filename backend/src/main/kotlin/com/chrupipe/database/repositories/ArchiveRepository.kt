@@ -20,6 +20,7 @@ data class ArchiveVodRow(
     val streamStartUnix: Long?,
     val part: Int?,
     val modifiedAt: Long?,
+    val fileDurationMs: Long? = null,
     val streamDate: String?,
     val sizeBytes: Long,
     val durationSec: Long?,
@@ -41,6 +42,7 @@ object ArchiveRepository {
         streamStartUnix = this[ArchiveVodsTable.streamStartUnix],
         part = this[ArchiveVodsTable.part],
         modifiedAt = this[ArchiveVodsTable.modifiedAt],
+        fileDurationMs = this[ArchiveVodsTable.fileDurationMs],
         streamDate = this[ArchiveVodsTable.streamDate],
         sizeBytes = this[ArchiveVodsTable.sizeBytes],
         durationSec = this[ArchiveVodsTable.durationSec],
@@ -79,7 +81,7 @@ object ArchiveRepository {
                 }
                 continue
             }
-            known[vod.key] = ArchiveVodRow(source, vod.key, vod.name, start, parsed?.part, vod.modifiedAt, date, vod.sizeBytes, null, "", null, null, null, null, null, "archive")
+            known[vod.key] = ArchiveVodRow(source, vod.key, vod.name, start, parsed?.part, vod.modifiedAt, null, date, vod.sizeBytes, null, "", null, null, null, null, null, "archive")
             ArchiveVodsTable.insert {
                 it[archiveSource] = source
                 it[key] = vod.key
@@ -107,6 +109,11 @@ object ArchiveRepository {
         ArchiveVodsTable.selectAll().where { ArchiveVodsTable.archiveSource eq source }
             .orderBy(ArchiveVodsTable.streamStartUnix to SortOrder.DESC_NULLS_LAST, ArchiveVodsTable.part to SortOrder.DESC)
             .map { it.toVod() }
+    }
+
+    fun setFileDuration(source: String, key: String, ms: Long) = transaction {
+        ArchiveVodsTable.update({ (ArchiveVodsTable.archiveSource eq source) and (ArchiveVodsTable.key eq key) }) { it[fileDurationMs] = ms }
+        Unit
     }
 
     fun count(source: String): Int = transaction {

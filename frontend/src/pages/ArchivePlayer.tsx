@@ -5,12 +5,18 @@
  * else plays the MP4 straight from the archive's storage. The MP4 link lasts
  * 24 hours; if the player fails (expired link) a new one is requested once
  * and playback resumes where it stopped. If HLS fails, the MP4 takes over.
+ *
+ * A stitched entry (restarts and parts of one broadcast, 2+ files) has no single
+ * MP4: it always plays the server's combined HLS playlist, natively in Safari/iOS
+ * and through hls.js elsewhere, on one continuous timeline.
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { archiveApi } from '../api/client'
+import Hls from 'hls.js'
 import { useWatchProgress } from '../hooks/useWatchProgress'
+import type { ArchiveChainPart, HistoryModel } from '../types'
 
 const PLATFORMS: Record<string, string> = { kick: 'Kick', twitch: 'Twitch', both: 'Kick → Twitch' }
 
@@ -60,6 +66,28 @@ export async function copyText(text: string): Promise<boolean> {
   return false
 }
 
+/**
+ * Where to resume a stitched entry. The entry's own History row (under its first file) wins; otherwise a position
+ * saved earlier on one of its files, when they were separate, becomes that file's offset on the combined timeline.
+ */
+export function chainResumeEntry(
+  history: HistoryModel[], source: string, headKey: string, chain: ArchiveChainPart[] | null | undefined,
+): Pick<HistoryModel, 'watchedSeconds'> | undefined {
+  const own = history.find(h => h.videoId === `${source}:${headKey}`)
+  if (!chain || chain.length < 2) return own
+  // The head's old row is a position inside the first file, which is also the start of the chain
+  let best = own && own.watchedSeconds > 10 ? own.watchedSeconds : 0
+  if (own && own.watchedSeconds > 10) {
+    const first = chain[0]
+    if (own.watchedSeconds <= first.durationSec) best = own.watchedSeconds
+  }
+  for (const part of chain.slice(1)) {
+    const entry = history.find(h => h.videoId === `${source}:${part.key}`)
+    if (entry && entry.watchedSeconds > 10) best = Math.max(best, part.offsetSec + entry.watchedSeconds)
+  }
+  return best > 0 ? { watchedSeconds: best } : own
+}
+
 export default function ArchivePlayer() {
   const { source = '', '*': key = '' } = useParams()
   const videoRef = useRef<HTMLVideoElement>(null)
@@ -72,6 +100,7 @@ export default function ArchivePlayer() {
   const [failed, setFailed] = useState(false)
   const [duration, setDuration] = useState(0)
   const [copied, setCopied] = useState(false)
+  const [linkMenu, setLinkMenu] = useState(false)
 
   const { data, isLoading, isError } = useQuery({
     queryKey: ['archive', 'play', source, key],
@@ -83,36 +112,63 @@ export default function ArchivePlayer() {
     retry: false,
   })
 
+  const chain = data?.chain && data.chain.length > 1 ? data.chain : null
+  const stitched = chain !== null
+
   useEffect(() => {
     retriedRef.current = false
     setFailed(false)
     setDuration(0)
     setReady(false)
+    setLinkMenu(false)
     setUrl(data?.url ?? null)
     const canHls = prefersNativeHls() && Boolean(document.createElement('video').canPlayType('application/vnd.apple.mpegurl'))
-    setHlsUrl(canHls ? data?.hlsUrl ?? null : null)
-  }, [data?.url, data?.hlsUrl, key])
+    // A stitched entry only exists as HLS, so it is used even where the browser needs hls.js
+    setHlsUrl(canHls || stitched ? data?.hlsUrl ?? null : null)
+  }, [data?.url, data?.hlsUrl, key, stitched])
 
-  const src = hlsUrl ?? url
+  // Browsers without native HLS play a stitched entry through hls.js (the element gets no src)
+  const nativeHls = Boolean(typeof document !== 'undefined' && document.createElement('video').canPlayType('application/vnd.apple.mpegurl'))
+  const viaHlsJs = stitched && !nativeHls && Hls.isSupported()
+  const src = viaHlsJs ? undefined : hlsUrl ?? url
+
+  useEffect(() => {
+    const video = videoRef.current
+    if (!viaHlsJs || !hlsUrl || !video) return
+    const hls = new Hls()
+    hls.on(Hls.Events.ERROR, (_e, err) => { if (err.fatal) setFailed(true) })
+    hls.loadSource(hlsUrl)
+    hls.attachMedia(video)
+    return () => hls.destroy()
+  }, [viaHlsJs, hlsUrl, key])
 
   const vod = data?.vod
+  // History is kept under the entry's first file, so every link to the same entry shares one position
+  const entryKey = vod?.key || key
   const info = vod ? {
-    key: `${source}:${key}`,
+    key: `${source}:${entryKey}`,
     title: vod.video.title,
     uploader: vod.video.uploader,
     thumbnailUrl: vod.video.thumbnailUrl,
     duration: duration || vod.video.duration,
     service: 'archive',
   } : null
-  const { onTimeUpdate } = useWatchProgress(videoRef, info, { pendingPositionRef, elementKey: src ?? undefined, sourceKey: src ?? undefined })
+  const resolveEntry = useCallback(
+    (history: HistoryModel[]) => chainResumeEntry(history, source, entryKey, chain),
+    [source, entryKey, chain],
+  )
+  const playingKey = src ?? (viaHlsJs ? hlsUrl ?? undefined : undefined)
+  const { onTimeUpdate } = useWatchProgress(videoRef, info, { pendingPositionRef, elementKey: playingKey, sourceKey: playingKey, resolveEntry })
 
   // 403 = the link expired: ask for a new one once, then carry on from the same second
   // The remux failed or never answered (server busy, link expired, a proxy returning a page): carry on with the MP4 from the same second
   const fallbackToMp4 = useCallback(() => {
+    // A stitched entry has no single MP4 to fall back to
+    if (stitched) { setFailed(true); return }
     pendingPositionRef.current = videoRef.current?.currentTime ?? null
     setReady(false)
     setHlsUrl(null)
-  }, [])
+  }, [stitched])
 
   // AVPlayer never reports an error for a playlist URL that answers with the wrong thing, so give HLS
   // HLS_START_TIMEOUT_MS from when it is set (or from the first press of play) to reach loadedmetadata
@@ -147,9 +203,11 @@ export default function ArchivePlayer() {
   }
 
   // Share the permanent archive link; the signed link only works for 24 h and breaks if anything rewrites its &
-  const copyLink = async () => {
-    const link = data?.publicUrl ?? url
+  const copyLink = async (partLink?: string | null) => {
+    if (stitched && partLink === undefined) { setLinkMenu(open => !open); return }
+    const link = partLink ?? data?.publicUrl ?? url
     if (!link) return
+    setLinkMenu(false)
     if (await copyText(link)) {
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
@@ -160,7 +218,7 @@ export default function ArchivePlayer() {
   if (isError || !vod) return <p className="p-6 text-red-400">Couldn't get this VOD from the archive.</p>
 
   const platform = vod.platform ? PLATFORMS[vod.platform] ?? vod.platform : null
-  const details = [vod.video.uploader, vod.video.uploadDate, platform, formatBytes(vod.sizeBytes)].filter(Boolean)
+  const details = [vod.video.uploader, vod.video.uploadDate, platform, stitched ? `${chain!.length} parts` : formatBytes(vod.sizeBytes)].filter(Boolean)
 
   return (
     <div className="p-4 md:p-6 max-w-6xl mx-auto space-y-3">
@@ -168,7 +226,7 @@ export default function ArchivePlayer() {
       <div className="relative">
       <video
         ref={videoRef}
-        key={src ?? 'none'}
+        key={playingKey ?? 'none'}
         src={src ?? undefined}
         controls
         preload="metadata"
@@ -186,15 +244,27 @@ export default function ArchivePlayer() {
       )}
       </div>
       {url && (
-        <div className="flex flex-wrap gap-3 text-sm">
+        <div className="relative flex flex-wrap gap-3 text-sm">
           {isIos() && (
-            <a href={vlcStreamLink(url)} className="px-3 py-1.5 rounded bg-neutral-800 hover:bg-neutral-700">
+            <a href={vlcStreamLink(stitched && hlsUrl ? new URL(hlsUrl, window.location.origin).href : url)}
+              className="px-3 py-1.5 rounded bg-neutral-800 hover:bg-neutral-700">
               Open in VLC
             </a>
           )}
-          <button type="button" onClick={copyLink} className="px-3 py-1.5 rounded bg-neutral-800 hover:bg-neutral-700">
-            Copy video link
+          <button type="button" onClick={() => copyLink()} aria-expanded={stitched ? linkMenu : undefined}
+            className="px-3 py-1.5 rounded bg-neutral-800 hover:bg-neutral-700">
+            Copy video link{stitched ? ' ▾' : ''}
           </button>
+          {stitched && linkMenu && chain && (
+            <div role="menu" className="absolute top-full left-0 mt-1 z-40 min-w-40 rounded bg-neutral-800 shadow-lg py-1">
+              {chain.map((part, i) => (
+                <button key={part.key} type="button" role="menuitem" onClick={() => copyLink(part.publicUrl ?? null)}
+                  className="block w-full text-left px-3 py-1.5 hover:bg-neutral-700">
+                  Part {i + 1} of {chain.length}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
       {copied && (

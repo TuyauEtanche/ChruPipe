@@ -30,7 +30,7 @@ object ArchivePlayCache {
     fun clear() = cache.clear()
 }
 
-fun ArchiveVodRow.toModel(source: ArchiveSource): ArchiveVodModel {
+fun ArchiveVodRow.toModel(source: ArchiveSource, chain: com.chrupipe.util.ArchiveChains.Chain? = null): ArchiveVodModel {
     val unix = streamStartUnix
     val date = streamDate ?: ""
     return ArchiveVodModel(
@@ -39,7 +39,7 @@ fun ArchiveVodRow.toModel(source: ArchiveSource): ArchiveVodModel {
             title = title,
             uploader = source.displayName,
             uploaderUrl = "",
-            duration = durationSec ?: 0,
+            duration = chain?.takeIf { it.stitched }?.durationSec?.toLong() ?: fileDurationMs?.div(1000) ?: durationSec ?: 0,
             viewCount = 0,
             uploadDate = date,
             uploadDateTimestamp = (unix ?: date.takeIf { it.isNotEmpty() }?.let {
@@ -54,6 +54,7 @@ fun ArchiveVodRow.toModel(source: ArchiveSource): ArchiveVodModel {
         platform = platform,
         sizeBytes = sizeBytes,
         youtubeUrl = youtubeId?.let { "https://www.youtube.com/watch?v=$it" },
+        parts = chain?.takeIf { it.stitched }?.members?.size ?: 1,
     )
 }
 
@@ -96,7 +97,12 @@ fun Route.archiveRoutes() {
                 ?: return@get call.respond(HttpStatusCode.NotFound, mapOf("error" to "Unknown archive"))
             val year = call.request.queryParameters["year"]?.trim()?.takeIf { it.isNotEmpty() }
             val query = call.request.queryParameters["q"]?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
+            val chains = ArchiveSyncer.chains(source.id).filter { it.stitched }
+            val chainByHead = chains.associateBy { it.headKey }
+            val tails = chains.flatMap { c -> c.members.drop(1).map { it.key } }.toSet()
+            // A stitched chain is one entry, shown under its first file
             val vods = ArchiveRepository.all(source.id)
+                .filter { it.key !in tails }
                 .filter { year == null || it.streamDate?.startsWith("$year-") == true }
                 .filter { query == null || it.title.lowercase().contains(query) || it.originalTitle?.lowercase()?.contains(query) == true }
                 .let { com.chrupipe.util.ArchiveOrder.sort(it) }
@@ -109,26 +115,32 @@ fun Route.archiveRoutes() {
                 .filter { query == null || it.title.lowercase().contains(query) || it.originalTitle?.lowercase()?.contains(query) == true }
             // Newest stream first, parts together; uploads without a file go by date, never between parts of one stream
             val items = com.chrupipe.util.ArchiveOrder.merge(vods, youtubeOnly.map { it to it.streamDate!! })
-            call.respond(items.map { (vod, meta) -> vod?.toModel(source) ?: meta!!.toModel(source) })
+            call.respond(items.map { (vod, meta) -> vod?.toModel(source, chainByHead[vod.key]) ?: meta!!.toModel(source) })
         }
 
         get("/{source}/play/{key...}") {
             val source = ArchiveSources.get(call.parameters["source"] ?: "")
                 ?: return@get call.respond(HttpStatusCode.NotFound, mapOf("error" to "Unknown archive"))
-            val key = call.parameters.getAll("key")?.joinToString("/") ?: ""
+            val requestedKey = call.parameters.getAll("key")?.joinToString("/") ?: ""
             // Only keys we already know are ever sent to the archive host
-            val vod = ArchiveRepository.get(source.id, key)
+            val requested = ArchiveRepository.get(source.id, requestedKey)
                 ?: return@get call.respond(HttpStatusCode.NotFound, mapOf("error" to "Unknown VOD"))
+            // A file that is part of a stitched chain plays as the whole chain, under the chain's first file
+            val chain = ArchiveSyncer.chains(source.id).firstOrNull { c -> c.stitched && c.members.any { it.key == requestedKey } }
+            val vod = chain?.let { ArchiveRepository.get(source.id, it.headKey) } ?: requested
+            val key = vod.key
             val refresh = call.request.queryParameters["refresh"] == "1"
             val signed = try {
                 ArchivePlayCache.get(source, key, refresh = refresh)
             } catch (e: Exception) {
                 return@get call.respond(HttpStatusCode.BadGateway, mapOf("error" to "The archive didn't give a video link"))
             }
-            val hlsId = com.chrupipe.services.archive.hls.ArchiveHls.idFor(source.id, key)
+            val hlsId = if (chain != null) com.chrupipe.services.archive.hls.ArchiveHls.chainIdFor(source.id, key)
+                else com.chrupipe.services.archive.hls.ArchiveHls.idFor(source.id, key)
             // "/api" is the public prefix (the frontend's nginx only forwards /api/* to this server and strips it)
             val hlsUrl = "/api/archive/hls/$hlsId/index.m3u8?token=${com.chrupipe.services.archive.hls.ArchiveHls.shared.token.create(call.userId, hlsId)}"
-            call.respond(ArchivePlayModel(signed.url, signed.expiresAtMs, vod.toModel(source), hlsUrl, source.publicUrl(key)))
+            val parts = chain?.members?.map { ArchiveChainPartModel(it.key, it.offsetSec, it.durationSec, source.publicUrl(it.key)) }
+            call.respond(ArchivePlayModel(signed.url, signed.expiresAtMs, vod.toModel(source, chain), hlsUrl, source.publicUrl(key), parts))
         }
 
         adminOnly {
