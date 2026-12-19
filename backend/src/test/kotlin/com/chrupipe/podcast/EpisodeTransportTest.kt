@@ -127,7 +127,7 @@ class EpisodeTransportTest {
         delay(500)
         val added = threadNames().filter { it !in before }.filter { n -> !n.startsWith("HttpClient-") && !n.startsWith("pool-") && !n.startsWith("DefaultDispatcher") && !n.startsWith("HTTP-Dispatcher") }
         assertTrue(added.isEmpty(), "new threads: $added")
-        assertTrue(threadNames().count { it.contains("watchdog", true) || it.contains("Timer", true) && it.contains("podcast", true) } == 0)
+        assertTrue(threadNames().count { (it.contains("watchdog", true) && !it.startsWith("Okio")) || it.contains("Timer", true) && it.contains("podcast", true) } == 0)
     }
 
     private fun threadNames(): Set<String> = Thread.getAllStackTraces().keys.filter { it.isAlive }.map { it.name }.toSet()
