@@ -9,6 +9,7 @@ import com.chrupipe.services.archive.ArchiveSyncer
 import com.chrupipe.services.archive.ArchiveYoutubeBackfill
 import com.chrupipe.services.archive.SignedUrl
 import com.chrupipe.services.archive.WubbyCatalogueParser
+import com.chrupipe.services.archive.hls.ArchiveThumbnails
 import io.ktor.http.*
 import io.ktor.server.application.*
 import io.ktor.server.response.*
@@ -30,7 +31,9 @@ object ArchivePlayCache {
     fun clear() = cache.clear()
 }
 
-fun ArchiveVodRow.toModel(source: ArchiveSource, chain: com.chrupipe.util.ArchiveChains.Chain? = null): ArchiveVodModel {
+fun ArchiveVodRow.toModel(
+    source: ArchiveSource, chain: com.chrupipe.util.ArchiveChains.Chain? = null, frameThumbnail: String? = null,
+): ArchiveVodModel {
     val unix = streamStartUnix
     val date = streamDate ?: ""
     return ArchiveVodModel(
@@ -45,7 +48,8 @@ fun ArchiveVodRow.toModel(source: ArchiveSource, chain: com.chrupipe.util.Archiv
             uploadDateTimestamp = (unix ?: date.takeIf { it.isNotEmpty() }?.let {
                 java.time.LocalDate.parse(it).atStartOfDay(WubbyCatalogueParser.LOS_ANGELES).toEpochSecond()
             })?.times(1000),
-            thumbnailUrl = thumbnailUrl ?: youtubeId?.let { "https://i.ytimg.com/vi/$it/hqdefault.jpg" } ?: "",
+            // YouTube's own picture when the file is matched to an upload; otherwise a frame of the video itself
+            thumbnailUrl = thumbnailUrl ?: youtubeId?.let { "https://i.ytimg.com/vi/$it/hqdefault.jpg" } ?: frameThumbnail ?: "",
             url = "",
             service = "archive",
         ),
@@ -83,6 +87,15 @@ fun ArchiveRepository.YoutubeMetaRow.toModel(source: ArchiveSource): ArchiveVodM
     )
 }
 
+/** Entry id the frame is stored under, and the file it is taken from (a chain's longest file) */
+private fun frameIds(source: ArchiveSource, headKey: String, chain: com.chrupipe.util.ArchiveChains.Chain?): Pair<String, String> =
+    ArchiveThumbnails.ids(source.id, headKey, chain?.takeIf { it.stitched }?.members?.maxByOrNull { it.durationSec }?.key)
+
+private const val THUMBNAILS_QUEUED_PER_LIST = 48
+
+/** A key as a URL path: slashes kept, each part encoded */
+private fun archiveKeyPath(key: String) = key.split('/').joinToString("/") { java.net.URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
+
 fun Route.archiveRoutes() {
     route("/archive") {
         get("/sources") {
@@ -115,7 +128,37 @@ fun Route.archiveRoutes() {
                 .filter { query == null || it.title.lowercase().contains(query) || it.originalTitle?.lowercase()?.contains(query) == true }
             // Newest stream first, parts together; uploads without a file go by date, never between parts of one stream
             val items = com.chrupipe.util.ArchiveOrder.merge(vods, youtubeOnly.map { it to it.streamDate!! })
-            call.respond(items.map { (vod, meta) -> vod?.toModel(source, chainByHead[vod.key]) ?: meta!!.toModel(source) })
+            var queued = 0
+            call.respond(items.map { (vod, meta) ->
+                if (vod == null) return@map meta!!.toModel(source)
+                val chain = chainByHead[vod.key]
+                val frame = if (vod.youtubeId != null || vod.thumbnailUrl != null) null else {
+                    val (storeId, fileId) = frameIds(source, vod.key, chain)
+                    when {
+                        ArchiveThumbnails.cached(storeId) -> "/api/archive/${source.id}/thumb/${archiveKeyPath(vod.key)}"
+                        queued++ < THUMBNAILS_QUEUED_PER_LIST -> { ArchiveThumbnails.request(storeId, fileId); null }
+                        else -> null
+                    }
+                }
+                vod.toModel(source, chain, frame)
+            })
+        }
+
+        // A frame taken from the video (entries with no YouTube picture); 404 until it has been made
+        get("/{source}/thumb/{key...}") {
+            val source = ArchiveSources.get(call.parameters["source"] ?: "")
+                ?: return@get call.respond(HttpStatusCode.NotFound, mapOf("error" to "Unknown archive"))
+            val requestedKey = call.parameters.getAll("key")?.joinToString("/") ?: ""
+            val requested = ArchiveRepository.get(source.id, requestedKey)
+                ?: return@get call.respond(HttpStatusCode.NotFound, mapOf("error" to "Unknown VOD"))
+            val chain = ArchiveSyncer.chains(source.id).firstOrNull { c -> c.stitched && c.members.any { it.key == requestedKey } }
+            val (storeId, fileId) = frameIds(source, chain?.headKey ?: requested.key, chain)
+            if (!ArchiveThumbnails.cached(storeId)) {
+                ArchiveThumbnails.request(storeId, fileId)
+                return@get call.respond(HttpStatusCode.NotFound)
+            }
+            call.response.header(HttpHeaders.CacheControl, "private, max-age=86400")
+            call.respond(io.ktor.server.http.content.LocalFileContent(ArchiveThumbnails.file(storeId), ContentType.Image.JPEG))
         }
 
         get("/{source}/play/{key...}") {
