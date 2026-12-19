@@ -1,3 +1,5 @@
+Superseded in part by 0007 (merging a validated PR into `main`)
+
 # 0006: Feature-branch autonomy and protected-branch promotion
 
 - **Status:** Approved

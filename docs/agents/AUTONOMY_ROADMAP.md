@@ -62,7 +62,7 @@ Common gate for every phase: ETS signal validated (or, if the signal cannot be v
 | Coordinate, review (advice) | yes | yes | yes | claims/reports | validates |
 | Implement, test, commit to feature branch, open PR | yes | **only inside an owner-approved feature, owner-opened session** | no | no | no |
 | Post comments | yes | yes (human-directed) | no (decision 0004) | no | no (disabled) |
-| Merge to `main` | yes | **no under this roadmap**: prepares the PR and verifies checks; the owner merges. (`CLAUDE.md` today lets Claude merge an approved feature; this roadmap proposes no change and does not expand it, but Phase 3 agents do not rely on it) | no | no | no |
+| Merge to `main` | yes | **no under this roadmap**: agents prepare the PR and verify checks. (Decision 0007 lets Claude itself merge a validated PR into `main`; this roadmap proposes no change for other agents, and Phase 3 agents do not rely on it) | no | no | no |
 | Promote to `stable`, deploy production | yes, explicitly | no | no | no | no |
 | Start Claude, enable polling/posting/scheduling, change models, secrets, CI, protections | yes | no | no | no | no |
 
