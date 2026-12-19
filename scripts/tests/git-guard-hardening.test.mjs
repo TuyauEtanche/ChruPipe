@@ -125,4 +125,6 @@ test('main-to-feature sync is allowed only from origin/main while on a feature b
   assert.equal(kind('git merge origin/main', ctx({ branch: 'stable' })), 'ask');
   assert.equal(kind('git merge feature/work', ctx({ branch: 'main' })), 'ask');
   assert.equal(kind('git merge stable', ctx({ branch: 'feature/work' })), 'ask');
+  assert.equal(kind('git -C ../other merge origin/main', ctx({ branch: 'feature/work' })), 'ask');
+  assert.equal(kind('git --git-dir=../other/.git merge origin/main', ctx({ branch: 'feature/work' })), 'ask');
 });
