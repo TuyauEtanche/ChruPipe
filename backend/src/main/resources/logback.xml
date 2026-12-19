@@ -11,4 +11,9 @@
 
     <!-- Reduce noise from Exposed SQL -->
     <logger name="Exposed" level="WARN"/>
+
+    <!-- Safeguard: at DEBUG/TRACE the Ktor client logs full request URLs (signed media links, query strings; 2.3.12 uses TRACE), and Netty
+         logs wire detail. Keep these at INFO (never DEBUG/TRACE). Do not lower them in production or via a substituted logback file. -->
+    <logger name="io.ktor.client" level="INFO"/>
+    <logger name="io.netty" level="INFO"/>
 </configuration>

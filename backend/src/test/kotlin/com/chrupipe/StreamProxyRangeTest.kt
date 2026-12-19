@@ -74,12 +74,9 @@ class StreamProxyRangeTest {
 
     private fun withUpstream(block: suspend ApplicationTestBuilder.(base: String) -> Unit) {
         val server = upstream()
-        val before = proxyUrlGuard
-        proxyUrlGuard = { true }
         try {
-            withApi { block("http://127.0.0.1:${server.address.port}") }
+            allowLoopbackProxy { withApi { block("http://127.0.0.1:${server.address.port}") } }
         } finally {
-            proxyUrlGuard = before
             server.stop(0)
         }
     }
@@ -160,18 +157,27 @@ class StreamProxyRangeTest {
     }
 
     @Test
-    fun `a connection cut mid-file reaches the browser as a failed download, not a clean short file`() = withUpstream { base ->
-        val me = signedIn()
-        val outcome = runCatching {
-            val r = me.get(proxied(base, "/cut.mp3"))
-            r.body<ByteArray>().size
-        }
-        // Either the transfer errors, or it ends short of the promised length: never a full-looking file
-        assertTrue(outcome.isFailure || outcome.getOrThrow() < 1_000_000, "got ${outcome.getOrNull()}")
-        // and the very next request (the browser's resume) still works
-        val resume = me.get(proxied(base, "/a.mp3")) { header(HttpHeaders.Range, "bytes=100000-100999") }
-        assertEquals(HttpStatusCode.PartialContent, resume.status)
-        assertContentEquals(fullFile.copyOfRange(100_000, 101_000), resume.body<ByteArray>())
+    fun `a connection cut mid-file reaches the browser as a failed download, not a clean short file`() {
+        // The proxy streams, so the cut now happens after the headers went out (before M5.1d the route held the
+        // whole body and answered 502 instead). The in-process test client cannot survive a response that fails
+        // mid-body, so this runs on the real server with a raw-socket browser, which is also closer to a browser.
+        val server = upstream()
+        val app = LiveProxyApp.start()
+        try {
+            allowLoopbackProxy {
+                val base = "http://127.0.0.1:${server.address.port}"
+                val cut = rawProxyGet(app, "$base/cut.mp3", 10_000)
+                // Either the transfer errors, or it ends short of the promised length: never a full-looking file
+                assertEquals("1000000", cut.headers["content-length"], "the browser was told the real length")
+                assertTrue(cut.bodyBytes < 1_000_000, "got ${cut.bodyBytes}")
+                assertTrue(cut.ended == "eof" || cut.ended.startsWith("io:"), "the connection ended: ${cut.ended}")
+                // and the very next request (the browser's resume) still works
+                val resume = rawProxyGet(app, "$base/a.mp3", 10_000, extraHeaders = "Range: bytes=100000-100999\r\n")
+                assertTrue(resume.status.contains("206"), resume.status)
+                assertEquals("bytes 100000-100999/$size", resume.headers["content-range"])
+                assertEquals(1000L, resume.bodyBytes)
+            }
+        } finally { app.stop(); server.stop(0) }
     }
 
     @Test
@@ -192,6 +198,7 @@ class StreamProxyRangeTest {
     fun `the real address check is back in place once the test hook is restored`() {
         val before = proxyUrlGuard
         assertNotEquals(true, before("http://127.0.0.1/x.mp3"), "the default guard must refuse loopback")
+        assertEquals(false, com.chrupipe.routes.proxyAddressAllowed(java.net.InetAddress.getByName("127.0.0.1")), "the connect-time policy must refuse loopback")
     }
 }
 

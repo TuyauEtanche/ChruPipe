@@ -6,6 +6,16 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.27.2 — 2026-12-19
+
+- Hardened the media proxy (`/proxy`, `/hls`, `/subtitles`) for long podcast
+  episodes: it now connects only to addresses it has checked (no DNS
+  rebinding), verifies the connected peer, re-checks every redirect, streams
+  instead of buffering the whole file, stops reading from the source as soon as
+  you leave, uses a 10 s connect and 60 s idle timeout (no total timeout),
+  never caches or logs signed links, and allows 8 simultaneous streams per
+  profile. NAT64, 6to4, Teredo and IPv4-compatible IPv6 addresses are refused.
+
 ## 2.27.1 — 2026-12-19
 
 - Updated the YouTube extraction library (NewPipeExtractor 0.26.4 -> 0.27.1). Its

@@ -6,7 +6,7 @@ plugins {
 }
 
 group = "com.chrupipe"
-version = "2.27.1" // keep in step with frontend/package.json
+version = "2.27.2" // keep in step with frontend/package.json
 
 application {
     mainClass = "com.chrupipe.ApplicationKt"
@@ -46,6 +46,8 @@ dependencies {
     // Ktor client (for download streaming)
     implementation("io.ktor:ktor-client-core:$ktorVersion")
     implementation("io.ktor:ktor-client-cio:$ktorVersion")
+    // Proxy engine: lets /proxy pin the connect address (DNS rebinding) and check the peer; CIO stays for downloads and archive
+    implementation("io.ktor:ktor-client-okhttp:$ktorVersion")
 
     // Serialization
     implementation("io.ktor:ktor-serialization-kotlinx-json:$ktorVersion")
