@@ -398,4 +398,6 @@ export interface ArchivePlayModel {
   url: string
   expiresAt: number
   vod: ArchiveVodModel
+  /** HLS playlist for Safari/iOS (token in the link); the MP4 in `url` stays the fallback */
+  hlsUrl?: string | null
 }

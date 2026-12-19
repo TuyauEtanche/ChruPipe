@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { progressPayload, resumePosition } from './useWatchProgress'
 import { continueWatching } from '../pages/ArchivePicker'
 import { filterVods } from '../pages/ArchiveList'
-import { formatBytes, vlcStreamLink, isIos } from '../pages/ArchivePlayer'
+import { formatBytes, vlcStreamLink, isIos, prefersNativeHls } from '../pages/ArchivePlayer'
 import type { ArchiveVodModel, HistoryModel } from '../types'
 
 describe('resumePosition', () => {
@@ -82,5 +82,17 @@ describe('archive VLC link', () => {
     expect(isIos({ userAgent: 'Mozilla/5.0 (Macintosh)', platform: 'MacIntel', maxTouchPoints: 5 })).toBe(true)
     expect(isIos({ userAgent: 'Mozilla/5.0 (Macintosh)', platform: 'MacIntel', maxTouchPoints: 0 })).toBe(false)
     expect(isIos({ userAgent: 'Mozilla/5.0 (Windows NT 10.0)', platform: 'Win32', maxTouchPoints: 0 })).toBe(false)
+  })
+})
+
+describe('prefersNativeHls', () => {
+  const nav = (userAgent: string, platform = 'Win32', maxTouchPoints = 0) => ({ userAgent, platform, maxTouchPoints })
+  it('is on for iPhone, iPad and desktop Safari only', () => {
+    expect(prefersNativeHls(nav('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0) AppleWebKit/605 Version/17.0 Mobile Safari/604.1', 'iPhone', 5))).toBe(true)
+    expect(prefersNativeHls(nav('Mozilla/5.0 (iPhone) CriOS/120 Safari/604.1', 'iPhone', 5))).toBe(true) // every iOS browser is WebKit
+    expect(prefersNativeHls(nav('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605 Version/17.0 Safari/605.1.15', 'MacIntel'))).toBe(true)
+    expect(prefersNativeHls(nav('Mozilla/5.0 (Macintosh) AppleWebKit/537 Chrome/126 Safari/537.36', 'MacIntel'))).toBe(false)
+    expect(prefersNativeHls(nav('Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537 Chrome/126 Edg/126 Safari/537.36'))).toBe(false)
+    expect(prefersNativeHls(nav('Mozilla/5.0 (Linux; Android 14) AppleWebKit/537 Chrome/126 Mobile Safari/537.36', 'Linux armv8l', 5))).toBe(false)
   })
 })

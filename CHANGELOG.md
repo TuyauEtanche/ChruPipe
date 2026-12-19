@@ -6,6 +6,15 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.28.0 — 2026-12-19
+
+- Archive VODs now play on iPhone, iPad and Safari: the server turns the
+  12-hour MP4s (index at the very end, which made Safari hang) into an HLS
+  playlist on demand, copying the video without re-encoding. The first open of
+  a VOD takes a few seconds ("Preparing video…"); after that it starts at once
+  and seeks anywhere. Other browsers still play the MP4 directly, and the MP4
+  is the fallback if the HLS playback fails. See `docs/ARCHIVE_PLAYBACK.md`.
+
 ## 2.27.3 — 2026-12-19
 
 - Archive VODs: added "Open in VLC" (iPhone/iPad) and "Copy video link" under
