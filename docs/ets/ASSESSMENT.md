@@ -1,8 +1,8 @@
 # ETS assessment (issue #3)
 
-Status: assessment and probe prepared 2026-12-17. Nothing enabled. No settings changed.
+Status (reconciled 2026-12-18): the owner-enabled local status-line probe is active outside the repository. PR #32 merged the repository probe source with the installed collector's 1,000-sample / 240-second settings. The active log and local Claude settings are not in GitHub, so their current sample count and account-level signal quality cannot be verified from this repository.
 
-## Verified (2026-12-17)
+## Historical capability assessment (verified 2026-12-17)
 - Claude Code 2.1.351 is installed. OpenCode v2.5.1, Ollama with `qwen3.5:4b` present.
 - No `statusLine` exists in user, project or local settings, so there is nothing to preserve or chain.
 - Documented status-line stdin (https://code.claude.com/docs/en/statusline): `rate_limits.five_hour` and
@@ -28,20 +28,20 @@ windows (`used_percentage`, `resets_at`). It prints one status line, always exit
 no child processes, no environment access), and stops after 1000 samples or 2027-01-07, whichever comes first (the expiry is independent of the cap). At most one sample per 4 minutes (240 s; the status line refreshes every 5 minutes, so about 3.5 days of open Claude Code fits in 1000 samples). A corrupt log
 tail does not stop recording. Tests: `scripts/tests/ets-probe.test.mjs`.
 
-### Probe path and transition to the merged repository
-The status line must not depend on a branch checkout. The enabled setting therefore points at an installed copy outside every repository
-and writes its log there too (so the log can never reach CI artifacts, review bundles or commits):
+### Probe path and transition to the tracked repository
+
+The status-line setting uses an installed copy outside every repository and writes its log outside the repository as well. The example below records the owner-local configuration documented in the assessment; current machine settings are not independently visible in GitHub.
+
 ```json
 "statusLine": { "type": "command", "command": "node C:/Users/admin/.claude/ets/ets-probe.mjs --log C:/Users/admin/.claude/ets/ets-probe.jsonl", "refreshInterval": 300 }
 ```
-(in `.claude/settings.local.json`; the `permissions` key is untouched). Transition after the PR is merged:
-1. Delete the untracked pre-merge copies in the permissions-hardening tree (`scripts/ets-probe.mjs`, `docs/ets/`, `docs/agents/`); otherwise
-   `git switch` to a branch containing those files fails with "untracked working tree files would be overwritten".
-2. Repoint the setting to the tracked script and keep the same log: change only `command` to
-   `node F:/Claude/Repositories/ChruPipe/scripts/ets-probe.mjs --log C:/Users/admin/.claude/ets/ets-probe.jsonl`. Data collection continues in one file.
-3. Remove `C:/Users/admin/.claude/ets/ets-probe.mjs`. When the probe period ends (2027-01-07 or after review), delete the `statusLine` key.
-Until step 2, edits to the repo script do not affect the running probe; re-copy the file to the installed location if it changes.
-The installed copy is the active collector; the repository file is its reviewed source and must stay behaviourally identical (same cap, gap and expiry). They were out of sync (repo 300 samples / 60 s, installed 1000 / 240 s) until this was corrected; the installed values are the intended ones. Historical observation only: the first few samples in the log (2026-12-17 to 2026-12-18) include three gaps of 1.1-2.4 minutes, below the current 4-minute minimum, probably from before the 240 s gap was installed. The log is unmodified and those entries are valid.
+
+PR #32 merged the repository source update. The remaining local migration is an owner-machine operation, and its completion is **not verified by GitHub**:
+1. Confirm the owner-local setting points at the tracked repository script and keeps the existing external log path.
+2. Only after confirming the tracked script is running from the expected checkout, remove the standalone installed script.
+3. When the probe period ends (2027-01-07 or after review), remove the `statusLine` key.
+
+The installed copy was the active collector when PR #32 was prepared. The repository source and installed copy were previously out of sync (repo 300 samples / 60 s, installed 1,000 / 240 s); PR #32 synchronized the repository source to 1,000 samples / 240 s. The historical early log includes three 1.1-2.4 minute gaps from before the 240-second setting was in force. No live log is stored in GitHub.
 
 ## Proposed modes (to adopt only if the probe shows the signal is reliable)
 Conservation is the permanent floor at any usage. Stricter modes can only add restraint, never relax it.
