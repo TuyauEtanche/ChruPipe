@@ -97,6 +97,19 @@ internal object ProxyStreamLimiter {
         active.compute(userId) { _, n -> if (n == null || n.decrementAndGet() <= 0) null else n }
     }
 
+    /**
+     * One slot, given back exactly once. It is released BEFORE the browser can see the end of the response
+     * (at the end of the body, or just before an error answer), so a browser that immediately asks again is
+     * never refused because of the request it just finished. The handler's `finally` is the safety net.
+     */
+    class Slot(private val userId: Int) {
+        private val released = java.util.concurrent.atomic.AtomicBoolean(false)
+        fun release() { if (released.compareAndSet(false, true)) { beforeSlotRelease(); release(userId) } }
+    }
+
+    /** Test seam: runs just before a slot is given back (a test slows the release down to expose its ordering) */
+    @Volatile internal var beforeSlotRelease: () -> Unit = {}
+
     fun inUse(userId: Int): Int = active[userId]?.get() ?: 0
     fun totalInUse(): Int = active.values.sumOf { it.get() }
 }
@@ -289,6 +302,7 @@ fun Route.streamProxyRoutes() {
         }
 
         val userId = call.userId
+        val slot = ProxyStreamLimiter.Slot(userId)
         if (!ProxyStreamLimiter.tryAcquire(userId)) {
             call.response.headers.append(HttpHeaders.RetryAfter, "5")
             return@get call.respond(HttpStatusCode.TooManyRequests, "Too many simultaneous streams")
@@ -343,6 +357,10 @@ fun Route.streamProxyRoutes() {
                 val upstreamContentRange = upstream.headers[HttpHeaders.ContentRange]
                 val titleParam = call.parameters["title"]
 
+                // An answer with no body (a 410, a 204...) may be finished by the engine without ever reaching writeTo, so its
+                // slot goes back now, before the answer exists; otherwise it would be released only after the browser saw the end.
+                if (upstream.contentLength() == 0L || upstream.status.value == 204 || upstream.status.value == 304) slot.release()
+
                 committed = true
                 call.respond(object : OutgoingContent.WriteChannelContent() {
                     override val status: HttpStatusCode? = upstream.status
@@ -367,6 +385,7 @@ fun Route.streamProxyRoutes() {
                     override suspend fun writeTo(channel: ByteWriteChannel) {
                         var sent = 0L
                         var firstByteAt = 0L
+                        val declared = upstream.contentLength()
                         // A browser that leaves while the upstream is silent produces no failed write, so
                         // the closing of its connection is what must cancel the upstream read. (Netty is the
                         // production engine; other hosts, such as the in-process test host, only notice on a write.)
@@ -381,6 +400,9 @@ fun Route.streamProxyRoutes() {
                                 if (read <= 0) break
                                 if (firstByteAt == 0L) firstByteAt = System.nanoTime()
                                 sent += read
+                                // With a declared length the engine ends the response when the last byte is written, which can be
+                                // before this function returns: give the slot back before that last write, not after it
+                                if (declared != null && sent >= declared) slot.release()
                                 channel.writeFully(buffer, 0, read)
                                 channel.flush()
                             }
@@ -402,6 +424,8 @@ fun Route.streamProxyRoutes() {
                             if (nettyChannel != null) proxyCloseWatch.detach(nettyChannel, onBrowserGone)
                             // Whatever ended the stream, the upstream body is cancelled so its connection closes now
                             runCatching { body.cancel(null) }
+                            // The slot goes back before the end of the response is sent, so the browser's next request finds it free
+                            slot.release()
                             // Measurement for the music start time (P1): the host only, never the signed link
                             val end = System.nanoTime()
                             proxyLog.info("proxy host={} range={} status={} upstreamHeaders={}ms firstByte={}ms bytes={} total={}ms",
@@ -413,9 +437,10 @@ fun Route.streamProxyRoutes() {
                 })
                 true
             }
-            if (served == null) call.respond(HttpStatusCode.Forbidden, "URL not allowed")
+            if (served == null) { slot.release(); call.respond(HttpStatusCode.Forbidden, "URL not allowed") }
         } catch (e: Exception) {
             if (e is CancellationException) currentCoroutineContext().ensureActive()
+            if (!committed) slot.release()      // before the error answer is written
             if (committed) {
                 // The response has started; the engine ends it. Nothing more can be answered.
                 proxyLog.debug("proxy ended after commit host={}: {}", host, e.javaClass.simpleName)
@@ -430,7 +455,7 @@ fun Route.streamProxyRoutes() {
             call.respond(HttpStatusCode.BadGateway, "Failed to fetch upstream resource")
         }
         } finally {
-            ProxyStreamLimiter.release(userId)
+            slot.release()
         }
     }
 }

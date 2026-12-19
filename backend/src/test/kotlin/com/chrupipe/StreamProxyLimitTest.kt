@@ -88,6 +88,54 @@ class StreamProxyLimitTest {
     }
 
     @Test
+    fun `a browser that asks again the moment a response ends is never refused, 410 and every other ending included`() = rig { app ->
+        // Linux CI showed that the slot used to be given back only after the handler returned, i.e. a moment AFTER the
+        // browser had seen the end of the response: with a limit of 1 the very next request could be refused (429).
+        val up = MediaUpstream()
+        try {
+            withLimit(1) {
+                val urls = listOf("/gone410", "/ok", "http://127.0.0.1:1/ok", "/redirect", "/gone410")
+                repeat(25) { round ->
+                    for (u in urls) {
+                        val target = if (u.startsWith("http")) u else "http://127.0.0.1:${up.port}$u"
+                        val r = rawProxyGet(app, target, 5_000)
+                        assertFalse(r.status.contains("429"), "round $round $u was refused although nothing else was streaming: ${r.status}")
+                    }
+                }
+                // a 410 answer, then at once a request that must obtain the slot and succeed
+                assertTrue(rawProxyGet(app, "http://127.0.0.1:${up.port}/gone410", 5_000).status.contains("410"))
+                assertTrue(rawProxyGet(app, "http://127.0.0.1:${up.port}/ok", 5_000).status.contains("200"))
+                assertEquals(0, ProxyStreamLimiter.totalInUse())
+            }
+        } finally { up.stop() }
+    }
+
+    @Test
+    fun `the slot is given back before the browser can see the end of the response (a slow release must not cause a 429)`() = rig { app ->
+        // Deterministic version of the Linux CI race: the release is slowed down. If it ran after the response had ended,
+        // the next request (limit 1) would arrive while the slot is still held and be refused.
+        val up = MediaUpstream()
+        try {
+            withLimit(1) {
+                ProxyStreamLimiter.beforeSlotRelease = { Thread.sleep(400) }
+                try {
+                    for (path in listOf("/gone410", "/ok", "/redirect")) {
+                        rawProxyGet(app, "http://127.0.0.1:${up.port}$path", 8_000)
+                        val next = rawProxyGet(app, "http://127.0.0.1:${up.port}/ok", 8_000)
+                        assertTrue(next.status.contains("200"), "after $path the next request got: ${next.status}")
+                    }
+                    for (u in listOf("http://127.0.0.1:1/ok")) {      // connect failure: released before the 502 is written
+                        rawProxyGet(app, u, 8_000)
+                        val next = rawProxyGet(app, "http://127.0.0.1:${up.port}/ok", 8_000)
+                        assertTrue(next.status.contains("200"), "after a 502 the next request got: ${next.status}")
+                    }
+                } finally { ProxyStreamLimiter.beforeSlotRelease = {} }
+                assertEquals(0, ProxyStreamLimiter.totalInUse())
+            }
+        } finally { up.stop() }
+    }
+
+    @Test
     fun `an upstream cut in the middle of the body also gives the slot back`() = rig { app ->
         val raw = RawUpstream(trickle = false)
         try {
