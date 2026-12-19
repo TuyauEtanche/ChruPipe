@@ -57,11 +57,13 @@ interface VideoCardProps {
   originalTitle?: string | null
   /** Archive VODs: the streamer's picture, for the placeholder when there is no thumbnail */
   avatarUrl?: string
+  /** Archive: an upload with no archive file; the card opens YouTube and says so */
+  notOnArchive?: boolean
   /** When set, the card gets a "Don't show this channel" button (Popular tab) */
   onHideChannel?: (video: VideoModel) => void
 }
 
-export default function VideoCard({ video, originalTitle, avatarUrl, onHideChannel }: VideoCardProps) {
+export default function VideoCard({ video, originalTitle, avatarUrl, notOnArchive, onHideChannel }: VideoCardProps) {
   const navigate = useNavigate()
 
   /**
@@ -126,6 +128,12 @@ export default function VideoCard({ video, originalTitle, avatarUrl, onHideChann
         )}
 
         <WatchProgressBar videoId={video.id} duration={video.duration} />
+
+        {notOnArchive && (
+          <span className="absolute top-1.5 left-1.5 bg-amber-600 text-white text-xs px-1.5 py-0.5 rounded font-semibold">
+            Not on archive
+          </span>
+        )}
 
         {/* Service badge — top right (hidden for YouTube) */}
         <div className="absolute top-1.5 right-1.5">

@@ -132,6 +132,34 @@ Date: 10/7/2026</media:description></media:group>
         assertEquals(mapOf("y1" to "k1"), result)
     }
 
+    private fun partVod(key: String, date: String, start: Long?) = Vod(key, start, date, null, ArchiveMatching.partIndex(key))
+
+    @Test
+    fun `parts without start times pair by file index and Part number`() {
+        val vods = listOf(partVod("oct_2026/08_no-title_1791500000_001.mp4", "2026-10-08", null), partVod("oct_2026/08_no-title_1791500000_000.mp4", "2026-10-08", null))
+        val result = ArchiveMatching.match(
+            listOf(meta("p2", "2026-10-08", title = "Show - Part 2"), meta("p1", "2026-10-08", title = "Show - Part 1")), vods,
+        )
+        assertEquals(mapOf("p1" to "oct_2026/08_no-title_1791500000_000.mp4", "p2" to "oct_2026/08_no-title_1791500000_001.mp4"), result)
+        assertEquals(0, ArchiveMatching.partIndex("oct_2026/08_no-title_1791500000_000.mp4"))
+        assertNull(ArchiveMatching.partIndex("apr_2023/12_title gg_1681353951.mp4"))
+    }
+
+    @Test
+    fun `parts with the same start and no file index stay unmatched`() {
+        val vods = listOf(partVod("a_1.mp4", "2026-10-08", 100).copy(partIndex = null), partVod("b_1.mp4", "2026-10-08", 100).copy(partIndex = null))
+        assertTrue(ArchiveMatching.match(listOf(meta("p2", "2026-10-08", title = "Part 2"), meta("p1", "2026-10-08", title = "Part 1")), vods).isEmpty())
+        // two files with the same index and start time are just as ambiguous
+        val twins = listOf(partVod("a_000.mp4", "2026-10-08", 100), partVod("b_000.mp4", "2026-10-08", 100))
+        assertTrue(ArchiveMatching.match(listOf(meta("p2", "2026-10-08", title = "Part 2"), meta("p1", "2026-10-08", title = "Part 1")), twins).isEmpty())
+    }
+
+    @Test
+    fun `one upload and one file on the day link even when other days have files`() {
+        val vods = listOf(vod("k1", "2026-10-08", 100), vod("k0", "2026-10-07", 50), vod("k2", "2026-10-09", 200))
+        assertEquals(mapOf("y1" to "k1"), ArchiveMatching.match(listOf(meta("y1", "2026-10-08")), vods))
+    }
+
     private class FakeSource(
         private val kick: List<VodMetadata>, private val youtube: List<VodMetadata>,
     ) : ArchiveSource {
@@ -175,6 +203,10 @@ Date: 10/7/2026</media:description></media:group>
         // The 7 Oct upload has no archive file: it stays a YouTube-only item
         val unmatched = ArchiveRepository.youtubeMeta("fake").filter { it.matchedKey == null }.map { it.youtubeId }
         assertEquals(listOf("A8nHV0AFgns", "NoDescrip01"), unmatched.sorted())
+
+        // One dated upload has no file (the other is undated): that is the "not on archive" count
+        assertEquals(1, ArchiveSyncer.notOnArchiveCount("fake"))
+        assertEquals("1", ArchiveRepository.state("fake", "notOnArchive"))
 
         // Second run: nothing new, nothing re-applied
         assertEquals(0, ArchiveSyncer.ingestKick("fake", kick))

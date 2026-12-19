@@ -8,7 +8,7 @@ import java.time.LocalDate
  */
 object ArchiveMatching {
     /** An archive file; [compareTitle] is the best known real title (Kick title or archive name) */
-    data class Vod(val key: String, val streamStartUnix: Long?, val date: String?, val compareTitle: String?)
+    data class Vod(val key: String, val streamStartUnix: Long?, val date: String?, val compareTitle: String?, val partIndex: Int? = null)
 
     /** A YouTube upload with a known stream date */
     data class Meta(val youtubeId: String, val date: String, val title: String, val originalTitle: String?, val uploadOrder: Int?)
@@ -26,6 +26,10 @@ object ArchiveMatching {
         val common = x.commonPrefixWith(y).length
         return common.toDouble() / minOf(x.length, y.length)
     }
+
+    private val FILE_PART = Regex("""_(\d{1,4})\.\w+$""")
+    /** File part from the archive name: "…_1778617854_001.mp4" gives 1 */
+    fun partIndex(key: String): Int? = FILE_PART.find(key)?.groupValues?.get(1)?.toIntOrNull()
 
     private val PART = Regex("""(?i)\bpart\s*(\d+)""")
     fun partNumber(title: String): Int? = PART.find(title)?.groupValues?.get(1)?.toIntOrNull()
@@ -74,7 +78,7 @@ object ArchiveMatching {
         }
 
         // 2. Order: same number left on both sides, and an upload order we can trust
-        if (freeMetas.isNotEmpty() && freeMetas.size == freeVods.size && freeVods.all { it.streamStartUnix != null }) {
+        if (freeMetas.isNotEmpty() && freeMetas.size == freeVods.size && freeVods.all { it.streamStartUnix != null || it.partIndex != null }) {
             val parts = freeMetas.map { partNumber(it.title) }
             val orderedMetas = when {
                 // A lone leftover pair counts only as elimination after title matches
@@ -85,7 +89,9 @@ object ArchiveMatching {
                 else -> null
             }
             if (orderedMetas != null) {
-                val orderedVods = freeVods.sortedBy { it.streamStartUnix }
+                val orderedVods = freeVods.sortedWith(compareBy<Vod>({ it.streamStartUnix ?: Long.MAX_VALUE }, { it.partIndex ?: Int.MAX_VALUE }))
+                // Same start time and no distinct file index: the order would be a guess, so leave the day alone
+                if (orderedVods.zipWithNext().any { (a, c) -> a.streamStartUnix == c.streamStartUnix && (a.partIndex == null || c.partIndex == null || a.partIndex == c.partIndex) }) return result
                 orderedMetas.zip(orderedVods).forEach { (meta, vod) -> result[meta.youtubeId] = vod.key }
             }
         }
