@@ -121,7 +121,8 @@ fun Route.archiveRoutes() {
                 return@get call.respond(HttpStatusCode.BadGateway, mapOf("error" to "The archive didn't give a video link"))
             }
             val hlsId = com.chrupipe.services.archive.hls.ArchiveHls.idFor(source.id, key)
-            val hlsUrl = "/archive/hls/$hlsId/index.m3u8?token=${com.chrupipe.services.archive.hls.ArchiveHls.shared.token.create(call.userId, hlsId)}"
+            // "/api" is the public prefix (the frontend's nginx only forwards /api/* to this server and strips it)
+            val hlsUrl = "/api/archive/hls/$hlsId/index.m3u8?token=${com.chrupipe.services.archive.hls.ArchiveHls.shared.token.create(call.userId, hlsId)}"
             call.respond(ArchivePlayModel(signed.url, signed.expiresAtMs, vod.toModel(source), hlsUrl, source.publicUrl(key)))
         }
 

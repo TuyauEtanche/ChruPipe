@@ -212,7 +212,7 @@ class ArchiveHlsTest {
             val key = "dec_2026/14_no-title_1797241213_000.mp4"
             val hlsUrl = owner.get("/archive/fake/play/$key").json().jsonObject["hlsUrl"]!!.jsonPrimitive.content
             val id = ArchiveHls.idFor("fake", key)
-            assertTrue(hlsUrl.startsWith("/archive/hls/$id/index.m3u8?token="))
+            assertTrue(hlsUrl.startsWith("/api/archive/hls/$id/index.m3u8?token="), "the browser reaches the backend through /api")
             val token = hlsUrl.substringAfter("token=")
             assertNotNull(ArchiveHls.shared.token.verify(token, id))
             assertNull(ArchiveHls.shared.token.verify(token, ArchiveHls.idFor("fake", "other.mp4")))

@@ -6,6 +6,15 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.28.2 — 2026-12-19
+
+- Fixed Archive videos loading forever on iPhone: the playlist link pointed at
+  `/archive/hls/…`, which the web server answered with the app's own page
+  instead of passing it to the backend. It is now `/api/archive/hls/…`, and
+  the web server has a rule for it (long timeouts, no buffering or gzip). If
+  the playlist doesn't start within 25 seconds, the player switches to the
+  MP4 from the same second.
+
 ## 2.28.1 — 2026-12-19
 
 - Archive VODs: "Copy video link" now copies the permanent archive address
