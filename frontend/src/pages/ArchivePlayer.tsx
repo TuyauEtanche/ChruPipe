@@ -29,6 +29,8 @@ export function isIos(nav: Pick<Navigator, 'userAgent' | 'platform' | 'maxTouchP
   return /iPad|iPhone|iPod/.test(nav.userAgent) || (nav.platform === 'MacIntel' && nav.maxTouchPoints > 1)
 }
 
+export const HLS_START_TIMEOUT_MS = 25_000
+
 /** Safari (iOS, iPadOS, macOS) plays HLS natively; other browsers keep the MP4 */
 export function prefersNativeHls(nav: Pick<Navigator, 'userAgent' | 'platform' | 'maxTouchPoints'> = navigator): boolean {
   if (isIos(nav)) return true
@@ -66,6 +68,7 @@ export default function ArchivePlayer() {
   const [url, setUrl] = useState<string | null>(null)
   const [hlsUrl, setHlsUrl] = useState<string | null>(null)
   const [ready, setReady] = useState(false)
+  const [playNonce, setPlayNonce] = useState(0)
   const [failed, setFailed] = useState(false)
   const [duration, setDuration] = useState(0)
   const [copied, setCopied] = useState(false)
@@ -104,14 +107,23 @@ export default function ArchivePlayer() {
   const { onTimeUpdate } = useWatchProgress(videoRef, info, { pendingPositionRef, elementKey: src ?? undefined, sourceKey: src ?? undefined })
 
   // 403 = the link expired: ask for a new one once, then carry on from the same second
+  // The remux failed or never answered (server busy, link expired, a proxy returning a page): carry on with the MP4 from the same second
+  const fallbackToMp4 = useCallback(() => {
+    pendingPositionRef.current = videoRef.current?.currentTime ?? null
+    setReady(false)
+    setHlsUrl(null)
+  }, [])
+
+  // AVPlayer never reports an error for a playlist URL that answers with the wrong thing, so give HLS
+  // HLS_START_TIMEOUT_MS from when it is set (or from the first press of play) to reach loadedmetadata
+  useEffect(() => {
+    if (!hlsUrl || ready || failed) return
+    const timer = window.setTimeout(fallbackToMp4, HLS_START_TIMEOUT_MS)
+    return () => window.clearTimeout(timer)
+  }, [hlsUrl, ready, failed, playNonce, fallbackToMp4])
+
   const onError = useCallback(async () => {
-    if (hlsUrl) {
-      // The remux failed (server busy, link expired): carry on with the MP4 from the same second
-      pendingPositionRef.current = videoRef.current?.currentTime ?? null
-      setReady(false)
-      setHlsUrl(null)
-      return
-    }
+    if (hlsUrl) { fallbackToMp4(); return }
     if (retriedRef.current) { setFailed(true); return }
     retriedRef.current = true
     pendingPositionRef.current = videoRef.current?.currentTime ?? null
@@ -121,7 +133,7 @@ export default function ArchivePlayer() {
     } catch {
       setFailed(true)
     }
-  }, [source, key, hlsUrl])
+  }, [source, key, hlsUrl, fallbackToMp4])
 
   const onLoadedMetadata = () => {
     const video = videoRef.current
@@ -165,6 +177,7 @@ export default function ArchivePlayer() {
         onTimeUpdate={onTimeUpdate}
         onLoadedMetadata={onLoadedMetadata}
         onError={onError}
+        onPlay={() => { if (hlsUrl && !ready) setPlayNonce(n => n + 1) }}
       />
       {hlsUrl && !ready && !failed && (
         <div className="absolute inset-0 flex items-center justify-center rounded-lg bg-black/60 text-neutral-200 pointer-events-none">
