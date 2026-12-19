@@ -79,6 +79,61 @@ object WubbyCatalogueParser {
     }
 }
 
+/** Parsed `{day}_{title}_{streamStart}_{part}.mp4` file name */
+data class ArchiveFileName(val day: Int, val title: String, val streamStart: Long, val part: Int)
+
+object ArchiveKeys {
+    private val NAME = Regex("""^(?:.*/)?(\d{1,2})_(.*)_(\d{9,})_(\d{1,4})\.\w+$""")
+
+    /** null for keys that don't follow the pattern (the catalogue's own unix is the fallback then) */
+    fun parse(key: String): ArchiveFileName? {
+        val m = NAME.find(key) ?: return null
+        val start = m.groupValues[3].toLongOrNull() ?: return null
+        return ArchiveFileName(m.groupValues[1].toInt(), m.groupValues[2], start, m.groupValues[4].toInt())
+    }
+}
+
+/** Reads archive.wubby.tv's directory index (`/vods/public/` and `/vods/public/{mon_yyyy}/`) */
+object WubbyDirectoryParser {
+    private val ROW = Regex("""<tr><td><a href="([^"]*)">[^<]*</a></td><td>([^<]*)</td><td>([^<]*)</td></tr>""")
+    private val FOLDER = Regex("""^[a-z]{3}_\d{4}$""")
+    private val SIZE = Regex("""^([\d.]+)\s*([KMGT]?B)$""")
+    private val MODIFIED = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm'Z'")
+
+    private fun decode(href: String) = runCatching { URLDecoder.decode(href.replace("+", "%2B"), "UTF-8") }.getOrDefault(href)
+
+    /** Month folders listed on the root page */
+    fun parseFolders(html: String): List<String> = ROW.findAll(html)
+        .map { decode(it.groupValues[1]).trimEnd('/') }
+        .filter { FOLDER.matches(it) }.distinct().toList()
+
+    /** Files of one month page. Sizes are rounded by the index ("39 GB"), so they are approximate. */
+    fun parseMonth(folder: String, html: String): List<ArchiveVodRaw> = ROW.findAll(html).mapNotNull { row ->
+        val file = decode(row.groupValues[1])
+        if (file.endsWith("/") || file.contains('/') || file.startsWith(".")) return@mapNotNull null
+        val key = "$folder/$file"
+        val parsed = ArchiveKeys.parse(key)
+        ArchiveVodRaw(
+            key = key,
+            sizeBytes = parseSize(row.groupValues[3]),
+            name = parsed?.title ?: file.substringBeforeLast('.'),
+            unix = parsed?.streamStart,
+            type = "timestamp_video",
+            modifiedAt = parseModified(row.groupValues[2]),
+        )
+    }.distinctBy { it.key }.toList()
+
+    fun parseSize(text: String): Long {
+        val m = SIZE.find(text.trim()) ?: return 0
+        val unit = when (m.groupValues[2]) { "KB" -> 1e3; "MB" -> 1e6; "GB" -> 1e9; "TB" -> 1e12; else -> 1.0 }
+        return (m.groupValues[1].toDoubleOrNull()?.times(unit) ?: 0.0).toLong()
+    }
+
+    fun parseModified(text: String): Long? = runCatching {
+        java.time.LocalDateTime.parse(text.trim(), MODIFIED).toInstant(java.time.ZoneOffset.UTC).toEpochMilli()
+    }.getOrNull()
+}
+
 /** archive.wubby.tv, the PaymoneyWubby VOD archive */
 class WubbyArchiveSource(
     private val getHtml: suspend (String) -> String = { ArchiveHttp.getText(it) },
@@ -92,6 +147,11 @@ class WubbyArchiveSource(
     override suspend fun fetchCatalogue(): ArchiveCatalogue = WubbyCatalogueParser.parse(getHtml("$BASE/"))
 
     private fun encodeKey(key: String) = key.split('/').joinToString("/") { URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
+
+    override suspend fun listMonthFolders(): List<String> = WubbyDirectoryParser.parseFolders(getHtml("$BASE/vods/public/"))
+
+    override suspend fun fetchMonth(folder: String): List<ArchiveVodRaw> =
+        WubbyDirectoryParser.parseMonth(folder, getHtml("$BASE/vods/public/${encodeKey(folder)}/"))
 
     override fun publicUrl(key: String): String = "$BASE/vods/public/${encodeKey(key)}"
 

@@ -6,6 +6,17 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.30.0 — 2026-12-19
+
+- The Archive now lists every VOD. The catalogue is also read from the
+  archive's directory index, so months the index page cuts off (Oct, Nov, Sep
+  and most of May) are no longer "Not on archive". The current and previous
+  month are re-read on each sync, other months once and then weekly.
+- Files are ordered newest stream first by the timestamp in the file name,
+  parts newest first, and two streams on the same day never mix. Uploads with
+  no archive file are placed by date, never between parts of one stream. If the
+  directory's Modified time disagrees with this order, a warning is logged.
+
 ## 2.29.0 — 2026-12-19
 
 - The Archive always plays the archive file. Cards no longer open YouTube
