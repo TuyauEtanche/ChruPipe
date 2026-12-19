@@ -47,7 +47,7 @@ function mergeDecision(rest, ctx) {
   if (ev.status === 'fail') return deny(`gh pr merge blocked: required checks are not all passing (${ev.detail})`);
   if (ev.status === 'unknown') return ask(`gh pr merge cannot be verified (${ev.detail}); needs the owner's OK`);
   if (opts['--match-head-commit'] !== ev.head) return ask(`checks pass on head ${ev.head}; add --match-head-commit ${ev.head} so the merge is pinned to the verified commit`);
-  return ask(`required checks pass on ${ev.head}, but merging this PR advances protected branch ${ev.head ? 'main' : 'a protected branch'}; the owner must explicitly authorize the merge`);
+  return ask(`required checks pass on ${ev.head}, but merging this PR advances protected branch main; the owner must explicitly authorize the merge`);
 }
 
 function apiDecision(rest) {
