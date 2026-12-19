@@ -22,6 +22,7 @@ fun Application.configureRouting() {
         authRoutes()         // /auth/* (sign in, first-time setup) and /users (admins)
         pairingDeviceRoutes() // /auth/pair/* — a TV or console asks for a pairing code
         healthRoutes()       // GET / and /health
+        archiveHlsRoutes()   // /archive/hls — VOD playlists and segments, signed link token instead of the cookie
 
         // ── Everything else needs a signed-in profile ─────────
         authenticated {

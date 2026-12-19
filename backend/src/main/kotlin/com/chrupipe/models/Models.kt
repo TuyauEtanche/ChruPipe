@@ -618,4 +618,4 @@ data class ArchiveVodModel(
 )
 
 @Serializable
-data class ArchivePlayModel(val url: String, val expiresAt: Long, val vod: ArchiveVodModel)
+data class ArchivePlayModel(val url: String, val expiresAt: Long, val vod: ArchiveVodModel, val hlsUrl: String? = null)

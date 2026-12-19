@@ -1,0 +1,241 @@
+package com.chrupipe.services.archive.hls
+
+import com.chrupipe.database.repositories.ArchiveRepository
+import com.chrupipe.util.resolveDataDir
+import kotlinx.coroutines.*
+import kotlinx.coroutines.future.await
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import java.io.File
+import java.security.MessageDigest
+import java.util.Base64
+import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.math.ceil
+
+/**
+ * Archive VODs as HLS, remuxed on demand with `ffmpeg -c copy` (no transcoding), for iOS where the 40 GB MP4s with the
+ * moov box at the very end hang the native player. See docs/ARCHIVE_PLAYBACK.md.
+ *
+ * Per VOD (directory named after a hash of the id): head.bin (bytes before the first mdat), moov.bin, layout.json,
+ * index.json (segment boundaries) and seg-N.ts files (an LRU-capped cache).
+ */
+class ArchiveHls(
+    val root: File,
+    private val ffmpeg: String = System.getenv("ARCHIVE_HLS_FFMPEG") ?: "ffmpeg",
+    private val cacheCapBytes: Long = System.getenv("ARCHIVE_HLS_CACHE_BYTES")?.toLongOrNull() ?: (5L * 1024 * 1024 * 1024),
+    maxFfmpeg: Int = System.getenv("ARCHIVE_HLS_FFMPEG_MAX")?.toIntOrNull()?.coerceAtLeast(1) ?: 3,
+    private val localBase: (suspend () -> String)? = null,
+    /** Whether this id is a VOD we know (so arbitrary keys never reach the archive host) */
+    private val known: (sourceId: String, key: String) -> Boolean = { s, k -> ArchiveRepository.get(s, k) != null },
+    private val readRange: suspend (sourceId: String, key: String, offset: Long, length: Int) -> Pair<ByteArray, Long> = ArchiveUpstream::readBytes,
+) {
+    private val local = LocalVodServer(this)
+    private val json = Json { ignoreUnknownKeys = true }
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val ffmpegSlots = Semaphore(maxFfmpeg)
+    private val indexes = ConcurrentHashMap<String, VodIndex>()
+    private val layouts = ConcurrentHashMap<String, Mp4Layout>()
+    private val locks = ConcurrentHashMap<String, Mutex>()
+    private val evictLock = Any()
+
+    val token: ArchiveHlsToken by lazy { ArchiveHlsToken.fromFile(File(root, "secret.key")) }
+
+    fun dir(id: String): File = File(root, MessageDigest.getInstance("SHA-256").digest(id.toByteArray()).joinToString("") { "%02x".format(it) }.take(24))
+
+    /** The VOD behind [id], or null when the id is malformed. Does not check that the VOD exists. */
+    fun parseId(id: String): Pair<String, String>? = runCatching {
+        val text = String(Base64.getUrlDecoder().decode(id), Charsets.UTF_8)
+        val i = text.indexOf(':')
+        if (i <= 0 || i == text.length - 1) null else text.substring(0, i) to text.substring(i + 1)
+    }.getOrNull()
+
+    /** Layout of a VOD whose moov is already cached; null otherwise (the local range server only serves those) */
+    fun cachedLayout(id: String): Mp4Layout? = layouts[id] ?: runCatching {
+        val f = File(dir(id), "layout.json")
+        if (File(dir(id), "moov.bin").isFile && f.isFile) json.decodeFromString<Mp4Layout>(f.readText()).also { layouts[id] = it } else null
+    }.getOrNull()
+
+    fun headFile(id: String) = File(dir(id), "head.bin")
+    fun moovFile(id: String) = File(dir(id), "moov.bin")
+
+    /** Segment boundaries; the first call for a VOD downloads its moov (once, ever) */
+    suspend fun index(id: String): VodIndex {
+        indexes[id]?.let { return it }
+        val (sourceId, key) = parseId(id) ?: error("Bad VOD id")
+        return locks.computeIfAbsent(id) { Mutex() }.withLock {
+            indexes[id]?.let { return it }
+            val d = dir(id)
+            val indexFile = File(d, "index.json")
+            if (indexFile.isFile && cachedLayout(id) != null) {
+                runCatching { json.decodeFromString<VodIndex>(indexFile.readText()) }.getOrNull()
+                    ?.takeIf { it.version == INDEX_VERSION }?.let { indexes[id] = it; return it }
+            }
+            if (!known(sourceId, key)) error("Unknown VOD")
+            d.mkdirs()
+            val (first, total) = readRange(sourceId, key, 0, 16)
+            if (first.size < 16 || total <= 0) error("The archive didn't give the file size")
+            val layout = Mp4Boxes.locate(total) { o, n -> readRange(sourceId, key, o, n).first }
+            val head = readRange(sourceId, key, 0, layout.headEnd.toInt()).first
+            val moov = readRange(sourceId, key, layout.moovOffset, layout.moovSize.toInt()).first
+            if (head.size.toLong() != layout.headEnd || moov.size.toLong() != layout.moovSize) error("Short read of the MP4 header")
+            val (keyframes, duration) = Mp4Moov.keyframes(moov)
+            val index = VodIndex(INDEX_VERSION, duration, Mp4Moov.plan(keyframes, duration))
+            writeAtomic(File(d, "head.bin")) { it.writeBytes(head) }
+            writeAtomic(File(d, "moov.bin")) { it.writeBytes(moov) }
+            writeAtomic(File(d, "layout.json")) { it.writeText(json.encodeToString(layout)) }
+            writeAtomic(indexFile) { it.writeText(json.encodeToString(index)) }
+            layouts[id] = layout
+            indexes[id] = index
+            index
+        }
+    }
+
+    fun playlist(index: VodIndex, token: String): String {
+        val sb = StringBuilder()
+        sb.append("#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-PLAYLIST-TYPE:VOD\n#EXT-X-INDEPENDENT-SEGMENTS\n")
+        sb.append("#EXT-X-TARGETDURATION:").append(ceil(index.segments.maxOf { it.duration }).toInt()).append('\n')
+        sb.append("#EXT-X-MEDIA-SEQUENCE:0\n")
+        index.segments.forEachIndexed { i, s ->
+            sb.append("#EXTINF:").append(String.format(Locale.ROOT, "%.3f", s.duration)).append(",\nseg/").append(i).append(".ts?token=").append(token).append('\n')
+        }
+        sb.append("#EXT-X-ENDLIST\n")
+        return sb.toString()
+    }
+
+    private class Inflight(val job: Deferred<File>) {
+        val waiters = AtomicInteger(0)
+        @Volatile var pinned = false
+    }
+    private val inflight = ConcurrentHashMap<String, Inflight>()
+
+    fun segmentFile(id: String, n: Int) = File(dir(id), "seg-$n.ts")
+
+    /** The cached segment, made first if needed. Cancelling the last waiter kills ffmpeg (unless a prefetch wants it). */
+    suspend fun segment(id: String, n: Int, prefetch: Boolean = false): File {
+        val index = index(id)
+        if (n !in index.segments.indices) throw NoSuchElementException("No such segment")
+        val file = segmentFile(id, n)
+        if (file.isFile && file.length() > 0) { file.setLastModified(System.currentTimeMillis()); if (!prefetch) prefetchAfter(id, n, index); return file }
+        val k = "$id/$n"
+        repeat(3) {
+            val inf = inflight.computeIfAbsent(k) {
+                val job = scope.async(start = CoroutineStart.LAZY) { generate(id, n, index.segments[n]) }
+                Inflight(job).also { job.invokeOnCompletion { _ -> inflight.remove(k, it) } }
+            }
+            inf.waiters.incrementAndGet()
+            if (prefetch) inf.pinned = true
+            inf.job.start()
+            try {
+                val result = inf.job.await()
+                if (!prefetch) prefetchAfter(id, n, index)
+                return result
+            } catch (e: CancellationException) {
+                // our own cancellation: pass it on; someone else's (a generation cancelled just as we joined): try again
+                if (!currentCoroutineContext().isActive) throw e
+            } finally {
+                if (inf.waiters.decrementAndGet() == 0 && !inf.pinned) inf.job.cancel()
+            }
+        }
+        error("Segment generation was cancelled")
+    }
+
+    private fun prefetchAfter(id: String, n: Int, index: VodIndex) {
+        if (ffmpegSlots.availablePermits == 0) return
+        for (m in n + 1..minOf(n + PREFETCH, index.segments.lastIndex)) {
+            val f = segmentFile(id, m)
+            if (f.isFile || inflight.containsKey("$id/$m")) continue
+            scope.launch { runCatching { segment(id, m, prefetch = true) } }
+        }
+    }
+
+    private suspend fun generate(id: String, n: Int, seg: HlsSegment): File {
+        val out = segmentFile(id, n)
+        // Seek just past the keyframe so ffmpeg starts exactly there; stop just short of the next one.
+        // -copypriorss:a 0 keeps audio from starting before the cut, so adjacent segments tile with no repeated frame.
+        val ss = seg.start + EDGE
+        val to = seg.end - EDGE
+        val tmp = File(out.parentFile, "seg-$n.ts.part")
+        val err = File(out.parentFile, "seg-$n.err")
+        var failure: String? = null
+        try {
+        for (attempt in 1..ATTEMPTS) {
+            failure = ffmpegSlots.withPermit {
+                val process = ProcessBuilder(
+                    ffmpeg, "-nostdin", "-v", "error", "-y", "-copyts",
+                    "-ss", fmt(ss), "-i", "${localBase?.invoke() ?: local.baseUrl()}/vod/$id", "-to", fmt(to),
+                    "-map", "0:v:0", "-map", "0:a:0?", "-c", "copy", "-copypriorss:a", "0", "-muxdelay", "0", "-muxpreload", "0",
+                    "-f", "mpegts", tmp.absolutePath,
+                ).redirectErrorStream(true).redirectOutput(err).start()
+                try {
+                    val finished = withTimeoutOrNull(SEGMENT_TIMEOUT_MS) { process.onExit().await() }
+                    when {
+                        finished == null -> "ffmpeg timed out on segment $n"
+                        process.exitValue() != 0 || tmp.length() == 0L ->
+                            "ffmpeg failed on segment $n (exit ${process.exitValue()}): ${err.takeIf { it.isFile }?.readText()?.takeLast(300)?.trim()}"
+                        else -> null
+                    }
+                } finally {
+                    if (process.isAlive) { process.destroyForcibly(); process.waitFor(5, TimeUnit.SECONDS) }
+                }
+            }
+            if (failure == null) break
+            tmp.delete()
+        }
+        } catch (e: CancellationException) {
+            tmp.delete(); err.delete(); throw e
+        }
+        err.delete()
+        if (failure != null) error(failure)
+        if (!tmp.renameTo(out)) { out.delete(); if (!tmp.renameTo(out)) error("Couldn't store segment $n") }
+        evict(keep = out)
+        return out
+    }
+
+    fun evict(keep: File? = null) = synchronized(evictLock) { SegmentCache.evict(root, cacheCapBytes, keep) }
+
+    private fun fmt(d: Double) = String.format(Locale.ROOT, "%.4f", d)
+
+    private fun writeAtomic(target: File, write: (File) -> Unit) {
+        val tmp = File(target.parentFile, target.name + ".part")
+        write(tmp)
+        if (!tmp.renameTo(target)) { target.delete(); tmp.renameTo(target) }
+    }
+
+    companion object {
+        fun idFor(sourceId: String, key: String): String = Base64.getUrlEncoder().withoutPadding().encodeToString("$sourceId:$key".toByteArray())
+
+        const val INDEX_VERSION = 1
+        const val PREFETCH = 3
+        const val ATTEMPTS = 2
+        const val EDGE = 0.002
+        const val SEGMENT_TIMEOUT_MS = 120_000L
+
+        val shared: ArchiveHls by lazy { ArchiveHls(File(resolveDataDir(), "archive-hls")) }
+    }
+}
+
+private suspend inline fun <T> Semaphore.withPermit(block: () -> T): T {
+    acquire()
+    try { return block() } finally { release() }
+}
+
+/** Least recently used segments go first once the cache passes its cap */
+object SegmentCache {
+    fun evict(root: File, capBytes: Long, keep: File? = null) {
+        val files = root.listFiles { f -> f.isDirectory }?.flatMap { d -> d.listFiles { f -> f.name.startsWith("seg-") && f.name.endsWith(".ts") }?.toList().orEmpty() }.orEmpty()
+        var total = files.sumOf { it.length() }
+        if (total <= capBytes) return
+        for (f in files.sortedBy { it.lastModified() }) {
+            if (total <= capBytes) break
+            if (f == keep) continue
+            val size = f.length()
+            if (f.delete()) total -= size
+        }
+    }
+}

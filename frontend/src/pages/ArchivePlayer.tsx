@@ -1,8 +1,10 @@
 /**
- * ArchivePlayer.tsx: plays one archive VOD straight from the archive's
- * storage (never through /api/proxy: the files are 8-40 GB). The link lasts
+ * ArchivePlayer.tsx: plays one archive VOD. Never through /api/proxy: the
+ * files are 8-40 GB. Safari and iOS get the server's on-demand HLS remux
+ * (the MP4s keep their index at the end, which hangs AVPlayer); everything
+ * else plays the MP4 straight from the archive's storage. The MP4 link lasts
  * 24 hours; if the player fails (expired link) a new one is requested once
- * and playback resumes where it stopped.
+ * and playback resumes where it stopped. If HLS fails, the MP4 takes over.
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
@@ -27,12 +29,20 @@ export function isIos(nav: Pick<Navigator, 'userAgent' | 'platform' | 'maxTouchP
   return /iPad|iPhone|iPod/.test(nav.userAgent) || (nav.platform === 'MacIntel' && nav.maxTouchPoints > 1)
 }
 
+/** Safari (iOS, iPadOS, macOS) plays HLS natively; other browsers keep the MP4 */
+export function prefersNativeHls(nav: Pick<Navigator, 'userAgent' | 'platform' | 'maxTouchPoints'> = navigator): boolean {
+  if (isIos(nav)) return true
+  return /Safari\//.test(nav.userAgent) && !/Chrome|Chromium|CriOS|Edg|OPR|Android|Firefox|FxiOS/.test(nav.userAgent)
+}
+
 export default function ArchivePlayer() {
   const { source = '', '*': key = '' } = useParams()
   const videoRef = useRef<HTMLVideoElement>(null)
   const pendingPositionRef = useRef<number | null>(null)
   const retriedRef = useRef(false)
   const [url, setUrl] = useState<string | null>(null)
+  const [hlsUrl, setHlsUrl] = useState<string | null>(null)
+  const [ready, setReady] = useState(false)
   const [failed, setFailed] = useState(false)
   const [duration, setDuration] = useState(0)
   const [copied, setCopied] = useState(false)
@@ -51,8 +61,13 @@ export default function ArchivePlayer() {
     retriedRef.current = false
     setFailed(false)
     setDuration(0)
+    setReady(false)
     setUrl(data?.url ?? null)
-  }, [data?.url, key])
+    const canHls = prefersNativeHls() && Boolean(document.createElement('video').canPlayType('application/vnd.apple.mpegurl'))
+    setHlsUrl(canHls ? data?.hlsUrl ?? null : null)
+  }, [data?.url, data?.hlsUrl, key])
+
+  const src = hlsUrl ?? url
 
   const vod = data?.vod
   const info = vod ? {
@@ -63,10 +78,17 @@ export default function ArchivePlayer() {
     duration: duration || vod.video.duration,
     service: 'archive',
   } : null
-  const { onTimeUpdate } = useWatchProgress(videoRef, info, { pendingPositionRef, elementKey: url ?? undefined, sourceKey: url ?? undefined })
+  const { onTimeUpdate } = useWatchProgress(videoRef, info, { pendingPositionRef, elementKey: src ?? undefined, sourceKey: src ?? undefined })
 
   // 403 = the link expired: ask for a new one once, then carry on from the same second
   const onError = useCallback(async () => {
+    if (hlsUrl) {
+      // The remux failed (server busy, link expired): carry on with the MP4 from the same second
+      pendingPositionRef.current = videoRef.current?.currentTime ?? null
+      setReady(false)
+      setHlsUrl(null)
+      return
+    }
     if (retriedRef.current) { setFailed(true); return }
     retriedRef.current = true
     pendingPositionRef.current = videoRef.current?.currentTime ?? null
@@ -76,11 +98,12 @@ export default function ArchivePlayer() {
     } catch {
       setFailed(true)
     }
-  }, [source, key])
+  }, [source, key, hlsUrl])
 
   const onLoadedMetadata = () => {
     const video = videoRef.current
     if (!video) return
+    setReady(true)
     if (Number.isFinite(video.duration)) setDuration(Math.floor(video.duration))
     if (pendingPositionRef.current !== null) {
       video.currentTime = pendingPositionRef.current
@@ -108,10 +131,11 @@ export default function ArchivePlayer() {
   return (
     <div className="p-4 md:p-6 max-w-6xl mx-auto space-y-3">
       {/* No crossOrigin attribute: the archive's storage sends no CORS headers */}
+      <div className="relative">
       <video
         ref={videoRef}
-        key={url ?? 'none'}
-        src={url ?? undefined}
+        key={src ?? 'none'}
+        src={src ?? undefined}
         controls
         preload="metadata"
         playsInline
@@ -120,6 +144,12 @@ export default function ArchivePlayer() {
         onLoadedMetadata={onLoadedMetadata}
         onError={onError}
       />
+      {hlsUrl && !ready && !failed && (
+        <div className="absolute inset-0 flex items-center justify-center rounded-lg bg-black/60 text-neutral-200 pointer-events-none">
+          Preparing video…
+        </div>
+      )}
+      </div>
       {url && (
         <div className="flex flex-wrap gap-3 text-sm">
           {isIos() && (

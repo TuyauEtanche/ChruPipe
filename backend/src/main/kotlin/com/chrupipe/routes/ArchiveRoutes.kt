@@ -120,7 +120,9 @@ fun Route.archiveRoutes() {
             } catch (e: Exception) {
                 return@get call.respond(HttpStatusCode.BadGateway, mapOf("error" to "The archive didn't give a video link"))
             }
-            call.respond(ArchivePlayModel(signed.url, signed.expiresAtMs, vod.toModel(source)))
+            val hlsId = com.chrupipe.services.archive.hls.ArchiveHls.idFor(source.id, key)
+            val hlsUrl = "/archive/hls/$hlsId/index.m3u8?token=${com.chrupipe.services.archive.hls.ArchiveHls.shared.token.create(call.userId, hlsId)}"
+            call.respond(ArchivePlayModel(signed.url, signed.expiresAtMs, vod.toModel(source), hlsUrl))
         }
 
         adminOnly {
