@@ -1,6 +1,6 @@
 # Autonomy roadmap and readiness assessment (agent Block 3)
 
-**Status: PROPOSED. Nothing here is approved, enabled or scheduled.** Written 2026-12-17 against `main` = `f8437a3` (PR #28 merged; post-merge Build check and Screenshots passed). Direction: `AUTONOMY_DIRECTION.md`; decisions `0002`-`0005`. Per `AUTONOMY_DIRECTION.md` section 8, every phase below needs its own owner approval and decision record before any work. This file authorizes nothing.
+**Status: PROPOSED. Nothing here is approved, enabled or scheduled.** Readiness snapshot reconciled 2026-12-18 against `main` = `caf2c3e` (PR #38 merged; current `main` checks passed). Earlier readiness measurements below are updated where live GitHub state has changed. Direction: `AUTONOMY_DIRECTION.md`; decisions `0002`-`0005`. Per `AUTONOMY_DIRECTION.md` section 8, every phase below needs its own owner approval and decision record before any work. This file authorizes nothing.
 
 Naming: "agent M-n" = agent-coordination milestones (#16), not redesign milestones.
 
@@ -15,10 +15,10 @@ Naming: "agent M-n" = agent-coordination milestones (#16), not redesign mileston
 | GitHub reads | **Partial**: `gh issue list/view` only. No PR, commit or CI-run reads in the agent code | `SECURITY.md` "No posting" |
 | Posting, polling, autonomous Claude | **Disabled by decision** | `registry.json` `posting_enabled:false`; decision 0004 |
 | Real captured ChatGPT-authored thread | **Missing** (fixtures only) | decision 0004, `M3_REHEARSAL.md` |
-| ETS (#3) | **Not built.** Signal unvalidated: 5 samples at last report; about 3 days of data wanted; installed probe differs from repo copy | issue #3, `docs/ets/ASSESSMENT.md` |
-| Agent M5 | **Approved, incomplete.** Scope-aware dedup fix is uncommitted in the M5 worktree, no PR | decision 0005 |
-| Branch protection on `main`/`stable` | **Missing** (`gh api .../protection` = 404). Agents currently rely on policy, not enforcement | issue #2 |
-| CI | `Build check`, `Screenshots` pass on `main`. `pr_size_label` broken (#18); no Build check on `stable` pushes (#19) | `gh run list`, issues #18, #19 |
+| ETS (#3) | **In progress; signal not yet validated.** Owner-enabled local collector is configured for 1,000 samples / 240 s; PR #32 synchronized the repository copy with the installed collector. The live log is outside the repository, so this document cannot assert its current sample count or signal reliability | issue #3, `docs/ets/ASSESSMENT.md`, PR #32 |
+| Agent M5 | **Approved, partially met; implementation merged.** The scope-aware dedup fix and T16-201 evidence are in PR #30. M5 is not complete: the qualifying real ChatGPT-authored, owner-supervised thread and `check-thread.mjs` validation remain outstanding | decision 0005, PR #30, `docs/investigations/M5-closeout.md` |
+| Branch protection on `main`/`stable` | **Configured and active.** Repository rulesets Protect main (29726645) and Protect stable (29726435) require PRs, review-thread resolution, merge commits only, deletion/non-fast-forward protection, and the `scripts`, `backend`, `frontend` checks; no bypass actors | issue #2; live rulesets 29726645 and 29726435 |
+| CI | Latest `main` Build check jobs `scripts`, `backend`, `frontend` and Screenshots/publish jobs all passed on `caf2c3e`. PR #21 added `stable` to the Build check push trigger on `main`; `stable` still has the older workflow without that push trigger, so stable push verification remains open in #19. PR size-label startup failure remains open in #18 | live check-runs and workflow files on `main`/`stable`; issues #18-#19; PR #21 |
 | Claude session cost control | **Exists as policy** (owner-opened sessions) plus static guards; no usage-aware mode until ETS | `SECURITY.md` "Claude token spend" |
 
 Not proven anywhere: that real ChatGPT/Qwen/Claude produce valid envelopes on live GitHub; real Qwen report quality; `poll.mjs` end to end.
@@ -31,9 +31,10 @@ Envelope parser, policy, ledger, report freshness check, Qwen runner, halt and a
 Common gate for every phase: ETS signal validated (or, if the signal cannot be validated, the owner explicitly accepts Conservation-only: this lets the readiness assessment proceed with no automatic Tight/Critical modes and no automatic mode changes, and waives no other Phase 0 prerequisite), M5 resolved by the owner, a decision record, an owner-approved scope. Acceptance of a phase is the owner's.
 
 ### Phase 0: baseline and readiness (documentation and measurement; no new capability)
-- Work: close M5 (commit the dedup fix via PR when the owner says); reconcile the ETS probe copies; collect the ETS evidence window; define readiness metrics below; enable branch protection (#2) with the owner.
-- Readiness metrics: ETS evidence reviewed; one real ChatGPT-authored thread captured and validated by `check-thread.mjs` (validation is evidence only; it does not enable posting or polling, which stay disabled under decision 0004 until a separate owner decision); `main` protected with required `Build check`; all agent tests green in CI; known limitations in `SECURITY.md` each marked accepted or fixed.
-- Acceptance: owner signs the readiness list. Depends on: ETS (#3), M5, #2.
+- Work: review the merged M5 implementation and let the owner decide whether its documented partial completion is acceptable; collect and review the ETS evidence window; define the readiness metrics below; follow up on remaining CI issues #18 and #19; review the documented security limitations.
+- Readiness metrics: ETS evidence reviewed; one real ChatGPT-authored thread captured and validated by `check-thread.mjs` (validation is evidence only; it does not enable posting or polling, which stay disabled under decision 0004 until a separate owner decision); active `main`/`stable` rulesets verified with required `scripts`, `backend`, and `frontend` checks; all agent tests green in CI; known limitations in `SECURITY.md` each marked accepted or fixed.
+- Already completed: probe source synchronization (PR #32), branch rulesets and required checks (issue #2), M5 implementation merge (PR #30).
+- Acceptance: owner signs the readiness list. Remaining dependencies: ETS evidence, owner M5 closeout decision, real-thread evidence, and outstanding CI follow-up where required.
 
 ### Phase 1: read-only GitHub monitoring (manual `--once` runs only)
 - Work: add read-only collectors (`gh pr list/view`, `gh run list`, commit log) feeding one compact status digest: open PRs and checks, failing or stale tasks, blockers, missing information. Digest keyed by head SHA so unchanged state is never re-read or re-reported. Output to `logs/agents/outbox/`, not GitHub.
@@ -86,7 +87,7 @@ Sequenced; none duplicates an existing issue.
 2. **Update #16**: link this roadmap and mark M5 and M5.5 status; keep as the umbrella.
 3. **Create**: "Autonomy Phase 0: readiness baseline" (depends on #3, M5, #2).
 4. **Create later, one per phase, only after the previous is approved**: Phases 1-4.
-5. **Prerequisite issues already open**: #2 (branch protection), #19 (Build check on `stable`), #18 (size-label workflow). Link as blockers for Phase 3.
+5. **Prerequisite issues still open**: #19 (Build check on `stable` pushes) and #18 (PR size-label startup failure). #2 remains open as a tracking issue, but both branch rulesets and required checks are already active; do not describe branch protection as missing.
 Order: #3 evidence, M5 close, #2, Phase 0, Phase 1, 2, 3, 4.
 
 ## 8. Recommended first milestone after ETS: Phase 1 slice, "read-only status digest"
