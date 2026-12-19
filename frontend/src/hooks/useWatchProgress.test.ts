@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { progressPayload, resumePosition } from './useWatchProgress'
 import { continueWatching } from '../pages/ArchivePicker'
 import { filterVods } from '../pages/ArchiveList'
-import { formatBytes } from '../pages/ArchivePlayer'
+import { formatBytes, vlcStreamLink, isIos } from '../pages/ArchivePlayer'
 import type { ArchiveVodModel, HistoryModel } from '../types'
 
 describe('resumePosition', () => {
@@ -69,5 +69,18 @@ describe('formatBytes', () => {
   it('shows GB for big files', () => {
     expect(formatBytes(38768212400)).toBe('36.1 GB')
     expect(formatBytes(0)).toBe('')
+  })
+})
+
+describe('archive VLC link', () => {
+  it('encodes the signed url', () => {
+    expect(vlcStreamLink('https://h/a b.mp4?x=1&y=2')).toBe(
+      'vlc-x-callback://x-callback-url/stream?url=https%3A%2F%2Fh%2Fa%20b.mp4%3Fx%3D1%26y%3D2')
+  })
+  it('detects iPhone and iPadOS, not desktop', () => {
+    expect(isIos({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0)', platform: 'iPhone', maxTouchPoints: 5 })).toBe(true)
+    expect(isIos({ userAgent: 'Mozilla/5.0 (Macintosh)', platform: 'MacIntel', maxTouchPoints: 5 })).toBe(true)
+    expect(isIos({ userAgent: 'Mozilla/5.0 (Macintosh)', platform: 'MacIntel', maxTouchPoints: 0 })).toBe(false)
+    expect(isIos({ userAgent: 'Mozilla/5.0 (Windows NT 10.0)', platform: 'Win32', maxTouchPoints: 0 })).toBe(false)
   })
 })

@@ -6,6 +6,13 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.27.3 — 2026-12-19
+
+- Archive VODs: added "Open in VLC" (iPhone/iPad) and "Copy video link" under
+  the player, as a way out when a 12-hour file is slow in Safari. Playback
+  itself is unchanged: a plain native video straight from the archive's
+  storage, which already honours Range requests.
+
 ## 2.27.2 — 2026-12-19
 
 - Hardened the media proxy (`/proxy`, `/hls`, `/subtitles`) for long podcast
