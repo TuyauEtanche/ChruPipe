@@ -91,10 +91,11 @@ class WubbyArchiveSource(
 
     override suspend fun fetchCatalogue(): ArchiveCatalogue = WubbyCatalogueParser.parse(getHtml("$BASE/"))
 
-    override suspend fun resolvePlayUrl(key: String): SignedUrl {
-        val encodedKey = key.split('/').joinToString("/") { URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
-        return parsePlayPage(getHtml("$BASE/video/$encodedKey"))
-    }
+    private fun encodeKey(key: String) = key.split('/').joinToString("/") { URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
+
+    override fun publicUrl(key: String): String = "$BASE/vods/public/${encodeKey(key)}"
+
+    override suspend fun resolvePlayUrl(key: String): SignedUrl = parsePlayPage(getHtml("$BASE/video/${encodeKey(key)}"))
 
     companion object {
         const val BASE = "https://archive.wubby.tv"

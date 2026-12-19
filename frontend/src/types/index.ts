@@ -400,4 +400,6 @@ export interface ArchivePlayModel {
   vod: ArchiveVodModel
   /** HLS playlist for Safari/iOS (token in the link); the MP4 in `url` stays the fallback */
   hlsUrl?: string | null
+  /** Permanent unsigned archive link, the one to share (the signed `url` is for playing only) */
+  publicUrl?: string | null
 }

@@ -57,6 +57,13 @@ class ArchiveTest {
     }
 
     @Test
+    fun `public link is the unsigned archive path with each part encoded`() {
+        val source = WubbyArchiveSource()
+        assertEquals("https://archive.wubby.tv/vods/public/dec_2026/14_no-title_1797241213_000.mp4", source.publicUrl("dec_2026/14_no-title_1797241213_000.mp4"))
+        assertEquals("https://archive.wubby.tv/vods/public/jan_2024/05_a%20b%26c_1.mp4", source.publicUrl("jan_2024/05_a b&c_1.mp4"))
+    }
+
+    @Test
     fun `play page gives the signed link and its expiry`() {
         val html = """x{videoUrl:"https://acc.r2.cloudflarestorage.com/a/b.mp4?X-Amz-Date=20261214T100000Z&X-Amz-Expires=86400&X-Amz-Signature=abc"}"""
         val signed = WubbyArchiveSource.parsePlayPage(html)
@@ -135,6 +142,7 @@ class ArchiveTest {
             assertEquals(HttpStatusCode.OK, first.status)
             val body = first.json().jsonObject
             assertTrue(body["url"]!!.jsonPrimitive.content.startsWith("https://r2.example/dec_2026/14_"))
+            assertTrue(body["publicUrl"] == null || body["publicUrl"] is JsonNull, "the fake source has no public link")
             assertEquals("fake:$key", body["vod"]!!.jsonObject["video"]!!.jsonObject["id"]!!.jsonPrimitive.content)
             assertEquals("archive", body["vod"]!!.jsonObject["video"]!!.jsonObject["service"]!!.jsonPrimitive.content)
 

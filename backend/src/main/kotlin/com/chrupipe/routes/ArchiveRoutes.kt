@@ -122,7 +122,7 @@ fun Route.archiveRoutes() {
             }
             val hlsId = com.chrupipe.services.archive.hls.ArchiveHls.idFor(source.id, key)
             val hlsUrl = "/archive/hls/$hlsId/index.m3u8?token=${com.chrupipe.services.archive.hls.ArchiveHls.shared.token.create(call.userId, hlsId)}"
-            call.respond(ArchivePlayModel(signed.url, signed.expiresAtMs, vod.toModel(source), hlsUrl))
+            call.respond(ArchivePlayModel(signed.url, signed.expiresAtMs, vod.toModel(source), hlsUrl, source.publicUrl(key)))
         }
 
         adminOnly {

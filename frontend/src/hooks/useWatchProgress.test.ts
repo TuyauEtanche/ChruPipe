@@ -1,8 +1,8 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { progressPayload, resumePosition } from './useWatchProgress'
 import { continueWatching } from '../pages/ArchivePicker'
 import { filterVods } from '../pages/ArchiveList'
-import { formatBytes, vlcStreamLink, isIos, prefersNativeHls } from '../pages/ArchivePlayer'
+import { formatBytes, vlcStreamLink, isIos, prefersNativeHls, copyText } from '../pages/ArchivePlayer'
 import type { ArchiveVodModel, HistoryModel } from '../types'
 
 describe('resumePosition', () => {
@@ -94,5 +94,29 @@ describe('prefersNativeHls', () => {
     expect(prefersNativeHls(nav('Mozilla/5.0 (Macintosh) AppleWebKit/537 Chrome/126 Safari/537.36', 'MacIntel'))).toBe(false)
     expect(prefersNativeHls(nav('Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537 Chrome/126 Edg/126 Safari/537.36'))).toBe(false)
     expect(prefersNativeHls(nav('Mozilla/5.0 (Linux; Android 14) AppleWebKit/537 Chrome/126 Mobile Safari/537.36', 'Linux armv8l', 5))).toBe(false)
+  })
+})
+
+describe('copyText', () => {
+  it('uses the clipboard API when it works', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    vi.stubGlobal('navigator', { clipboard: { writeText } })
+    expect(await copyText('https://x/y')).toBe(true)
+    expect(writeText).toHaveBeenCalledWith('https://x/y')
+    vi.unstubAllGlobals()
+  })
+  it('falls back to selecting a textarea when the clipboard API refuses', async () => {
+    vi.stubGlobal('navigator', { clipboard: { writeText: vi.fn().mockRejectedValue(new Error('denied')) } })
+    const exec = vi.fn().mockReturnValue(true)
+    const area = { value: '', setAttribute: vi.fn(), style: {}, focus: vi.fn(), select: vi.fn(), setSelectionRange: vi.fn() }
+    vi.stubGlobal('document', {
+      createElement: () => area,
+      body: { appendChild: vi.fn(), removeChild: vi.fn() },
+      execCommand: exec,
+    })
+    expect(await copyText('https://x/y')).toBe(true)
+    expect(area.value).toBe('https://x/y')
+    expect(exec).toHaveBeenCalledWith('copy')
+    vi.unstubAllGlobals()
   })
 })
