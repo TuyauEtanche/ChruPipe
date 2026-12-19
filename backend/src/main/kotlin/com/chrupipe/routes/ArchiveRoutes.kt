@@ -99,7 +99,7 @@ fun Route.archiveRoutes() {
             val vods = ArchiveRepository.all(source.id)
                 .filter { year == null || it.streamDate?.startsWith("$year-") == true }
                 .filter { query == null || it.title.lowercase().contains(query) || it.originalTitle?.lowercase()?.contains(query) == true }
-                .sortedWith(compareByDescending<ArchiveVodRow> { it.streamDate ?: "" }.thenByDescending { it.streamStartUnix ?: 0 })
+                .let { com.chrupipe.util.ArchiveOrder.sort(it) }
             // The archive file is always what plays. An upload with a date but no archive file stays listed,
             // tagged "Not on archive", and opens YouTube (the only copy); never next to a file it is linked to.
             val linked = vods.mapNotNull { it.youtubeId }.toSet()
@@ -107,8 +107,9 @@ fun Route.archiveRoutes() {
                 .filter { it.matchedKey == null && it.streamDate != null && it.youtubeId !in linked }
                 .filter { year == null || it.streamDate!!.startsWith("$year-") }
                 .filter { query == null || it.title.lowercase().contains(query) || it.originalTitle?.lowercase()?.contains(query) == true }
-            val items = vods.map { it.toModel(source) to (it.streamDate ?: "") } + youtubeOnly.map { it.toModel(source) to it.streamDate!! }
-            call.respond(items.sortedByDescending { it.second }.map { it.first })
+            // Newest stream first, parts together; uploads without a file go by date, never between parts of one stream
+            val items = com.chrupipe.util.ArchiveOrder.merge(vods, youtubeOnly.map { it to it.streamDate!! })
+            call.respond(items.map { (vod, meta) -> vod?.toModel(source) ?: meta!!.toModel(source) })
         }
 
         get("/{source}/play/{key...}") {

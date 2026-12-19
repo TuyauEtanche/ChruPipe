@@ -260,6 +260,10 @@ object ArchiveVodsTable : Table("archive_vods") {
     val key = varchar("key", 500)
     val archiveName = varchar("archive_name", 500).default("")
     val streamStartUnix = long("stream_start_unix").nullable()
+    /** Part number from the file name (`_000` = 0); null for keys that don't follow the pattern */
+    val part = integer("part").nullable()
+    /** Release time from the directory index's Modified column, epoch ms */
+    val modifiedAt = long("modified_at").nullable()
     /** yyyy-mm-dd */
     val streamDate = varchar("stream_date", 10).nullable().index()
     val sizeBytes = long("size_bytes").default(0)

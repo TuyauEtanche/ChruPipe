@@ -8,6 +8,8 @@ data class ArchiveVodRaw(
     /** Stream start (unix seconds); null when the archive doesn't know it */
     val unix: Long?,
     val type: String,
+    /** Release time of the file (the directory index's Modified column), epoch ms; null when unknown */
+    val modifiedAt: Long? = null,
 )
 
 /** Result of reading an archive's index page */
@@ -45,6 +47,12 @@ interface ArchiveSource {
 
     /** One request */
     suspend fun fetchCatalogue(): ArchiveCatalogue
+
+    /** Month folders of the archive's directory index ("dec_2026"); empty when the archive has none. One request. */
+    suspend fun listMonthFolders(): List<String> = emptyList()
+
+    /** Every file of one month folder, with release time. One request. */
+    suspend fun fetchMonth(folder: String): List<ArchiveVodRaw> = emptyList()
 
     /** Permanent, unsigned link to the file for sharing (null when the archive has none). No request. */
     fun publicUrl(key: String): String? = null

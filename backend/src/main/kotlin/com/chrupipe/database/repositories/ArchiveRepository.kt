@@ -4,6 +4,7 @@ import com.chrupipe.database.tables.ArchiveSyncStateTable
 import com.chrupipe.database.tables.ArchiveYoutubeMetaTable
 import com.chrupipe.services.archive.VodMetadata
 import com.chrupipe.database.tables.ArchiveVodsTable
+import com.chrupipe.services.archive.ArchiveKeys
 import com.chrupipe.services.archive.ArchiveVodRaw
 import com.chrupipe.services.archive.WubbyCatalogueParser
 import com.chrupipe.util.ArchiveTitles
@@ -17,6 +18,8 @@ data class ArchiveVodRow(
     val key: String,
     val archiveName: String,
     val streamStartUnix: Long?,
+    val part: Int?,
+    val modifiedAt: Long?,
     val streamDate: String?,
     val sizeBytes: Long,
     val durationSec: Long?,
@@ -36,6 +39,8 @@ object ArchiveRepository {
         key = this[ArchiveVodsTable.key],
         archiveName = this[ArchiveVodsTable.archiveName],
         streamStartUnix = this[ArchiveVodsTable.streamStartUnix],
+        part = this[ArchiveVodsTable.part],
+        modifiedAt = this[ArchiveVodsTable.modifiedAt],
         streamDate = this[ArchiveVodsTable.streamDate],
         sizeBytes = this[ArchiveVodsTable.sizeBytes],
         durationSec = this[ArchiveVodsTable.durationSec],
@@ -48,19 +53,40 @@ object ArchiveRepository {
         titleSource = this[ArchiveVodsTable.titleSource],
     )
 
-    /** Adds only keys that aren't stored yet; existing rows are never touched. Returns how many were added. */
+    /**
+     * Adds keys that aren't stored yet and returns how many were added. Existing rows keep their titles and
+     * links; only the file-name facts (stream start, part, date) and the release time are filled in or corrected.
+     */
     fun insertNew(source: String, vods: List<ArchiveVodRaw>, now: Long = System.currentTimeMillis()): Int = transaction {
-        val known = ArchiveVodsTable.select(ArchiveVodsTable.key).where { ArchiveVodsTable.archiveSource eq source }
-            .map { it[ArchiveVodsTable.key] }.toHashSet()
+        val known = ArchiveVodsTable.selectAll().where { ArchiveVodsTable.archiveSource eq source }
+            .associate { it[ArchiveVodsTable.key] to it.toVod() }.toMutableMap()
         var added = 0
         for (vod in vods) {
-            if (!known.add(vod.key)) continue
-            val date = WubbyCatalogueParser.streamDate(vod.key, vod.unix)
+            val parsed = ArchiveKeys.parse(vod.key)
+            // The file name's timestamp wins; the catalogue's unix is the fallback for keys that don't fit the pattern
+            val start = parsed?.streamStart ?: vod.unix
+            val date = WubbyCatalogueParser.streamDate(vod.key, start)
+            val existing = known[vod.key]
+            if (existing != null) {
+                val newModified = vod.modifiedAt ?: existing.modifiedAt
+                if (existing.part != parsed?.part || existing.modifiedAt != newModified ||
+                    (start != null && (existing.streamStartUnix != start || existing.streamDate != date))) {
+                    ArchiveVodsTable.update({ (ArchiveVodsTable.archiveSource eq source) and (ArchiveVodsTable.key eq vod.key) }) {
+                        it[part] = parsed?.part
+                        it[modifiedAt] = newModified
+                        if (start != null) { it[streamStartUnix] = start; it[streamDate] = date }
+                    }
+                }
+                continue
+            }
+            known[vod.key] = ArchiveVodRow(source, vod.key, vod.name, start, parsed?.part, vod.modifiedAt, date, vod.sizeBytes, null, "", null, null, null, null, null, "archive")
             ArchiveVodsTable.insert {
                 it[archiveSource] = source
                 it[key] = vod.key
                 it[archiveName] = vod.name.take(500)
-                it[streamStartUnix] = vod.unix
+                it[streamStartUnix] = start
+                it[part] = parsed?.part
+                it[modifiedAt] = vod.modifiedAt
                 it[streamDate] = date
                 it[sizeBytes] = vod.sizeBytes
                 it[title] = ArchiveTitles.fallback(vod.name, date).take(500)
@@ -79,7 +105,7 @@ object ArchiveRepository {
 
     fun all(source: String): List<ArchiveVodRow> = transaction {
         ArchiveVodsTable.selectAll().where { ArchiveVodsTable.archiveSource eq source }
-            .orderBy(ArchiveVodsTable.streamStartUnix to SortOrder.DESC_NULLS_LAST)
+            .orderBy(ArchiveVodsTable.streamStartUnix to SortOrder.DESC_NULLS_LAST, ArchiveVodsTable.part to SortOrder.DESC)
             .map { it.toVod() }
     }
 

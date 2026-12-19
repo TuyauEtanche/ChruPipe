@@ -2,6 +2,7 @@ package com.chrupipe.services.archive
 
 import com.chrupipe.database.repositories.ArchiveRepository
 import com.chrupipe.util.ArchiveMatching
+import com.chrupipe.util.ArchiveOrder
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.sync.Mutex
@@ -93,7 +94,51 @@ object ArchiveSyncer {
         val vods = catalogue.vods.toMutableList()
         val latest = catalogue.latestKey
         if (latest != null && vods.none { it.key == latest }) vods += WubbyCatalogueParser.fromKey(latest)
-        return ArchiveRepository.insertNew(source.id, vods)
+        var added = ArchiveRepository.insertNew(source.id, vods)
+        added += syncDirectory(source)
+        ArchiveOrder.warnOnDisagreement(source.id, ArchiveOrder.sort(ArchiveRepository.all(source.id)))
+        return added
+    }
+
+    private const val PAST_MONTH_REFRESH_MS = 7 * 24 * 60 * 60_000L
+    private val MONTHS = listOf("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
+
+    /** "dec_2026" for the month of [now] shifted by [offset] months (UTC) */
+    fun monthFolder(now: Long, offset: Int = 0): String {
+        val d = java.time.Instant.ofEpochMilli(now).atZone(java.time.ZoneOffset.UTC).toLocalDate().withDayOfMonth(1).plusMonths(offset.toLong())
+        return "${MONTHS[d.monthValue - 1]}_${d.year}"
+    }
+
+    /**
+     * Files from the directory index: every month the embedded page may have cut off. Current and previous
+     * month on every sync, other months once and then weekly. One folder failing doesn't stop the rest.
+     */
+    suspend fun syncDirectory(source: ArchiveSource, now: Long = System.currentTimeMillis()): Int {
+        val folders = try {
+            source.listMonthFolders()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            log.warn("Archive ${source.id}: directory index failed: ${e.message}")
+            return 0
+        }
+        val recent = setOf(monthFolder(now), monthFolder(now, -1))
+        var added = 0
+        for (folder in folders) {
+            val stateName = "dir:$folder"
+            val last = ArchiveRepository.state(source.id, stateName)?.toLongOrNull()
+            if (folder !in recent && last != null && now - last < PAST_MONTH_REFRESH_MS) continue
+            try {
+                val files = source.fetchMonth(folder)
+                added += ArchiveRepository.insertNew(source.id, files, now)
+                ArchiveRepository.setState(source.id, stateName, now.toString())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                log.warn("Archive ${source.id}: $folder listing failed: ${e.message}")
+            }
+        }
+        return added
     }
 
     /** Kick VODs → archive files by start time. Kick ids already stored are skipped. */
