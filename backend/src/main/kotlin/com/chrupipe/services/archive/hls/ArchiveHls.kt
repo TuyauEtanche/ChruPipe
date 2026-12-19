@@ -258,6 +258,42 @@ class ArchiveHls(
         return out
     }
 
+    /**
+     * A frame of the video as the entry's thumbnail: candidate frames at keyframes spread over the video, the most
+     * representative one kept (see [ThumbnailScore]). [fileId] is the file to read, [storeId] the entry it is saved under.
+     */
+    suspend fun thumbnail(fileId: String, storeId: String = fileId): File {
+        val target = File(dir(storeId), "thumb.jpg")
+        if (target.isFile && target.length() > 0) return target
+        val frames = ThumbnailScore.candidateTimes(index(fileId)).mapNotNull { grabFrame(fileId, it) }
+        val best = ThumbnailScore.pickBest(frames) ?: error("No usable frame")
+        dir(storeId).mkdirs()
+        writeAtomic(target) { it.writeBytes(frames[best]) }
+        return target
+    }
+
+    /** One frame at [atSec] as a 640-wide JPEG, or null when ffmpeg couldn't make it */
+    private suspend fun grabFrame(fileId: String, atSec: Double): ByteArray? {
+        val out = File(dir(fileId), "frame-${System.nanoTime()}.jpg")
+        try {
+            return ffmpegSlots.withPermit {
+                val process = ProcessBuilder(
+                    ffmpeg, "-nostdin", "-v", "error", "-y",
+                    "-ss", fmt(atSec + EDGE), "-i", "${localBase?.invoke() ?: local.baseUrl()}/vod/$fileId",
+                    "-map", "0:v:0", "-frames:v", "1", "-vf", "scale=640:-2", "-q:v", "3", "-f", "image2", out.absolutePath,
+                ).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start()
+                try {
+                    val finished = withTimeoutOrNull(FRAME_TIMEOUT_MS) { process.onExit().await() }
+                    if (finished != null && process.exitValue() == 0 && out.length() > 0) out.readBytes() else null
+                } finally {
+                    if (process.isAlive) { process.destroyForcibly(); process.waitFor(5, TimeUnit.SECONDS) }
+                }
+            }
+        } finally {
+            out.delete()
+        }
+    }
+
     fun evict(keep: File? = null) = synchronized(evictLock) { SegmentCache.evict(root, cacheCapBytes, keep) }
 
     private fun fmt(d: Double) = String.format(Locale.ROOT, "%.4f", d)
@@ -280,6 +316,7 @@ class ArchiveHls(
         const val ATTEMPTS = 2
         const val EDGE = 0.002
         const val SEGMENT_TIMEOUT_MS = 120_000L
+        const val FRAME_TIMEOUT_MS = 60_000L
 
         val shared: ArchiveHls by lazy { ArchiveHls(File(resolveDataDir(), "archive-hls")) }
     }

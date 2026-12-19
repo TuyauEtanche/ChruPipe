@@ -6,6 +6,18 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.32.0 — 2026-12-19
+
+- Archive cards have pictures. An entry matched to a YouTube upload keeps
+  YouTube's thumbnail. Every other entry gets a frame taken from the video
+  itself: nine candidate frames spread over the video (skipping the very start
+  and end) are scored for detail, contrast and exposure, and the best one is
+  kept, so black screens, fades and flat loading screens are never chosen. A
+  stitched entry uses its longest file.
+- Pictures are made in the background, one at a time, newest first (up to 48
+  per list load), then served from the server's cache. A card without one yet
+  shows its placeholder; reload the list a few minutes later.
+
 ## 2.31.0 — 2026-12-19
 
 - The Archive shows a stream that was restarted, or split into parts, as one
