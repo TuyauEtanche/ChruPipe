@@ -44,4 +44,5 @@ Naming caution: in `docs/agents/`, `M1`-`M5.5` are **agent-coordination mileston
 | [0003](decisions/0003-agent-boundaries-and-claude-token-safety.md) | Agent boundaries: Qwen read-only, no hosted fallback, no autonomous Claude | Approved 2026-12-16/17 (issues #3, #16) |
 | [0004](decisions/0004-posting-and-polling-stay-disabled.md) | Posting and scheduled polling stay disabled | Approved 2026-12-17 (M4) |
 | [0005](decisions/0005-m5-authorization.md) | Agent M5 (interoperability rehearsal) authorized; M5.5 not | Approved; M5 implementation merged (PR #30), partially met, not complete |
-| [0006](decisions/0006-feature-branch-autonomy-and-protected-promotion.md) | Feature-branch commits/pushes and PR creation are pre-authorized; protected-branch merges remain owner-controlled | Approved 2026-12-19 |
+| [0006](decisions/0006-feature-branch-autonomy-and-protected-promotion.md) | Feature-branch commits/pushes and PR creation are pre-authorized; protected-branch merges remain owner-controlled (merge clause superseded for `main` by 0007) | Approved 2026-12-19 |
+| [0007](decisions/0007-dev-merge-preauthorized.md) | Merging a validated PR into `main` (Dev) is pre-authorized; `stable`/production stays gated | Approved 2026-12-19 |

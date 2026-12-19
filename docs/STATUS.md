@@ -7,6 +7,7 @@ Updated 2026-12-18 against GitHub `main` = `caf2c3e` (version 2.27.0). This file
 - `main` = Dev, currently `caf2c3e` / **2.27.0**. The webhook and 5-minute timer deploy `main` to Dev.
 - `stable` = production, currently `6b32559` / **2.24.0**. Production has not received the 2.27.0 M5.1c release.
 - Flow: `feature/*` -> `main` (Dev) -> `stable` (production). A merge to `main` is not a production release.
+- Merging a validated PR into `main` (Dev) is pre-authorized once the required checks pass (decision 0007); the owner tests on Dev and reports issues. Anything touching `stable`/production, force-pushes, branch/tag deletion or renaming, rebase/reset, CI workflow changes, server/deploy setup changes and file deletion still need the owner's OK.
 - There is no `Test` branch. The former `test` branch was deleted; the proposed Test-as-Dev architecture is not active.
 - Active repository rulesets Protect main (29726645) and Protect stable (29726435) require pull requests, resolved review threads, merge commits only, prevent deletion/non-fast-forward updates, and require the exact `scripts`, `backend`, and `frontend` checks. No bypass actors are configured.
 - The Build check and Screenshots workflows both completed successfully for the latest `main` merge `caf2c3e`; `scripts`, `backend`, `frontend`, `screenshots` and `publish` checks passed. The stable-branch push-trigger follow-up remains open in #19.

@@ -46,7 +46,7 @@ table('unparseable or ambiguous directory changes', [
   ['$c deploy; git add chrupipe-rollback.sh', 'ask'], ['GIT=git; cd deploy; $GIT add f', 'ask'], ['cd <(echo deploy); git add f', 'ask'],
 ]);
 
-const WRITES = ['git add frontend/src/a.ts', 'git commit -m x', 'git restore --staged a.ts', 'git checkout feature/x', 'git switch -c feature/z', 'git switch feature/y', 'git pull --ff-only', 'git merge --ff-only main', 'git push origin feature/x', 'git push'];
+const WRITES = ['git add frontend/src/a.ts', 'git commit -m x', 'git restore --staged a.ts', 'git checkout feature/x', 'git switch -c feature/z', 'git switch feature/y', 'git pull --ff-only', 'git merge origin/main', 'git push origin feature/x', 'git push'];
 test('every pre-authorized git write asks after a directory change, in every separator and shell form', () => {
   for (const w of WRITES) {
     assert.equal(kind(w), 'ok', `precondition: ${w} is routine without cd`);
