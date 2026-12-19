@@ -56,3 +56,6 @@ Manual `ets on|off|status` override can only move toward stricter. Implementatio
 ## Acceptance mapping (open items)
 Thresholds justified by measured reliability (after probe) · stale/missing tests (with implementation) ·
 Qwen read-only proof (Phase 3 runner tests) · concise usage demo (Phase 6).
+
+## Data gap (2026-12-17 to 2026-12-19)
+The `statusLine` entry was lost from the user `settings.json` on 2026-12-17 at about 20:41 local (cause unknown, the file was rewritten) and restored on 2026-12-19. The probe's last sample before the loss is 2026-12-18T01:36:44Z, so samples are missing for that window. Review the presence rate and staleness with this gap in mind.
