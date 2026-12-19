@@ -267,7 +267,8 @@ function pullDecision(rest) {
   return OK('fast-forward only');
 }
 
-function mergeDecision(rest, ctx) {
+function mergeDecision(rest, ctx, redirected) {
+  if (redirected) return ask('git merge with -C/--git-dir/--work-tree: the target repository cannot be verified; needs the owner\'s OK');
   const { pos, opts, bad } = parseOpts(rest, new Set(['--ff-only', '-q', '--quiet', '-v', '--verbose', '--no-edit']));
   if (bad) return ask(`git merge ${bad} needs the owner's OK`);
   if (pos.length !== 1) return ask('git merge needs exactly one source ref');
@@ -362,7 +363,7 @@ function gitDecision(args, ctx, envExec = false, cwdChanged = false) {
     case 'checkout': return checkoutDecision(rest, ctx, redirected);
     case 'switch': return switchDecision(rest, ctx, redirected);
     case 'pull': return pullDecision(rest);
-    case 'merge': return mergeDecision(rest, ctx);
+    case 'merge': return mergeDecision(rest, ctx, redirected);
     default: break;
   }
   if (cfg) return ask('git with -c/--config-env can set aliases or run programs; needs the owner\'s OK');
