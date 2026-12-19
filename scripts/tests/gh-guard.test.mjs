@@ -40,7 +40,7 @@ test('gh reached indirectly or through shells', () => {
 
 // ---- PR merge conditions ----
 const merge = (extra = '', pr) => kind(`gh pr merge 12 --squash --match-head-commit ${HEAD}${extra}`, ctx({ pr }));
-test('merge allowed when scripts, backend and frontend pass on the pinned head', () => assert.equal(merge(), 'ok'));
+test('merge still requires explicit owner authorization when scripts, backend and frontend pass on the pinned head', () => assert.equal(merge(), 'ask'));
 test('merge blocked when any required check fails, is pending, cancelled, skipped or missing', () => {
   for (const name of ['scripts', 'backend', 'frontend']) {
     for (const bucket of ['fail', 'pending', 'cancel', 'skipping']) assert.equal(merge('', prFacts({ buckets: { [name]: bucket } })), 'deny', `${name}:${bucket}`);
@@ -49,7 +49,7 @@ test('merge blocked when any required check fails, is pending, cancelled, skippe
 });
 test('non-required checks do not matter; duplicate runs must all pass', () => {
   const f = prFacts(); f.checks.push({ name: 'screenshots', bucket: 'fail' }, { name: 'publish', bucket: 'pending' });
-  assert.equal(merge('', f), 'ok');
+  assert.equal(merge('', f), 'ask');
   f.checks.push({ name: 'backend', bucket: 'fail' });
   assert.equal(merge('', f), 'deny');
 });
@@ -64,7 +64,7 @@ test('merge asks when the PR cannot be verified', () => {
 test('merge must be pinned to the verified head (closes the check-then-merge race)', () => {
   assert.equal(kind('gh pr merge 12 --squash'), 'ask');
   assert.equal(kind(`gh pr merge 12 --squash --match-head-commit ${'b'.repeat(40)}`), 'ask');
-  assert.equal(kind(`gh pr merge 12 --match-head-commit=${HEAD}`), 'ok');
+  assert.equal(kind(`gh pr merge 12 --match-head-commit=${HEAD}`), 'ask');
 });
 test('merge variants that bypass or defer verification', () => {
   assert.equal(merge(' --admin'), 'deny');

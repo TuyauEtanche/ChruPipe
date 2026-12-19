@@ -41,6 +41,7 @@ ChruPipe contribution guidelines
 
 * Branch off `main` with a descriptive branch name, such as `feature/<name>`.
 * Open your PR **against `main`**. `stable` only moves once a change has been tested on the dev copy.
+* For Claude-assisted work in this repository, completed task-sized changes are committed and pushed to the task's `feature/*` branch without repeated owner approval. Claude may open a PR against `main` after validation, but must not merge it. Direct pushes to `main`/`stable` are prohibited; the owner explicitly authorizes every PR merge into either protected branch. See `CLAUDE.md` and decision 0006.
 * **Test your code before submitting.** For backend changes, run `cd backend && ./gradlew build`. For frontend changes, run `cd frontend && pnpm install && pnpm run build`. Confirm both pass locally, don't rely solely on an editor's inline diagnostics.
 * If your PR fixes an open issue, say so in the description, e.g. `Fixes #12`, so it closes automatically on merge.
 * Keep commit messages descriptive. Prefixing with the type of change is encouraged where it fits:

@@ -1,6 +1,6 @@
 // GitHub CLI rules for the guard hook. ghDecision(args, ctx) -> decision (see guard-common.mjs).
-// Allowed without asking: read-only inspection, `pr create --base main`, and `pr merge` only when the required
-// checks are verified passing on the PR head (and the merge is pinned to that head with --match-head-commit).
+// Allowed without asking: read-only inspection and `pr create --base main`.
+// PR merges always ask for the owner's explicit authorization; passing required checks is necessary but not sufficient.
 // Everything else (api writes, secrets, workflows, repo settings, branch protection, releases...) asks.
 import { ALLOW, OK, ask, deny, parseOpts } from './guard-common.mjs';
 
@@ -47,7 +47,7 @@ function mergeDecision(rest, ctx) {
   if (ev.status === 'fail') return deny(`gh pr merge blocked: required checks are not all passing (${ev.detail})`);
   if (ev.status === 'unknown') return ask(`gh pr merge cannot be verified (${ev.detail}); needs the owner's OK`);
   if (opts['--match-head-commit'] !== ev.head) return ask(`checks pass on head ${ev.head}; add --match-head-commit ${ev.head} so the merge is pinned to the verified commit`);
-  return OK('required checks verified on the PR head');
+  return ask(`required checks pass on ${ev.head}, but merging this PR advances protected branch main; the owner must explicitly authorize the merge`);
 }
 
 function apiDecision(rest) {

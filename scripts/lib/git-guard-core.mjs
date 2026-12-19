@@ -267,11 +267,16 @@ function pullDecision(rest) {
   return OK('fast-forward only');
 }
 
-function mergeDecision(rest) {
+function mergeDecision(rest, ctx, redirected) {
+  if (redirected) return ask('git merge with -C/--git-dir/--work-tree: the target repository cannot be verified; needs the owner\'s OK');
   const { pos, opts, bad } = parseOpts(rest, new Set(['--ff-only', '-q', '--quiet', '-v', '--verbose', '--no-edit']));
   if (bad) return ask(`git merge ${bad} needs the owner's OK`);
-  if (!opts['--ff-only'] || pos.length !== 1) return ask('git merge is pre-authorized only as `git merge --ff-only <ref>`; main receives features through a PR');
-  return OK('fast-forward only');
+  if (pos.length !== 1) return ask('git merge needs exactly one source ref');
+  const branch = ctx.state()?.branch;
+  if (branch?.startsWith('feature/') && pos[0] === 'origin/main') {
+    return OK('sync origin/main into the current feature branch; this does not update main or stable');
+  }
+  return ask('git merge is pre-authorized only for `git merge origin/main` while on a feature/* branch; protected branches receive changes through an owner-authorized PR merge');
 }
 
 const PUSH_OK_OPT = /^(--set-upstream|--quiet|--verbose|--no-verify|--verify|--dry-run|--atomic|--no-atomic|--progress|--thin|--no-thin|--porcelain|-[uqvn]+)$/;
@@ -358,7 +363,7 @@ function gitDecision(args, ctx, envExec = false, cwdChanged = false) {
     case 'checkout': return checkoutDecision(rest, ctx, redirected);
     case 'switch': return switchDecision(rest, ctx, redirected);
     case 'pull': return pullDecision(rest);
-    case 'merge': return mergeDecision(rest);
+    case 'merge': return mergeDecision(rest, ctx, redirected);
     default: break;
   }
   if (cfg) return ask('git with -c/--config-env can set aliases or run programs; needs the owner\'s OK');
