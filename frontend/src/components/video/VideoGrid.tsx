@@ -15,7 +15,7 @@ interface VideoGridProps {
   /** Adds a "Don't show this channel" button to each card */
   onHideChannel?: (video: VideoModel) => void
   /** Extra card details for items that have them (archive VODs) */
-  cardExtras?: (video: VideoModel) => { originalTitle?: string | null; avatarUrl?: string }
+  cardExtras?: (video: VideoModel) => { originalTitle?: string | null; avatarUrl?: string; notOnArchive?: boolean; parts?: number }
 }
 
 export default function VideoGrid({ videos, title, onHideChannel, cardExtras }: VideoGridProps) {

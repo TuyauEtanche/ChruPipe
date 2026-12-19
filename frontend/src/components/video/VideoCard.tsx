@@ -59,11 +59,13 @@ interface VideoCardProps {
   avatarUrl?: string
   /** Archive: an upload with no archive file; the card opens YouTube and says so */
   notOnArchive?: boolean
+  /** Archive: files stitched into this card (restarts and parts); shown as "N parts" when above 1 */
+  parts?: number
   /** When set, the card gets a "Don't show this channel" button (Popular tab) */
   onHideChannel?: (video: VideoModel) => void
 }
 
-export default function VideoCard({ video, originalTitle, avatarUrl, notOnArchive, onHideChannel }: VideoCardProps) {
+export default function VideoCard({ video, originalTitle, avatarUrl, notOnArchive, parts, onHideChannel }: VideoCardProps) {
   const navigate = useNavigate()
 
   /**
@@ -128,6 +130,12 @@ export default function VideoCard({ video, originalTitle, avatarUrl, notOnArchiv
         )}
 
         <WatchProgressBar videoId={video.id} duration={video.duration} />
+
+        {parts !== undefined && parts > 1 && (
+          <span className="absolute bottom-1.5 left-1.5 bg-black/80 text-white text-xs px-1.5 py-0.5 rounded">
+            {parts} parts
+          </span>
+        )}
 
         {notOnArchive && (
           <span className="absolute top-1.5 left-1.5 bg-amber-600 text-white text-xs px-1.5 py-0.5 rounded font-semibold">

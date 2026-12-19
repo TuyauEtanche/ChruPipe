@@ -6,6 +6,23 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.31.0 — 2026-12-19
+
+- The Archive shows a stream that was restarted, or split into parts, as one
+  card with one continuous timeline ("N parts" on the card). Files are stitched
+  when they are parts of one stream, or when a new stream starts less than 15
+  minutes after the previous file ended (up to 2 minutes of overlap is fine).
+  If the whole chain would run longer than 24 hours, nothing in it is stitched
+  (the December subathon stays separate files). Real file lengths come from the
+  MP4's own header (a few kilobytes per file, read once).
+- A stitched entry plays as one HLS stream: natively on Safari and iPhone,
+  with hls.js in other browsers. "Copy video link" offers each part; "Open in
+  VLC" opens the stream. A position saved earlier on one of the files carries
+  over to the right place in the entry.
+- Files that only the archive's directory listing knows (months its index page
+  cuts off, such as November) now play: they use the file's public link when the
+  archive has no player page for them.
+
 ## 2.30.0 — 2026-12-19
 
 - The Archive now lists every VOD. The catalogue is also read from the
