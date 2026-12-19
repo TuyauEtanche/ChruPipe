@@ -409,10 +409,19 @@ private fun streamClient(url: String): String? = URI(url).rawQuery
         ?.substringAfter('=')
         ?.let { URLDecoder.decode(it, StandardCharsets.UTF_8) }
 
-private fun userAgentForStream(client: String?): String {
+/**
+ * NewPipeExtractor 0.27 dropped the ANDROID and IOS player clients and with them getAndroidUserAgent/getIosUserAgent.
+ * The extractor no longer produces `c=ANDROID` / `c=IOS` stream URLs; these are the exact strings 0.26.4 returned
+ * (null localization = en-GB), kept so such a URL, if one ever arrives, is fetched with the user agent it was issued for.
+ * VISIONOS is still supplied by the extractor.
+ */
+private const val LEGACY_ANDROID_USER_AGENT = "com.google.android.youtube/21.03.36 (Linux; U; Android 15; GB) gzip"
+private const val LEGACY_IOS_USER_AGENT = "com.google.ios.youtube/21.03.2(iPhone16,2; U; CPU iOS 18_7_2 like Mac OS X; GB)"
+
+internal fun userAgentForStream(client: String?): String {
     return when (client) {
-        "ANDROID" -> YoutubeParsingHelper.getAndroidUserAgent(null)
-        "IOS" -> YoutubeParsingHelper.getIosUserAgent(null)
+        "ANDROID" -> LEGACY_ANDROID_USER_AGENT
+        "IOS" -> LEGACY_IOS_USER_AGENT
         "VISIONOS" -> YoutubeParsingHelper.getVisionOsUserAgent(null)
         else -> defaultStreamUserAgent()
     }

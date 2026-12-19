@@ -6,7 +6,7 @@ plugins {
 }
 
 group = "com.chrupipe"
-version = "2.27.0" // keep in step with frontend/package.json
+version = "2.27.1" // keep in step with frontend/package.json
 
 application {
     mainClass = "com.chrupipe.ApplicationKt"
@@ -52,7 +52,7 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.6.3")
 
     // NewPipeExtractor — the core library
-    implementation("com.github.TeamNewPipe:NewPipeExtractor:v0.26.4")
+    implementation("com.github.TeamNewPipe:NewPipeExtractor:v0.27.1")
 
     // Database — Exposed ORM + SQLite
     implementation("org.jetbrains.exposed:exposed-core:$exposedVersion")

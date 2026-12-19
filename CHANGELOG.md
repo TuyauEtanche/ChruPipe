@@ -6,6 +6,13 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.27.1 — 2026-12-19
+
+- Updated the YouTube extraction library (NewPipeExtractor 0.26.4 -> 0.27.1). Its
+  description type changed shape and it dropped the old Android and iOS
+  player-client helpers, so downloads now carry those clients' user-agent
+  strings themselves; behaviour for the clients YouTube still uses is the same.
+
 ## 2.27.0 — 2026-12-18
 
 - Podcasts remember where you are per profile: listening progress, followed
