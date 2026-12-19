@@ -44,6 +44,7 @@ export default function ArchiveList() {
     const byId = new Map((vods ?? []).map(v => [v.video.id, v]))
     return (video: { id: string }) => ({
       originalTitle: byId.get(video.id)?.originalTitle, avatarUrl: streamer?.avatarUrl, notOnArchive: byId.get(video.id)?.notOnArchive,
+      parts: byId.get(video.id)?.parts,
     })
   }, [vods, streamer?.avatarUrl])
 

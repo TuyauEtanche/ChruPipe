@@ -155,10 +155,23 @@ class WubbyArchiveSource(
 
     override fun publicUrl(key: String): String = "$BASE/vods/public/${encodeKey(key)}"
 
-    override suspend fun resolvePlayUrl(key: String): SignedUrl = parsePlayPage(getHtml("$BASE/video/${encodeKey(key)}"))
+    /**
+     * The /video page gives a signed link, but exists only for files in the index page's embedded list. Files found
+     * through the directory index (months the embedded list cuts off) have no such page; their public link serves
+     * ranges directly, so that is used instead.
+     */
+    override suspend fun resolvePlayUrl(key: String): SignedUrl = try {
+        parsePlayPage(getHtml("$BASE/video/${encodeKey(key)}"))
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        SignedUrl(publicUrl(key), System.currentTimeMillis() + PUBLIC_LINK_TTL_MS)
+    }
 
     companion object {
         const val BASE = "https://archive.wubby.tv"
+        /** How long the player may reuse the public link before asking again (the link itself never expires) */
+        const val PUBLIC_LINK_TTL_MS = 24 * 3_600_000L
         const val WUBBY_YOUTUBE_CHANNEL = "UC3TgtPadSTaegI9KMwM4tCw"
         private val VIDEO_URL = Regex("""videoUrl:"((?:[^"\\]|\\.)*)"""")
 

@@ -28,12 +28,12 @@ fun Route.archiveHlsRoutes(hls: ArchiveHls = ArchiveHls.shared) {
         get("/index.m3u8") {
             val id = call.parameters["id"] ?: return@get call.respond(HttpStatusCode.NotFound)
             if (!call.authorised(id)) return@get
-            val index = try { hls.index(id) } catch (e: CancellationException) { throw e } catch (e: Exception) {
+            val text = try { hls.playlistFor(id, call.request.queryParameters["token"]!!) } catch (e: CancellationException) { throw e } catch (e: Exception) {
                 call.application.log.warn("HLS index failed: ${e.message}")
                 return@get call.respond(HttpStatusCode.BadGateway, mapOf("error" to "Couldn't prepare this video"))
             }
             call.response.header(HttpHeaders.CacheControl, "private, max-age=60")
-            call.respondText(hls.playlist(index, call.request.queryParameters["token"]!!), ContentType.parse("application/vnd.apple.mpegurl"))
+            call.respondText(text, ContentType.parse("application/vnd.apple.mpegurl"))
         }
         get("/seg/{name}") {
             val id = call.parameters["id"] ?: return@get call.respond(HttpStatusCode.NotFound)

@@ -44,6 +44,48 @@ object Mp4Boxes {
     }
 }
 
+/** Reads a file's duration from the mvhd box alone: a few tiny ranged reads, never the whole moov */
+object Mp4Duration {
+    /** Duration in seconds; throws when the file has no readable moov/mvhd */
+    suspend fun seconds(fileSize: Long, reader: RangeReader): Double {
+        val layout = Mp4Boxes.locate(fileSize, reader)
+        val moov = reader.read(layout.moovOffset, 16)
+        if (moov.size < 8) error("Truncated moov")
+        var pos = layout.moovOffset + if (ByteBuffer.wrap(moov, 0, 4).int == 1 && moov.size >= 16) 16 else 8
+        val end = layout.moovOffset + layout.moovSize
+        repeat(64) {
+            if (pos + 8 > end) error("No mvhd in the moov")
+            val h = reader.read(pos, 16)
+            if (h.size < 8) error("Truncated box header in the moov")
+            var size = ByteBuffer.wrap(h, 0, 4).int.toLong() and 0xFFFFFFFFL
+            var header = 8
+            if (size == 1L) { if (h.size < 16) error("Truncated box header in the moov"); size = ByteBuffer.wrap(h, 8, 8).long; header = 16 }
+            if (size < header) error("Bad box in the moov")
+            if (String(h, 4, 4, Charsets.ISO_8859_1) == "mvhd") {
+                val body = reader.read(pos + header, 36)
+                return parseMvhd(body)
+            }
+            pos += size
+        }
+        error("No mvhd in the moov")
+    }
+
+    /** The payload of an mvhd box (version/flags first) */
+    fun parseMvhd(body: ByteArray): Double {
+        val b = ByteBuffer.wrap(body)
+        val version = body[0].toInt()
+        val (scale, duration) = if (version == 1) {
+            if (body.size < 32) error("Short mvhd")
+            (b.getInt(20).toLong() and 0xFFFFFFFFL) to b.getLong(24)
+        } else {
+            if (body.size < 20) error("Short mvhd")
+            (b.getInt(12).toLong() and 0xFFFFFFFFL) to (b.getInt(16).toLong() and 0xFFFFFFFFL)
+        }
+        if (scale <= 0) error("mvhd has no timescale")
+        return duration.toDouble() / scale
+    }
+}
+
 @Serializable
 class HlsSegment(val start: Double, val end: Double) {
     val duration: Double get() = end - start

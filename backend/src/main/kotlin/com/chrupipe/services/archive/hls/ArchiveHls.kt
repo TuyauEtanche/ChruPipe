@@ -34,6 +34,10 @@ class ArchiveHls(
     /** Whether this id is a VOD we know (so arbitrary keys never reach the archive host) */
     private val known: (sourceId: String, key: String) -> Boolean = { s, k -> ArchiveRepository.get(s, k) != null },
     private val readRange: suspend (sourceId: String, key: String, offset: Long, length: Int) -> Pair<ByteArray, Long> = ArchiveUpstream::readBytes,
+    /** Files of the stitched chain that starts with [key] (in order), or null when it is not a chain head */
+    private val chainOf: (sourceId: String, key: String) -> List<String>? = { s, k ->
+        com.chrupipe.services.archive.ArchiveSyncer.chains(s).firstOrNull { it.stitched && it.headKey == k }?.members?.map { it.key }
+    },
 ) {
     private val local = LocalVodServer(this)
     private val json = Json { ignoreUnknownKeys = true }
@@ -96,6 +100,59 @@ class ArchiveHls(
         }
     }
 
+    // ── Stitched chains: one playlist over the files' own segments, a discontinuity between files ──
+
+    /** One segment of a chain's playlist: which file, which of that file's segments */
+    class ChainSegment(val memberId: String, val local: Int, val duration: Double)
+
+    class ChainIndex(val segments: List<ChainSegment>, val boundaries: List<Int>) {
+        val duration get() = segments.sumOf { it.duration }
+
+        /** Index of the segment that holds [timeSec] on the combined timeline (the last one past the end) */
+        fun segmentAt(timeSec: Double): Int {
+            var t = 0.0
+            for ((i, s) in segments.withIndex()) { t += s.duration; if (timeSec < t) return i }
+            return segments.lastIndex
+        }
+    }
+
+    private val chainIndexes = ConcurrentHashMap<String, Pair<List<String>, ChainIndex>>()
+
+    fun isChain(id: String): Boolean = parseId(id)?.second?.startsWith(CHAIN_PREFIX) == true
+
+    suspend fun chainIndex(id: String): ChainIndex {
+        val (sourceId, marked) = parseId(id) ?: error("Bad VOD id")
+        val head = marked.removePrefix(CHAIN_PREFIX)
+        val keys = chainOf(sourceId, head) ?: error("Unknown VOD")
+        chainIndexes[id]?.takeIf { it.first == keys }?.let { return it.second }
+        val segments = ArrayList<ChainSegment>()
+        val boundaries = ArrayList<Int>()
+        for (key in keys) {
+            val memberId = idFor(sourceId, key)
+            val index = index(memberId)
+            boundaries += segments.size
+            index.segments.forEachIndexed { i, s -> segments += ChainSegment(memberId, i, s.duration) }
+        }
+        return ChainIndex(segments, boundaries).also { chainIndexes[id] = keys to it }
+    }
+
+    fun chainPlaylist(chain: ChainIndex, token: String): String {
+        val sb = StringBuilder()
+        sb.append("#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-PLAYLIST-TYPE:VOD\n#EXT-X-INDEPENDENT-SEGMENTS\n")
+        sb.append("#EXT-X-TARGETDURATION:").append(ceil(chain.segments.maxOf { it.duration }).toInt()).append('\n')
+        sb.append("#EXT-X-MEDIA-SEQUENCE:0\n")
+        chain.segments.forEachIndexed { i, s ->
+            if (i in chain.boundaries && i > 0) sb.append("#EXT-X-DISCONTINUITY\n")
+            sb.append("#EXTINF:").append(String.format(Locale.ROOT, "%.3f", s.duration)).append(",\nseg/").append(i).append(".ts?token=").append(token).append('\n')
+        }
+        sb.append("#EXT-X-ENDLIST\n")
+        return sb.toString()
+    }
+
+    /** The playlist text for a single file or a chain */
+    suspend fun playlistFor(id: String, token: String): String =
+        if (isChain(id)) chainPlaylist(chainIndex(id), token) else playlist(index(id), token)
+
     fun playlist(index: VodIndex, token: String): String {
         val sb = StringBuilder()
         sb.append("#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-PLAYLIST-TYPE:VOD\n#EXT-X-INDEPENDENT-SEGMENTS\n")
@@ -118,6 +175,10 @@ class ArchiveHls(
 
     /** The cached segment, made first if needed. Cancelling the last waiter kills ffmpeg (unless a prefetch wants it). */
     suspend fun segment(id: String, n: Int, prefetch: Boolean = false): File {
+        if (isChain(id)) {
+            val s = chainIndex(id).segments.getOrNull(n) ?: throw NoSuchElementException("No such segment")
+            return segment(s.memberId, s.local, prefetch)
+        }
         val index = index(id)
         if (n !in index.segments.indices) throw NoSuchElementException("No such segment")
         val file = segmentFile(id, n)
@@ -209,6 +270,10 @@ class ArchiveHls(
 
     companion object {
         fun idFor(sourceId: String, key: String): String = Base64.getUrlEncoder().withoutPadding().encodeToString("$sourceId:$key".toByteArray())
+
+        /** Keys never start with this, so a chain id can't be mistaken for a file id */
+        const val CHAIN_PREFIX = "chain|"
+        fun chainIdFor(sourceId: String, headKey: String): String = idFor(sourceId, CHAIN_PREFIX + headKey)
 
         const val INDEX_VERSION = 1
         const val PREFETCH = 3

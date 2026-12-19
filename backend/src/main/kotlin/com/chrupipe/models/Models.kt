@@ -618,8 +618,22 @@ data class ArchiveVodModel(
     val sizeBytes: Long = 0,
     val youtubeUrl: String? = null,
     /** True only for a YouTube upload with no archive file: the card opens YouTube. Everything else opens the archive file. */
-    val notOnArchive: Boolean = false
+    val notOnArchive: Boolean = false,
+    /** Files stitched into this entry (1 = a normal file) */
+    val parts: Int = 1
 )
 
+/** One file of a stitched entry: where it starts on the combined timeline and its permanent link */
 @Serializable
-data class ArchivePlayModel(val url: String, val expiresAt: Long, val vod: ArchiveVodModel, val hlsUrl: String? = null, val publicUrl: String? = null)
+data class ArchiveChainPartModel(val key: String, val offsetSec: Double, val durationSec: Double, val publicUrl: String? = null)
+
+@Serializable
+data class ArchivePlayModel(
+    val url: String,
+    val expiresAt: Long,
+    val vod: ArchiveVodModel,
+    val hlsUrl: String? = null,
+    val publicUrl: String? = null,
+    /** Set for a stitched entry: plays only as HLS; [url] is the first file's MP4 */
+    val chain: List<ArchiveChainPartModel>? = null
+)

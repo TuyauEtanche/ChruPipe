@@ -262,6 +262,8 @@ object ArchiveVodsTable : Table("archive_vods") {
     val streamStartUnix = long("stream_start_unix").nullable()
     /** Part number from the file name (`_000` = 0); null for keys that don't follow the pattern */
     val part = integer("part").nullable()
+    /** Real length of the file from its mvhd box, ms. Never changes, so it is read once. */
+    val fileDurationMs = long("file_duration_ms").nullable()
     /** Release time from the directory index's Modified column, epoch ms */
     val modifiedAt = long("modified_at").nullable()
     /** yyyy-mm-dd */

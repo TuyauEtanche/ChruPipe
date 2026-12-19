@@ -1,6 +1,7 @@
 package com.chrupipe.services.archive
 
 import com.chrupipe.database.repositories.ArchiveRepository
+import com.chrupipe.util.ArchiveChains
 import com.chrupipe.util.ArchiveMatching
 import com.chrupipe.util.ArchiveOrder
 import kotlinx.coroutines.*
@@ -96,9 +97,45 @@ object ArchiveSyncer {
         if (latest != null && vods.none { it.key == latest }) vods += WubbyCatalogueParser.fromKey(latest)
         var added = ArchiveRepository.insertNew(source.id, vods)
         added += syncDirectory(source)
+        syncDurations(source)
         ArchiveOrder.warnOnDisagreement(source.id, ArchiveOrder.sort(ArchiveRepository.all(source.id)))
         return added
     }
+
+    /** Reads a file's real length (seconds) from its mvhd box. Settable so tests don't need the network. */
+    @Volatile var durationReader: suspend (sourceId: String, key: String) -> Double = { sourceId, key ->
+        val total = com.chrupipe.services.archive.hls.ArchiveUpstream.readBytes(sourceId, key, 0, 16).second
+        if (total <= 0) error("The archive didn't give the file size")
+        com.chrupipe.services.archive.hls.Mp4Duration.seconds(total) { o, n ->
+            com.chrupipe.services.archive.hls.ArchiveUpstream.readBytes(sourceId, key, o, n).first
+        }
+    }
+    const val DURATIONS_PER_SYNC = 60
+
+    /**
+     * Stores the real duration of files that can be part of a chain (a few small ranged reads each, once ever).
+     * Newest first and capped per run, so a big archive fills in over a few syncs; sequential, so polite.
+     */
+    suspend fun syncDurations(source: ArchiveSource, limit: Int = DURATIONS_PER_SYNC): Int {
+        val todo = ArchiveChains.needsDuration(ArchiveRepository.all(source.id)).sortedByDescending { ArchiveOrder.startOf(it) }.take(limit)
+        var done = 0
+        for (vod in todo) {
+            try {
+                val seconds = durationReader(source.id, vod.key)
+                ArchiveRepository.setFileDuration(source.id, vod.key, Math.round(seconds * 1000))
+                done++
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                log.warn("Archive ${source.id}: duration of ${vod.key} unavailable: ${e.message}")
+            }
+        }
+        if (todo.isNotEmpty()) log.info("Archive ${source.id}: read $done of ${todo.size} file durations")
+        return done
+    }
+
+    /** The entries of the list: stitched chains and single files */
+    fun chains(sourceId: String): List<ArchiveChains.Chain> = ArchiveChains.build(ArchiveRepository.all(sourceId))
 
     private const val PAST_MONTH_REFRESH_MS = 7 * 24 * 60 * 60_000L
     private val MONTHS = listOf("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
@@ -163,7 +200,9 @@ object ArchiveSyncer {
         val linked = vods.mapNotNull { it.youtubeId }.toSet()
         val metas = ArchiveRepository.youtubeMeta(sourceId).filter { it.matchedKey == null && it.streamDate != null && it.youtubeId !in linked }
         if (metas.isEmpty()) return 0
-        val candidates = vods.filter { it.youtubeId == null }.map {
+        // A stitched chain is one candidate (its first file); the other files of the chain are never matched on their own
+        val tails = chains(sourceId).filter { it.stitched }.flatMap { c -> c.members.drop(1).map { it.key } }.toSet()
+        val candidates = vods.filter { it.youtubeId == null && it.key !in tails }.map {
             ArchiveMatching.Vod(
                 key = it.key, streamStartUnix = it.streamStartUnix, date = it.streamDate, partIndex = ArchiveMatching.partIndex(it.key),
                 compareTitle = it.originalTitle ?: it.archiveName.takeUnless { name -> name.equals("no-title", ignoreCase = true) },
