@@ -2,7 +2,6 @@ package com.chrupipe.services.archive
 
 import com.chrupipe.database.repositories.ArchiveRepository
 import com.chrupipe.services.ExtractorService
-import com.chrupipe.util.ArchiveBackfillPlan
 import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Mutex
 import org.slf4j.LoggerFactory
@@ -33,13 +32,12 @@ class NewPipeChannelAccess(private val channelId: String) : YoutubeChannelAccess
 }
 
 /**
- * One-time job (started by an admin) that dates the fan channel's older
- * uploads so they can be matched to archive files:
+ * Job (started by an admin) that reads the description of every fan-channel upload, so each gets a date from
+ * evidence (the description's "Date:" line) and can be matched to an archive stream:
  *  1. list every upload (about 25 pages, 2 s apart)
- *  2. line the undated uploads up with the archive files between two dated ones
- *  3. where that doesn't work out, read single descriptions (1 per 6 s), middle upload
- *     of the stretch first, saved one by one so a restart carries on
- *  4. what is still undated stays undated: nothing is guessed
+ *  2. read each description not read yet (1 per 6 s, newest first), saved one by one so a restart carries on;
+ *     a description is read once, ever (`descriptionFetched`)
+ *  3. an upload whose description has no date stays undated: it is never dated by counting or order
  * Any failure stops the run (logged, no retry loop); starting it again resumes.
  */
 object ArchiveYoutubeBackfill {
@@ -78,12 +76,13 @@ object ArchiveYoutubeBackfill {
     ) {
         try {
             ArchiveRepository.setState(sourceId, "backfill.error", "")
+            ArchiveRepository.ensureEvidenceMigration(sourceId)
             if (ArchiveRepository.state(sourceId, "backfill.listed") != "yes") {
                 ArchiveRepository.setState(sourceId, "backfill.phase", "listing")
                 listAll(sourceId, access, listThrottle)
                 ArchiveRepository.setState(sourceId, "backfill.listed", "yes")
             }
-            ArchiveRepository.setState(sourceId, "backfill.phase", "dating")
+            ArchiveRepository.setState(sourceId, "backfill.phase", "reading descriptions")
             dateUploads(sourceId, access, describeThrottle)
             val linked = ArchiveSyncer.runMatching(sourceId)
             log.info("Archive $sourceId backfill: finished, matching linked $linked uploads")
@@ -111,18 +110,12 @@ object ArchiveYoutubeBackfill {
 
     private suspend fun dateUploads(sourceId: String, access: YoutubeChannelAccess, throttle: HostThrottle) {
         var read = ArchiveRepository.state(sourceId, "backfill.descriptions")?.toIntOrNull() ?: 0
-        while (true) {
-            val vodDates = ArchiveRepository.all(sourceId).mapNotNull { it.streamDate }
-            // Oldest first: uploads are in stream order, newest at position 0. Described uploads without a date are left out.
-            val sequence = ArchiveRepository.youtubeMeta(sourceId)
-                .filter { it.uploadOrder != null && !(it.descriptionFetched && it.streamDate == null) }
-                .sortedByDescending { it.uploadOrder }
-                .map { ArchiveBackfillPlan.Upload(it.youtubeId, it.streamDate) }
-            val plan = ArchiveBackfillPlan.plan(sequence, vodDates)
-            plan.assignments.forEach { (id, date) -> if (sequence.first { it.youtubeId == id }.date != date) ArchiveRepository.setYoutubeDate(id, date) }
-            val target = plan.describe ?: return
-            val text = throttle.run("youtube.com/describe") { access.description(target) }
-            ArchiveRepository.setYoutubeDescription(target, YouTubeMetaParser.fromTextFields(target, "", text, null))
+        // Newest first (position 0); uploads with no position come last
+        val todo = ArchiveRepository.youtubeMeta(sourceId).filter { !it.descriptionFetched }
+            .sortedWith(compareBy({ it.uploadOrder ?: Int.MAX_VALUE }, { it.youtubeId }))
+        for (upload in todo) {
+            val text = throttle.run("youtube.com/describe") { access.description(upload.youtubeId) }
+            ArchiveRepository.setYoutubeDescription(upload.youtubeId, YouTubeMetaParser.fromTextFields(upload.youtubeId, "", text, null))
             read++
             ArchiveRepository.setState(sourceId, "backfill.descriptions", read.toString())
         }

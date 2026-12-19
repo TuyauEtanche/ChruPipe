@@ -1,6 +1,7 @@
 package com.chrupipe.services.archive
 
 import com.chrupipe.database.repositories.ArchiveRepository
+import com.chrupipe.database.repositories.ArchiveVodRow
 import com.chrupipe.util.ArchiveChains
 import com.chrupipe.util.ArchiveMatching
 import com.chrupipe.util.ArchiveOrder
@@ -51,6 +52,7 @@ object ArchiveSyncer {
     }
 
     suspend fun syncSource(source: ArchiveSource) {
+        ArchiveRepository.ensureEvidenceMigration(source.id)
         val added = try {
             syncCatalogue(source)
         } catch (e: CancellationException) {
@@ -188,32 +190,39 @@ object ArchiveSyncer {
     fun ingestYoutube(sourceId: String, items: List<VodMetadata>): Int =
         ArchiveRepository.insertNewYoutubeMeta(sourceId, items)
 
-    /** Dated uploads with no archive file: listed in the Archive with a "Not on archive" tag */
-    fun notOnArchiveCount(sourceId: String): Int {
-        val linked = ArchiveRepository.all(sourceId).mapNotNull { it.youtubeId }.toSet()
-        return ArchiveRepository.youtubeMeta(sourceId).count { it.matchedKey == null && it.streamDate != null && it.youtubeId !in linked }
+    /** Dated uploads with no archive stream: listed in the Archive with a "Not on archive" tag */
+    fun notOnArchiveCount(sourceId: String): Int =
+        ArchiveRepository.youtubeMeta(sourceId).count { it.matchedKey == null && it.streamDate != null }
+
+    /**
+     * The streams that can be linked: one candidate per chain (restart blips and parts are not separate candidates).
+     * Files that share a start time are one stream even when their durations aren't known yet.
+     */
+    fun streamCandidates(sourceId: String): List<ArchiveMatching.Chain> {
+        val vods = ArchiveRepository.all(sourceId)
+        val byKey = vods.associateBy { it.key }
+        val heads = chains(sourceId).mapNotNull { byKey[it.headKey] }
+        val merged = heads.groupBy { it.streamStartUnix ?: it.key.hashCode().toLong() * -1 - 1 }.values.map { group ->
+            group.minWithOrNull(compareBy<ArchiveVodRow>({ it.part ?: Int.MAX_VALUE }, { it.key }))!!
+        }
+        return merged.map {
+            // Kick's title is the real one; an archive file name counts too (not "no-title")
+            val title = it.originalTitle ?: it.title.takeIf { _ -> it.titleSource == "kick" }
+                ?: it.archiveName.takeUnless { name -> name.equals("no-title", ignoreCase = true) || name.isBlank() }
+            ArchiveMatching.Chain(it.key, it.streamDate, title, linked = it.youtubeId != null)
+        }
     }
 
-    /** Links dated, unmatched uploads to archive files. Returns how many links were made. */
+    /** Links dated, unmatched uploads to archive streams on evidence. Returns how many links were made. */
     fun runMatching(sourceId: String): Int {
-        val vods = ArchiveRepository.all(sourceId)
-        val linked = vods.mapNotNull { it.youtubeId }.toSet()
-        val metas = ArchiveRepository.youtubeMeta(sourceId).filter { it.matchedKey == null && it.streamDate != null && it.youtubeId !in linked }
-        if (metas.isEmpty()) return 0
-        // A stitched chain is one candidate (its first file); the other files of the chain are never matched on their own
-        val tails = chains(sourceId).filter { it.stitched }.flatMap { c -> c.members.drop(1).map { it.key } }.toSet()
-        val candidates = vods.filter { it.youtubeId == null && it.key !in tails }.map {
-            ArchiveMatching.Vod(
-                key = it.key, streamStartUnix = it.streamStartUnix, date = it.streamDate, partIndex = ArchiveMatching.partIndex(it.key),
-                compareTitle = it.originalTitle ?: it.archiveName.takeUnless { name -> name.equals("no-title", ignoreCase = true) },
-            )
-        }
-        val byId = metas.associateBy { it.youtubeId }
-        val matches = ArchiveMatching.match(
-            metas.map { ArchiveMatching.Meta(it.youtubeId, it.streamDate!!, it.title, it.originalTitle, it.uploadOrder) },
-            candidates,
+        ArchiveRepository.ensureEvidenceMigration(sourceId)
+        val all = ArchiveRepository.youtubeMeta(sourceId).filter { it.streamDate != null }
+        if (all.none { it.matchedKey == null }) return 0
+        val byId = all.associateBy { it.youtubeId }
+        val links = ArchiveMatching.match(
+            all.map { ArchiveMatching.Meta(it.youtubeId, it.streamDate!!, it.title, it.originalTitle, it.uploadOrder, linked = it.matchedKey != null) },
+            streamCandidates(sourceId),
         )
-        matches.forEach { (youtubeId, key) -> ArchiveRepository.applyYoutubeMatch(sourceId, byId.getValue(youtubeId), key) }
-        return matches.size
+        return links.count { ArchiveRepository.applyYoutubeMatch(sourceId, byId.getValue(it.youtubeId), it.key, it.method, it.score, it.primary) }
     }
 }
