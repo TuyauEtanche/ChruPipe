@@ -295,6 +295,11 @@ object ArchiveYoutubeMetaTable : Table("archive_youtube_meta") {
     val uploadOrder = integer("upload_order").nullable()
     val descriptionFetched = bool("description_fetched").default(false)
     val matchedKey = varchar("matched_key", 500).nullable()
+    /** Where [streamDate] was read from: description / title. Null with a date = unknown origin (never trusted). */
+    val dateSource = varchar("date_source", 12).nullable()
+    /** How the link in [matchedKey] was made: title / sole-candidate / parts */
+    val matchMethod = varchar("match_method", 16).nullable()
+    val matchScore = double("match_score").nullable()
     override val primaryKey = PrimaryKey(youtubeId)
 }
 

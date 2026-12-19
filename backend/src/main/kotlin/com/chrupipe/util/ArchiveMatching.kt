@@ -3,18 +3,36 @@ package com.chrupipe.util
 import java.time.LocalDate
 
 /**
- * Pairs YouTube uploads of a stream with archive files. Pure, so it can be
- * tested without a database. Whatever is ambiguous stays unmatched.
+ * Pairs YouTube uploads with archive streams (a stream = a chain of files, see [ArchiveChains]) on evidence only:
+ * the date read from the upload's description plus the title. Pure, so it can be tested without a database.
+ * Whatever is ambiguous stays unmatched; nothing is inferred from counts or order.
  */
 object ArchiveMatching {
-    /** An archive file; [compareTitle] is the best known real title (Kick title or archive name) */
-    data class Vod(val key: String, val streamStartUnix: Long?, val date: String?, val compareTitle: String?, val partIndex: Int? = null)
+    /** One stream. [key] is its first file, [date] the Los Angeles date of its first start, [title] the best known real title (Kick). */
+    data class Chain(val key: String, val date: String?, val title: String?, val linked: Boolean = false)
 
-    /** A YouTube upload with a known stream date */
-    data class Meta(val youtubeId: String, val date: String, val title: String, val originalTitle: String?, val uploadOrder: Int?)
+    /** A YouTube upload whose date was read from its description or title; [linked] = already has a link (kept) */
+    data class Meta(
+        val youtubeId: String, val date: String, val title: String, val originalTitle: String?,
+        val uploadOrder: Int? = null, val linked: Boolean = false,
+    )
+
+    /** [primary]: the upload whose title and id are written onto the archive entry (the others only point at it) */
+    data class Link(val youtubeId: String, val key: String, val method: String, val score: Double, val primary: Boolean = true)
+
+    const val TITLE = "title"
+    const val SOLE = "sole-candidate"
+    const val PARTS = "parts"
+
+    /** Never overwrite a link with a weaker one */
+    fun rank(method: String?): Int = when (method) { TITLE -> 3; SOLE -> 2; PARTS -> 1; else -> 0 }
 
     private const val MIN_TITLE_LENGTH = 6
-    private const val MIN_SIMILARITY = 0.6
+    const val MIN_SIMILARITY = 0.6
+    /** Below this, two real titles clearly disagree */
+    const val CONFLICT = 0.3
+    /** The only way across a day boundary */
+    const val STRONG = 0.8
 
     fun normalise(text: String?): String = text.orEmpty().lowercase().filter { it.isLetterOrDigit() }
 
@@ -34,119 +52,89 @@ object ArchiveMatching {
     private val PART = Regex("""(?i)\bpart\s*(\d+)""")
     fun partNumber(title: String): Int? = PART.find(title)?.groupValues?.get(1)?.toIntOrNull()
 
-    /** youtubeId → archive key */
-    fun match(metas: List<Meta>, vods: List<Vod>): Map<String, String> {
-        val result = LinkedHashMap<String, String>()
-        val taken = HashSet<String>()
-        val vodsByDate = vods.filter { it.date != null }.groupBy { it.date!! }
+    private fun evidenceTitle(meta: Meta) = meta.originalTitle ?: meta.title
+    private fun score(meta: Meta, chain: Chain) = similarity(evidenceTitle(meta), chain.title)
 
-        for ((date, group) in metas.groupBy { it.date }) {
-            val day = LocalDate.parse(date)
-            val sameDay = vodsByDate[date].orEmpty()
-            val candidates = (sameDay.ifEmpty { vodsByDate[day.minusDays(1).toString()].orEmpty() + vodsByDate[day.plusDays(1).toString()].orEmpty() })
-                .filter { it.key !in taken }
-            if (candidates.isEmpty()) continue
-            matchDay(group, candidates).forEach { (id, key) -> result[id] = key; taken += key }
-        }
-        return result
+    /** Both sides have a real title and they clearly disagree */
+    private fun conflicts(meta: Meta, chain: Chain): Boolean {
+        val a = normalise(meta.originalTitle)
+        val b = normalise(chain.title)
+        return a.length >= MIN_TITLE_LENGTH && b.length >= MIN_TITLE_LENGTH && similarity(meta.originalTitle, chain.title) < CONFLICT
     }
 
-    private fun matchDay(metas: List<Meta>, candidates: List<Vod>): Map<String, String> {
-        if (metas.size == 1 && candidates.size == 1) return mapOf(metas[0].youtubeId to candidates[0].key)
+    /** New links for the unlinked [metas] and unlinked [chains]. Linked ones count as evidence (their date is taken) but are never changed. */
+    fun match(metas: List<Meta>, chains: List<Chain>): List<Link> {
+        val links = ArrayList<Link>()
+        val takenChains = chains.filter { it.linked }.map { it.key }.toMutableSet()
+        val takenMetas = metas.filter { it.linked }.map { it.youtubeId }.toMutableSet()
+        val chainsByDate = chains.filter { it.date != null }.groupBy { it.date!! }
+        val metasByDate = metas.groupBy { it.date }
 
-        val result = LinkedHashMap<String, String>()
-        val freeMetas = metas.toMutableList()
-        val freeVods = candidates.toMutableList()
-
-        // 1. Titles: a pair counts when each is the other's single best match
-        var progress = true
-        while (progress && freeMetas.isNotEmpty() && freeVods.isNotEmpty()) {
-            progress = false
-            for (meta in freeMetas.toList()) {
-                val scores = freeVods.map { it to similarity(meta.originalTitle ?: meta.title, it.compareTitle) }
-                val best = scores.maxByOrNull { it.second } ?: continue
-                if (best.second < MIN_SIMILARITY) continue
-                if (scores.count { it.second == best.second } > 1) continue
-                val reverse = freeMetas.map { it to similarity(it.originalTitle ?: it.title, best.first.compareTitle) }
-                val reverseBest = reverse.maxByOrNull { it.second }!!
-                if (reverseBest.first != meta || reverse.count { it.second == reverseBest.second } > 1) continue
-                result[meta.youtubeId] = best.first.key
-                freeMetas -= meta
-                freeVods -= best.first
-                progress = true
-            }
+        fun add(meta: Meta, chain: Chain, method: String, score: Double, primary: Boolean = true) {
+            links += Link(meta.youtubeId, chain.key, method, score, primary)
+            takenMetas += meta.youtubeId
+            takenChains += chain.key
         }
 
-        // 2. Order: same number left on both sides, and an upload order we can trust
-        if (freeMetas.isNotEmpty() && freeMetas.size == freeVods.size && freeVods.all { it.streamStartUnix != null || it.partIndex != null }) {
-            val parts = freeMetas.map { partNumber(it.title) }
-            val orderedMetas = when {
-                // A lone leftover pair counts only as elimination after title matches
-                freeMetas.size == 1 -> if (result.isNotEmpty()) freeMetas else null
-                parts.all { it != null } && parts.distinct().size == parts.size -> freeMetas.sortedBy { partNumber(it.title) }
-                freeMetas.all { it.uploadOrder != null } && freeMetas.map { it.uploadOrder }.distinct().size == freeMetas.size ->
-                    freeMetas.sortedByDescending { it.uploadOrder } // uploads are in stream order, newest first
-                else -> null
-            }
-            if (orderedMetas != null) {
-                val orderedVods = freeVods.sortedWith(compareBy<Vod>({ it.streamStartUnix ?: Long.MAX_VALUE }, { it.partIndex ?: Int.MAX_VALUE }))
-                // Same start time and no distinct file index: the order would be a guess, so leave the day alone
-                if (orderedVods.zipWithNext().any { (a, c) -> a.streamStartUnix == c.streamStartUnix && (a.partIndex == null || c.partIndex == null || a.partIndex == c.partIndex) }) return result
-                orderedMetas.zip(orderedVods).forEach { (meta, vod) -> result[meta.youtubeId] = vod.key }
-            }
-        }
-        return result
-    }
-}
+        for (date in metasByDate.keys.sorted()) {
+            val dayChains = chainsByDate[date].orEmpty()
+            val dayMetas = metasByDate.getValue(date)
+            if (dayChains.isEmpty()) continue
 
-/**
- * Backfill planning: dates for old YouTube uploads, from the order they were
- * uploaded in. Pure, so it is tested without a database or network.
- */
-object ArchiveBackfillPlan {
-    /** One upload in stream order (oldest first); [date] is known for anchors */
-    data class Upload(val youtubeId: String, val date: String?)
-
-    data class Plan(
-        /** youtubeId → stream date, for stretches where uploads and archive files line up one to one */
-        val assignments: Map<String, String>,
-        /** One undated upload whose description should be read next (splits the first stretch that doesn't line up), or null */
-        val describe: String?,
-    )
-
-    /**
-     * [uploads]: every upload whose date may still be learned, oldest first; those with a date are anchors.
-     * [vodDates]: stream dates of the archive files (any order).
-     *
-     * Between two anchors the unknown uploads are lined up with the archive
-     * files dated strictly between them. Same count = assigned in order;
-     * different count = ambiguous: the middle upload is read from its description
-     * (it becomes a new anchor), then the plan is made again.
-     */
-    fun plan(uploads: List<Upload>, vodDates: List<String>): Plan {
-        val sortedVods = vodDates.sorted()
-        val assignments = LinkedHashMap<String, String>()
-        var describe: String? = null
-        var start = 0
-        var previousDate: String? = null
-        // Walk the sequence; each anchor closes the stretch before it
-        for (index in 0..uploads.size) {
-            val anchor = uploads.getOrNull(index)
-            if (anchor != null && anchor.date == null) continue
-            val stretch = uploads.subList(start, index)
-            val nextDate = anchor?.date
-            if (stretch.isNotEmpty()) {
-                val inRange = sortedVods.filter { (previousDate == null || it > previousDate) && (nextDate == null || it < nextDate) }
-                val consistent = previousDate == null || nextDate == null || previousDate <= nextDate
-                if (consistent && inRange.size == stretch.size) {
-                    stretch.zip(inRange).forEach { (upload, date) -> assignments[upload.youtubeId] = date }
-                } else if (describe == null) {
-                    describe = stretch[stretch.size / 2].youtubeId
+            // 1. Titles: a pair counts when each is the other's single best match
+            var progress = true
+            while (progress) {
+                progress = false
+                val freeMetas = dayMetas.filter { it.youtubeId !in takenMetas }
+                val freeChains = dayChains.filter { it.key !in takenChains }
+                for (meta in freeMetas) {
+                    if (meta.youtubeId in takenMetas) continue
+                    val chainScores = freeChains.filter { it.key !in takenChains }.map { it to score(meta, it) }
+                    val best = chainScores.maxByOrNull { it.second } ?: break
+                    if (best.second < MIN_SIMILARITY || chainScores.count { it.second == best.second } > 1) continue
+                    val back = freeMetas.filter { it.youtubeId !in takenMetas }.map { it to score(it, best.first) }
+                    val backBest = back.maxByOrNull { it.second }!!
+                    if (backBest.first != meta || back.count { it.second == backBest.second } > 1) continue
+                    add(meta, best.first, TITLE, best.second)
+                    progress = true
                 }
             }
-            start = index + 1
-            previousDate = nextDate ?: previousDate
+
+            // 2. The only stream and the only upload of the day, and the titles don't disagree
+            if (dayChains.size == 1 && dayMetas.size == 1) {
+                val meta = dayMetas[0]
+                val chain = dayChains[0]
+                if (meta.youtubeId !in takenMetas && chain.key !in takenChains && !conflicts(meta, chain)) add(meta, chain, SOLE, score(meta, chain))
+            }
+
+            // 3. Parts of one stream: one stream that day, uploads with distinct Part numbers, no title disagreeing
+            if (dayChains.size == 1) {
+                val chain = dayChains[0]
+                val rest = dayMetas.filter { it.youtubeId !in takenMetas }
+                val already = links.filter { it.key == chain.key && it.method == TITLE }.mapNotNull { l -> dayMetas.firstOrNull { it.youtubeId == l.youtubeId } }
+                val group = already + rest
+                val numbers = group.map { partNumber(it.title) }
+                if (rest.isNotEmpty() && group.size >= 2 && numbers.all { it != null } && numbers.distinct().size == numbers.size &&
+                    group.none { conflicts(it, chain) } && (chain.key !in takenChains || already.isNotEmpty())) {
+                    val firstNumber = numbers.minOf { it!! }
+                    rest.forEach { add(it, chain, PARTS, 1.0, primary = already.isEmpty() && partNumber(it.title) == firstNumber) }
+                }
+            }
         }
-        return Plan(assignments, describe)
+
+        // 4. Next to a day boundary: only a strong title match, and nobody else dated on the other day
+        for (meta in metas.filter { it.youtubeId !in takenMetas }) {
+            val day = LocalDate.parse(meta.date)
+            val near = listOf(day.minusDays(1), day.plusDays(1)).map { it.toString() }.flatMap { chainsByDate[it].orEmpty() }
+                .filter { it.key !in takenChains }
+            val scores = near.map { it to score(meta, it) }
+            val best = scores.maxByOrNull { it.second } ?: continue
+            if (best.second < STRONG || scores.count { it.second == best.second } > 1) continue
+            val chain = best.first
+            if (metas.any { it.youtubeId != meta.youtubeId && it.date == chain.date }) continue
+            if (metas.any { it.youtubeId != meta.youtubeId && it.youtubeId !in takenMetas && score(it, chain) >= MIN_SIMILARITY }) continue
+            add(meta, chain, TITLE, best.second)
+        }
+        return links
     }
 }

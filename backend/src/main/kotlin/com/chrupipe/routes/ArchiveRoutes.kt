@@ -194,7 +194,14 @@ fun Route.archiveRoutes() {
                 call.respond(HttpStatusCode.Accepted)
             }
 
-            // One-time dating of the fan channel's older uploads (resumable; see ArchiveYoutubeBackfill)
+            // Proof that the YouTube links are consistent (issue #58)
+            get("/{source}/audit") {
+                val source = ArchiveSources.get(call.parameters["source"] ?: "")
+                    ?: return@get call.respond(HttpStatusCode.NotFound, mapOf("error" to "Unknown archive"))
+                call.respond(com.chrupipe.services.archive.ArchiveAudit.report(source.id))
+            }
+
+            // Reads every upload's description (resumable); dates come only from there (resumable; see ArchiveYoutubeBackfill)
             get("/{source}/backfill") {
                 val source = ArchiveSources.get(call.parameters["source"] ?: "")
                     ?: return@get call.respond(HttpStatusCode.NotFound, mapOf("error" to "Unknown archive"))

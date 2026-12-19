@@ -2,53 +2,15 @@ package com.chrupipe
 
 import com.chrupipe.database.repositories.ArchiveRepository
 import com.chrupipe.services.archive.*
-import com.chrupipe.util.ArchiveBackfillPlan
-import com.chrupipe.util.ArchiveBackfillPlan.Upload
+import com.chrupipe.database.tables.ArchiveVodsTable
+import com.chrupipe.database.tables.ArchiveYoutubeMetaTable
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
+import org.jetbrains.exposed.sql.transactions.transaction
+import org.jetbrains.exposed.sql.update
 import kotlin.test.*
 
-/** One-time YouTube backfill: planning and the resumable runner. Fakes only, no network. */
+/** YouTube backfill (descriptions only, never counting) and the evidence migration. Fakes only, no network. */
 class ArchiveBackfillTest {
-
-    private fun up(id: String, date: String? = null) = Upload(id, date)
-
-    @Test
-    fun `a stretch with as many uploads as archive files is dated in order`() {
-        val plan = ArchiveBackfillPlan.plan(
-            listOf(up("a", "2026-01-01"), up("b"), up("c"), up("d", "2026-01-10")),
-            listOf("2026-01-01", "2026-01-03", "2026-01-05", "2026-01-10"),
-        )
-        assertEquals(mapOf("b" to "2026-01-03", "c" to "2026-01-05"), plan.assignments)
-        assertNull(plan.describe)
-    }
-
-    @Test
-    fun `open ends line up too`() {
-        val plan = ArchiveBackfillPlan.plan(
-            listOf(up("x"), up("y"), up("a", "2026-01-05")),
-            listOf("2025-12-30", "2026-01-02", "2026-01-05", "2026-02-01"),
-        )
-        assertEquals(mapOf("x" to "2025-12-30", "y" to "2026-01-02"), plan.assignments)
-    }
-
-    @Test
-    fun `a stretch that does not line up asks for the middle upload`() {
-        val plan = ArchiveBackfillPlan.plan(
-            listOf(up("a", "2026-01-01"), up("b"), up("c"), up("d"), up("e", "2026-01-10")),
-            listOf("2026-01-01", "2026-01-03", "2026-01-05", "2026-01-10"), // 3 uploads, 2 files
-        )
-        assertTrue(plan.assignments.isEmpty())
-        assertEquals("c", plan.describe)
-    }
-
-    @Test
-    fun `dates that run backwards are ambiguous, not assigned`() {
-        val plan = ArchiveBackfillPlan.plan(
-            listOf(up("a", "2026-03-01"), up("b"), up("c", "2026-01-01")),
-            listOf("2026-02-01"),
-        )
-        assertTrue(plan.assignments.isEmpty())
-        assertEquals("b", plan.describe)
-    }
 
     private class FakeYoutube(
         val ids: List<String>, // newest first
@@ -89,48 +51,49 @@ class ArchiveBackfillTest {
     private fun day(n: Int) = "v$n.mp4" to (1767268800L + (n - 1) * 86_400L)
 
     @Test
-    fun `fills a segment by order, reads only the descriptions it needs, and survives a restart`() = withApi {
-        // 6 files on 1-6 Jan; 5 uploads (oldest first): u1..u5, one file has no upload (4 Jan).
+    fun `reads every description once, newest first, resumes after a failure, and dates only from descriptions`() = withApi {
+        // 6 files on 1-6 Jan and 5 uploads: counts that the old plan would have lined up in order
         ArchiveSyncer.syncCatalogue(Catalogue((1..6).map { day(it) }))
         val youtube = FakeYoutube(
             ids = listOf("u5", "u4", "u3", "u2", "u1"), // newest first
             descriptions = mapOf(
+                "u5" to "Original stream title: Sixth\nDate: 1/6/2026",
                 "u3" to "Original stream title: Third\nDate: 1/3/2026",
-                "u4" to "Original stream title: Fifth\nDate: 1/5/2026",
+                "u2" to "Original stream title: Second\nDate: 1/2/2026",
             ),
         )
-        // The newest upload is already dated from RSS
-        ArchiveRepository.insertNewYoutubeMeta("fake", listOf(VodMetadata("u5", "Last", date = "2026-01-06", order = 0)))
-
-        youtube.failOnDescribe = "u4"
+        youtube.failOnDescribe = "u3"
         ArchiveYoutubeBackfill.run("fake", youtube, noWait, noWait)
         assertEquals("stopped", ArchiveRepository.state("fake", "backfill.phase"))
-        assertEquals("yes", ArchiveRepository.state("fake", "backfill.listed"))
+        assertEquals(listOf("u5", "u4"), youtube.described) // newest first; u3 failed
         val listCalls = youtube.listCalls
-        assertTrue(youtube.described.isNotEmpty() || ArchiveRepository.state("fake", "backfill.error") != "")
 
-        // Run again: no new list requests, and it carries on
         youtube.failOnDescribe = null
         ArchiveYoutubeBackfill.run("fake", youtube, noWait, noWait)
-        assertEquals(listCalls, youtube.listCalls)
+        assertEquals(listCalls, youtube.listCalls, "the list is not fetched again")
         assertEquals("done", ArchiveRepository.state("fake", "backfill.phase"))
-        assertEquals(youtube.described.size, youtube.described.toSet().size, "no description read twice")
+        assertEquals(listOf("u5", "u4", "u3", "u2", "u1"), youtube.described, "each description read once")
 
         val meta = ArchiveRepository.youtubeMeta("fake").associateBy { it.youtubeId }
-        assertEquals("2026-01-03", meta.getValue("u3").streamDate)
-        assertEquals("2026-01-05", meta.getValue("u4").streamDate)
         assertEquals("2026-01-06", meta.getValue("u5").streamDate)
-        // Every dated upload is linked to the file of its day
-        assertEquals("v3.mp4", meta.getValue("u3").matchedKey)
-        assertEquals("v5.mp4", meta.getValue("u4").matchedKey)
-        // Uploads before the first anchor: dated by sequence or by description, never invented
-        meta.values.filter { it.streamDate != null }.forEach { assertNotNull(it.matchedKey, it.youtubeId) }
+        assertEquals("description", meta.getValue("u5").dateSource)
+        assertEquals("2026-01-03", meta.getValue("u3").streamDate)
+        assertEquals("2026-01-02", meta.getValue("u2").streamDate)
+        // No date in the description: undated for good, even though the counts line up
+        assertNull(meta.getValue("u4").streamDate)
+        assertNull(meta.getValue("u4").dateSource)
+        assertNull(meta.getValue("u1").streamDate)
+        assertNull(meta.getValue("u4").matchedKey)
+
+        // A third run reads nothing
+        youtube.described.clear()
+        ArchiveYoutubeBackfill.run("fake", youtube, noWait, noWait)
+        assertTrue(youtube.described.isEmpty())
     }
 
     @Test
-    fun `an upload whose description has no date stays undated`() = withApi {
+    fun `an upload whose description has no date stays undated and unmatched`() = withApi {
         ArchiveSyncer.syncCatalogue(Catalogue(listOf(day(1), day(2), day(3))))
-        // 1 upload, 3 files, no anchors: ambiguous -> description read -> no date -> stays undated
         val youtube = FakeYoutube(listOf("only"), emptyMap())
         ArchiveYoutubeBackfill.run("fake", youtube, noWait, noWait)
         assertEquals(listOf("only"), youtube.described)
@@ -138,6 +101,39 @@ class ArchiveBackfillTest {
         assertNull(row.streamDate)
         assertNull(row.matchedKey)
         assertEquals("done", ArchiveRepository.state("fake", "backfill.phase"))
+    }
+
+    @Test
+    fun `the migration wipes guessed dates and every link once, and keeps dates read from descriptions`() = withApi {
+        ArchiveSyncer.syncCatalogue(Catalogue(listOf(day(1), day(2))))
+        // What the old code left behind: a count-assigned date (description never read) and a wrong link
+        ArchiveRepository.storeListedUploads("fake", listOf(VodMetadata("guessed", "Guess", order = 0), VodMetadata("kept", "Kept", order = 1)))
+        ArchiveRepository.setYoutubeDescription("kept", VodMetadata("kept", "", originalTitle = "Real", date = "2026-01-02"))
+        transaction {
+            ArchiveYoutubeMetaTable.update({ ArchiveYoutubeMetaTable.youtubeId eq "guessed" }) {
+                it[streamDate] = "2026-01-01"; it[matchedKey] = "v1.mp4"
+            }
+            ArchiveYoutubeMetaTable.update({ ArchiveYoutubeMetaTable.youtubeId eq "kept" }) {
+                it[dateSource] = null; it[matchedKey] = "v2.mp4"; it[streamDate] = "2026-01-02"
+            }
+            ArchiveVodsTable.update({ ArchiveVodsTable.key eq "v1.mp4" }) {
+                it[youtubeId] = "guessed"; it[title] = "Wrong title"; it[titleSource] = "youtube"; it[kickId] = "k1"
+            }
+        }
+        assertTrue(ArchiveRepository.ensureEvidenceMigration("fake"))
+        val meta = ArchiveRepository.youtubeMeta("fake").associateBy { it.youtubeId }
+        assertNull(meta.getValue("guessed").streamDate)
+        assertNull(meta.getValue("guessed").matchedKey)
+        assertEquals("2026-01-02", meta.getValue("kept").streamDate)
+        assertEquals("description", meta.getValue("kept").dateSource)
+        assertNull(meta.getValue("kept").matchedKey)
+        val vod = ArchiveRepository.get("fake", "v1.mp4")!!
+        assertNull(vod.youtubeId)
+        assertEquals("archive", vod.titleSource)
+        assertEquals("Stream — 1 Jan 2026", vod.title)
+        assertNull(vod.kickId)
+        // Runs once: later links are not wiped again
+        assertFalse(ArchiveRepository.ensureEvidenceMigration("fake"))
     }
 
     @Test

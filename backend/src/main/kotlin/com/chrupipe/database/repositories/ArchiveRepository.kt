@@ -187,6 +187,9 @@ object ArchiveRepository {
         val uploadOrder: Int?,
         val matchedKey: String?,
         val descriptionFetched: Boolean = false,
+        val dateSource: String? = null,
+        val matchMethod: String? = null,
+        val matchScore: Double? = null,
     )
 
     private fun ResultRow.toMeta() = YoutubeMetaRow(
@@ -198,6 +201,9 @@ object ArchiveRepository {
         uploadOrder = this[ArchiveYoutubeMetaTable.uploadOrder],
         matchedKey = this[ArchiveYoutubeMetaTable.matchedKey],
         descriptionFetched = this[ArchiveYoutubeMetaTable.descriptionFetched],
+        dateSource = this[ArchiveYoutubeMetaTable.dateSource],
+        matchMethod = this[ArchiveYoutubeMetaTable.matchMethod],
+        matchScore = this[ArchiveYoutubeMetaTable.matchScore],
     )
 
     /** Stores uploads not seen before (descriptions already read). Returns how many were new. */
@@ -213,6 +219,7 @@ object ArchiveRepository {
                 it[title] = item.title.take(500)
                 it[originalTitle] = item.originalTitle?.take(500)
                 it[streamDate] = item.date
+                it[dateSource] = if (item.date != null) DATE_FROM_DESCRIPTION else null
                 it[platform] = item.platform
                 it[uploadOrder] = item.order
                 it[descriptionFetched] = true
@@ -226,17 +233,69 @@ object ArchiveRepository {
         ArchiveYoutubeMetaTable.selectAll().where { ArchiveYoutubeMetaTable.archiveSource eq source }.map { it.toMeta() }
     }
 
-    /** Links an upload to an archive file and lets its title win (YouTube is the preferred title source) */
-    fun applyYoutubeMatch(source: String, meta: YoutubeMetaRow, key: String) = transaction {
-        ArchiveVodsTable.update({ (ArchiveVodsTable.archiveSource eq source) and (ArchiveVodsTable.key eq key) }) {
+    /**
+     * Links an upload to an archive stream (its first file) and records how. An existing link is never overwritten
+     * (a later match is never stronger than what evidence already gave). Only the [primary] upload of a stream
+     * lets its title win (YouTube is the preferred title source); other parts only point at the stream.
+     * Returns false when the upload was already linked.
+     */
+    fun applyYoutubeMatch(source: String, meta: YoutubeMetaRow, key: String, method: String, score: Double, primary: Boolean = true): Boolean = transaction {
+        val current = ArchiveYoutubeMetaTable.selectAll().where { ArchiveYoutubeMetaTable.youtubeId eq meta.youtubeId }.firstOrNull()
+        if (current == null || current[ArchiveYoutubeMetaTable.matchedKey] != null) return@transaction false
+        if (primary) ArchiveVodsTable.update({ (ArchiveVodsTable.archiveSource eq source) and (ArchiveVodsTable.key eq key) }) {
             it[youtubeId] = meta.youtubeId
             it[title] = meta.title.take(500)
             it[originalTitle] = meta.originalTitle?.take(500)
             if (meta.platform != null) it[platform] = meta.platform
             it[titleSource] = "youtube"
         }
-        ArchiveYoutubeMetaTable.update({ ArchiveYoutubeMetaTable.youtubeId eq meta.youtubeId }) { it[matchedKey] = key }
-        Unit
+        ArchiveYoutubeMetaTable.update({ ArchiveYoutubeMetaTable.youtubeId eq meta.youtubeId }) {
+            it[matchedKey] = key
+            it[matchMethod] = method
+            it[matchScore] = score
+        }
+        true
+    }
+
+    const val DATE_FROM_DESCRIPTION = "description"
+    private const val EVIDENCE_MIGRATION = "migration.evidence58"
+
+    /**
+     * One-time, per archive (issue #58): dates and links made by the old counting/guessing can't be told from
+     * evidence, so they go and are rebuilt from scratch:
+     *  - a date not read from a description is wiped (the upload is read again by the backfill);
+     *  - every YouTube link is cleared, YouTube-sourced titles go back to the archive title (and the Kick id is
+     *    freed so Kick's own title is applied again where Kick still lists the VOD).
+     * Derived data only: archive files, Kick facts and descriptions already read are untouched.
+     */
+    fun ensureEvidenceMigration(source: String) = transaction {
+        if (state(source, EVIDENCE_MIGRATION) == "done") return@transaction false
+        ArchiveYoutubeMetaTable.update({ (ArchiveYoutubeMetaTable.archiveSource eq source) and (ArchiveYoutubeMetaTable.descriptionFetched eq false) }) {
+            it[streamDate] = null
+            it[dateSource] = null
+        }
+        ArchiveYoutubeMetaTable.update({
+            (ArchiveYoutubeMetaTable.archiveSource eq source) and (ArchiveYoutubeMetaTable.descriptionFetched eq true) and
+                ArchiveYoutubeMetaTable.streamDate.isNotNull() and ArchiveYoutubeMetaTable.dateSource.isNull()
+        }) { it[dateSource] = DATE_FROM_DESCRIPTION }
+        ArchiveYoutubeMetaTable.update({ ArchiveYoutubeMetaTable.archiveSource eq source }) {
+            it[matchedKey] = null
+            it[matchMethod] = null
+            it[matchScore] = null
+        }
+        ArchiveVodsTable.selectAll().where {
+            (ArchiveVodsTable.archiveSource eq source) and (ArchiveVodsTable.youtubeId.isNotNull() or (ArchiveVodsTable.titleSource eq "youtube"))
+        }.map { it.toVod() }.forEach { vod ->
+            ArchiveVodsTable.update({ (ArchiveVodsTable.archiveSource eq source) and (ArchiveVodsTable.key eq vod.key) }) {
+                it[youtubeId] = null
+                it[title] = ArchiveTitles.fallback(vod.archiveName, vod.streamDate).take(500)
+                it[originalTitle] = null
+                it[titleSource] = "archive"
+                if (vod.titleSource == "youtube") it[kickId] = null
+            }
+        }
+        setState(source, EVIDENCE_MIGRATION, "done")
+        true
     }
 
     // ── One-time YouTube backfill ──
@@ -265,17 +324,12 @@ object ArchiveRepository {
         added
     }
 
-    /** Gives an upload a stream date learned from the upload sequence (no description read) */
-    fun setYoutubeDate(youtubeId: String, date: String) = transaction {
-        ArchiveYoutubeMetaTable.update({ ArchiveYoutubeMetaTable.youtubeId eq youtubeId }) { it[streamDate] = date }
-        Unit
-    }
-
     /** Records what an upload's description said; a description without a date stays undated for good */
     fun setYoutubeDescription(youtubeId: String, meta: VodMetadata) = transaction {
         ArchiveYoutubeMetaTable.update({ ArchiveYoutubeMetaTable.youtubeId eq youtubeId }) {
             it[descriptionFetched] = true
             it[streamDate] = meta.date
+            it[dateSource] = if (meta.date != null) DATE_FROM_DESCRIPTION else null
             it[originalTitle] = meta.originalTitle?.take(500)
             if (meta.platform != null) it[platform] = meta.platform
         }

@@ -82,7 +82,7 @@ class ArchiveThumbnailTest {
             val matched = "dec_2026/14_no-title_1797241213_000.mp4"
             val framed = "dec_2026/15_no-title_1797330000_000.mp4"
             ArchiveRepository.insertNewYoutubeMeta("fake", listOf(VodMetadata("YtMatched001", "Big one", date = "2026-12-14")))
-            ArchiveRepository.applyYoutubeMatch("fake", ArchiveRepository.youtubeMeta("fake").single(), matched)
+            ArchiveRepository.applyYoutubeMatch("fake", ArchiveRepository.youtubeMeta("fake").single(), matched, "title", 1.0)
 
             suspend fun thumbs() = owner.get("/archive/fake/vods").jsonArray().associate {
                 it.jsonObject["key"]!!.jsonPrimitive.content to it.jsonObject["video"]!!.jsonObject["thumbnailUrl"]!!.jsonPrimitive.content

@@ -4,7 +4,7 @@ import com.chrupipe.database.repositories.ArchiveRepository
 import com.chrupipe.services.archive.*
 import com.chrupipe.util.ArchiveMatching
 import com.chrupipe.util.ArchiveMatching.Meta
-import com.chrupipe.util.ArchiveMatching.Vod
+import com.chrupipe.util.ArchiveMatching.Chain
 import kotlin.test.*
 
 /** Kick and YouTube metadata, and matching them to archive files. Fixtures only, no network. */
@@ -77,87 +77,88 @@ Date: 10/7/2026</media:description></media:group>
         assertNull(YouTubeMetaParser.parseDate("Date: 13/45/2026"))
     }
 
-    private fun vod(key: String, date: String, start: Long, title: String? = null) = Vod(key, start, date, title)
-    private fun meta(id: String, date: String, title: String = "t", original: String? = null, order: Int? = null) =
-        Meta(id, date, title, original, order)
+    private fun chain(key: String, date: String, title: String? = null, linked: Boolean = false) = Chain(key, date, title, linked)
+    private fun meta(id: String, date: String, title: String = "t", original: String? = null, linked: Boolean = false) =
+        Meta(id, date, title, original, linked = linked)
+    private fun links(metas: List<Meta>, chains: List<Chain>) = ArchiveMatching.match(metas, chains).associate { it.youtubeId to it.key }
 
     @Test
-    fun `same day single stream matches`() {
-        val result = ArchiveMatching.match(listOf(meta("y1", "2026-10-08")), listOf(vod("k1", "2026-10-08", 100), vod("k2", "2026-10-09", 200)))
-        assertEquals(mapOf("y1" to "k1"), result)
+    fun `the only upload and the only stream of a day link when no title disagrees`() {
+        val result = ArchiveMatching.match(listOf(meta("y1", "2026-10-08")), listOf(chain("k1", "2026-10-08"), chain("k2", "2026-10-09")))
+        assertEquals(listOf(ArchiveMatching.Link("y1", "k1", ArchiveMatching.SOLE, 0.0)), result)
     }
 
     @Test
-    fun `no same-day file tries the neighbouring days`() {
-        assertEquals(mapOf("y1" to "k1"), ArchiveMatching.match(listOf(meta("y1", "2026-10-08")), listOf(vod("k1", "2026-10-09", 100))))
-        // two different neighbours: ambiguous, stays unmatched
-        assertTrue(ArchiveMatching.match(listOf(meta("y1", "2026-10-08")), listOf(vod("k1", "2026-10-09", 100), vod("k0", "2026-10-07", 50))).isEmpty())
-        // two days away: not a match
-        assertTrue(ArchiveMatching.match(listOf(meta("y1", "2026-10-08")), listOf(vod("k1", "2026-10-10", 100))).isEmpty())
+    fun `one upload and one stream with titles that disagree are not linked`() {
+        assertTrue(links(listOf(meta("y1", "2026-10-08", original = "Bloodbath at the arena")), listOf(chain("k1", "2026-10-08", "Cop Slop night"))).isEmpty())
+    }
+
+    @Test
+    fun `no stream on the day means no link, a neighbouring day is not enough without a strong title`() {
+        assertTrue(links(listOf(meta("y1", "2026-10-08")), listOf(chain("k1", "2026-10-09"))).isEmpty())
+        assertTrue(links(listOf(meta("y1", "2026-10-08", original = "Bloodbath at the arena")), listOf(chain("k1", "2026-10-09", "Cop Slop night"))).isEmpty())
+        // 0.5 similarity is not strong enough across a day
+        assertTrue(links(listOf(meta("y1", "2026-10-08", original = "Bloodbath at the arena")), listOf(chain("k1", "2026-10-09", "Bloodbath at the harbour"))).isEmpty())
+    }
+
+    @Test
+    fun `a strong title match crosses one day only when the other day has no competitor`() {
+        val title = "Bloodbath at the arena tonight"
+        val strong = chain("k1", "2026-10-09", title)
+        assertEquals(mapOf("y1" to "k1"), links(listOf(meta("y1", "2026-10-08", original = title)), listOf(strong)))
+        // another upload is dated on that stream's day: it competes
+        assertTrue(links(listOf(meta("y1", "2026-10-08", original = title), meta("y2", "2026-10-09", original = "Something else")), listOf(strong)).isEmpty())
+        // two days away
+        assertTrue(links(listOf(meta("y1", "2026-10-07", original = title)), listOf(strong)).isEmpty())
+        // two equally strong neighbours
+        assertTrue(links(listOf(meta("y1", "2026-10-08", original = title)), listOf(strong, chain("k0", "2026-10-07", title))).isEmpty())
     }
 
     @Test
     fun `several streams on a day are told apart by title`() {
-        val result = ArchiveMatching.match(
+        val result = links(
             listOf(meta("y1", "2026-10-08", original = "Bloodbath at the arena"), meta("y2", "2026-10-08", original = "Cop Slop night")),
-            listOf(vod("k1", "2026-10-08", 100, "COP SLOP night!"), vod("k2", "2026-10-08", 900, "Bloodbath at the arena")),
+            listOf(chain("k1", "2026-10-08", "COP SLOP night!"), chain("k2", "2026-10-08", "Bloodbath at the arena")),
         )
         assertEquals(mapOf("y1" to "k2", "y2" to "k1"), result)
+        assertTrue(ArchiveMatching.match(listOf(meta("y1", "2026-10-08", original = "Bloodbath at the arena")), listOf(chain("k2", "2026-10-08", "Bloodbath at the arena"))).all { it.method == ArchiveMatching.TITLE })
     }
 
     @Test
-    fun `several streams on a day fall back to Part numbers, then upload order`() {
-        val vods = listOf(vod("late", "2026-10-08", 900), vod("early", "2026-10-08", 100))
-        val byPart = ArchiveMatching.match(listOf(meta("p2", "2026-10-08", title = "Show - Part 2"), meta("p1", "2026-10-08", title = "Show - Part 1")), vods)
-        assertEquals(mapOf("p1" to "early", "p2" to "late"), byPart)
-        // newest upload has the smallest uploadOrder
-        val byOrder = ArchiveMatching.match(listOf(meta("a", "2026-10-08", order = 0), meta("b", "2026-10-08", order = 1)), vods)
-        assertEquals(mapOf("a" to "late", "b" to "early"), byOrder)
+    fun `several streams on a day without titles are never paired by order or Part number alone`() {
+        val chains = listOf(chain("early", "2026-10-08"), chain("late", "2026-10-08"))
+        assertTrue(links(listOf(meta("p2", "2026-10-08", title = "Show - Part 2"), meta("p1", "2026-10-08", title = "Show - Part 1")), chains).isEmpty())
+        assertTrue(links(listOf(meta("y1", "2026-10-08"), meta("y2", "2026-10-08")), chains).isEmpty())
+        // one upload, two streams
+        assertTrue(links(listOf(meta("y1", "2026-10-08")), chains).isEmpty())
+        // two uploads, one stream, no Part numbers
+        assertTrue(links(listOf(meta("y1", "2026-10-08"), meta("y2", "2026-10-08")), listOf(chains[0])).isEmpty())
     }
 
     @Test
-    fun `ambiguous days stay unmatched`() {
-        val vods = listOf(vod("k1", "2026-10-08", 100), vod("k2", "2026-10-08", 900))
-        // one upload, two files, no title to go by
-        assertTrue(ArchiveMatching.match(listOf(meta("y1", "2026-10-08")), vods).isEmpty())
-        // two uploads without part or order, two files
-        assertTrue(ArchiveMatching.match(listOf(meta("y1", "2026-10-08"), meta("y2", "2026-10-08")), vods).isEmpty())
-        // two uploads, one file
-        assertTrue(ArchiveMatching.match(listOf(meta("y1", "2026-10-08"), meta("y2", "2026-10-08")), listOf(vods[0])).isEmpty())
-    }
-
-    @Test
-    fun `a file is given to one upload only`() {
-        val result = ArchiveMatching.match(listOf(meta("y1", "2026-10-08"), meta("y2", "2026-10-09")), listOf(vod("k1", "2026-10-08", 100)))
-        assertEquals(mapOf("y1" to "k1"), result)
-    }
-
-    private fun partVod(key: String, date: String, start: Long?) = Vod(key, start, date, null, ArchiveMatching.partIndex(key))
-
-    @Test
-    fun `parts without start times pair by file index and Part number`() {
-        val vods = listOf(partVod("oct_2026/08_no-title_1791500000_001.mp4", "2026-10-08", null), partVod("oct_2026/08_no-title_1791500000_000.mp4", "2026-10-08", null))
+    fun `uploads with distinct Part numbers share the one stream of their day`() {
         val result = ArchiveMatching.match(
-            listOf(meta("p2", "2026-10-08", title = "Show - Part 2"), meta("p1", "2026-10-08", title = "Show - Part 1")), vods,
+            listOf(meta("p2", "2026-10-08", title = "Show - Part 2"), meta("p1", "2026-10-08", title = "Show - Part 1")),
+            listOf(chain("k1", "2026-10-08"), chain("k0", "2026-10-07")),
         )
-        assertEquals(mapOf("p1" to "oct_2026/08_no-title_1791500000_000.mp4", "p2" to "oct_2026/08_no-title_1791500000_001.mp4"), result)
+        assertEquals(setOf("p1" to "k1", "p2" to "k1"), result.map { it.youtubeId to it.key }.toSet())
+        assertTrue(result.all { it.method == ArchiveMatching.PARTS })
+        assertEquals("p1", result.single { it.primary }.youtubeId)
+        // same Part number twice: not parts
+        assertTrue(links(listOf(meta("a", "2026-10-08", title = "Show - Part 1"), meta("b", "2026-10-08", title = "Other - Part 1")), listOf(chain("k1", "2026-10-08"))).isEmpty())
+    }
+
+    @Test
+    fun `a stream is given to one upload only and linked ones are left alone`() {
+        assertEquals(mapOf("y1" to "k1"), links(listOf(meta("y1", "2026-10-08"), meta("y2", "2026-10-09")), listOf(chain("k1", "2026-10-08"))))
+        // y0 is linked to k0 already: it still counts as dated that day, so y1 is not the only upload
+        assertTrue(links(listOf(meta("y0", "2026-10-08", linked = true), meta("y1", "2026-10-08")), listOf(chain("k0", "2026-10-08", linked = true), chain("k1", "2026-10-08"))).isEmpty())
+    }
+
+    @Test
+    fun `file part index reads the archive name`() {
         assertEquals(0, ArchiveMatching.partIndex("oct_2026/08_no-title_1791500000_000.mp4"))
         assertNull(ArchiveMatching.partIndex("apr_2023/12_title gg_1681353951.mp4"))
-    }
-
-    @Test
-    fun `parts with the same start and no file index stay unmatched`() {
-        val vods = listOf(partVod("a_1.mp4", "2026-10-08", 100).copy(partIndex = null), partVod("b_1.mp4", "2026-10-08", 100).copy(partIndex = null))
-        assertTrue(ArchiveMatching.match(listOf(meta("p2", "2026-10-08", title = "Part 2"), meta("p1", "2026-10-08", title = "Part 1")), vods).isEmpty())
-        // two files with the same index and start time are just as ambiguous
-        val twins = listOf(partVod("a_000.mp4", "2026-10-08", 100), partVod("b_000.mp4", "2026-10-08", 100))
-        assertTrue(ArchiveMatching.match(listOf(meta("p2", "2026-10-08", title = "Part 2"), meta("p1", "2026-10-08", title = "Part 1")), twins).isEmpty())
-    }
-
-    @Test
-    fun `one upload and one file on the day link even when other days have files`() {
-        val vods = listOf(vod("k1", "2026-10-08", 100), vod("k0", "2026-10-07", 50), vod("k2", "2026-10-09", 200))
-        assertEquals(mapOf("y1" to "k1"), ArchiveMatching.match(listOf(meta("y1", "2026-10-08")), vods))
     }
 
     private class FakeSource(
@@ -182,7 +183,7 @@ Date: 10/7/2026</media:description></media:group>
     @Test
     fun `sync applies Kick titles, then YouTube titles win, and a second run changes nothing`() = withApi {
         // 1791500000 = 2026-10-08 22:13:20 UTC = 15:13 in Los Angeles, still 8 Oct
-        val kick = KickParser.parse(kickJson) + VodMetadata("k9", "Evening", "Evening", 1791500050, durationSec = 7200)
+        val kick = KickParser.parse(kickJson) + VodMetadata("k9", "Sources say he climbed into a clothes rack. Stable", "Sources say he climbed into a clothes rack. Stable", 1791500050, durationSec = 7200)
         val youtube = YouTubeMetaParser.parseRss(rss)
         val source = FakeSource(kick, youtube)
 

@@ -171,7 +171,7 @@ class ArchiveTest {
                 assertTrue(it.jsonObject["video"]!!.jsonObject["url"]!!.jsonPrimitive.content.isEmpty(), "archive entries never carry a YouTube link")
             }
             // Once the upload is linked to a file it stops being listed on its own
-            ArchiveRepository.applyYoutubeMatch("fake", ArchiveRepository.youtubeMeta("fake").single { it.youtubeId == "YtOnly00001" }, key)
+            ArchiveRepository.applyYoutubeMatch("fake", ArchiveRepository.youtubeMeta("fake").single { it.youtubeId == "YtOnly00001" }, key, "title", 1.0)
             val afterLink = owner.get("/archive/fake/vods").jsonArray()
             assertEquals(3, afterLink.size)
             assertTrue(afterLink.none { it.jsonObject["notOnArchive"]?.jsonPrimitive?.boolean == true })

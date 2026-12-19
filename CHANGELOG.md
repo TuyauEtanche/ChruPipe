@@ -6,6 +6,21 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.32.1 — 2026-12-19
+
+- Archive: YouTube titles are no longer attached to the wrong streams (#58).
+  Dates now come only from an upload's own description (never from counting
+  uploads against archive files), and an upload is linked to a stream only on
+  evidence: the same Los Angeles day plus a matching title, or the only
+  upload and the only stream of that day with titles that don't disagree.
+  Ambiguous days stay "Not on archive". Restart blips and parts count as one
+  stream.
+- One-time clean-up on first start: guessed dates and every old YouTube link
+  are removed and rebuilt. Run the archive backfill once from the admin page so
+  every upload's description is read (it resumes if stopped).
+- New admin audit page data: `GET /archive/{source}/audit` lists every link
+  with how it was made and checks for date mismatches and double links.
+
 ## 2.32.0 — 2026-12-19
 
 - Archive cards have pictures. An entry matched to a YouTube upload keeps
