@@ -35,6 +35,29 @@ export function prefersNativeHls(nav: Pick<Navigator, 'userAgent' | 'platform' |
   return /Safari\//.test(nav.userAgent) && !/Chrome|Chromium|CriOS|Edg|OPR|Android|Firefox|FxiOS/.test(nav.userAgent)
 }
 
+/** Copies text; the Clipboard API first, then a selected textarea (older iOS, plain-http addresses), then a prompt. Returns whether it copied. */
+export async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text)
+    return true
+  } catch { /* fall through */ }
+  try {
+    const area = document.createElement('textarea')
+    area.value = text
+    area.setAttribute('readonly', '')
+    area.style.cssText = 'position:fixed;top:0;left:0;opacity:0'
+    document.body.appendChild(area)
+    area.focus()
+    area.select()
+    area.setSelectionRange(0, text.length)
+    const ok = document.execCommand('copy')
+    document.body.removeChild(area)
+    if (ok) return true
+  } catch { /* fall through */ }
+  window.prompt('Copy this video link', text)
+  return false
+}
+
 export default function ArchivePlayer() {
   const { source = '', '*': key = '' } = useParams()
   const videoRef = useRef<HTMLVideoElement>(null)
@@ -111,14 +134,13 @@ export default function ArchivePlayer() {
     }
   }
 
+  // Share the permanent archive link; the signed link only works for 24 h and breaks if anything rewrites its &
   const copyLink = async () => {
-    if (!url) return
-    try {
-      await navigator.clipboard.writeText(url)
+    const link = data?.publicUrl ?? url
+    if (!link) return
+    if (await copyText(link)) {
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
-    } catch {
-      window.prompt('Copy this video link', url)
     }
   }
 
@@ -158,8 +180,13 @@ export default function ArchivePlayer() {
             </a>
           )}
           <button type="button" onClick={copyLink} className="px-3 py-1.5 rounded bg-neutral-800 hover:bg-neutral-700">
-            {copied ? 'Copied' : 'Copy video link'}
+            Copy video link
           </button>
+        </div>
+      )}
+      {copied && (
+        <div role="status" className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded bg-neutral-100 text-neutral-900 text-sm shadow-lg">
+          Copied
         </div>
       )}
       {failed && <p className="text-red-400 text-sm">The video wouldn't load. Try again in a moment.</p>}

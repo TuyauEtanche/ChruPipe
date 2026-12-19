@@ -6,6 +6,14 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.28.1 — 2026-12-19
+
+- Archive VODs: "Copy video link" now copies the permanent archive address
+  (`archive.wubby.tv/vods/public/…`), not the signed storage link, which
+  expired after a day and failed with "InvalidArgumentAuthorization" when
+  something along the way turned its `&` into `&amp;`. Shows a "Copied"
+  message and works on iPhone when the clipboard API is refused.
+
 ## 2.28.0 — 2026-12-19
 
 - Archive VODs now play on iPhone, iPad and Safari: the server turns the

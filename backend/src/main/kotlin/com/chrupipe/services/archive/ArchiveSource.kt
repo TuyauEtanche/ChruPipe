@@ -46,6 +46,9 @@ interface ArchiveSource {
     /** One request */
     suspend fun fetchCatalogue(): ArchiveCatalogue
 
+    /** Permanent, unsigned link to the file for sharing (null when the archive has none). No request. */
+    fun publicUrl(key: String): String? = null
+
     /** One request, only when someone plays a file */
     suspend fun resolvePlayUrl(key: String): SignedUrl
 }
