@@ -19,6 +19,10 @@ export function filterVods(vods: ArchiveVodModel[], year: string | null, query: 
     (!q || v.video.title.toLowerCase().includes(q) || (v.originalTitle ?? '').toLowerCase().includes(q)))
 }
 
+export function latestArchiveVod(vods: ArchiveVodModel[]): ArchiveVodModel | undefined {
+  return vods.find(v => !v.notOnArchive)
+}
+
 export default function ArchiveList() {
   const { source = '' } = useParams()
   const navigate = useNavigate()
@@ -38,10 +42,13 @@ export default function ArchiveList() {
   const visible = filtered.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE)
   const extras = useMemo(() => {
     const byId = new Map((vods ?? []).map(v => [v.video.id, v]))
-    return (video: { id: string }) => ({ originalTitle: byId.get(video.id)?.originalTitle, avatarUrl: streamer?.avatarUrl })
+    return (video: { id: string }) => ({
+      originalTitle: byId.get(video.id)?.originalTitle, avatarUrl: streamer?.avatarUrl, notOnArchive: byId.get(video.id)?.notOnArchive,
+    })
   }, [vods, streamer?.avatarUrl])
 
-  const latest = vods?.[0]
+  // "Latest" is the newest archive file, never a YouTube-only upload
+  const latest = latestArchiveVod(vods ?? [])
   const choose = (next: string | null) => { setYear(next); setPage(0) }
 
   return (

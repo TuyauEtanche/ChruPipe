@@ -160,6 +160,21 @@ class ArchiveTest {
             assertEquals("Stream — 14 Dec 2026", list[0].jsonObject["video"]!!.jsonObject["title"]!!.jsonPrimitive.content)
             assertEquals(1, owner.get("/archive/fake/vods?year=2023").jsonArray().size)
             assertEquals(1, owner.get("/archive/fake/vods?q=old").jsonArray().size)
+            // An upload without an archive file is listed, tagged, and is the only item that points at YouTube
+            ArchiveRepository.insertNewYoutubeMeta("fake", listOf(VodMetadata("YtOnly00001", "Lost stream", date = "2023-06-01")))
+            val withTag = owner.get("/archive/fake/vods").jsonArray()
+            val tagged = withTag.filter { it.jsonObject["notOnArchive"]?.jsonPrimitive?.boolean == true }
+            assertEquals(1, tagged.size)
+            assertEquals("youtube", tagged[0].jsonObject["video"]!!.jsonObject["service"]!!.jsonPrimitive.content)
+            withTag.filter { it !in tagged }.forEach {
+                assertEquals("archive", it.jsonObject["video"]!!.jsonObject["service"]!!.jsonPrimitive.content)
+                assertTrue(it.jsonObject["video"]!!.jsonObject["url"]!!.jsonPrimitive.content.isEmpty(), "archive entries never carry a YouTube link")
+            }
+            // Once the upload is linked to a file it stops being listed on its own
+            ArchiveRepository.applyYoutubeMatch("fake", ArchiveRepository.youtubeMeta("fake").single { it.youtubeId == "YtOnly00001" }, key)
+            val afterLink = owner.get("/archive/fake/vods").jsonArray()
+            assertEquals(3, afterLink.size)
+            assertTrue(afterLink.none { it.jsonObject["notOnArchive"]?.jsonPrimitive?.boolean == true })
             val sources = owner.get("/archive/sources").jsonArray()
             assertEquals(3, sources[0].jsonObject["vodCount"]!!.jsonPrimitive.int)
         } finally {

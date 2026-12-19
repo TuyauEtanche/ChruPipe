@@ -78,7 +78,10 @@ object ArchiveSyncer {
             }
         }
         val matched = runMatching(source.id)
-        log.info("Archive ${source.id}: matching linked $matched YouTube uploads")
+        val notOnArchive = notOnArchiveCount(source.id)
+        ArchiveRepository.setState(source.id, "notOnArchive", notOnArchive.toString())
+        log.info("Archive ${source.id}: matching linked $matched YouTube uploads; $notOnArchive uploads not on archive")
+        if (notOnArchive > 0) log.warn("Archive ${source.id}: $notOnArchive dated uploads have no archive file (catalogue gap or unmatched); listed as \"Not on archive\"")
     }
 
     /**
@@ -103,6 +106,12 @@ object ArchiveSyncer {
     fun ingestYoutube(sourceId: String, items: List<VodMetadata>): Int =
         ArchiveRepository.insertNewYoutubeMeta(sourceId, items)
 
+    /** Dated uploads with no archive file: listed in the Archive with a "Not on archive" tag */
+    fun notOnArchiveCount(sourceId: String): Int {
+        val linked = ArchiveRepository.all(sourceId).mapNotNull { it.youtubeId }.toSet()
+        return ArchiveRepository.youtubeMeta(sourceId).count { it.matchedKey == null && it.streamDate != null && it.youtubeId !in linked }
+    }
+
     /** Links dated, unmatched uploads to archive files. Returns how many links were made. */
     fun runMatching(sourceId: String): Int {
         val vods = ArchiveRepository.all(sourceId)
@@ -111,7 +120,7 @@ object ArchiveSyncer {
         if (metas.isEmpty()) return 0
         val candidates = vods.filter { it.youtubeId == null }.map {
             ArchiveMatching.Vod(
-                key = it.key, streamStartUnix = it.streamStartUnix, date = it.streamDate,
+                key = it.key, streamStartUnix = it.streamStartUnix, date = it.streamDate, partIndex = ArchiveMatching.partIndex(it.key),
                 compareTitle = it.originalTitle ?: it.archiveName.takeUnless { name -> name.equals("no-title", ignoreCase = true) },
             )
         }

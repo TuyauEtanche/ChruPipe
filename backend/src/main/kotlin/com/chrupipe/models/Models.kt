@@ -603,7 +603,9 @@ data class ArchiveSourceModel(
     val displayName: String,
     val avatarUrl: String,
     val vodCount: Int,
-    val latestDate: String? = null
+    val latestDate: String? = null,
+    /** Uploads dated but without an archive file (shown with a "Not on archive" tag); non-zero = catalogue or matching needs attention */
+    val notOnArchive: Int = 0
 )
 
 /** A VOD as a normal video card plus the archive-only details */
@@ -614,7 +616,9 @@ data class ArchiveVodModel(
     val originalTitle: String? = null,
     val platform: String? = null,
     val sizeBytes: Long = 0,
-    val youtubeUrl: String? = null
+    val youtubeUrl: String? = null,
+    /** True only for a YouTube upload with no archive file: the card opens YouTube. Everything else opens the archive file. */
+    val notOnArchive: Boolean = false
 )
 
 @Serializable

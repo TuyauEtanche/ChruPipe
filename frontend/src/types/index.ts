@@ -382,6 +382,7 @@ export interface ArchiveSourceModel {
   avatarUrl: string
   vodCount: number
   latestDate?: string | null
+  notOnArchive?: number
 }
 
 /** A VOD as a video card plus the archive-only details */
@@ -392,6 +393,8 @@ export interface ArchiveVodModel {
   platform?: string | null
   sizeBytes: number
   youtubeUrl?: string | null
+  /** Only a YouTube upload with no archive file: the card opens YouTube. Everything else opens the archive file. */
+  notOnArchive?: boolean
 }
 
 export interface ArchivePlayModel {

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { progressPayload, resumePosition } from './useWatchProgress'
 import { continueWatching } from '../pages/ArchivePicker'
-import { filterVods } from '../pages/ArchiveList'
+import { filterVods, latestArchiveVod } from '../pages/ArchiveList'
 import { formatBytes, vlcStreamLink, isIos, prefersNativeHls, copyText } from '../pages/ArchivePlayer'
 import type { ArchiveVodModel, HistoryModel } from '../types'
 
@@ -62,6 +62,14 @@ describe('filterVods', () => {
     expect(filterVods(vods, null, 'got stuck').map(v => v.key)).toEqual(['Cop Slop'])
     expect(filterVods(vods, '2024', 'blood')).toEqual([])
     expect(filterVods(vods, null, '  ')).toHaveLength(3)
+  })
+})
+
+describe('latestArchiveVod', () => {
+  it('skips uploads that are not on the archive, so Latest always opens an archive file', () => {
+    const lost = { ...vod('Lost', '2026-12-20'), notOnArchive: true }
+    expect(latestArchiveVod([lost, vod('Real', '2026-12-14')])?.key).toBe('Real')
+    expect(latestArchiveVod([lost])).toBeUndefined()
   })
 })
 

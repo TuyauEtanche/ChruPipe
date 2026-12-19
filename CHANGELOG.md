@@ -6,6 +6,19 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.29.0 — 2026-12-19
+
+- The Archive always plays the archive file. Cards no longer open YouTube
+  unless they carry a "Not on archive" tag: those are YouTube uploads with no
+  matching archive file, and YouTube is the only copy. "Latest" always opens
+  an archive file. YouTube covers and titles stay as metadata, and the player
+  keeps its "Watch on YouTube" link.
+- Matching: parts of one day are also paired by the file's `_000`/`_001`
+  index when start times are missing; same start time and no index stays
+  unmatched. After every sync the server logs (and stores) how many uploads
+  are not on the archive per streamer; non-zero means the catalogue or the
+  matching needs attention.
+
 ## 2.28.2 — 2026-12-19
 
 - Fixed Archive videos loading forever on iPhone: the playlist link pointed at
