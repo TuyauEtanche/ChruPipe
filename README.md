@@ -19,24 +19,24 @@ No Google account required. No ads. No tracking.
 ---
 ## Branches
 
-- `test` - integration. Every push that passes the checks is deployed to the dev copy. Only ever moves forward (no force-push): dev only fast-forwards.
-- `main` - release branch. Only gets work that was tested on dev, through a pull request.
-- `stable` - production. Only moved to a release from `main`; each release is also tagged (`v2.12.0`, ...).
-- `feature/<name>` - bigger pieces of work, merged into `test` when ready. Older ones are named `wip-*`.
+- `main` - Dev. It is the development deployment branch; pushes that pass the deployment checks are picked up by the webhook and 5-minute timer. A merge to `main` is not a production release.
+- `stable` - production. It advances only through an owner-approved promotion pull request from `main`.
+- `feature/<name>` - work branches; open pull requests into `main`.
+- `Test` - does not exist. The former lowercase `test` branch was deleted; the proposed Test-as-Dev architecture is not active.
 - `screenshots` - written by CI only.
+
+Both `main` and `stable` have active repository rulesets. They require pull requests, resolved review threads, merge commits only, and the `scripts`, `backend`, and `frontend` status checks; branch deletion and non-fast-forward updates are blocked.
 
 Work branches whose commits are all in `main` are deleted automatically
 (see `.github/workflows/branch_cleanup.yml`).
 
 ## Contributing
 
-1. Fork the repo and create your branch from `main`.
-2. Make your changes and open a pull request into `test`.
-3. Once tested on dev, it goes to `main` by pull request, and is released by moving `stable`.
+1. Fork the repo and create a work branch from `main`.
+2. Make your changes and open a pull request into `main`.
+3. Once the required checks pass and the PR merges, `main` deploys to Dev. Production promotion from `main` to `stable` is a separate owner-approved release pull request.
 
 See the [CONTRIBUTING guide](./CONTRIBUTING.md) for setup, build checks, and code style before opening a PR.
-
----
 
 ## Table of Contents
 
@@ -373,9 +373,9 @@ its own folder, with its own `.env`, `data/` and auto-update timer.
 
 | | Production | Dev |
 |---|---|---|
-| Branch | `stable` | `test` |
+| Branch | `stable` | `main` |
 | Address | port 3000 (and Tailscale Funnel) | `192.168.1.43:3001`, home network only |
-| Updates | when `stable` is moved to a tested build | every push that passes the checks |
+| Updates | after an owner-approved `main` -> `stable` promotion and the deployment check gate | pushes to `main` after required checks, via webhook and 5-minute timer |
 
 **Dev `.env`** (in the dev folder):
 ```env
@@ -396,16 +396,12 @@ APP_ENV=dev
 - Give the dev timer its own name:
   `sudo deploy/install-autoupdate.sh 2 --name chrupipe-dev-autoupdate`
 
-**Releasing to production:** merge the tested work from `test` into `main`, then move
-`stable` to that release and tag it with its version:
-```bash
-git push origin <commit>:stable
-git tag v2.12.0 <commit> && git push origin v2.12.0
-```
-Production's timer deploys it.
+**Releasing to production:** open a pull request from `main` to `stable` after the Dev build has been verified and the owner approves the release. The `Protect stable` ruleset requires a pull request, resolved review threads, and the `scripts`, `backend`, and `frontend` checks; merge commits are the only allowed merge method. Do not promote production with a direct branch push.
+
+After the promotion PR merges, verify that its exact merge commit has the required check runs before expecting the server updater to deploy it. The stable push-trigger gap is tracked in [issue #19](https://github.com/TuyauEtanche/ChruPipe/issues/19); the deployment gate fails closed when required checks are missing. Keep the application version and changelog consistent as described above, and tag the release commit using the project's release version.
 
 **Instant updates (optional):** the timers check every few minutes. To update
-as soon as GitHub has news (checks finished on `test`, or `stable` moved), add
+as soon as GitHub has news (checks finished on `main`, or `stable` moved), add
 the webhook listener; the timers stay as a backup:
 ```bash
 sudo deploy/install-webhook.sh        # finds the update services, makes a secret

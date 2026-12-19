@@ -1,42 +1,72 @@
 # ChruPipe: current status
 
-Updated 2026-12-15 (Inbox 4: `test` deleted). Current state only; history is in `docs/archive/` (read only when asked).
+Updated 2026-12-18 against GitHub `main` = `caf2c3e` (version 2.27.0). This file is a current-state summary, not a substitute for the linked issue bodies, approved decisions or live GitHub checks. History belongs in `docs/archive/`.
 
 ## Branches and deployment
-- `main` = Dev. A webhook and a 5-minute timer deploy it. (The `test` branch is deleted. `main` and `stable` block force pushes and deletion.)
-- `stable` = `1cb5e80` (v2.24.0), production: what production runs.
-- Flow: `feature/*` -> `main` (Dev, never force-push) -> `stable` (production).
-- Local-only, never push: `backup/checkpoint-unsanitized`.
+
+- `main` = Dev, currently `caf2c3e` / **2.27.0**. The webhook and 5-minute timer deploy `main` to Dev.
+- `stable` = production, currently `6b32559` / **2.24.0**. Production has not received the 2.27.0 M5.1c release.
+- Flow: `feature/*` -> `main` (Dev) -> `stable` (production). A merge to `main` is not a production release.
+- There is no `Test` branch. The former `test` branch was deleted; the proposed Test-as-Dev architecture is not active.
+- Active repository rulesets Protect main (29726645) and Protect stable (29726435) require pull requests, resolved review threads, merge commits only, prevent deletion/non-fast-forward updates, and require the exact `scripts`, `backend`, and `frontend` checks. No bypass actors are configured.
+- The Build check and Screenshots workflows both completed successfully for the latest `main` merge `caf2c3e`; `scripts`, `backend`, `frontend`, `screenshots` and `publish` checks passed. The stable-branch push-trigger follow-up remains open in #19.
 
 ## On main, not yet released to production
-- Podcast backend (M5.1a catalog, M5.1b subscriptions and episode sync) and the application-wide YouTube gate. Since G1 the gate is interactive-first: interactive requests have no fixed gap (up to 4 in flight, token bucket burst 10 at 5/s) and never wait for background work; background is 1 in flight with a 1 s gap and starts only when no interactive request is waiting. The 429 cooldown is unchanged.
-- S1 download hardening (address check on client-supplied URLs).
-- Frontend M1-M4a (playback foundation, videos and music gap-fill; podcast UI not started) and search suggestions.
+
+- Podcast backend (M5.1a catalog, M5.1b subscriptions and episode sync), the application-wide interactive-first YouTube request gate, and M5.1c per-profile podcast user state.
+- M5.1c (podcast user state) was explicitly authorized by the owner in issue #8 and merged in [PR #38](https://github.com/TuyauEtanche/ChruPipe/pull/38), version 2.27.0. It adds per-profile progress, follows, acknowledgements/history and import/export synchronization. Its accepted limitations are documented in `docs/PODCAST_USER_STATE.md`.
+- Podcast UI remains unimplemented: PR #38 adds user state, not podcast screens. M5.2a/M5.2b and M5.1d remain separate work and are not authorized by the M5.1c approval.
+- S1 download hardening (client-supplied stream links are treated as selectors; the server re-extracts and validates permitted links/redirects) is present on `main`.
+- Frontend M1-M4a playback, Videos and Music work, plus search suggestions.
 - T1 tooling: `CLAUDE.md`, `.claude/`, `scripts/` (check, repo-state, review-bundle, git-guard).
-- CI and updater fixes (screenshots step timeouts, autoupdate stale check).
+- CI and updater fixes, including the deployment-check gate.
 
-## Known issues
-- Music start takes 5-15 s, also on production. Investigation next (P1).
-- iPhone downloads only progress while the app is open (iOS limitation; UX fix queued).
-- YouTube "trending" kiosk name fails (5 of 6 kiosks still work).
-- Two workflows finishing close together can delay a Dev deploy by 5 minutes.
-- `FeedAndDownloadsTest` "phones get an MP4 without subtitles..." fails on Windows only (known, do not fix). `LibraryApiTest` "watching again moves a video to the top" is intermittent.
-- Unverified anywhere: real iPhone/Safari/PWA behaviour, live YouTube end to end for podcasts, and the effect of G1 on a real device.
+## Known limitations and observations
 
-## Queue
-1. P1: music start time.
-2. Download pause UX (iPhone).
-3. Updater re-check.
-4. Release `main` -> `stable` (needs the owner).
-5. Real-device checkpoint V1 after the podcast UI (M5.2a).
-M5.1c (podcast user state) is **owner-approved and implemented** on `feature/podcast-user-state` (owner authorization: GitHub issue #8): see `docs/PODCAST_USER_STATE.md`. Accepted, documented limitations: no live-device or live-server verification; the original D9 v4 design text is still unrecovered (O3); the crash window before an acknowledgement is persisted remains. M5.2 and production deployment are not authorized by the M5.1 approval.
+- Music start time has previously been observed at 5-15 seconds, including production; no dedicated open issue for this observation appears in the current open-issue inventory.
+- iPhone downloads only progress while the app is open; the related UX work remains a known limitation.
+- The YouTube "trending" kiosk name fails (5 of 6 kiosks previously worked).
+- Two workflows finishing close together can delay a Dev deploy by up to the 5-minute timer interval.
+- Known test baseline: `FeedAndDownloadsTest` has a Windows-only path failure; `LibraryApiTest` has an intermittent ordering/tie-break issue. Do not conflate these historical baseline findings with current CI results.
+- Real iPhone/Safari/PWA behaviour and live YouTube end-to-end podcast behaviour have not been verified. PR #38 also explicitly records no live-device or live-server verification for M5.1c.
 
-## Open owner decisions (plan section 16; O1, O2 and O9 are resolved)
-| Id | Decision | Blocks |
+## Open issue inventory
+
+All issues below were returned as **open** by GitHub on 2026-12-18. Issue state and authorization can change independently; consult the issue itself before starting work.
+
+| Issue | Scope | Current authorization / status |
 |---|---|---|
-| O3 | Full v4 reset-design text is still not in the repo; M5.1c was built on the binding summary and the interpretation recorded in `docs/PODCAST_USER_STATE.md`. Provide the text to check it. | review of M5.1c |
-| O4 | Allow episode lists for flagged shows without following (read-only preview, triggers a fetch) or keep follow-only | M5.2a show page |
-| O5 | Implemented as additive `first_seen_at` (first seen by this server, not a publication date; null for older rows); confirm for the M5.2b "New episodes" rule | M5.2b |
-| O6 | YouTube-only staging (Y1 now, Y2 later) and the legacy policy in section 7.2 (archive) | Y1 |
-| O7 | Connect for music/podcasts: in or out (default out; podcast resume via server progress) | none now |
-| O8 | Tauri: declare unsupported in docs (recommended) or fund a real desktop target | M7 |
+| [#2](https://github.com/TuyauEtanche/ChruPipe/issues/2) | Protect main and stable branches | Rulesets and required checks are active; issue remains open for remaining verification/follow-up |
+| [#3](https://github.com/TuyauEtanche/ChruPipe/issues/3) | Emergency Token Saving (ETS) | In progress; signal validation pending; no automatic thresholds or modes |
+| [#4](https://github.com/TuyauEtanche/ChruPipe/issues/4) | GitHub issue workflow | Open tooling epic |
+| [#5](https://github.com/TuyauEtanche/ChruPipe/issues/5) | Roadmap board and automation | Open proposal/feature |
+| [#6](https://github.com/TuyauEtanche/ChruPipe/issues/6) | Claude model selection and delegation | Open task |
+| [#7](https://github.com/TuyauEtanche/ChruPipe/issues/7) | Videos and Music redesign umbrella | Binding product direction; child issues retain their own gates |
+| [#8](https://github.com/TuyauEtanche/ChruPipe/issues/8) | Implement approved M5.1c design | Owner-authorized implementation merged in PR #38; issue remains open |
+| [#9](https://github.com/TuyauEtanche/ChruPipe/issues/9) | Propose M5.2 redesign scope | Deferred; M5.2 implementation unauthorized |
+| [#13](https://github.com/TuyauEtanche/ChruPipe/issues/13) | Debian IPv4 routing failure | Critical investigation; root cause not confirmed |
+| [#14](https://github.com/TuyauEtanche/ChruPipe/issues/14) | Popular/Home feed pagination | Awaiting approval |
+| [#16](https://github.com/TuyauEtanche/ChruPipe/issues/16) | Multi-agent coordination | Agent M5 implementation merged but milestone only partially met; see `docs/agents/PLAN.md` |
+| [#18](https://github.com/TuyauEtanche/ChruPipe/issues/18) | PR size-label startup failure | Open infrastructure bug |
+| [#19](https://github.com/TuyauEtanche/ChruPipe/issues/19) | Missing Build checks on stable pushes | Open infrastructure bug; stable workflow still needs its push-trigger follow-up |
+| [#20](https://github.com/TuyauEtanche/ChruPipe/issues/20) | Recover video playback after failed retries | Open playback bug |
+| [#33](https://github.com/TuyauEtanche/ChruPipe/issues/33) | Show publication date on watch page | Awaiting approval |
+| [#34](https://github.com/TuyauEtanche/ChruPipe/issues/34) | Open channel from video author/avatar | Awaiting approval |
+| [#35](https://github.com/TuyauEtanche/ChruPipe/issues/35) | Mobile landscape fullscreen | Awaiting approval |
+| [#36](https://github.com/TuyauEtanche/ChruPipe/issues/36) | Desktop fullscreen after video completion | Awaiting approval |
+| [#37](https://github.com/TuyauEtanche/ChruPipe/issues/37) | Scheduled YouTube live-event start information | Open issue; implementation authorization not recorded in its body |
+| [#39](https://github.com/TuyauEtanche/ChruPipe/issues/39) | NewPipeExtractor 0.27.x podcast-tab roadmap | Planning only; dependency upgrade/implementation unauthorized |
+
+## Open owner decisions and product constraints
+
+| Id | Decision / unresolved information | Blocks |
+|---|---|---|
+| O3 | Original D9 v4 design text remains unrecovered. M5.1c was implemented from the binding summary and the interpretation in `docs/PODCAST_USER_STATE.md`; compare against the original if it becomes available. This no longer blocks the merged implementation. | Historical design comparison |
+| O4 | Allow episode lists for flagged shows without following (read-only preview that triggers a fetch), or retain follow-only behaviour. | M5.2a show page |
+| O6 | YouTube-only staging (Y1 now, Y2 later) and the legacy policy in the archived plan. | Y1 |
+| O7 | Connect for music/podcasts: in or out (current default out; podcast resume uses server progress). | No immediate work |
+| O8 | Tauri: declare unsupported in docs or fund a real desktop target. | M7 |
+
+O1 (Git checkpoint), O2 (M5.1b approval), and O9 (S1 priority) are historical decisions now resolved by the merged work. O5's `first_seen_at` semantics are recorded in `docs/PODCAST_USER_STATE.md`: it is first seen by this server, never a publication date; the later "new for you" rule is based on the follow's `subscribedAt`.
+
+M5.1c does not authorize M5.1d, M5.2a/M5.2b, dependency upgrades, or production deployment. The owner must separately authorize those scopes.

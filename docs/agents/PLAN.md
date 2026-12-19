@@ -1,12 +1,12 @@
 # Plan and actual status (issues #3, #16)
 
-Direction: `AUTONOMY_DIRECTION.md`. Index and rules for keeping this file current: `README.md`. Last reconciled with GitHub: `main` = `f57926e` (PRs #27-#30 merged; PR #30 merge commit `f57926e`). Re-check GitHub for current state. Status words: **Done** (merged, evidence cited), **In progress** (work exists, not merged or not accepted), **Authorized, not started** (owner approved, no work), **Proposed** (not approved), **Needs separate authorization**.
+Direction: `AUTONOMY_DIRECTION.md`. Index and rules for keeping this file current: `README.md`. Last reconciled with GitHub: 2026-12-18, `main` = `caf2c3e` (PRs #31, #32 and #38 merged after the prior reconciliation). Operational state below is a snapshot; re-check GitHub before each new task. Status words: **Done** (merged, evidence cited), **In progress** (work exists, not merged or not accepted), **Authorized, not started** (owner approved, no work), **Proposed** (not approved), **Needs separate authorization**.
 
 ## Strategic sequence (decision 0002)
 | Step | State |
 |---|---|
 | 1. ETS (#3) | **In progress.** Assessment and local status-line probe done; probe enabled locally by the owner (about 3 days of data wanted). Not built: the `ets` command, thresholds, stale/missing-signal tests. Issue open |
-| 2. GitHub-based memory | **In progress.** This documentation (decisions 0001-0004, `README.md`, `AUTONOMY_DIRECTION.md`, session init) was delivered in PR #28 (merged); the roadmap proposal (PR #29, merged) is Proposed only and authorizes nothing |
+| 2. GitHub-based memory | **Done.** The authoritative memory index, direction, decisions, session initialization and maintenance rules are merged (PR #28). The separate autonomy roadmap (PR #29) remains **Proposed** and authorizes nothing |
 | 3. Progressive autonomy (#16) | **In progress**, milestone by milestone below; every further milestone needs its own owner approval |
 
 ## Agent-coordination milestones (issue #16): actual status
@@ -18,8 +18,32 @@ Direction: `AUTONOMY_DIRECTION.md`. Index and rules for keeping this file curren
 
 Still unmet before posting may be enabled (decision 0004): one real ChatGPT-authored, owner-supervised thread captured and checked by `check-thread.mjs`.
 
-## Other open issues (not part of this sequence)
-#2, #4, #5, #6 (tooling/infra, not started or partial), #7-#9 and #14 (product redesign and features awaiting approval), #13, #18-#20 (bugs). See GitHub; `docs/STATUS.md` for product state. None is authorized by this file.
+## Other open issues (live GitHub inventory, 2026-12-18)
+
+The following issues were open on the reconciliation date. Their open state does not itself authorize implementation; use the issue body, owner comments and approved decision records for scope and authority.
+
+| Issue | Current subject / note |
+|---|---|
+| [#2](https://github.com/TuyauEtanche/ChruPipe/issues/2) | Protect `main` and `stable`; both rulesets and required checks are active, but the issue remains open for its outstanding verification/follow-up |
+| [#4](https://github.com/TuyauEtanche/ChruPipe/issues/4) | GitHub issue-management workflow |
+| [#5](https://github.com/TuyauEtanche/ChruPipe/issues/5) | Roadmap board and automation |
+| [#6](https://github.com/TuyauEtanche/ChruPipe/issues/6) | Claude model-selection and delegation policy |
+| [#7](https://github.com/TuyauEtanche/ChruPipe/issues/7) | Videos/Music product-redesign umbrella |
+| [#8](https://github.com/TuyauEtanche/ChruPipe/issues/8) | M5.1c: owner authorization is recorded in an owner comment; implementation merged in PR #38; issue remains open |
+| [#9](https://github.com/TuyauEtanche/ChruPipe/issues/9) | M5.2 redesign scope proposal; implementation unauthorized |
+| [#13](https://github.com/TuyauEtanche/ChruPipe/issues/13) | Debian IPv4 routing investigation |
+| [#14](https://github.com/TuyauEtanche/ChruPipe/issues/14) | Popular/Home feed pagination; awaiting approval |
+| [#18](https://github.com/TuyauEtanche/ChruPipe/issues/18) | PR size-label workflow startup failure |
+| [#19](https://github.com/TuyauEtanche/ChruPipe/issues/19) | Build checks on `stable` pushes |
+| [#20](https://github.com/TuyauEtanche/ChruPipe/issues/20) | Recover playback after failed retries |
+| [#33](https://github.com/TuyauEtanche/ChruPipe/issues/33) | Show publication date on watch page; awaiting approval |
+| [#34](https://github.com/TuyauEtanche/ChruPipe/issues/34) | Channel navigation from video author/avatar; awaiting approval |
+| [#35](https://github.com/TuyauEtanche/ChruPipe/issues/35) | Mobile landscape fullscreen; awaiting approval |
+| [#36](https://github.com/TuyauEtanche/ChruPipe/issues/36) | Desktop fullscreen state after video completion; awaiting approval |
+| [#37](https://github.com/TuyauEtanche/ChruPipe/issues/37) | Scheduled live-event start information |
+| [#39](https://github.com/TuyauEtanche/ChruPipe/issues/39) | NewPipeExtractor 0.27.x upgrade roadmap; planning only, implementation unauthorized |
+
+Product state and the complete issue inventory are also summarized in `docs/STATUS.md`. None of these issues is authorized by this file.
 
 ## Phase history (reference)
 
@@ -56,8 +80,7 @@ relaying text. Claude implementation stays owner-initiated. Messages never autho
 
 ## Phase 4: assignment, reporting, review
 - Mechanism: the existing `gh` CLI plus one Node script `scripts/agents/poll.mjs --once`. No daemon, no server. It
-  lists issues labelled `agents:queue`, finds tasks addressed to `qwen`, runs Phase 3, posts the report, updates the
-  ledger. Review of a Qwen report is requested from ChatGPT (when a session is active) or left pending.
+  lists issues labelled `agents:queue`, finds tasks addressed to `qwen`, runs Phase 3, validates the report and writes it to the local dry-run outbox/state. It does not post to GitHub or update a GitHub ledger. Review of a Qwen report is requested from ChatGPT (when a session is active) or left pending.
 - **Historical Phase 4 plan, partly superseded by decision 0004 (posting and scheduled polling are disabled; not approved):** trigger options, least infrastructure first: (a) owner or Claude runs one command; (b) Windows Task Scheduler
   entry running `--once` every N minutes, enabled only after Phase 6 and with owner approval.
 - Controls: protocol limits (hop 3, attempts 2, 10 comments/24 h, 3 open tasks), `agents:halt` label and local halt
@@ -75,11 +98,8 @@ Superseded details below: posting is disabled (`posting_enabled: false`), nothin
   it from `logs/agents/inbox/` (one paste, still no relay between agents).
 - Pending tasks simply wait; Qwen tasks never depend on ChatGPT being online.
 
-## Phase 6: demonstration before autonomous posting
-Dry-run cycle on a throwaway task: ChatGPT-style request -> Qwen report (real local run) -> review -> `handoff`
-with `needs-owner` -> owner-controlled Claude start. Also demonstrate: duplicate request reuses report, loop is cut
-at hop 3, halt label stops the runner, injected instruction in issue text is ignored, Qwen write attempt is denied.
-Then the owner decides whether to enable posting.
+## Phase 6: dry-run demonstration (completed; posting remains disabled)
+The dry-run cycle was run and reviewed on 2026-12-17: request -> local Qwen report -> review -> owner handoff. Duplicate reuse, loop limits, halt handling, prompt-injection handling and Qwen write denial were demonstrated. This did not satisfy decision 0004's real ChatGPT-authored-thread prerequisite. It did not enable posting, polling or scheduling; each remains disabled unless the owner makes a separate decision.
 
 Security boundaries, enforcement and known limitations: `docs/agents/SECURITY.md`.
 
@@ -102,8 +122,7 @@ Qwen process, a fake git and an in-memory issue thread. Nothing is posted, no mo
   state); wall-clock timing and concurrency of two pollers beyond the lock file.
 - **Still deliberately disabled:** posting and comments, scheduled polling, autonomous Claude invocation, any live model call, unattended runs.
 - **Known leftovers:** the registry `may_send_to` mismatch was fixed in M4; the inbox import described for ChatGPT is not implemented.
-- **Next logical milestone:** owner-supervised live rehearsal in dry-run (real `gh` reads, real ChatGPT session pasting envelopes, outbox review),
-  plus the registry cleanup above. Enabling posting or polling stays a separate owner decision.
+- **Historical next step (superseded):** the proposed owner-supervised rehearsal was subsequently carried out in M3 and M5. A qualifying real ChatGPT-authored thread is still missing; see decision 0004 and the current M5 row above.
 
 ## Milestone 4: activation prerequisites, posting still disabled
 Decisions (security first; the owner approved M4 and delegated them):
@@ -114,16 +133,9 @@ Decisions (security first; the owner approved M4 and delegated them):
 - **Labels:** `needs-owner`, `agents:queue`, `agents:halt` exist on GitHub (verified 2026-12-17 with `gh label list`; description "Agent coordination (#16)", so they were created by the owner after the M3 read, which found none). No issue carries `agents:queue` or `agents:halt`; nothing polls automatically.
 - **Still needed before enabling posting:** one real, owner-supervised thread from a ChatGPT-authored fenced request through `poll.mjs --once --issue 16` (dry-run, local Qwen) with the request, report and handoff envelopes saved and checked by `check-thread.mjs`; this closes the M3 gap. That needs ChatGPT to author the request; it cannot be produced by Claude without forging `from`.
 
-## Minimum owner actions (historical, 2026-12-17: items 1 and 3 are done; the labels exist and the probe is enabled; the rest stay open and are owner decisions)
-1. Approve adding the `statusLine` probe to `.claude/settings.local.json` (one key), run normal sessions about 3 days.
-2. Approve starting Phase 2-4 code (a feature branch and PR; the working tree currently holds unrelated uncommitted
-   permissions-hardening work, so this should branch from `origin/main`).
-   (Historical list: it describes the pre-M4 plan; item 5 below remains open and unauthorized.)
-3. Create labels `agents:queue`, `agents:halt`, `needs-owner` (or approve Claude creating them).
-4. Per ChatGPT session: paste the boot prompt (Phase 5). Optional: a separate GitHub bot account so agent comments
-   are distinguishable from the owner's; not required because of the marker plus ledger.
-5. After the Phase 6 demo: decide on enabling posting and on the scheduled poll.
-Not required: any paid service, API key, hosted model, deployment or permission change.
+## Historical owner-action checklist (superseded)
+
+The 2026-12-17 checklist was a pre-M4 planning snapshot. Its probe and label actions were completed, and its Phase 2-4 work was subsequently implemented and merged. Do not use that checklist as a current task list. Current authority and remaining work are described by the milestone status, decisions 0004-0005, and live issues above.
 
 ## Risks
 - 4B model quality: reports are unverified leads; Claude verifies before use.
