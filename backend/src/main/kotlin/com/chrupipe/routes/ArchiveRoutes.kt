@@ -213,11 +213,17 @@ fun Route.archiveRoutes() {
                     ?: return@post call.respond(HttpStatusCode.NotFound, mapOf("error" to "Unknown archive"))
                 val items = call.receive<List<ArchiveRepository.YoutubeMetaExport>>()
                 val changed = ArchiveRepository.importYoutubeMeta(source.id, items)
-                // Dates and links are derived from the stored text: parse again, then match
-                ArchiveRepository.ensureEvidenceMigration(source.id)
-                ArchiveRepository.reparseStoredDescriptions(source.id)
-                val linked = ArchiveSyncer.runMatching(source.id)
-                call.respond(mapOf("changed" to changed, "linked" to linked))
+                // Dates and links are derived from the stored text: parse again, then match from scratch
+                // (the uniqueness rules need every upload in view, so earlier batches' links are not kept)
+                val (cleared, linked) = ArchiveSyncer.rematch(source.id)
+                call.respond(mapOf("changed" to changed, "cleared" to cleared, "linked" to linked))
+            }
+            // Clears every YouTube link and matches again from scratch on what is stored (no fetch)
+            post("/{source}/rematch") {
+                val source = ArchiveSources.get(call.parameters["source"] ?: "")
+                    ?: return@post call.respond(HttpStatusCode.NotFound, mapOf("error" to "Unknown archive"))
+                val (cleared, linked) = ArchiveSyncer.rematch(source.id)
+                call.respond(mapOf("cleared" to cleared, "linked" to linked))
             }
 
             // Reads every upload's description (resumable); dates come only from there (resumable; see ArchiveYoutubeBackfill)

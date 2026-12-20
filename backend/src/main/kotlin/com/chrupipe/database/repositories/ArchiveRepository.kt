@@ -480,6 +480,20 @@ object ArchiveRepository {
         changed
     }
 
+    /**
+     * Clears every YouTube link: the upload rows lose their stream, archive entries go back to their archive/Kick
+     * title and no YouTube id. Descriptions, dates, lengths and Kick facts stay. Returns how many uploads were linked.
+     */
+    fun clearYoutubeLinks(source: String): Int = transaction {
+        val linked = ArchiveYoutubeMetaTable.update({ (ArchiveYoutubeMetaTable.archiveSource eq source) and ArchiveYoutubeMetaTable.matchedKey.isNotNull() }) {
+            it[matchedKey] = null
+            it[matchMethod] = null
+            it[matchScore] = null
+        }
+        resetYoutubeVods(source) { it.youtubeId != null || it.titleSource == "youtube" }
+        linked
+    }
+
     private const val CAUTION_MIGRATION = "migration.caution58"
     private val LENGTH_ONLY_METHODS = listOf("duration", "duration+window", "duration+bracket", "parts+window", "parts+bracket")
 

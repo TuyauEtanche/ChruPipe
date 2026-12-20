@@ -6,6 +6,15 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.32.5 — 2026-12-20
+
+- Archive: admin `POST /api/archive/{source}/rematch` clears every YouTube
+  link and matches again from scratch on what is stored, and the YouTube
+  import now does the same at its end. Matching in several batches kept
+  early links that were made before later uploads were visible to the
+  uniqueness rules (#58). nginx accepts a 50 MB body on the import path
+  only (it was refused with 413 at the 1 MB default).
+
 ## 2.32.4 — 2026-12-20
 
 - Archive: links made on a length alone (no title) are stricter, tested
