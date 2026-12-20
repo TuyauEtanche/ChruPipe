@@ -87,7 +87,7 @@ Date: 10/7/2026</media:description></media:group>
         // date alone: not enough
         assertTrue(links(listOf(meta("y1", "2026-10-08")), listOf(chain("k1", "2026-10-08"), chain("k2", "2026-10-09"))).isEmpty())
         // no title on either side but the lengths agree: linked by duration
-        val byDuration = ArchiveMatching.match(listOf(meta("y1", "2026-10-08", sec = 30_000)), listOf(chain("k1", "2026-10-08", sec = 30_100.0)))
+        val byDuration = ArchiveMatching.match(listOf(meta("y1", "2026-10-08", sec = 30_000)), listOf(chain("k1", "2026-10-08", sec = 30_050.0)))
         assertEquals(listOf("y1" to ArchiveMatching.DURATION), byDuration.map { it.youtubeId to it.method })
         // lengths too far apart (more than max(3 min, 3 %)) and no title: unmatched
         assertTrue(links(listOf(meta("y1", "2026-10-08", sec = 30_000)), listOf(chain("k1", "2026-10-08", sec = 33_000.0))).isEmpty())
@@ -97,20 +97,20 @@ Date: 10/7/2026</media:description></media:group>
     }
 
     @Test
-    fun `duration tolerance is the larger of 3 minutes and 3 percent`() {
-        val short = chain("k1", "2026-10-08", sec = 1_000.0) // tolerance 180 s
-        assertEquals(1, ArchiveMatching.match(listOf(meta("y1", "2026-10-08", sec = 1_180)), listOf(short)).size)
-        assertTrue(ArchiveMatching.match(listOf(meta("y1", "2026-10-08", sec = 1_181)), listOf(short)).isEmpty())
-        val long = chain("k2", "2026-10-08", sec = 36_000.0) // tolerance 1080 s
-        assertEquals(1, ArchiveMatching.match(listOf(meta("y1", "2026-10-08", sec = 34_920)), listOf(long)).size)
-        assertTrue(ArchiveMatching.match(listOf(meta("y1", "2026-10-08", sec = 34_919)), listOf(long)).isEmpty())
+    fun `duration tolerance is the larger of 1 minute and 0 point 2 percent`() {
+        val short = chain("k1", "2026-10-08", sec = 10_000.0) // 0.2 % = 20 s, so the 60 s floor applies
+        assertEquals(1, ArchiveMatching.match(listOf(meta("y1", "2026-10-08", sec = 10_060)), listOf(short)).size)
+        assertTrue(ArchiveMatching.match(listOf(meta("y1", "2026-10-08", sec = 10_061)), listOf(short)).isEmpty())
+        val long = chain("k2", "2026-10-08", sec = 50_000.0) // 0.2 % = 100 s
+        assertEquals(1, ArchiveMatching.match(listOf(meta("y1", "2026-10-08", sec = 50_100)), listOf(long)).size)
+        assertTrue(ArchiveMatching.match(listOf(meta("y1", "2026-10-08", sec = 50_101)), listOf(long)).isEmpty())
     }
 
     @Test
     fun `title and duration together are recorded as both`() {
         val result = ArchiveMatching.match(
             listOf(meta("y1", "2026-10-08", original = "Bloodbath at the arena", sec = 30_000)),
-            listOf(chain("k1", "2026-10-08", "Bloodbath at the arena", sec = 30_060.0)),
+            listOf(chain("k1", "2026-10-08", "Bloodbath at the arena", sec = 30_040.0)),
         )
         assertEquals(ArchiveMatching.TITLE_DURATION, result.single().method)
         // title only when the length is unknown
@@ -123,7 +123,7 @@ Date: 10/7/2026</media:description></media:group>
     fun `several streams on a day are told apart by duration when no titles exist`() {
         val result = links(
             listOf(meta("y1", "2026-10-08", sec = 20_000), meta("y2", "2026-10-08", sec = 5_000)),
-            listOf(chain("long", "2026-10-08", sec = 20_100.0), chain("short", "2026-10-08", sec = 5_050.0)),
+            listOf(chain("long", "2026-10-08", sec = 20_030.0), chain("short", "2026-10-08", sec = 5_040.0)),
         )
         assertEquals(mapOf("y1" to "long", "y2" to "short"), result)
         // both fit both streams (same length): ambiguous, so none
@@ -149,14 +149,17 @@ Date: 10/7/2026</media:description></media:group>
     @Test
     fun `a strong title match crosses one day only when the other day has no competitor`() {
         val title = "Bloodbath at the arena tonight"
-        val strong = chain("k1", "2026-10-09", title)
-        assertEquals(mapOf("y1" to "k1"), links(listOf(meta("y1", "2026-10-08", original = title)), listOf(strong)))
+        val strong = chain("k1", "2026-10-09", title, sec = 20_000.0)
+        assertEquals(mapOf("y1" to "k1"), links(listOf(meta("y1", "2026-10-08", original = title, sec = 20_030)), listOf(strong)))
+        // a strong title across midnight is not enough without the length agreeing
+        assertTrue(links(listOf(meta("y1", "2026-10-08", original = title)), listOf(strong)).isEmpty())
+        assertTrue(links(listOf(meta("y1", "2026-10-08", original = title, sec = 20_400)), listOf(strong)).isEmpty())
         // another upload is dated on that stream's day: it competes
-        assertTrue(links(listOf(meta("y1", "2026-10-08", original = title), meta("y2", "2026-10-09", original = "Something else")), listOf(strong)).isEmpty())
+        assertTrue(links(listOf(meta("y1", "2026-10-08", original = title, sec = 20_030), meta("y2", "2026-10-09", original = "Something else")), listOf(strong)).isEmpty())
         // two days away
-        assertTrue(links(listOf(meta("y1", "2026-10-07", original = title)), listOf(strong)).isEmpty())
+        assertTrue(links(listOf(meta("y1", "2026-10-07", original = title, sec = 20_030)), listOf(strong)).isEmpty())
         // two equally strong neighbours
-        assertTrue(links(listOf(meta("y1", "2026-10-08", original = title)), listOf(strong, chain("k0", "2026-10-07", title))).isEmpty())
+        assertTrue(links(listOf(meta("y1", "2026-10-08", original = title, sec = 20_030)), listOf(strong, chain("k0", "2026-10-07", title, sec = 20_010.0))).isEmpty())
     }
 
     @Test
@@ -185,19 +188,19 @@ Date: 10/7/2026</media:description></media:group>
     fun `parts whose lengths add up to the stream share it`() {
         val result = ArchiveMatching.match(
             listOf(meta("p2", "2026-10-08", title = "Show - Part 2", sec = 12_000), meta("p1", "2026-10-08", title = "Show - Part 1", sec = 18_000)),
-            listOf(chain("k1", "2026-10-08", sec = 30_100.0), chain("k0", "2026-10-07")),
+            listOf(chain("k1", "2026-10-08", sec = 30_050.0), chain("k0", "2026-10-07")),
         )
         assertEquals(setOf("p1" to "k1", "p2" to "k1"), result.map { it.youtubeId to it.key }.toSet())
         assertTrue(result.all { it.method == ArchiveMatching.PARTS_DURATION })
         assertEquals("p1", result.single { it.primary }.youtubeId)
         // the sum is off by more than the tolerance: not linked
-        assertTrue(links(listOf(meta("p2", "2026-10-08", title = "Show - Part 2", sec = 12_000), meta("p1", "2026-10-08", title = "Show - Part 1", sec = 14_000)), listOf(chain("k1", "2026-10-08", sec = 30_100.0))).isEmpty())
+        assertTrue(links(listOf(meta("p2", "2026-10-08", title = "Show - Part 2", sec = 12_000), meta("p1", "2026-10-08", title = "Show - Part 1", sec = 14_000)), listOf(chain("k1", "2026-10-08", sec = 30_050.0))).isEmpty())
         // same Part number twice: not parts
         assertTrue(links(listOf(meta("a", "2026-10-08", title = "Show - Part 1", sec = 15_000), meta("b", "2026-10-08", title = "Show - Part 1", sec = 15_000)), listOf(chain("k1", "2026-10-08", sec = 30_000.0))).isEmpty())
         // two streams on the day: the parts go to the one their sum fits
         val two = ArchiveMatching.match(
             listOf(meta("p1", "2026-10-08", title = "Show - Part 1", sec = 10_000), meta("p2", "2026-10-08", title = "Show - Part 2", sec = 8_000)),
-            listOf(chain("big", "2026-10-08", sec = 40_000.0), chain("fit", "2026-10-08", sec = 18_050.0)),
+            listOf(chain("big", "2026-10-08", sec = 40_000.0), chain("fit", "2026-10-08", sec = 18_040.0)),
         )
         assertEquals(setOf("fit"), two.map { it.key }.toSet())
     }

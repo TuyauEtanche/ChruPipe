@@ -427,6 +427,58 @@ object ArchiveRepository {
         changed
     }
 
+    /** One upload as exported from another instance of the archive (descriptions and times already read) */
+    @kotlinx.serialization.Serializable
+    data class YoutubeMetaExport(
+        val youtubeId: String, val title: String, val uploadOrder: Int? = null, val durationSec: Long? = null,
+        val description: String? = null, val publishedAt: Long? = null, val unreadable: Boolean = false, val platform: String? = null,
+    )
+
+    fun exportYoutubeMeta(source: String): List<YoutubeMetaExport> = youtubeMeta(source).filter { it.descriptionFetched }.map {
+        YoutubeMetaExport(it.youtubeId, it.title, it.uploadOrder, it.durationSec, it.description, it.publishedAt, it.unreadable, it.platform)
+    }
+
+    /**
+     * Seeds uploads from an export so their descriptions needn't be read again: new uploads are inserted as read;
+     * known ones only gain what they lack (description, publish time, length, position). Dates and links are never
+     * set here: re-parsing and matching do that. Returns how many uploads were inserted or filled.
+     */
+    fun importYoutubeMeta(source: String, items: List<YoutubeMetaExport>): Int = transaction {
+        val known = ArchiveYoutubeMetaTable.selectAll().where { ArchiveYoutubeMetaTable.archiveSource eq source }.associate { it[ArchiveYoutubeMetaTable.youtubeId] to it.toMeta() }
+        var changed = 0
+        for (item in items) {
+            val row = known[item.youtubeId]
+            if (row == null) {
+                ArchiveYoutubeMetaTable.insert {
+                    it[youtubeId] = item.youtubeId
+                    it[archiveSource] = source
+                    it[title] = item.title.take(500)
+                    it[platform] = item.platform
+                    it[uploadOrder] = item.uploadOrder
+                    it[durationSec] = item.durationSec
+                    it[description] = item.description
+                    it[publishedAt] = item.publishedAt
+                    it[unreadable] = item.unreadable
+                    it[descriptionFetched] = true
+                }
+                changed++
+            } else if (row.description == null && !row.unreadable && (item.description != null || item.unreadable)) {
+                ArchiveYoutubeMetaTable.update({ ArchiveYoutubeMetaTable.youtubeId eq item.youtubeId }) {
+                    it[description] = item.description
+                    it[publishedAt] = item.publishedAt ?: row.publishedAt
+                    it[unreadable] = item.unreadable
+                    it[descriptionFetched] = true
+                    if (row.durationSec == null) it[durationSec] = item.durationSec
+                    if (row.uploadOrder == null) it[uploadOrder] = item.uploadOrder
+                }
+                changed++
+            } else if (row.uploadOrder != item.uploadOrder && item.uploadOrder != null) {
+                ArchiveYoutubeMetaTable.update({ ArchiveYoutubeMetaTable.youtubeId eq item.youtubeId }) { it[uploadOrder] = item.uploadOrder }
+            }
+        }
+        changed
+    }
+
     private const val DETAILS_MIGRATION = "migration.details58"
 
     /**

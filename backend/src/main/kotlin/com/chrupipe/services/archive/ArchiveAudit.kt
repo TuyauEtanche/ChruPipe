@@ -11,6 +11,7 @@ object ArchiveAudit {
         val youtubeId: String, val title: String, val uploadDate: String?, val dateSource: String?,
         val key: String, val streamDate: String?, val method: String?, val score: Double?,
         val uploadDurationSec: Long? = null, val chainDurationSec: Long? = null,
+        val publishedAt: Long? = null, val chainStartUnix: Long? = null,
     )
 
     @Serializable
@@ -35,6 +36,8 @@ object ArchiveAudit {
         val linksWithoutMethod: Int,
         /** The upload's description date ≠ the stream's date. Must be 0, except a strong-title match across midnight. */
         val dateMismatches: List<Link>,
+        /** One day apart, confirmed by both a strong title and the length (the streamer's "date" for a stream that ran past midnight); not counted as mismatches */
+        val crossMidnightLinks: List<Link>,
         /** Uploads whose id sits on more than one archive entry (must be 0) */
         val uploadsOnSeveralStreams: List<String>,
         /** Streams with more than one upload that isn't told apart by a distinct Part number (must be 0) */
@@ -45,20 +48,30 @@ object ArchiveAudit {
         val unmatchedChains: List<UnmatchedChain>,
         val streamsByMonthWithKickTitle: Map<String, KickMonth>,
         /** Links per evidence: how many uploads and streams have a length, and how many links fit within max(3 min, 3 %) */
+        /** Uploads published later than an upload listed before them (playlist order should be publish order); must be 0 for brackets to be used */
+        val publishOrderExceptions: List<String>,
+        /** Width in days of each bracket used for an upload with no exact publish time */
+        val bracketWidthDays: List<Double>,
+        val undatedByYear: Map<String, Int>,
         val uploadsWithDuration: Int,
         val streamsWithDuration: Int,
     )
 
+    private fun isCrossMidnight(l: Link) = l.uploadDate != null && l.streamDate != null && l.uploadDate != l.streamDate &&
+        l.method == ArchiveMatching.TITLE_DURATION &&
+        kotlin.math.abs(java.time.temporal.ChronoUnit.DAYS.between(java.time.LocalDate.parse(l.uploadDate), java.time.LocalDate.parse(l.streamDate))) == 1L
+
     fun report(sourceId: String): Report {
         val metas = ArchiveRepository.youtubeMeta(sourceId)
         val vods = ArchiveRepository.all(sourceId).associateBy { it.key }
+        val brackets = ArchiveSyncer.publishBrackets(metas)
         val chains = ArchiveSyncer.streamCandidates(sourceId)
         val chainByKey = chains.associateBy { it.key }
         val kickStarts = vods.values.filter { it.kickId != null }.mapNotNull { it.streamStartUnix }.toSet()
         fun hasKick(key: String) = vods[key]?.let { it.kickId != null || it.streamStartUnix in kickStarts } == true
         val links = metas.filter { it.matchedKey != null }.map {
             Link(it.youtubeId, it.title, it.streamDate, it.dateSource, it.matchedKey!!, vods[it.matchedKey]?.streamDate, it.matchMethod, it.matchScore,
-                it.durationSec, chainByKey[it.matchedKey]?.durationSec?.toLong())
+                it.durationSec, chainByKey[it.matchedKey]?.durationSec?.toLong(), it.publishedAt, chainByKey[it.matchedKey]?.startUnix)
         }.sortedWith(compareBy({ it.streamDate ?: "" }, { it.key }, { it.youtubeId }))
         val matchedKeys = metas.mapNotNull { it.matchedKey }.toSet() + vods.values.filter { it.youtubeId != null }.map { it.key }
         val byStream = metas.filter { it.matchedKey != null }.groupBy { it.matchedKey!! }
@@ -70,7 +83,8 @@ object ArchiveAudit {
             links = links,
             linksByMethod = links.groupingBy { it.method ?: "none" }.eachCount().toSortedMap(),
             linksWithoutMethod = links.count { it.method == null },
-            dateMismatches = links.filter { it.uploadDate != it.streamDate },
+            dateMismatches = links.filter { it.uploadDate != null && it.uploadDate != it.streamDate && !isCrossMidnight(it) },
+            crossMidnightLinks = links.filter { isCrossMidnight(it) },
             uploadsOnSeveralStreams = vods.values.mapNotNull { it.youtubeId }.groupingBy { it }.eachCount().filter { it.value > 1 }.keys.sorted(),
             streamsWithSeveralNonPartUploads = byStream.filter { (_, uploads) ->
                 uploads.size > 1 && uploads.map { ArchiveMatching.partNumber(it.title) }.let { n -> n.any { it == null } || n.distinct().size != n.size }
@@ -82,6 +96,9 @@ object ArchiveAudit {
                 .map { UnmatchedChain(it.key, it.date, it.durationSec?.toLong(), hasKick(it.key)) },
             streamsByMonthWithKickTitle = chains.groupBy { it.date?.take(7) ?: "undated" }.toSortedMap()
                 .mapValues { (_, list) -> KickMonth(list.size, list.count { hasKick(it.key) }) },
+            publishOrderExceptions = brackets.exceptions,
+            bracketWidthDays = brackets.byId.values.map { (lo, hi) -> (hi - lo) / 86400.0 }.sorted(),
+            undatedByYear = metas.filter { it.streamDate == null }.groupingBy { m -> (m.publishedAt ?: brackets.byId[m.youtubeId]?.first)?.let { java.time.Instant.ofEpochSecond(it).atZone(java.time.ZoneOffset.UTC).year.toString() } ?: "unknown" }.eachCount().toSortedMap(),
             uploadsWithDuration = metas.count { it.durationSec != null },
             streamsWithDuration = chains.count { it.durationSec != null },
         )

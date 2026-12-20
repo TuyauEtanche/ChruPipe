@@ -243,20 +243,54 @@ object ArchiveSyncer {
             // Kick's title is the real one; an archive file name counts too (not "no-title")
             val title = it.originalTitle ?: it.title.takeIf { _ -> it.titleSource == "kick" }
                 ?: it.archiveName.takeUnless { name -> name.equals("no-title", ignoreCase = true) || name.isBlank() }
-            ArchiveMatching.Chain(it.key, it.streamDate, title, linked = it.youtubeId != null, durationSec = durations[it.key])
+            ArchiveMatching.Chain(it.key, it.streamDate, title, linked = it.youtubeId != null, durationSec = durations[it.key], startUnix = it.streamStartUnix)
         }
     }
 
-    /** Links dated, unmatched uploads to archive streams on evidence. Returns how many links were made. */
+    /**
+     * Links unmatched uploads to archive streams on evidence. Dated uploads first (date + title and/or length), then
+     * undated ones (no description date, incl. unreadable ones) by length inside a publish-time window.
+     * Returns how many links were made.
+     */
     fun runMatching(sourceId: String): Int {
         ArchiveRepository.ensureEvidenceMigration(sourceId)
-        val all = ArchiveRepository.youtubeMeta(sourceId).filter { it.streamDate != null }
-        if (all.none { it.matchedKey == null }) return 0
-        val byId = all.associateBy { it.youtubeId }
-        val links = ArchiveMatching.match(
-            all.map { ArchiveMatching.Meta(it.youtubeId, it.streamDate!!, it.title, it.originalTitle, it.uploadOrder, linked = it.matchedKey != null, durationSec = it.durationSec) },
-            streamCandidates(sourceId),
-        )
+        var made = 0
+        val rows = ArchiveRepository.youtubeMeta(sourceId)
+        val dated = rows.filter { it.streamDate != null }
+        if (dated.any { it.matchedKey == null }) {
+            val byId = dated.associateBy { it.youtubeId }
+            val links = ArchiveMatching.match(
+                dated.map {
+                    ArchiveMatching.Meta(it.youtubeId, it.streamDate!!, it.title, it.originalTitle, it.uploadOrder, linked = it.matchedKey != null, durationSec = it.durationSec)
+                },
+                streamCandidates(sourceId),
+            )
+            made += links.count { ArchiveRepository.applyYoutubeMatch(sourceId, byId.getValue(it.youtubeId), it.key, it.method, it.score, it.primary) }
+        }
+        made += runWindowMatching(sourceId)
+        return made
+    }
+
+    /** The undated uploads' publish times: exact when the page gave one, else bracketed by neighbours in the playlist */
+    fun publishBrackets(rows: List<ArchiveRepository.YoutubeMetaRow>) =
+        ArchiveMatching.brackets(rows.filter { it.uploadOrder != null }.map { Triple(it.youtubeId, it.uploadOrder!!, it.publishedAt) })
+
+    private fun runWindowMatching(sourceId: String): Int {
+        val rows = ArchiveRepository.youtubeMeta(sourceId)
+        val undated = rows.filter { it.streamDate == null && it.matchedKey == null }
+        if (undated.isEmpty()) return 0
+        val brackets = publishBrackets(rows).byId
+        val metas = undated.mapNotNull {
+            val exact = it.publishedAt
+            val (lo, hi) = if (exact != null) exact to exact else brackets[it.youtubeId] ?: return@mapNotNull null
+            ArchiveMatching.Meta(it.youtubeId, "", it.title, it.originalTitle, it.uploadOrder, durationSec = it.durationSec, publishedLo = lo, publishedHi = hi, bracketed = exact == null)
+        }
+        val others = rows.filter { it.streamDate != null && it.matchedKey == null }.map {
+            ArchiveMatching.Meta(it.youtubeId, it.streamDate!!, it.title, it.originalTitle, it.uploadOrder, durationSec = it.durationSec)
+        }
+        val taken = rows.mapNotNull { it.matchedKey }.toSet() + streamCandidates(sourceId).filter { it.linked }.map { it.key }
+        val byId = rows.associateBy { it.youtubeId }
+        val links = ArchiveMatching.matchUndated(metas, others, streamCandidates(sourceId), taken)
         return links.count { ArchiveRepository.applyYoutubeMatch(sourceId, byId.getValue(it.youtubeId), it.key, it.method, it.score, it.primary) }
     }
 }

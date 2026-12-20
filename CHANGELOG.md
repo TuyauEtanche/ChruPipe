@@ -6,15 +6,29 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
-## 2.32.2 — 2026-12-19
+## 2.32.3 — 2026-12-20
 
 - Archive: a date alone no longer links an upload to a stream (#58). The
   backfill lists the channel from its uploads playlist (falling back to the
   Live and Videos tabs only if that fails) and stores each upload's length.
   An upload links to a stream when the titles match and/or the lengths agree
-  within max(3 min, 3 %); "Part N" uploads link when their lengths add up to
+  within max(1 min, 0.2 %) (set from the 209 title-confirmed links whose lengths
+  agree: median difference about 25 s); "Part N" uploads link when their lengths add up to
   the stream the same way. The link records which evidence made it. With
   neither, the upload stays unmatched.
+- Descriptions are HTML in the extractor ("<br>Date: 10/8/2026"); they were read
+  as one line, so most uploads looked undated. Fixed, plus two-digit years
+  ("2/12/20"), a missing colon ("Date1/26/2024") and a bare date line. Dated
+  uploads: 262 → 1218 of 1580.
+- The full description text and exact publish time of every upload are now
+  stored, so parsing can change without fetching again. Admin export/import of
+  them (`GET/POST /archive/{source}/youtube-export|youtube-import`) seeds another
+  instance.
+- Undated uploads (including age-restricted ones) link when exactly one stream
+  that started before the upload was published (within 21 days of it; for
+  uploads with no exact time, bracketed by their neighbours in the playlist)
+  fits the length and no other upload does (`duration+window`,
+  `duration+bracket`).
 - One-time clean-up on first start: links made by date alone are removed and
   the channel is listed again once to fill in lengths. The backfill also reads
   every archive file's real length (once each).

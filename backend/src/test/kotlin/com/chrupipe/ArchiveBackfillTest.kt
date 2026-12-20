@@ -49,6 +49,11 @@ class ArchiveBackfillTest {
 
     private val noWait = HostThrottle(0)
 
+    /** What 2.32.0 / 2.32.1 left behind: read, but no text kept */
+    private fun forgetText(id: String) {
+        transaction { ArchiveYoutubeMetaTable.update({ ArchiveYoutubeMetaTable.youtubeId eq id }) { it[description] = null } }
+    }
+
     // Days at noon UTC 2026-01-01 .. : 1767268800 = 2026-01-01T12:00:00Z (still Jan 1 in Los Angeles)
     private fun day(n: Int) = "v$n.mp4" to (1767268800L + (n - 1) * 86_400L)
 
@@ -190,5 +195,49 @@ class ArchiveBackfillTest {
         assertEquals("v2.mp4", ArchiveRepository.get("fake", "v2.mp4")!!.key)
         assertEquals("no", ArchiveRepository.state("fake", "backfill.listed"))
         assertFalse(ArchiveRepository.ensureDurationMigration("fake"))
+    }
+
+    @Test
+    fun `an import seeds descriptions and publish times, re-parsing dates them without fetching, matching links them`() = withApi {
+        ArchiveSyncer.syncCatalogue(Catalogue(listOf(day(1), day(2))))
+        ArchiveRepository.setFileDuration("fake", "v1.mp4", 20_000_000)
+        ArchiveRepository.setFileDuration("fake", "v2.mp4", 15_000_000)
+        // The target already knows the uploads from an old run: read, but no text kept
+        ArchiveRepository.storeListedUploads("fake", listOf(VodMetadata("a", "A", durationSec = 20_010, order = 1), VodMetadata("b", "B", durationSec = 15_020, order = 0)))
+        ArchiveRepository.setYoutubeDescription("a", VodMetadata("a", ""))
+        forgetText("a")
+        val items = listOf(
+            ArchiveRepository.YoutubeMetaExport("a", "A", 1, 20_010, "Original stream title: x<br>Date: 1/1/2026<br>", 1_770_000_000),
+            ArchiveRepository.YoutubeMetaExport("b", "B", 0, 15_020, "Date1/2/26", 1_770_100_000),
+            ArchiveRepository.YoutubeMetaExport("gated", "G", 2, 9_000, null, null, unreadable = true),
+        )
+        assertEquals(3, ArchiveRepository.importYoutubeMeta("fake", items))
+        assertEquals(0, ArchiveRepository.importYoutubeMeta("fake", items), "a second import changes nothing")
+        assertEquals(2, ArchiveRepository.reparseStoredDescriptions("fake"))
+        val meta = ArchiveRepository.youtubeMeta("fake").associateBy { it.youtubeId }
+        assertEquals("2026-01-01", meta.getValue("a").streamDate)
+        assertEquals("2026-01-02", meta.getValue("b").streamDate)
+        assertEquals(1_770_000_000L, meta.getValue("a").publishedAt)
+        assertTrue(meta.getValue("gated").unreadable)
+        assertEquals(2, ArchiveSyncer.runMatching("fake"))
+        assertEquals("v1.mp4", ArchiveRepository.youtubeMeta("fake").single { it.youtubeId == "a" }.matchedKey)
+        // The export carries what is needed to seed another instance
+        assertEquals(setOf("a", "b", "gated"), ArchiveRepository.exportYoutubeMeta("fake").map { it.youtubeId }.toSet())
+        assertEquals("Date1/2/26", ArchiveRepository.exportYoutubeMeta("fake").single { it.youtubeId == "b" }.description)
+    }
+
+    @Test
+    fun `the details migration marks uploads with no stored description to be read once more, except unreadable ones`() = withApi {
+        ArchiveRepository.storeListedUploads("fake", listOf(VodMetadata("old", "O", order = 0), VodMetadata("gated", "G", order = 1), VodMetadata("new", "N", order = 2)))
+        ArchiveRepository.setYoutubeDescription("old", VodMetadata("old", ""))
+        forgetText("old")
+        ArchiveRepository.setYoutubeDescription("gated", VodMetadata("gated", ""), unreadable = true)
+        ArchiveRepository.setYoutubeDescription("new", VodMetadata("new", "", description = "Date: 1/1/2026"))
+        ArchiveRepository.setState("fake", "migration.details58", "")
+        assertTrue(ArchiveRepository.ensureDetailsMigration("fake"))
+        val m = ArchiveRepository.youtubeMeta("fake").associateBy { it.youtubeId }
+        assertFalse(m.getValue("old").descriptionFetched)
+        assertTrue(m.getValue("gated").descriptionFetched)
+        assertTrue(m.getValue("new").descriptionFetched)
     }
 }

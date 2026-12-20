@@ -9,12 +9,14 @@ import java.time.LocalDate
  */
 object ArchiveMatching {
     /** One stream. [key] is its first file, [date] the Los Angeles date of its first start, [title] the best known real title (Kick). */
-    data class Chain(val key: String, val date: String?, val title: String?, val linked: Boolean = false, val durationSec: Double? = null)
+    data class Chain(val key: String, val date: String?, val title: String?, val linked: Boolean = false, val durationSec: Double? = null, val startUnix: Long? = null)
 
     /** A YouTube upload whose date was read from its description or title; [linked] = already has a link (kept) */
     data class Meta(
         val youtubeId: String, val date: String, val title: String, val originalTitle: String?,
         val uploadOrder: Int? = null, val linked: Boolean = false, val durationSec: Long? = null,
+        /** When the upload was published, as known: an exact time (lo = hi) or a bracket from its neighbours in the playlist */
+        val publishedLo: Long? = null, val publishedHi: Long? = null, val bracketed: Boolean = false,
     )
 
     /** [primary]: the upload whose title and id are written onto the archive entry (the others only point at it) */
@@ -26,13 +28,23 @@ object ArchiveMatching {
     const val TITLE_DURATION = "title+duration"
     const val PARTS_DURATION = "parts+duration"
     const val PARTS_TITLE = "parts+title"
+    /** Undated uploads: a length that fits one stream started shortly before the upload was published (exact time / bracket) */
+    const val DURATION_WINDOW = "duration+window"
+    const val DURATION_BRACKET = "duration+bracket"
+    const val PARTS_WINDOW = "parts+window"
+    const val PARTS_BRACKET = "parts+bracket"
+    /** A stream starts before the upload is published, and at most this long before */
+    const val WINDOW_DAYS = 21L
 
     /** Never overwrite a link with a weaker one */
-    fun rank(method: String?): Int = when (method) { TITLE_DURATION -> 5; TITLE -> 4; DURATION -> 3; PARTS_DURATION -> 2; PARTS_TITLE -> 1; else -> 0 }
+    fun rank(method: String?): Int = when (method) { TITLE_DURATION -> 8; TITLE -> 7; DURATION -> 6; PARTS_DURATION -> 5; PARTS_TITLE -> 4; DURATION_WINDOW -> 3; PARTS_WINDOW -> 2; DURATION_BRACKET -> 1; PARTS_BRACKET -> 0; else -> 0 }
 
-    /** Upload and stream lengths agree within max(3 min, 3 %) */
-    const val DURATION_MIN_TOLERANCE_SEC = 180.0
-    const val DURATION_TOLERANCE = 0.03
+    /**
+     * Upload and stream lengths agree within max(1 min, 0.2 %). From the data (issue #58): of 209 title-confirmed links
+     * whose lengths agree, the median difference is 23 s, 70 % are within 30 s, 84 % within 60 s, 93 % within 3 min.
+     */
+    const val DURATION_MIN_TOLERANCE_SEC = 60.0
+    const val DURATION_TOLERANCE = 0.002
 
     fun tolerance(chainSec: Double) = maxOf(DURATION_MIN_TOLERANCE_SEC, DURATION_TOLERANCE * chainSec)
 
@@ -158,7 +170,7 @@ object ArchiveMatching {
             }
         }
 
-        // 3. Next to a day boundary: only a strong title match, and nobody else dated on the other day
+        // 3. Next to a day boundary: only a strong title match confirmed by the length, and nobody else dated on the other day
         for (meta in metas.filter { it.youtubeId !in takenMetas }) {
             val day = LocalDate.parse(meta.date)
             val near = listOf(day.minusDays(1), day.plusDays(1)).map { it.toString() }.flatMap { chainsByDate[it].orEmpty() }
@@ -169,8 +181,90 @@ object ArchiveMatching {
             val chain = best.first
             if (metas.any { it.youtubeId != meta.youtubeId && it.date == chain.date }) continue
             if (metas.any { it.youtubeId != meta.youtubeId && it.youtubeId !in takenMetas && score(it, chain) >= MIN_SIMILARITY }) continue
-            add(meta, chain, if (gap(meta, chain) != null) TITLE_DURATION else TITLE, best.second)
+            // Across midnight the title alone isn't enough: the length has to agree too
+            if (gap(meta, chain) == null) continue
+            add(meta, chain, TITLE_DURATION, best.second)
         }
         return links
+    }
+
+    private fun windowAdmits(meta: Meta, chain: Chain, windowDays: Long = WINDOW_DAYS): Boolean {
+        val start = chain.startUnix ?: return false
+        val hi = meta.publishedHi ?: return false
+        val lo = meta.publishedLo ?: return false
+        return start < hi && start >= lo - windowDays * 86_400
+    }
+
+    /**
+     * Undated uploads (no description date, incl. age-restricted ones), by when they were published: a stream matches
+     * when it started before the upload's publish time (the upper bound) and no more than [WINDOW_DAYS] before the lower
+     * bound, the length fits, exactly one free stream in the window fits, and that stream fits no other upload.
+     * Parts: the same on the sum of distinct-numbered parts. [others] = uploads that stay unlinked and compete
+     * (dated ones compete by their date, undated ones by their window).
+     */
+    fun matchUndated(undated: List<Meta>, others: List<Meta>, chains: List<Chain>, takenChains: Set<String>, windowDays: Long = WINDOW_DAYS): List<Link> {
+        val links = ArrayList<Link>()
+        val taken = takenChains.toMutableSet()
+        val usedMetas = HashSet<String>()
+        val free = chains.filter { it.key !in taken && it.startUnix != null && it.durationSec != null }
+        val pool = undated.filter { it.publishedHi != null && it.publishedLo != null && !it.linked }
+
+        fun competes(other: Meta, chain: Chain, sec: Double?): Boolean {
+            if (other.linked) return false
+            val fits = durationGap(other.durationSec?.toDouble(), chain.durationSec) != null
+            if (!fits) return false
+            return if (other.date.isNotEmpty()) other.date == chain.date else windowAdmits(other, chain, windowDays)
+        }
+        fun method(meta: Meta, parts: Boolean) = if (parts) (if (meta.bracketed) PARTS_BRACKET else PARTS_WINDOW) else (if (meta.bracketed) DURATION_BRACKET else DURATION_WINDOW)
+
+        // Single uploads
+        for (meta in pool) {
+            val candidates = free.filter { it.key !in taken && windowAdmits(meta, it, windowDays) && gap(meta, it) != null && !conflicts(meta, it) }
+            val chain = candidates.singleOrNull() ?: continue
+            val rivals = (pool + others).filter { it.youtubeId != meta.youtubeId && it.youtubeId !in usedMetas && competes(it, chain, null) }
+            if (rivals.isNotEmpty()) continue
+            links += Link(meta.youtubeId, chain.key, method(meta, false), 1 - (gap(meta, chain)!! / tolerance(chain.durationSec!!)))
+            usedMetas += meta.youtubeId
+            taken += chain.key
+        }
+
+        // Parts: uploads of one title stem with distinct Part numbers whose lengths add up to one stream
+        val parts = pool.filter { it.youtubeId !in usedMetas && partNumber(it.title) != null }.groupBy { stem(it.title) }.values
+        for (group in parts) {
+            val numbers = group.map { partNumber(it.title) }
+            if (group.size < 2 || numbers.distinct().size != numbers.size || group.any { it.durationSec == null }) continue
+            val sum = group.sumOf { it.durationSec!! }.toDouble()
+            val candidates = free.filter { c -> c.key !in taken && group.all { windowAdmits(it, c, windowDays) && !conflicts(it, c) } && durationGap(sum, c.durationSec) != null }
+            val chain = candidates.singleOrNull() ?: continue
+            val rivals = others.filter { it.youtubeId !in usedMetas && competes(it, chain, null) } +
+                pool.filter { it !in group && it.youtubeId !in usedMetas && competes(it, chain, null) }
+            if (rivals.isNotEmpty()) continue
+            val firstNumber = numbers.minOf { it!! }
+            group.forEach { links += Link(it.youtubeId, chain.key, method(it, true), 1.0, primary = partNumber(it.title) == firstNumber); usedMetas += it.youtubeId }
+            taken += chain.key
+        }
+        return links
+    }
+
+    /** Playlist order is publish order (newest first). Returns, per upload without an exact time, the bracket from its nearest readable neighbours. */
+    class Brackets(val byId: Map<String, Pair<Long, Long>>, val exceptions: List<String>)
+
+    /** [uploads]: (id, playlist position, exact publish time or null). Exceptions = a later-listed upload published after an earlier-listed one. */
+    fun brackets(uploads: List<Triple<String, Int, Long?>>): Brackets {
+        val ordered = uploads.sortedBy { it.second }
+        val exact = ordered.filter { it.third != null }
+        var floor = Long.MAX_VALUE
+        val exceptions = ArrayList<String>()
+        val monotone = ArrayList<Triple<String, Int, Long?>>()
+        for (u in exact) {
+            if (u.third!! > floor) exceptions += u.first else { floor = u.third!!; monotone += u }
+        }
+        val out = HashMap<String, Pair<Long, Long>>()
+        for (u in ordered.filter { it.third == null }) {
+            val newer = monotone.lastOrNull { it.second < u.second }
+            val older = monotone.firstOrNull { it.second > u.second }
+            if (newer != null && older != null) out[u.first] = older.third!! to newer.third!!
+        }
+        return Brackets(out, exceptions)
     }
 }
