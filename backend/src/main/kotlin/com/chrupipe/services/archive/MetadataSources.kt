@@ -71,6 +71,9 @@ object YouTubeMetaParser {
     fun parseOriginalTitle(description: String): String? =
         ORIGINAL.find(description)?.groupValues?.get(1)?.replace(Regex("\\s+"), " ")?.trim()?.takeIf { it.isNotEmpty() }
 
+    /** A date written in the title; none of the fan channel's titles carry one yet (see the date-format survey on #58) */
+    fun parseDateInTitle(title: String): String? = null
+
     /** "Date: 10/8/2026" (US order) → "2026-10-08" */
     fun parseDate(description: String): String? {
         val match = DATE.find(description) ?: return null
@@ -81,13 +84,17 @@ object YouTubeMetaParser {
 
     fun fromTextFields(youtubeId: String, title: String, description: String, order: Int?): VodMetadata {
         val (clean, platform) = parseTitle(title)
+        val fromDescription = parseDate(description)
+        val date = fromDescription ?: parseDateInTitle(title)
         return VodMetadata(
             externalId = youtubeId,
             title = clean,
             originalTitle = parseOriginalTitle(description),
-            date = parseDate(description),
+            date = date,
             platform = platform,
             order = order,
+            description = description.takeIf { it.isNotEmpty() },
+            dateSource = if (date == null) null else if (fromDescription != null) "description" else "title",
         )
     }
 
@@ -104,6 +111,7 @@ object YouTubeMetaParser {
             fun text(tag: String) = entry.getElementsByTagName(tag).item(0)?.textContent.orEmpty()
             val id = text("yt:videoId").ifEmpty { return@mapNotNull null }
             fromTextFields(id, text("title"), text("media:description"), index)
+                .copy(publishedAt = runCatching { java.time.OffsetDateTime.parse(text("published")).toEpochSecond() }.getOrNull())
         }
     }
 }

@@ -12,9 +12,11 @@ class UploadUnavailable(message: String) : Exception(message)
 
 /** What the backfill needs from YouTube: the channel's video list, and single descriptions */
 interface YoutubeChannelAccess {
+    /** What one upload's page gives: the description text and the exact publish time (unix seconds) */
+    class Details(val description: String, val publishedAt: Long?)
     class Page(val items: List<VodMetadata>, val next: Any?)
     suspend fun listPage(token: Any?): Page
-    suspend fun description(youtubeId: String): String
+    suspend fun details(youtubeId: String): Details
 }
 
 /**
@@ -63,9 +65,9 @@ class NewPipeChannelAccess(private val channelId: String) : YoutubeChannelAccess
         error("unreachable")
     }
 
-    override suspend fun description(youtubeId: String): String = withContext(Dispatchers.IO) {
+    override suspend fun details(youtubeId: String): YoutubeChannelAccess.Details = withContext(Dispatchers.IO) {
         try {
-            ExtractorService.getVideoDescription("https://www.youtube.com/watch?v=$youtubeId")
+            ExtractorService.getVideoDetails("https://www.youtube.com/watch?v=$youtubeId").let { YoutubeChannelAccess.Details(it.first, it.second) }
         } catch (e: org.schabi.newpipe.extractor.exceptions.ContentNotAvailableException) {
             throw UploadUnavailable(e.message ?: e.javaClass.simpleName)
         }
@@ -129,6 +131,7 @@ object ArchiveYoutubeBackfill {
             dateUploads(sourceId, access, describeThrottle)
             ArchiveRepository.setState(sourceId, "backfill.phase", "reading file durations")
             readFileDurations(sourceId)
+            ArchiveRepository.reparseStoredDescriptions(sourceId)
             val linked = ArchiveSyncer.runMatching(sourceId)
             log.info("Archive $sourceId backfill: finished, matching linked $linked uploads")
             ArchiveRepository.setState(sourceId, "backfill.phase", "done")
@@ -172,16 +175,22 @@ object ArchiveYoutubeBackfill {
         val todo = ArchiveRepository.youtubeMeta(sourceId).filter { !it.descriptionFetched }
             .sortedWith(compareBy({ it.uploadOrder ?: Int.MAX_VALUE }, { it.youtubeId }))
         for (upload in todo) {
-            val text = try {
-                throttle.run("youtube.com/describe") { access.description(upload.youtubeId) }
+            var unavailable = false
+            val details = try {
+                throttle.run("youtube.com/describe") { access.details(upload.youtubeId) }
             } catch (e: UploadUnavailable) {
                 // Never readable: counted as read (no date, never retried); the audit lists it as unmatched
                 log.warn("Archive $sourceId backfill: ${upload.youtubeId} can't be read (${e.message}), left undated")
                 unreadable++
+                unavailable = true
                 ArchiveRepository.setState(sourceId, "backfill.unreadable", unreadable.toString())
-                ""
+                YoutubeChannelAccess.Details("", null)
             }
-            ArchiveRepository.setYoutubeDescription(upload.youtubeId, YouTubeMetaParser.fromTextFields(upload.youtubeId, "", text, null))
+            ArchiveRepository.setYoutubeDescription(
+                upload.youtubeId,
+                YouTubeMetaParser.fromTextFields(upload.youtubeId, upload.title, details.description, null).copy(publishedAt = details.publishedAt),
+                unreadable = unavailable,
+            )
             read++
             ArchiveRepository.setState(sourceId, "backfill.descriptions", read.toString())
         }

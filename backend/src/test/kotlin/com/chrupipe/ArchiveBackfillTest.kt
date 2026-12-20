@@ -29,11 +29,11 @@ class ArchiveBackfillTest {
             }
             return YoutubeChannelAccess.Page(items, (from + pageSize).takeIf { it < ids.size })
         }
-        override suspend fun description(youtubeId: String): String {
+        override suspend fun details(youtubeId: String): YoutubeChannelAccess.Details {
             if (youtubeId == failOnDescribe) error("boom")
             if (youtubeId in unreadable) throw UploadUnavailable("Sign in to confirm your age")
             described += youtubeId
-            return descriptions[youtubeId] ?: "no date here"
+            return YoutubeChannelAccess.Details(descriptions[youtubeId] ?: "no date here", 1_700_000_000L + ids.indexOf(youtubeId))
         }
     }
 

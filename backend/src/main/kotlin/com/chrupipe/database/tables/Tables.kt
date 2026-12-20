@@ -294,6 +294,12 @@ object ArchiveYoutubeMetaTable : Table("archive_youtube_meta") {
     /** Position in the channel's video list (0 = newest) */
     val uploadOrder = integer("upload_order").nullable()
     val descriptionFetched = bool("description_fetched").default(false)
+    /** The upload's full description as fetched (kept so date parsing can change without fetching again) */
+    val description = text("description").nullable()
+    /** Exact publish time, unix seconds */
+    val publishedAt = long("published_at").nullable()
+    /** The description can never be read (age-restricted, blocked) */
+    val unreadable = bool("unreadable").default(false)
     /** Length of the upload in seconds (from the channel listing); null = not listed with one yet */
     val durationSec = long("duration_sec").nullable()
     val matchedKey = varchar("matched_key", 500).nullable()

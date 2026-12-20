@@ -461,10 +461,14 @@ object ExtractorService {
      * A video's description without resolving its streams (lighter than [getStreams]:
      * no stream URL lookups).
      */
-    fun getVideoDescription(url: String): String {
+    fun getVideoDescription(url: String): String = getVideoDetails(url).first
+
+    /** Description text and exact publish time (unix seconds, null when YouTube gives none) */
+    fun getVideoDetails(url: String): Pair<String, Long?> {
         val extractor = serviceFromUrl(url).getStreamExtractor(url)
         extractor.fetchPage()
-        return extractor.description.content ?: ""
+        val published = try { extractor.uploadDate?.instant?.epochSecond } catch (e: Exception) { null }
+        return (extractor.description.content ?: "") to published
     }
 
     /** Just the channel's avatar (one request; no video list). */
