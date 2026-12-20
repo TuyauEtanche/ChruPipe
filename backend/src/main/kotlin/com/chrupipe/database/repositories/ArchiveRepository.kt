@@ -190,6 +190,10 @@ object ArchiveRepository {
         val dateSource: String? = null,
         val matchMethod: String? = null,
         val matchScore: Double? = null,
+        val durationSec: Long? = null,
+        val description: String? = null,
+        val publishedAt: Long? = null,
+        val unreadable: Boolean = false,
     )
 
     private fun ResultRow.toMeta() = YoutubeMetaRow(
@@ -204,6 +208,10 @@ object ArchiveRepository {
         dateSource = this[ArchiveYoutubeMetaTable.dateSource],
         matchMethod = this[ArchiveYoutubeMetaTable.matchMethod],
         matchScore = this[ArchiveYoutubeMetaTable.matchScore],
+        durationSec = this[ArchiveYoutubeMetaTable.durationSec],
+        description = this[ArchiveYoutubeMetaTable.description],
+        publishedAt = this[ArchiveYoutubeMetaTable.publishedAt],
+        unreadable = this[ArchiveYoutubeMetaTable.unreadable],
     )
 
     /** Stores uploads not seen before (descriptions already read). Returns how many were new. */
@@ -219,9 +227,12 @@ object ArchiveRepository {
                 it[title] = item.title.take(500)
                 it[originalTitle] = item.originalTitle?.take(500)
                 it[streamDate] = item.date
-                it[dateSource] = if (item.date != null) DATE_FROM_DESCRIPTION else null
+                it[dateSource] = if (item.date != null) (item.dateSource ?: DATE_FROM_DESCRIPTION) else null
+                it[description] = item.description
+                it[publishedAt] = item.publishedAt
                 it[platform] = item.platform
                 it[uploadOrder] = item.order
+                it[durationSec] = item.durationSec
                 it[descriptionFetched] = true
             }
             added++
@@ -268,7 +279,14 @@ object ArchiveRepository {
      *    freed so Kick's own title is applied again where Kick still lists the VOD).
      * Derived data only: archive files, Kick facts and descriptions already read are untouched.
      */
-    fun ensureEvidenceMigration(source: String) = transaction {
+    fun ensureEvidenceMigration(source: String): Boolean {
+        val first = firstMigration(source)
+        ensureDurationMigration(source)
+        ensureDetailsMigration(source)
+        return first
+    }
+
+    private fun firstMigration(source: String) = transaction {
         if (state(source, EVIDENCE_MIGRATION) == "done") return@transaction false
         ArchiveYoutubeMetaTable.update({ (ArchiveYoutubeMetaTable.archiveSource eq source) and (ArchiveYoutubeMetaTable.descriptionFetched eq false) }) {
             it[streamDate] = null
@@ -283,9 +301,14 @@ object ArchiveRepository {
             it[matchMethod] = null
             it[matchScore] = null
         }
-        ArchiveVodsTable.selectAll().where {
-            (ArchiveVodsTable.archiveSource eq source) and (ArchiveVodsTable.youtubeId.isNotNull() or (ArchiveVodsTable.titleSource eq "youtube"))
-        }.map { it.toVod() }.forEach { vod ->
+        resetYoutubeVods(source) { it.youtubeId != null || it.titleSource == "youtube" }
+        setState(source, EVIDENCE_MIGRATION, "done")
+        true
+    }
+
+    /** Puts archive entries back to their archive/Kick title and no YouTube id (a Kick id taken by a YouTube title is freed) */
+    private fun resetYoutubeVods(source: String, which: (ArchiveVodRow) -> Boolean) {
+        ArchiveVodsTable.selectAll().where { ArchiveVodsTable.archiveSource eq source }.map { it.toVod() }.filter(which).forEach { vod ->
             ArchiveVodsTable.update({ (ArchiveVodsTable.archiveSource eq source) and (ArchiveVodsTable.key eq vod.key) }) {
                 it[youtubeId] = null
                 it[title] = ArchiveTitles.fallback(vod.archiveName, vod.streamDate).take(500)
@@ -294,7 +317,30 @@ object ArchiveRepository {
                 if (vod.titleSource == "youtube") it[kickId] = null
             }
         }
-        setState(source, EVIDENCE_MIGRATION, "done")
+    }
+
+    private const val DURATION_MIGRATION = "migration.duration58"
+
+    /**
+     * One-time (issue #58, duration evidence): a link made by date alone ("sole-candidate") is no longer enough,
+     * so those links are cleared and rebuilt, and the channel is listed again once so every upload gets its duration.
+     */
+    fun ensureDurationMigration(source: String) = transaction {
+        if (state(source, DURATION_MIGRATION) == "done") return@transaction false
+        val weak = ArchiveYoutubeMetaTable.selectAll().where {
+            (ArchiveYoutubeMetaTable.archiveSource eq source) and ArchiveYoutubeMetaTable.matchedKey.isNotNull() and
+                (ArchiveYoutubeMetaTable.matchMethod.isNull() or (ArchiveYoutubeMetaTable.matchMethod eq "sole-candidate"))
+        }.map { it[ArchiveYoutubeMetaTable.youtubeId] }.toSet()
+        if (weak.isNotEmpty()) {
+            ArchiveYoutubeMetaTable.update({ ArchiveYoutubeMetaTable.youtubeId inList weak }) {
+                it[matchedKey] = null
+                it[matchMethod] = null
+                it[matchScore] = null
+            }
+            resetYoutubeVods(source) { it.youtubeId in weak }
+        }
+        setState(source, "backfill.listed", "no")
+        setState(source, DURATION_MIGRATION, "done")
         true
     }
 
@@ -307,7 +353,10 @@ object ArchiveRepository {
         var added = 0
         for (item in items) {
             if (item.externalId in known) {
-                ArchiveYoutubeMetaTable.update({ ArchiveYoutubeMetaTable.youtubeId eq item.externalId }) { it[uploadOrder] = item.order }
+                ArchiveYoutubeMetaTable.update({ ArchiveYoutubeMetaTable.youtubeId eq item.externalId }) {
+                    it[uploadOrder] = item.order
+                    if (item.durationSec != null) it[durationSec] = item.durationSec
+                }
             } else {
                 ArchiveYoutubeMetaTable.insert {
                     it[youtubeId] = item.externalId
@@ -315,6 +364,7 @@ object ArchiveRepository {
                     it[title] = item.title.take(500)
                     it[platform] = item.platform
                     it[uploadOrder] = item.order
+                    it[durationSec] = item.durationSec
                     it[descriptionFetched] = false
                 }
                 known += item.externalId
@@ -324,15 +374,123 @@ object ArchiveRepository {
         added
     }
 
-    /** Records what an upload's description said; a description without a date stays undated for good */
-    fun setYoutubeDescription(youtubeId: String, meta: VodMetadata) = transaction {
+    /** Fills in the length of known uploads that have none; returns how many were set */
+    fun setUploadDurations(source: String, durations: List<Pair<String, Long>>): Int = transaction {
+        var n = 0
+        for ((id, seconds) in durations) {
+            n += ArchiveYoutubeMetaTable.update({
+                (ArchiveYoutubeMetaTable.archiveSource eq source) and (ArchiveYoutubeMetaTable.youtubeId eq id) and ArchiveYoutubeMetaTable.durationSec.isNull()
+            }) { it[durationSec] = seconds }
+        }
+        n
+    }
+
+    /**
+     * Records what an upload's page gave: the description text and exact publish time are kept for good;
+     * the date comes from them ([VodMetadata.dateSource]); a description without a date stays undated.
+     * [unreadable]: the page can never be read (age-restricted, blocked), so nothing is stored but the fact.
+     */
+    fun setYoutubeDescription(youtubeId: String, meta: VodMetadata, unreadable: Boolean = false) = transaction {
         ArchiveYoutubeMetaTable.update({ ArchiveYoutubeMetaTable.youtubeId eq youtubeId }) {
             it[descriptionFetched] = true
+            it[ArchiveYoutubeMetaTable.unreadable] = unreadable
             it[streamDate] = meta.date
-            it[dateSource] = if (meta.date != null) DATE_FROM_DESCRIPTION else null
+            it[dateSource] = if (meta.date != null) (meta.dateSource ?: DATE_FROM_DESCRIPTION) else null
             it[originalTitle] = meta.originalTitle?.take(500)
             if (meta.platform != null) it[platform] = meta.platform
+            if (!unreadable) {
+                it[description] = meta.description ?: ""
+                if (meta.publishedAt != null) it[publishedAt] = meta.publishedAt
+            }
         }
         Unit
+    }
+
+    /**
+     * Re-reads the stored descriptions (and titles) with the current parser: no fetching. Returns how many uploads
+     * gained or changed a date. Links are never touched here; matching runs afterwards.
+     */
+    fun reparseStoredDescriptions(source: String): Int = transaction {
+        var changed = 0
+        for (row in ArchiveYoutubeMetaTable.selectAll().where { ArchiveYoutubeMetaTable.archiveSource eq source }.map { it.toMeta() }) {
+            val text = row.description ?: continue
+            val parsed = com.chrupipe.services.archive.YouTubeMetaParser.fromTextFields(row.youtubeId, row.title, text, null)
+            if (parsed.date == row.streamDate && parsed.originalTitle == row.originalTitle) continue
+            if (row.matchedKey != null && parsed.date != row.streamDate) continue // a link made on the old date is never silently moved
+            ArchiveYoutubeMetaTable.update({ ArchiveYoutubeMetaTable.youtubeId eq row.youtubeId }) {
+                it[streamDate] = parsed.date
+                it[dateSource] = if (parsed.date != null) (parsed.dateSource ?: DATE_FROM_DESCRIPTION) else null
+                it[originalTitle] = parsed.originalTitle?.take(500)
+            }
+            if (parsed.date != row.streamDate) changed++
+        }
+        changed
+    }
+
+    /** One upload as exported from another instance of the archive (descriptions and times already read) */
+    @kotlinx.serialization.Serializable
+    data class YoutubeMetaExport(
+        val youtubeId: String, val title: String, val uploadOrder: Int? = null, val durationSec: Long? = null,
+        val description: String? = null, val publishedAt: Long? = null, val unreadable: Boolean = false, val platform: String? = null,
+    )
+
+    fun exportYoutubeMeta(source: String): List<YoutubeMetaExport> = youtubeMeta(source).filter { it.descriptionFetched }.map {
+        YoutubeMetaExport(it.youtubeId, it.title, it.uploadOrder, it.durationSec, it.description, it.publishedAt, it.unreadable, it.platform)
+    }
+
+    /**
+     * Seeds uploads from an export so their descriptions needn't be read again: new uploads are inserted as read;
+     * known ones only gain what they lack (description, publish time, length, position). Dates and links are never
+     * set here: re-parsing and matching do that. Returns how many uploads were inserted or filled.
+     */
+    fun importYoutubeMeta(source: String, items: List<YoutubeMetaExport>): Int = transaction {
+        val known = ArchiveYoutubeMetaTable.selectAll().where { ArchiveYoutubeMetaTable.archiveSource eq source }.associate { it[ArchiveYoutubeMetaTable.youtubeId] to it.toMeta() }
+        var changed = 0
+        for (item in items) {
+            val row = known[item.youtubeId]
+            if (row == null) {
+                ArchiveYoutubeMetaTable.insert {
+                    it[youtubeId] = item.youtubeId
+                    it[archiveSource] = source
+                    it[title] = item.title.take(500)
+                    it[platform] = item.platform
+                    it[uploadOrder] = item.uploadOrder
+                    it[durationSec] = item.durationSec
+                    it[description] = item.description
+                    it[publishedAt] = item.publishedAt
+                    it[unreadable] = item.unreadable
+                    it[descriptionFetched] = true
+                }
+                changed++
+            } else if (row.description == null && !row.unreadable && (item.description != null || item.unreadable)) {
+                ArchiveYoutubeMetaTable.update({ ArchiveYoutubeMetaTable.youtubeId eq item.youtubeId }) {
+                    it[description] = item.description
+                    it[publishedAt] = item.publishedAt ?: row.publishedAt
+                    it[unreadable] = item.unreadable
+                    it[descriptionFetched] = true
+                    if (row.durationSec == null) it[durationSec] = item.durationSec
+                    if (row.uploadOrder == null) it[uploadOrder] = item.uploadOrder
+                }
+                changed++
+            } else if (row.uploadOrder != item.uploadOrder && item.uploadOrder != null) {
+                ArchiveYoutubeMetaTable.update({ ArchiveYoutubeMetaTable.youtubeId eq item.youtubeId }) { it[uploadOrder] = item.uploadOrder }
+            }
+        }
+        changed
+    }
+
+    private const val DETAILS_MIGRATION = "migration.details58"
+
+    /**
+     * One-time (issue #58): descriptions and publish times were not kept, so every upload that has no stored description
+     * (and isn't known unreadable) is read once more. After that, parsing changes never need a fetch.
+     */
+    fun ensureDetailsMigration(source: String) = transaction {
+        if (state(source, DETAILS_MIGRATION) == "done") return@transaction false
+        ArchiveYoutubeMetaTable.update({
+            (ArchiveYoutubeMetaTable.archiveSource eq source) and ArchiveYoutubeMetaTable.description.isNull() and (ArchiveYoutubeMetaTable.unreadable eq false)
+        }) { it[descriptionFetched] = false }
+        setState(source, DETAILS_MIGRATION, "done")
+        true
     }
 }

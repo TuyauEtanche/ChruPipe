@@ -35,6 +35,12 @@ data class VodMetadata(
     val platform: String? = null,
     /** Position in the source's list (0 = newest), when it has one */
     val order: Int? = null,
+    /** The upload's full description text (YouTube), kept so parsing can change without fetching again */
+    val description: String? = null,
+    /** Exact publish time (unix seconds), YouTube uploads only */
+    val publishedAt: Long? = null,
+    /** Where [date] was read from: description / title */
+    val dateSource: String? = null,
 )
 
 interface ArchiveSource {

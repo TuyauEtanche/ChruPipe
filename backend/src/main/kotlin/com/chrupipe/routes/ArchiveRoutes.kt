@@ -12,6 +12,7 @@ import com.chrupipe.services.archive.WubbyCatalogueParser
 import com.chrupipe.services.archive.hls.ArchiveThumbnails
 import io.ktor.http.*
 import io.ktor.server.application.*
+import io.ktor.server.request.*
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
 import java.util.concurrent.ConcurrentHashMap
@@ -199,6 +200,24 @@ fun Route.archiveRoutes() {
                 val source = ArchiveSources.get(call.parameters["source"] ?: "")
                     ?: return@get call.respond(HttpStatusCode.NotFound, mapOf("error" to "Unknown archive"))
                 call.respond(com.chrupipe.services.archive.ArchiveAudit.report(source.id))
+            }
+
+            // Export / import of the uploads read so far (descriptions, publish times, lengths), to seed another instance
+            get("/{source}/youtube-export") {
+                val source = ArchiveSources.get(call.parameters["source"] ?: "")
+                    ?: return@get call.respond(HttpStatusCode.NotFound, mapOf("error" to "Unknown archive"))
+                call.respond(ArchiveRepository.exportYoutubeMeta(source.id))
+            }
+            post("/{source}/youtube-import") {
+                val source = ArchiveSources.get(call.parameters["source"] ?: "")
+                    ?: return@post call.respond(HttpStatusCode.NotFound, mapOf("error" to "Unknown archive"))
+                val items = call.receive<List<ArchiveRepository.YoutubeMetaExport>>()
+                val changed = ArchiveRepository.importYoutubeMeta(source.id, items)
+                // Dates and links are derived from the stored text: parse again, then match
+                ArchiveRepository.ensureEvidenceMigration(source.id)
+                ArchiveRepository.reparseStoredDescriptions(source.id)
+                val linked = ArchiveSyncer.runMatching(source.id)
+                call.respond(mapOf("changed" to changed, "linked" to linked))
             }
 
             // Reads every upload's description (resumable); dates come only from there (resumable; see ArchiveYoutubeBackfill)

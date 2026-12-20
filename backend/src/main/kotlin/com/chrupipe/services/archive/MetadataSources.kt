@@ -50,8 +50,32 @@ class KickMetadataSource(
 /** The fan channel's titles and descriptions */
 object YouTubeMetaParser {
     private val PREFIX = Regex("""^\s*Wubby Streams\s*([▶️🟢🟣\s]*)-\s*""")
-    private val ORIGINAL = Regex("""Original stream title:\s*(.*?)\s*(?:\r?\n\s*Date:|\z)""", setOf(RegexOption.DOT_MATCHES_ALL))
-    private val DATE = Regex("""(?m)^\s*Date:\s*(\d{1,2})/(\d{1,2})/(\d{4})""")
+    private val ORIGINAL = Regex("""Original stream title:\s*(.*?)\s*(?:\r?\n\s*(?:Date\s*:?\s*\d|Category:)|\z)""", setOf(RegexOption.DOT_MATCHES_ALL))
+    /** "Date: 10/8/2026", "Date: 2/12/20" (two-digit year), "Date1/26/2024" (colon missing) */
+    private val DATE = Regex("""(?m)^\s*Date\s*:?\s*(\d{1,2})/(\d{1,2})/(\d{4}|\d{2})(?!\d)""")
+    /** A line that is only a date: "8/13/2023" */
+    private val BARE_DATE = Regex("""(?m)^\s*(\d{1,2})/(\d{1,2})/(\d{4})\s*$""")
+
+    private val BR = Regex("""(?i)<\s*br\s*/?\s*>|</\s*p\s*>|</\s*div\s*>""")
+    private val TAG = Regex("""<[^>]*>""")
+    private val ENTITY = Regex("""&(#x[0-9a-fA-F]+|#\d+|[a-zA-Z]+);""")
+
+    /**
+     * The extractor gives descriptions as HTML ("A<br>Date: 10/8/2026<br><br><b>…"), the RSS feed as plain text:
+     * line breaks become newlines, tags go, entities are decoded.
+     */
+    fun plainText(description: String): String {
+        if ('<' !in description && '&' !in description) return description
+        val text = TAG.replace(BR.replace(description, "\n"), "")
+        return ENTITY.replace(text) { m ->
+            val e = m.groupValues[1]
+            when {
+                e.startsWith("#x") -> e.drop(2).toIntOrNull(16)?.let { String(Character.toChars(it)) }
+                e.startsWith("#") -> e.drop(1).toIntOrNull()?.let { String(Character.toChars(it)) }
+                else -> when (e) { "amp" -> "&"; "lt" -> "<"; "gt" -> ">"; "quot" -> "\""; "apos" -> "'"; "nbsp" -> " "; else -> null }
+            } ?: m.value
+        }
+    }
 
     /** "Wubby Streams 🟢▶🟣- Bloodbath" → ("Bloodbath", "both") */
     fun parseTitle(title: String): Pair<String, String?> {
@@ -71,23 +95,29 @@ object YouTubeMetaParser {
     fun parseOriginalTitle(description: String): String? =
         ORIGINAL.find(description)?.groupValues?.get(1)?.replace(Regex("\\s+"), " ")?.trim()?.takeIf { it.isNotEmpty() }
 
-    /** "Date: 10/8/2026" (US order) → "2026-10-08" */
+    /** A date written in the title; none of the fan channel's titles carry one yet (see the date-format survey on #58) */
+    fun parseDateInTitle(title: String): String? = null
+
+    /** The US-order date a description states, as yyyy-MM-dd; null when none, or when it isn't a real date (a typo like "3/24/20223") */
     fun parseDate(description: String): String? {
-        val match = DATE.find(description) ?: return null
-        return runCatching {
-            LocalDate.of(match.groupValues[3].toInt(), match.groupValues[1].toInt(), match.groupValues[2].toInt()).toString()
-        }.getOrNull()
+        val match = DATE.find(description) ?: BARE_DATE.find(description) ?: return null
+        val year = match.groupValues[3].let { if (it.length == 2) 2000 + it.toInt() else it.toInt() }
+        return runCatching { LocalDate.of(year, match.groupValues[1].toInt(), match.groupValues[2].toInt()).toString() }.getOrNull()
     }
 
     fun fromTextFields(youtubeId: String, title: String, description: String, order: Int?): VodMetadata {
         val (clean, platform) = parseTitle(title)
+        val fromDescription = parseDate(plainText(description))
+        val date = fromDescription ?: parseDateInTitle(title)
         return VodMetadata(
             externalId = youtubeId,
             title = clean,
-            originalTitle = parseOriginalTitle(description),
-            date = parseDate(description),
+            originalTitle = parseOriginalTitle(plainText(description)),
+            date = date,
             platform = platform,
             order = order,
+            description = description.takeIf { it.isNotEmpty() },
+            dateSource = if (date == null) null else if (fromDescription != null) "description" else "title",
         )
     }
 
@@ -104,6 +134,7 @@ object YouTubeMetaParser {
             fun text(tag: String) = entry.getElementsByTagName(tag).item(0)?.textContent.orEmpty()
             val id = text("yt:videoId").ifEmpty { return@mapNotNull null }
             fromTextFields(id, text("title"), text("media:description"), index)
+                .copy(publishedAt = runCatching { java.time.OffsetDateTime.parse(text("published")).toEpochSecond() }.getOrNull())
         }
     }
 }
