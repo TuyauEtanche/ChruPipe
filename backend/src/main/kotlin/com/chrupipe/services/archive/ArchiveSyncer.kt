@@ -2,6 +2,7 @@ package com.chrupipe.services.archive
 
 import com.chrupipe.database.repositories.ArchiveRepository
 import com.chrupipe.database.repositories.ArchiveVodRow
+import com.chrupipe.services.ExtractorService
 import com.chrupipe.util.ArchiveChains
 import com.chrupipe.util.ArchiveMatching
 import com.chrupipe.util.ArchiveOrder
@@ -70,7 +71,7 @@ object ArchiveSyncer {
                 val items = metadata.fetchRecent()
                 val count = when (metadata.name) {
                     "kick" -> ingestKick(source.id, items)
-                    "youtube" -> ingestYoutube(source.id, items)
+                    "youtube" -> ingestYoutube(source.id, items).also { fillUploadDurations(source) }
                     else -> 0
                 }
                 log.info("Archive ${source.id}: ${metadata.name} gave ${items.size} items, $count new")
@@ -100,6 +101,7 @@ object ArchiveSyncer {
         var added = ArchiveRepository.insertNew(source.id, vods)
         added += syncDirectory(source)
         syncDurations(source)
+        if (source.youtubeChannelId != null) syncDurations(source, everyFile = true)
         ArchiveOrder.warnOnDisagreement(source.id, ArchiveOrder.sort(ArchiveRepository.all(source.id)))
         return added
     }
@@ -118,8 +120,11 @@ object ArchiveSyncer {
      * Stores the real duration of files that can be part of a chain (a few small ranged reads each, once ever).
      * Newest first and capped per run, so a big archive fills in over a few syncs; sequential, so polite.
      */
-    suspend fun syncDurations(source: ArchiveSource, limit: Int = DURATIONS_PER_SYNC): Int {
-        val todo = ArchiveChains.needsDuration(ArchiveRepository.all(source.id)).sortedByDescending { ArchiveOrder.startOf(it) }.take(limit)
+    suspend fun syncDurations(source: ArchiveSource, limit: Int = DURATIONS_PER_SYNC, everyFile: Boolean = false): Int {
+        val vods = ArchiveRepository.all(source.id)
+        // Duration evidence for matching needs every stream's length, not only the ones that could be stitched
+        val candidates = if (everyFile) vods.filter { it.fileDurationMs == null && ArchiveOrder.startOf(it) != null } else ArchiveChains.needsDuration(vods)
+        val todo = candidates.sortedByDescending { ArchiveOrder.startOf(it) }.take(limit)
         var done = 0
         for (vod in todo) {
             try {
@@ -190,6 +195,25 @@ object ArchiveSyncer {
     fun ingestYoutube(sourceId: String, items: List<VodMetadata>): Int =
         ArchiveRepository.insertNewYoutubeMeta(sourceId, items)
 
+    /** The newest uploads' lengths, from page one of the uploads playlist. Settable so tests don't need the network. */
+    @Volatile var recentUploads: suspend (channelId: String) -> List<ExtractorService.ListedVideo> = { channelId ->
+        withContext(Dispatchers.IO) { ExtractorService.uploadsPlaylistPage(channelId, null).items }
+    }
+
+    /** Uploads from the RSS feed have no length; the playlist's first page gives it (one request, only when one is missing) */
+    private suspend fun fillUploadDurations(source: ArchiveSource) {
+        val channel = source.youtubeChannelId ?: return
+        if (ArchiveRepository.youtubeMeta(source.id).none { it.durationSec == null }) return
+        try {
+            val filled = ArchiveRepository.setUploadDurations(source.id, recentUploads(channel).mapNotNull { v -> v.durationSec?.let { v.id to it } })
+            if (filled > 0) log.info("Archive ${source.id}: $filled upload durations filled in")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            log.warn("Archive ${source.id}: upload durations unavailable: ${e.message}")
+        }
+    }
+
     /** Dated uploads with no archive stream: listed in the Archive with a "Not on archive" tag */
     fun notOnArchiveCount(sourceId: String): Int =
         ArchiveRepository.youtubeMeta(sourceId).count { it.matchedKey == null && it.streamDate != null }
@@ -205,11 +229,21 @@ object ArchiveSyncer {
         val merged = heads.groupBy { it.streamStartUnix ?: it.key.hashCode().toLong() * -1 - 1 }.values.map { group ->
             group.minWithOrNull(compareBy<ArchiveVodRow>({ it.part ?: Int.MAX_VALUE }, { it.key }))!!
         }
+        // A stitched chain is as long as all its files; a single file as long as it is, else Kick's figure. Unknown stays null.
+        val builtChains = chains(sourceId).associateBy { it.headKey }
+        val durations = merged.associate { head ->
+            val chain = builtChains[head.key]
+            head.key to when {
+                chain != null && chain.stitched -> chain.durationSec
+                head.fileDurationMs != null -> head.fileDurationMs / 1000.0
+                else -> head.durationSec?.toDouble()
+            }
+        }
         return merged.map {
             // Kick's title is the real one; an archive file name counts too (not "no-title")
             val title = it.originalTitle ?: it.title.takeIf { _ -> it.titleSource == "kick" }
                 ?: it.archiveName.takeUnless { name -> name.equals("no-title", ignoreCase = true) || name.isBlank() }
-            ArchiveMatching.Chain(it.key, it.streamDate, title, linked = it.youtubeId != null)
+            ArchiveMatching.Chain(it.key, it.streamDate, title, linked = it.youtubeId != null, durationSec = durations[it.key])
         }
     }
 
@@ -220,7 +254,7 @@ object ArchiveSyncer {
         if (all.none { it.matchedKey == null }) return 0
         val byId = all.associateBy { it.youtubeId }
         val links = ArchiveMatching.match(
-            all.map { ArchiveMatching.Meta(it.youtubeId, it.streamDate!!, it.title, it.originalTitle, it.uploadOrder, linked = it.matchedKey != null) },
+            all.map { ArchiveMatching.Meta(it.youtubeId, it.streamDate!!, it.title, it.originalTitle, it.uploadOrder, linked = it.matchedKey != null, durationSec = it.durationSec) },
             streamCandidates(sourceId),
         )
         return links.count { ArchiveRepository.applyYoutubeMatch(sourceId, byId.getValue(it.youtubeId), it.key, it.method, it.score, it.primary) }

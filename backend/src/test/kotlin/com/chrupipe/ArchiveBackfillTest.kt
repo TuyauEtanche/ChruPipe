@@ -20,16 +20,18 @@ class ArchiveBackfillTest {
         var listCalls = 0
         val described = mutableListOf<String>()
         var failOnDescribe: String? = null
+        var unreadable: Set<String> = emptySet()
         override suspend fun listPage(token: Any?): YoutubeChannelAccess.Page {
             listCalls++
             val from = token as Int? ?: 0
             val items = ids.drop(from).take(pageSize).mapIndexed { i, id ->
-                VodMetadata(externalId = id, title = "Wubby Streams 🟢- $id", order = from + i)
+                VodMetadata(externalId = id, title = "Wubby Streams 🟢- $id", durationSec = 1000L + from + i, order = from + i)
             }
             return YoutubeChannelAccess.Page(items, (from + pageSize).takeIf { it < ids.size })
         }
         override suspend fun description(youtubeId: String): String {
             if (youtubeId == failOnDescribe) error("boom")
+            if (youtubeId in unreadable) throw UploadUnavailable("Sign in to confirm your age")
             described += youtubeId
             return descriptions[youtubeId] ?: "no date here"
         }
@@ -147,5 +149,46 @@ class ArchiveBackfillTest {
         ArchiveYoutubeBackfill.run("fake", youtube, list, describe)
         assertEquals(3, youtube.listCalls)
         assertEquals(listOf(2_000L, 2_000L), waits.filter { it == 2_000L }) // between the 3 pages
+    }
+
+    @Test
+    fun `listing stores each upload's length, and an upload that can never be read is skipped, not fatal`() = withApi {
+        ArchiveSyncer.syncCatalogue(Catalogue(listOf(day(1), day(2))))
+        val youtube = FakeYoutube(listOf("b", "gated", "a"), mapOf("a" to "Date: 1/1/2026", "b" to "Date: 1/2/2026"))
+        youtube.unreadable = setOf("gated")
+        ArchiveYoutubeBackfill.run("fake", youtube, noWait, noWait)
+        assertEquals("done", ArchiveRepository.state("fake", "backfill.phase"))
+        assertEquals("1", ArchiveRepository.state("fake", "backfill.unreadable"))
+        val meta = ArchiveRepository.youtubeMeta("fake").associateBy { it.youtubeId }
+        assertEquals(1000L, meta.getValue("b").durationSec)
+        assertEquals(1001L, meta.getValue("gated").durationSec)
+        assertEquals(1002L, meta.getValue("a").durationSec)
+        assertTrue(meta.getValue("gated").descriptionFetched)
+        assertNull(meta.getValue("gated").streamDate)
+        // Never retried
+        youtube.described.clear()
+        ArchiveYoutubeBackfill.run("fake", youtube, noWait, noWait)
+        assertTrue(youtube.described.isEmpty())
+    }
+
+    @Test
+    fun `the duration migration clears links made by date alone once and asks for a new listing`() = withApi {
+        ArchiveSyncer.syncCatalogue(Catalogue(listOf(day(1), day(2))))
+        ArchiveRepository.ensureEvidenceMigration("fake") // first-start migrations done
+        ArchiveRepository.insertNewYoutubeMeta("fake", listOf(VodMetadata("weak", "Weak", date = "2026-01-01", order = 0), VodMetadata("strong", "Strong", date = "2026-01-02", order = 1)))
+        val rows = ArchiveRepository.youtubeMeta("fake").associateBy { it.youtubeId }
+        ArchiveRepository.applyYoutubeMatch("fake", rows.getValue("weak"), "v1.mp4", "sole-candidate", 0.0)
+        ArchiveRepository.applyYoutubeMatch("fake", rows.getValue("strong"), "v2.mp4", "title", 0.9)
+        ArchiveRepository.setState("fake", "migration.duration58", "")
+        ArchiveRepository.setState("fake", "backfill.listed", "yes")
+        assertTrue(ArchiveRepository.ensureDurationMigration("fake"))
+        val after = ArchiveRepository.youtubeMeta("fake").associateBy { it.youtubeId }
+        assertNull(after.getValue("weak").matchedKey)
+        assertNull(after.getValue("weak").matchMethod)
+        assertEquals("v2.mp4", after.getValue("strong").matchedKey)
+        assertNull(ArchiveRepository.get("fake", "v1.mp4")!!.youtubeId)
+        assertEquals("v2.mp4", ArchiveRepository.get("fake", "v2.mp4")!!.key)
+        assertEquals("no", ArchiveRepository.state("fake", "backfill.listed"))
+        assertFalse(ArchiveRepository.ensureDurationMigration("fake"))
     }
 }

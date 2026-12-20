@@ -6,6 +6,21 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.32.2 — 2026-12-19
+
+- Archive: a date alone no longer links an upload to a stream (#58). The
+  backfill lists the channel from its uploads playlist (falling back to the
+  Live and Videos tabs only if that fails) and stores each upload's length.
+  An upload links to a stream when the titles match and/or the lengths agree
+  within max(3 min, 3 %); "Part N" uploads link when their lengths add up to
+  the stream the same way. The link records which evidence made it. With
+  neither, the upload stays unmatched.
+- One-time clean-up on first start: links made by date alone are removed and
+  the channel is listed again once to fill in lengths. The backfill also reads
+  every archive file's real length (once each).
+- The audit now lists unmatched uploads and streams (with lengths) and shows,
+  per month, how many streams have a Kick title.
+
 ## 2.32.1 — 2026-12-19
 
 - Archive: YouTube titles are no longer attached to the wrong streams (#58).

@@ -190,6 +190,7 @@ object ArchiveRepository {
         val dateSource: String? = null,
         val matchMethod: String? = null,
         val matchScore: Double? = null,
+        val durationSec: Long? = null,
     )
 
     private fun ResultRow.toMeta() = YoutubeMetaRow(
@@ -204,6 +205,7 @@ object ArchiveRepository {
         dateSource = this[ArchiveYoutubeMetaTable.dateSource],
         matchMethod = this[ArchiveYoutubeMetaTable.matchMethod],
         matchScore = this[ArchiveYoutubeMetaTable.matchScore],
+        durationSec = this[ArchiveYoutubeMetaTable.durationSec],
     )
 
     /** Stores uploads not seen before (descriptions already read). Returns how many were new. */
@@ -222,6 +224,7 @@ object ArchiveRepository {
                 it[dateSource] = if (item.date != null) DATE_FROM_DESCRIPTION else null
                 it[platform] = item.platform
                 it[uploadOrder] = item.order
+                it[durationSec] = item.durationSec
                 it[descriptionFetched] = true
             }
             added++
@@ -268,7 +271,13 @@ object ArchiveRepository {
      *    freed so Kick's own title is applied again where Kick still lists the VOD).
      * Derived data only: archive files, Kick facts and descriptions already read are untouched.
      */
-    fun ensureEvidenceMigration(source: String) = transaction {
+    fun ensureEvidenceMigration(source: String): Boolean {
+        val first = firstMigration(source)
+        ensureDurationMigration(source)
+        return first
+    }
+
+    private fun firstMigration(source: String) = transaction {
         if (state(source, EVIDENCE_MIGRATION) == "done") return@transaction false
         ArchiveYoutubeMetaTable.update({ (ArchiveYoutubeMetaTable.archiveSource eq source) and (ArchiveYoutubeMetaTable.descriptionFetched eq false) }) {
             it[streamDate] = null
@@ -283,9 +292,14 @@ object ArchiveRepository {
             it[matchMethod] = null
             it[matchScore] = null
         }
-        ArchiveVodsTable.selectAll().where {
-            (ArchiveVodsTable.archiveSource eq source) and (ArchiveVodsTable.youtubeId.isNotNull() or (ArchiveVodsTable.titleSource eq "youtube"))
-        }.map { it.toVod() }.forEach { vod ->
+        resetYoutubeVods(source) { it.youtubeId != null || it.titleSource == "youtube" }
+        setState(source, EVIDENCE_MIGRATION, "done")
+        true
+    }
+
+    /** Puts archive entries back to their archive/Kick title and no YouTube id (a Kick id taken by a YouTube title is freed) */
+    private fun resetYoutubeVods(source: String, which: (ArchiveVodRow) -> Boolean) {
+        ArchiveVodsTable.selectAll().where { ArchiveVodsTable.archiveSource eq source }.map { it.toVod() }.filter(which).forEach { vod ->
             ArchiveVodsTable.update({ (ArchiveVodsTable.archiveSource eq source) and (ArchiveVodsTable.key eq vod.key) }) {
                 it[youtubeId] = null
                 it[title] = ArchiveTitles.fallback(vod.archiveName, vod.streamDate).take(500)
@@ -294,7 +308,30 @@ object ArchiveRepository {
                 if (vod.titleSource == "youtube") it[kickId] = null
             }
         }
-        setState(source, EVIDENCE_MIGRATION, "done")
+    }
+
+    private const val DURATION_MIGRATION = "migration.duration58"
+
+    /**
+     * One-time (issue #58, duration evidence): a link made by date alone ("sole-candidate") is no longer enough,
+     * so those links are cleared and rebuilt, and the channel is listed again once so every upload gets its duration.
+     */
+    fun ensureDurationMigration(source: String) = transaction {
+        if (state(source, DURATION_MIGRATION) == "done") return@transaction false
+        val weak = ArchiveYoutubeMetaTable.selectAll().where {
+            (ArchiveYoutubeMetaTable.archiveSource eq source) and ArchiveYoutubeMetaTable.matchedKey.isNotNull() and
+                (ArchiveYoutubeMetaTable.matchMethod.isNull() or (ArchiveYoutubeMetaTable.matchMethod eq "sole-candidate"))
+        }.map { it[ArchiveYoutubeMetaTable.youtubeId] }.toSet()
+        if (weak.isNotEmpty()) {
+            ArchiveYoutubeMetaTable.update({ ArchiveYoutubeMetaTable.youtubeId inList weak }) {
+                it[matchedKey] = null
+                it[matchMethod] = null
+                it[matchScore] = null
+            }
+            resetYoutubeVods(source) { it.youtubeId in weak }
+        }
+        setState(source, "backfill.listed", "no")
+        setState(source, DURATION_MIGRATION, "done")
         true
     }
 
@@ -307,7 +344,10 @@ object ArchiveRepository {
         var added = 0
         for (item in items) {
             if (item.externalId in known) {
-                ArchiveYoutubeMetaTable.update({ ArchiveYoutubeMetaTable.youtubeId eq item.externalId }) { it[uploadOrder] = item.order }
+                ArchiveYoutubeMetaTable.update({ ArchiveYoutubeMetaTable.youtubeId eq item.externalId }) {
+                    it[uploadOrder] = item.order
+                    if (item.durationSec != null) it[durationSec] = item.durationSec
+                }
             } else {
                 ArchiveYoutubeMetaTable.insert {
                     it[youtubeId] = item.externalId
@@ -315,6 +355,7 @@ object ArchiveRepository {
                     it[title] = item.title.take(500)
                     it[platform] = item.platform
                     it[uploadOrder] = item.order
+                    it[durationSec] = item.durationSec
                     it[descriptionFetched] = false
                 }
                 known += item.externalId
@@ -322,6 +363,17 @@ object ArchiveRepository {
             }
         }
         added
+    }
+
+    /** Fills in the length of known uploads that have none; returns how many were set */
+    fun setUploadDurations(source: String, durations: List<Pair<String, Long>>): Int = transaction {
+        var n = 0
+        for ((id, seconds) in durations) {
+            n += ArchiveYoutubeMetaTable.update({
+                (ArchiveYoutubeMetaTable.archiveSource eq source) and (ArchiveYoutubeMetaTable.youtubeId eq id) and ArchiveYoutubeMetaTable.durationSec.isNull()
+            }) { it[durationSec] = seconds }
+        }
+        n
     }
 
     /** Records what an upload's description said; a description without a date stays undated for good */

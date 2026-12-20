@@ -10,7 +10,18 @@ object ArchiveAudit {
     data class Link(
         val youtubeId: String, val title: String, val uploadDate: String?, val dateSource: String?,
         val key: String, val streamDate: String?, val method: String?, val score: Double?,
+        val uploadDurationSec: Long? = null, val chainDurationSec: Long? = null,
     )
+
+    @Serializable
+    data class UnmatchedUpload(val youtubeId: String, val title: String, val date: String?, val durationSec: Long?)
+
+    @Serializable
+    data class UnmatchedChain(val key: String, val date: String?, val durationSec: Long?, val kickTitle: Boolean)
+
+    /** Where title evidence exists: streams per month, and how many carry a Kick title (kickId) */
+    @Serializable
+    data class KickMonth(val streams: Int, val withKickTitle: Int)
 
     @Serializable
     data class Report(
@@ -30,14 +41,26 @@ object ArchiveAudit {
         val streamsWithSeveralNonPartUploads: List<String>,
         /** Dated uploads with no stream, per month (yyyy-MM) */
         val unmatchedByMonth: Map<String, Int>,
+        val unmatchedUploads: List<UnmatchedUpload>,
+        val unmatchedChains: List<UnmatchedChain>,
+        val streamsByMonthWithKickTitle: Map<String, KickMonth>,
+        /** Links per evidence: how many uploads and streams have a length, and how many links fit within max(3 min, 3 %) */
+        val uploadsWithDuration: Int,
+        val streamsWithDuration: Int,
     )
 
     fun report(sourceId: String): Report {
         val metas = ArchiveRepository.youtubeMeta(sourceId)
         val vods = ArchiveRepository.all(sourceId).associateBy { it.key }
+        val chains = ArchiveSyncer.streamCandidates(sourceId)
+        val chainByKey = chains.associateBy { it.key }
+        val kickStarts = vods.values.filter { it.kickId != null }.mapNotNull { it.streamStartUnix }.toSet()
+        fun hasKick(key: String) = vods[key]?.let { it.kickId != null || it.streamStartUnix in kickStarts } == true
         val links = metas.filter { it.matchedKey != null }.map {
-            Link(it.youtubeId, it.title, it.streamDate, it.dateSource, it.matchedKey!!, vods[it.matchedKey]?.streamDate, it.matchMethod, it.matchScore)
+            Link(it.youtubeId, it.title, it.streamDate, it.dateSource, it.matchedKey!!, vods[it.matchedKey]?.streamDate, it.matchMethod, it.matchScore,
+                it.durationSec, chainByKey[it.matchedKey]?.durationSec?.toLong())
         }.sortedWith(compareBy({ it.streamDate ?: "" }, { it.key }, { it.youtubeId }))
+        val matchedKeys = metas.mapNotNull { it.matchedKey }.toSet() + vods.values.filter { it.youtubeId != null }.map { it.key }
         val byStream = metas.filter { it.matchedKey != null }.groupBy { it.matchedKey!! }
         return Report(
             uploads = metas.size,
@@ -53,6 +76,14 @@ object ArchiveAudit {
                 uploads.size > 1 && uploads.map { ArchiveMatching.partNumber(it.title) }.let { n -> n.any { it == null } || n.distinct().size != n.size }
             }.keys.sorted(),
             unmatchedByMonth = metas.filter { it.matchedKey == null }.groupingBy { it.streamDate?.take(7) ?: "undated" }.eachCount().toSortedMap(),
+            unmatchedUploads = metas.filter { it.matchedKey == null }.sortedWith(compareBy({ it.streamDate ?: "" }, { it.youtubeId }))
+                .map { UnmatchedUpload(it.youtubeId, it.title, it.streamDate, it.durationSec) },
+            unmatchedChains = chains.filter { c -> c.key !in matchedKeys }.sortedWith(compareBy({ it.date ?: "" }, { it.key }))
+                .map { UnmatchedChain(it.key, it.date, it.durationSec?.toLong(), hasKick(it.key)) },
+            streamsByMonthWithKickTitle = chains.groupBy { it.date?.take(7) ?: "undated" }.toSortedMap()
+                .mapValues { (_, list) -> KickMonth(list.size, list.count { hasKick(it.key) }) },
+            uploadsWithDuration = metas.count { it.durationSec != null },
+            streamsWithDuration = chains.count { it.durationSec != null },
         )
     }
 }

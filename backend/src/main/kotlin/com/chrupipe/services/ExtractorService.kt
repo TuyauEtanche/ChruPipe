@@ -43,6 +43,7 @@ import org.schabi.newpipe.extractor.InfoItem
 import org.schabi.newpipe.extractor.kiosk.KioskInfo
 import org.schabi.newpipe.extractor.localization.ContentCountry
 import org.schabi.newpipe.extractor.localization.Localization
+import org.schabi.newpipe.extractor.playlist.PlaylistInfo
 import org.schabi.newpipe.extractor.search.SearchInfo
 import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
@@ -415,26 +416,45 @@ object ExtractorService {
         return viaFeed?.takeIf { it.isNotEmpty() } ?: getChannel(url).videos.take(limit)
     }
 
-    /** One page of a channel's Videos tab: (video id, title) pairs and where the next page is (null = last) */
-    class ChannelVideosPage(val items: List<Pair<String, String>>, val next: ChannelVideosToken?)
-    class ChannelVideosToken(val tab: ListLinkHandler, val page: Page)
+    /** One listed upload: id, title, length in seconds (null when YouTube gives none, e.g. a live stream still running) */
+    class ListedVideo(val id: String, val title: String, val durationSec: Long?)
+
+    /** One page of a channel's tab: uploads, and where the next page is (null = last) */
+    class ChannelVideosPage(val items: List<ListedVideo>, val next: ChannelVideosToken?)
+    class ChannelVideosToken(val tab: ListLinkHandler?, val page: Page, val playlistUrl: String? = null)
+
+    private fun listedVideos(items: List<InfoItem>) = items.filterIsInstance<StreamInfoItem>()
+        .map { ListedVideo(extractId(it.url), it.name ?: "", it.duration.takeIf { d -> d > 0 }) }
+
+    /**
+     * One page of a channel's uploads playlist ("UU" + the channel id minus "UC"): every upload, live VODs included,
+     * newest first. Pass null for the first page.
+     */
+    fun uploadsPlaylistPage(channelId: String, token: ChannelVideosToken?): ChannelVideosPage {
+        val url = "https://www.youtube.com/playlist?list=UU" + channelId.removePrefix("UC")
+        val service = serviceFromUrl(url)
+        if (token != null) {
+            val more = PlaylistInfo.getMoreItems(service, token.playlistUrl ?: url, token.page)
+            return ChannelVideosPage(listedVideos(more.items), more.nextPage?.let { ChannelVideosToken(null, it, url) })
+        }
+        val info = PlaylistInfo.getInfo(service, url)
+        return ChannelVideosPage(listedVideos(info.relatedItems), info.nextPage?.let { ChannelVideosToken(null, it, url) })
+    }
 
     /**
      * Pages through a channel's Videos tab, one request per call. Pass null for
      * the first page (that one also loads the channel itself: two requests).
      */
-    fun channelVideosPage(url: String, token: ChannelVideosToken?): ChannelVideosPage {
+    fun channelVideosPage(url: String, token: ChannelVideosToken?, tabId: String = ChannelTabs.VIDEOS): ChannelVideosPage {
         val service = serviceFromUrl(url)
-        fun pairs(items: List<InfoItem>) = items.filterIsInstance<StreamInfoItem>()
-            .map { extractId(it.url) to (it.name ?: "") }
         if (token != null) {
-            val more = ChannelTabInfo.getMoreItems(service, token.tab, token.page)
-            return ChannelVideosPage(pairs(more.items), more.nextPage?.let { ChannelVideosToken(token.tab, it) })
+            val more = ChannelTabInfo.getMoreItems(service, token.tab!!, token.page)
+            return ChannelVideosPage(listedVideos(more.items), more.nextPage?.let { ChannelVideosToken(token.tab, it) })
         }
         val channelInfo = ChannelInfo.getInfo(service, url)
-        val tab = channelInfo.tabs.firstOrNull { it.id == ChannelTabs.VIDEOS } ?: error("Channel has no Videos tab")
+        val tab = channelInfo.tabs.firstOrNull { it.id == tabId } ?: error("Channel has no $tabId tab")
         val tabInfo = ChannelTabInfo.getInfo(service, tab)
-        return ChannelVideosPage(pairs(tabInfo.relatedItems), tabInfo.nextPage?.let { ChannelVideosToken(tab, it) })
+        return ChannelVideosPage(listedVideos(tabInfo.relatedItems), tabInfo.nextPage?.let { ChannelVideosToken(tab, it) })
     }
 
     /**
