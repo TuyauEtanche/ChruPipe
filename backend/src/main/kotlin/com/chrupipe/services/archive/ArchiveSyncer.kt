@@ -271,6 +271,17 @@ object ArchiveSyncer {
         return made
     }
 
+    /**
+     * Matching from scratch: every link is cleared and decided again on everything stored. Incremental matching keeps
+     * old links, which were made without later uploads in view (the uniqueness rules need all of them). Returns (cleared, linked).
+     */
+    fun rematch(sourceId: String): Pair<Int, Int> {
+        ArchiveRepository.ensureEvidenceMigration(sourceId)
+        ArchiveRepository.reparseStoredDescriptions(sourceId)
+        val cleared = ArchiveRepository.clearYoutubeLinks(sourceId)
+        return cleared to runMatching(sourceId)
+    }
+
     /** The undated uploads' publish times: exact when the page gave one, else bracketed by neighbours in the playlist */
     fun publishBrackets(rows: List<ArchiveRepository.YoutubeMetaRow>) =
         ArchiveMatching.brackets(rows.filter { it.uploadOrder != null }.map { Triple(it.youtubeId, it.uploadOrder!!, it.publishedAt) })

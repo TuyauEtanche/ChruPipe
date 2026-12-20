@@ -246,6 +246,53 @@ class ArchiveBackfillTest {
         assertEquals("Date1/2/26", ArchiveRepository.exportYoutubeMeta("fake").single { it.youtubeId == "b" }.description)
     }
 
+    /** Three days; day 1 has two uploads that both fit its one stream (ambiguous), days 2 and 3 one upload each */
+    private fun seedBatchData() {
+        ArchiveRepository.setFileDuration("fake", "v1.mp4", 20_000_000)
+        ArchiveRepository.setFileDuration("fake", "v2.mp4", 15_000_000)
+        ArchiveRepository.setFileDuration("fake", "v3.mp4", 10_000_000)
+    }
+
+    private fun upload(id: String, dayNo: Int, sec: Long, order: Int) =
+        ArchiveRepository.YoutubeMetaExport(id, id.uppercase(), order, sec, "Date: 1/$dayNo/2026", 1_770_000_000L + order)
+
+    private val expectedBatchLinks = mapOf("z" to "v2.mp4", "w" to "v3.mp4")
+
+    private fun linksNow() = ArchiveRepository.youtubeMeta("fake").filter { it.matchedKey != null }.associate { it.youtubeId to it.matchedKey!! }
+
+    @Test
+    fun `one import links by what all uploads show`() = withApi {
+        ArchiveSyncer.syncCatalogue(Catalogue(listOf(day(1), day(2), day(3))))
+        seedBatchData()
+        ArchiveRepository.importYoutubeMeta("fake", listOf(upload("x", 1, 20_000, 3), upload("y", 1, 20_005, 2), upload("z", 2, 15_010, 1), upload("w", 3, 10_005, 0)))
+        ArchiveSyncer.rematch("fake")
+        assertEquals(expectedBatchLinks, linksNow())
+    }
+
+    @Test
+    fun `three batches then a rematch give exactly the links of one import`() = withApi {
+        ArchiveSyncer.syncCatalogue(Catalogue(listOf(day(1), day(2), day(3))))
+        seedBatchData()
+        val batches = listOf(listOf(upload("x", 1, 20_000, 3), upload("z", 2, 15_010, 1)), listOf(upload("y", 1, 20_005, 2)), listOf(upload("w", 3, 10_005, 0)))
+        for (batch in batches) {
+            ArchiveRepository.importYoutubeMeta("fake", batch)
+            ArchiveRepository.reparseStoredDescriptions("fake")
+            ArchiveSyncer.runMatching("fake") // incremental, as the first Dev imports ran
+        }
+        // x was linked when y wasn't visible yet: the incremental result differs
+        assertEquals(mapOf("x" to "v1.mp4", "z" to "v2.mp4", "w" to "v3.mp4"), linksNow())
+        val (cleared, linked) = ArchiveSyncer.rematch("fake")
+        assertEquals(3, cleared)
+        assertEquals(2, linked)
+        assertEquals(expectedBatchLinks, linksNow())
+        // the archive entries follow: x's stream has no YouTube id any more
+        assertNull(ArchiveRepository.get("fake", "v1.mp4")!!.youtubeId)
+        assertEquals("z", ArchiveRepository.get("fake", "v2.mp4")!!.youtubeId)
+        // running it again changes nothing
+        assertEquals(2, ArchiveSyncer.rematch("fake").second)
+        assertEquals(expectedBatchLinks, linksNow())
+    }
+
     @Test
     fun `the details migration marks uploads with no stored description to be read once more, except unreadable ones`() = withApi {
         ArchiveRepository.storeListedUploads("fake", listOf(VodMetadata("old", "O", order = 0), VodMetadata("gated", "G", order = 1), VodMetadata("new", "N", order = 2)))

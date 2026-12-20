@@ -35,3 +35,14 @@ test('the backend gives out the HLS link under /api (the page cannot reach /arch
   const routes = readFileSync(join(root, 'backend/src/main/kotlin/com/chrupipe/routes/ArchiveRoutes.kt'), 'utf8')
   assert.match(routes, /val hlsUrl = "\/api\/archive\/hls\//)
 })
+
+test('the admin YouTube import accepts a large body on its own location, the global limit is untouched', () => {
+  const header = 'location ~ ^/api/archive/[^/]+/youtube-import$'
+  const b = block(header)
+  assert.match(b, /client_max_body_size 50m;/)
+  assert.match(b, /rewrite \^\/api\/\(\.\*\)\$ \/\$1 break;/)
+  assert.match(b, /proxy_pass http:\/\/backend:8080;/)
+  // the only client_max_body_size in the file is the one inside that block
+  assert.equal(conf.match(/client_max_body_size/g).length, 1)
+  assert.match('/api/archive/wubby/youtube-import', new RegExp(header.replace('location ~ ', '')))
+})
