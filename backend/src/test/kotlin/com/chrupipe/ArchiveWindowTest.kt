@@ -10,7 +10,7 @@ class ArchiveWindowTest {
     private val day = 86_400L
     private val t0 = 1_790_000_000L
 
-    private fun chain(key: String, daysBeforePublish: Double, sec: Double?, date: String = "2026-10-01") =
+    private fun chain(key: String, daysBeforePublish: Double, sec: Double?, date: String = "day-$key") =
         Chain(key, date, null, durationSec = sec, startUnix = t0 - (daysBeforePublish * day).toLong())
 
     private fun undated(id: String, sec: Long?, title: String = "t", exact: Boolean = true, lo: Long = t0, hi: Long = t0) =
@@ -21,7 +21,7 @@ class ArchiveWindowTest {
 
     @Test
     fun `one stream in the window whose length fits links by duration+window`() {
-        val r = run(listOf(undated("u", 20_000)), listOf(chain("a", 5.0, 20_030.0)))
+        val r = run(listOf(undated("u", 20_000)), listOf(chain("a", 5.0, 20_008.0)))
         assertEquals(listOf("u" to "a"), r.map { it.youtubeId to it.key })
         assertEquals(ArchiveMatching.DURATION_WINDOW, r.single().method)
     }
@@ -35,7 +35,7 @@ class ArchiveWindowTest {
 
     @Test
     fun `two streams in the window that both fit means no link`() {
-        assertTrue(run(listOf(undated("u", 20_000)), listOf(chain("a", 3.0, 20_000.0), chain("b", 6.0, 20_040.0))).isEmpty())
+        assertTrue(run(listOf(undated("u", 20_000)), listOf(chain("a", 3.0, 20_000.0), chain("b", 6.0, 20_005.0))).isEmpty())
         // only one of them fits: linked
         assertEquals(listOf("a"), run(listOf(undated("u", 20_000)), listOf(chain("a", 3.0, 20_000.0), chain("b", 6.0, 15_000.0))).map { it.key })
     }
@@ -46,9 +46,9 @@ class ArchiveWindowTest {
         assertTrue(run(listOf(undated("u1", 20_000), undated("u2", 20_005)), listOf(chain("a", 4.0, 20_000.0))).isEmpty())
         // a dated, unlinked upload of that day with a fitting length competes too
         val rival = Meta("d", "2026-10-01", "t", null, durationSec = 20_002)
-        assertTrue(run(listOf(undated("u", 20_000)), listOf(chain("a", 4.0, 20_000.0)), listOf(rival)).isEmpty())
+        assertTrue(run(listOf(undated("u", 20_000)), listOf(chain("a", 4.0, 20_000.0, "2026-10-01")), listOf(rival)).isEmpty())
         // a dated upload of another day does not
-        assertEquals(1, run(listOf(undated("u", 20_000)), listOf(chain("a", 4.0, 20_000.0)), listOf(rival.copy(date = "2026-10-09"))).size)
+        assertEquals(1, run(listOf(undated("u", 20_000)), listOf(chain("a", 4.0, 20_000.0, "2026-10-01")), listOf(rival.copy(date = "2026-10-09"))).size)
     }
 
     @Test
@@ -81,13 +81,27 @@ class ArchiveWindowTest {
     fun `parts whose lengths sum to the one stream in the window link as parts+window`() {
         val r = run(
             listOf(undated("p1", 12_000, title = "Show - Part 1"), undated("p2", 8_000, title = "Show - Part 2")),
-            listOf(chain("a", 3.0, 20_030.0), chain("b", 3.0, 9_000.0)),
+            listOf(chain("a", 3.0, 20_006.0), chain("b", 3.0, 9_000.0)),
         )
         assertEquals(setOf("p1" to "a", "p2" to "a"), r.map { it.youtubeId to it.key }.toSet())
         assertTrue(r.all { it.method == ArchiveMatching.PARTS_WINDOW })
         assertEquals("p1", r.single { it.primary }.youtubeId)
         // same Part number twice: not parts
         assertTrue(run(listOf(undated("x", 10_000, title = "A - Part 1"), undated("y", 10_000, title = "A - Part 1")), listOf(chain("a", 3.0, 20_000.0))).isEmpty())
+    }
+
+    @Test
+    fun `no-title links need a tight length, a clear margin and the only free stream of the day`() {
+        // 30 s off: fits the usual tolerance but not the no-title one (10 s)
+        assertTrue(run(listOf(undated("u", 20_000)), listOf(chain("a", 3.0, 20_030.0))).isEmpty())
+        // another stream in reach is closer than 5 minutes further off: no clear winner
+        assertTrue(run(listOf(undated("u", 20_000)), listOf(chain("a", 3.0, 20_002.0), chain("b", 6.0, 20_200.0))).isEmpty())
+        assertEquals(listOf("a"), run(listOf(undated("u", 20_000)), listOf(chain("a", 3.0, 20_002.0), chain("b", 6.0, 20_400.0))).map { it.key })
+        // a second free stream the same day (dual recordings): ambiguous
+        assertTrue(run(listOf(undated("u", 20_000)), listOf(chain("a", 3.0, 20_002.0, "2026-10-01"), chain("b", 40.0, 4_000.0, "2026-10-01"))).isEmpty())
+        // ...unless that one is already taken
+        val taken = ArchiveMatching.matchUndated(listOf(undated("u", 20_000)), emptyList(), listOf(chain("a", 3.0, 20_002.0, "2026-10-01"), chain("b", 40.0, 4_000.0, "2026-10-01")), setOf("b"))
+        assertEquals(listOf("a"), taken.map { it.key })
     }
 
     @Test

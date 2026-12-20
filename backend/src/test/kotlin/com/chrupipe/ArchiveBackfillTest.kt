@@ -198,6 +198,26 @@ class ArchiveBackfillTest {
     }
 
     @Test
+    fun `the caution migration clears links made on a length alone once and keeps title links`() = withApi {
+        ArchiveSyncer.syncCatalogue(Catalogue(listOf(day(1), day(2), day(3))))
+        ArchiveRepository.ensureEvidenceMigration("fake")
+        ArchiveRepository.insertNewYoutubeMeta("fake", listOf(
+            VodMetadata("len", "L", date = "2026-01-01", order = 0), VodMetadata("win", "W", date = "2026-01-02", order = 1), VodMetadata("title", "T", date = "2026-01-03", order = 2)))
+        val rows = ArchiveRepository.youtubeMeta("fake").associateBy { it.youtubeId }
+        ArchiveRepository.applyYoutubeMatch("fake", rows.getValue("len"), "v1.mp4", "duration", 0.9)
+        ArchiveRepository.applyYoutubeMatch("fake", rows.getValue("win"), "v2.mp4", "duration+bracket", 0.9)
+        ArchiveRepository.applyYoutubeMatch("fake", rows.getValue("title"), "v3.mp4", "title+duration", 0.9)
+        ArchiveRepository.setState("fake", "migration.caution58", "")
+        assertTrue(ArchiveRepository.ensureCautionMigration("fake"))
+        val after = ArchiveRepository.youtubeMeta("fake").associateBy { it.youtubeId }
+        assertNull(after.getValue("len").matchedKey)
+        assertNull(after.getValue("win").matchedKey)
+        assertEquals("v3.mp4", after.getValue("title").matchedKey)
+        assertNull(ArchiveRepository.get("fake", "v1.mp4")!!.youtubeId)
+        assertFalse(ArchiveRepository.ensureCautionMigration("fake"))
+    }
+
+    @Test
     fun `an import seeds descriptions and publish times, re-parsing dates them without fetching, matching links them`() = withApi {
         ArchiveSyncer.syncCatalogue(Catalogue(listOf(day(1), day(2))))
         ArchiveRepository.setFileDuration("fake", "v1.mp4", 20_000_000)
