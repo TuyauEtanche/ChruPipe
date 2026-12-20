@@ -283,6 +283,7 @@ object ArchiveRepository {
         val first = firstMigration(source)
         ensureDurationMigration(source)
         ensureDetailsMigration(source)
+        ensureCautionMigration(source)
         return first
     }
 
@@ -477,6 +478,30 @@ object ArchiveRepository {
             }
         }
         changed
+    }
+
+    private const val CAUTION_MIGRATION = "migration.caution58"
+    private val LENGTH_ONLY_METHODS = listOf("duration", "duration+window", "duration+bracket", "parts+window", "parts+bracket")
+
+    /**
+     * One-time (issue #58): links made on a length alone (no title) are re-judged under the stricter rules
+     * (blind-tested: tight length, clear margin to the next stream, only one stream that day), so they are cleared and rebuilt.
+     */
+    fun ensureCautionMigration(source: String) = transaction {
+        if (state(source, CAUTION_MIGRATION) == "done") return@transaction false
+        val weak = ArchiveYoutubeMetaTable.selectAll().where {
+            (ArchiveYoutubeMetaTable.archiveSource eq source) and ArchiveYoutubeMetaTable.matchedKey.isNotNull() and (ArchiveYoutubeMetaTable.matchMethod inList LENGTH_ONLY_METHODS)
+        }.map { it[ArchiveYoutubeMetaTable.youtubeId] }.toSet()
+        if (weak.isNotEmpty()) {
+            ArchiveYoutubeMetaTable.update({ ArchiveYoutubeMetaTable.youtubeId inList weak }) {
+                it[matchedKey] = null
+                it[matchMethod] = null
+                it[matchScore] = null
+            }
+            resetYoutubeVods(source) { it.youtubeId in weak }
+        }
+        setState(source, CAUTION_MIGRATION, "done")
+        true
     }
 
     private const val DETAILS_MIGRATION = "migration.details58"

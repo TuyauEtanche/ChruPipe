@@ -120,12 +120,19 @@ Date: 10/7/2026</media:description></media:group>
     }
 
     @Test
-    fun `several streams on a day are told apart by duration when no titles exist`() {
-        val result = links(
+    fun `a length alone links only when it is the day's only stream and clearly the best fit`() {
+        // two streams on the day: lengths alone don't settle it (blind test: dual recordings of one broadcast)
+        assertTrue(links(
             listOf(meta("y1", "2026-10-08", sec = 20_000), meta("y2", "2026-10-08", sec = 5_000)),
             listOf(chain("long", "2026-10-08", sec = 20_030.0), chain("short", "2026-10-08", sec = 5_040.0)),
-        )
-        assertEquals(mapOf("y1" to "long", "y2" to "short"), result)
+        ).isEmpty())
+        // titles still tell them apart
+        assertEquals(mapOf("y1" to "long", "y2" to "short"), links(
+            listOf(meta("y1", "2026-10-08", original = "Cop Slop night", sec = 20_000), meta("y2", "2026-10-08", original = "Rust Isles", sec = 5_000)),
+            listOf(chain("long", "2026-10-08", "Cop Slop night", sec = 20_030.0), chain("short", "2026-10-08", "Rust Isles", sec = 5_040.0)),
+        ))
+        // one stream, length fits: linked
+        assertEquals(mapOf("y1" to "a"), links(listOf(meta("y1", "2026-10-08", sec = 20_000)), listOf(chain("a", "2026-10-08", sec = 20_030.0))))
         // both fit both streams (same length): ambiguous, so none
         assertTrue(links(
             listOf(meta("y1", "2026-10-08", sec = 20_000), meta("y2", "2026-10-08", sec = 20_010)),

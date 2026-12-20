@@ -55,6 +55,31 @@ object ArchiveMatching {
         return gap.takeIf { it <= tolerance(chainSec) }
     }
 
+    /**
+     * Extra caution for links made without a title (undated uploads, or a length alone): [maxGapSec] = the largest
+     * length difference accepted (null = the usual tolerance), [maxBracketDays] = the widest publish bracket accepted,
+     * [marginSec] = how much further off the next-best stream in reach must be.
+     */
+    data class Caution(val maxGapSec: Double? = null, val maxBracketDays: Double? = null, val marginSec: Double = 0.0, val soleOnDay: Boolean = false) {
+        fun gapOk(gap: Double?) = gap != null && (maxGapSec == null || gap <= maxGapSec)
+    }
+
+    /**
+     * Blind-tested on the title-confirmed links with their titles hidden (issue #58). Undated uploads: length within 10 s,
+     * next-best stream at least 5 min further off, no other free stream that day: 0 wrong of 49.
+     * Dated, length only: usual tolerance, same margin and one-stream-a-day rule: 0 wrong of 167.
+     */
+    val UNDATED_CAUTION = Caution(maxGapSec = 10.0, marginSec = 300.0, soleOnDay = true)
+    val LENGTH_ONLY_CAUTION = Caution(marginSec = 300.0, soleOnDay = true)
+
+    /** Distance between the lengths, whatever the tolerance (null when one is unknown) */
+    private fun rawGap(uploadSec: Double?, chainSec: Double?): Double? =
+        if (uploadSec == null || chainSec == null || uploadSec <= 0 || chainSec <= 0) null else kotlin.math.abs(uploadSec - chainSec)
+
+    /** [best] is clearly the closest of [others]: each is at least [marginSec] further off */
+    private fun clearWinner(best: Double, others: List<Double?>, marginSec: Double) =
+        others.all { it == null || it - best >= marginSec }
+
     private const val MIN_TITLE_LENGTH = 6
     const val MIN_SIMILARITY = 0.6
     /** Below this, two real titles clearly disagree */
@@ -109,7 +134,7 @@ object ArchiveMatching {
     private fun stem(title: String) = normalise(title.substringBefore("Part").substringBefore("part"))
 
     /** New links for the unlinked [metas] and unlinked [chains]. Linked ones count as evidence (their date is taken) but are never changed. */
-    fun match(metas: List<Meta>, chains: List<Chain>): List<Link> {
+    fun match(metas: List<Meta>, chains: List<Chain>, durationCaution: Caution = LENGTH_ONLY_CAUTION): List<Link> {
         val links = ArrayList<Link>()
         val takenChains = chains.filter { it.linked }.map { it.key }.toMutableSet()
         val takenMetas = metas.filter { it.linked }.map { it.youtubeId }.toMutableSet()
@@ -140,6 +165,13 @@ object ArchiveMatching {
                     if (candidates.count { it.strength == best.strength } > 1) continue
                     // A length alone must single out one stream: if another also fits, the length can't tell them apart
                     if (best.title == null && candidates.any { it !== best && it.gapSec != null }) continue
+                    // ...and the next-best stream of the day must be clearly further off
+                    if (best.title == null) {
+                        val rivals = freeChains.filter { it !== best.chain && it.key !in takenChains }
+                        if (!durationCaution.gapOk(best.gapSec)) continue
+                        if (!clearWinner(best.gapSec!!, rivals.map { rawGap(meta.durationSec?.toDouble(), it.durationSec) }, durationCaution.marginSec)) continue
+                        if (durationCaution.soleOnDay && rivals.isNotEmpty()) continue
+                    }
                     val back = freeMetas.filter { it.youtubeId !in takenMetas }.mapNotNull { m -> evidence(m, best.chain)?.let { m to it } }
                     val backBest = back.maxByOrNull { it.second.strength } ?: continue
                     if (backBest.first != meta || back.count { it.second.strength == backBest.second.strength } > 1) continue
@@ -188,6 +220,11 @@ object ArchiveMatching {
         return links
     }
 
+    private fun narrowEnough(meta: Meta, caution: Caution): Boolean {
+        val width = caution.maxBracketDays ?: return true
+        return !meta.bracketed || (meta.publishedHi!! - meta.publishedLo!!) <= width * 86_400
+    }
+
     private fun windowAdmits(meta: Meta, chain: Chain, windowDays: Long = WINDOW_DAYS): Boolean {
         val start = chain.startUnix ?: return false
         val hi = meta.publishedHi ?: return false
@@ -202,12 +239,12 @@ object ArchiveMatching {
      * Parts: the same on the sum of distinct-numbered parts. [others] = uploads that stay unlinked and compete
      * (dated ones compete by their date, undated ones by their window).
      */
-    fun matchUndated(undated: List<Meta>, others: List<Meta>, chains: List<Chain>, takenChains: Set<String>, windowDays: Long = WINDOW_DAYS): List<Link> {
+    fun matchUndated(undated: List<Meta>, others: List<Meta>, chains: List<Chain>, takenChains: Set<String>, windowDays: Long = WINDOW_DAYS, caution: Caution = UNDATED_CAUTION): List<Link> {
         val links = ArrayList<Link>()
         val taken = takenChains.toMutableSet()
         val usedMetas = HashSet<String>()
         val free = chains.filter { it.key !in taken && it.startUnix != null && it.durationSec != null }
-        val pool = undated.filter { it.publishedHi != null && it.publishedLo != null && !it.linked }
+        val pool = undated.filter { it.publishedHi != null && it.publishedLo != null && !it.linked && narrowEnough(it, caution) }
 
         fun competes(other: Meta, chain: Chain, sec: Double?): Boolean {
             if (other.linked) return false
@@ -219,8 +256,11 @@ object ArchiveMatching {
 
         // Single uploads
         for (meta in pool) {
-            val candidates = free.filter { it.key !in taken && windowAdmits(meta, it, windowDays) && gap(meta, it) != null && !conflicts(meta, it) }
+            val reach = free.filter { it.key !in taken && windowAdmits(meta, it, windowDays) }
+            val candidates = reach.filter { caution.gapOk(gap(meta, it)) && !conflicts(meta, it) }
             val chain = candidates.singleOrNull() ?: continue
+            if (caution.soleOnDay && chains.any { it !== chain && it.date == chain.date && it.key !in taken }) continue
+            if (!clearWinner(gap(meta, chain)!!, reach.filter { it !== chain }.map { rawGap(meta.durationSec?.toDouble(), it.durationSec) }, caution.marginSec)) continue
             val rivals = (pool + others).filter { it.youtubeId != meta.youtubeId && it.youtubeId !in usedMetas && competes(it, chain, null) }
             if (rivals.isNotEmpty()) continue
             links += Link(meta.youtubeId, chain.key, method(meta, false), 1 - (gap(meta, chain)!! / tolerance(chain.durationSec!!)))
@@ -234,8 +274,11 @@ object ArchiveMatching {
             val numbers = group.map { partNumber(it.title) }
             if (group.size < 2 || numbers.distinct().size != numbers.size || group.any { it.durationSec == null }) continue
             val sum = group.sumOf { it.durationSec!! }.toDouble()
-            val candidates = free.filter { c -> c.key !in taken && group.all { windowAdmits(it, c, windowDays) && !conflicts(it, c) } && durationGap(sum, c.durationSec) != null }
+            val reach = free.filter { c -> c.key !in taken && group.all { windowAdmits(it, c, windowDays) && !conflicts(it, c) } }
+            val candidates = reach.filter { caution.gapOk(durationGap(sum, it.durationSec)) }
             val chain = candidates.singleOrNull() ?: continue
+            if (caution.soleOnDay && chains.any { it !== chain && it.date == chain.date && it.key !in taken }) continue
+            if (!clearWinner(durationGap(sum, chain.durationSec)!!, reach.filter { it !== chain }.map { rawGap(sum, it.durationSec) }, caution.marginSec)) continue
             val rivals = others.filter { it.youtubeId !in usedMetas && competes(it, chain, null) } +
                 pool.filter { it !in group && it.youtubeId !in usedMetas && competes(it, chain, null) }
             if (rivals.isNotEmpty()) continue

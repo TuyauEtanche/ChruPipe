@@ -6,6 +6,17 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.32.4 — 2026-12-20
+
+- Archive: links made on a length alone (no title) are stricter, tested
+  blind on the title-confirmed links with their titles hidden (#58). A
+  length-only link on a dated upload now also needs the next-best stream to
+  be at least 5 minutes further off and no other free stream that day
+  (blind test: 0 wrong of 167). An undated upload (age-restricted or
+  blocked, linked by its publish window or bracket) needs a length within
+  10 s on top of that (0 wrong of 49). Length-only links made by 2.32.3 are
+  cleared once and judged again.
+
 ## 2.32.3 — 2026-12-20
 
 - Archive: a date alone no longer links an upload to a stream (#58). The
