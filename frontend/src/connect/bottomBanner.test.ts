@@ -1,9 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { isVideoRoute, pickBottomBanner } from './bottomBanner'
 
-const base = { hasTrack: true, nowPlayingOpen: false, videoRoute: false, connectBar: null, videoPlayback: false } as const
+const base = { hasTrack: true, nowPlayingOpen: false, videoRoute: false, connectBar: null, videoPlayback: false, lastStarted: null } as const
 
 describe('one bottom banner', () => {
+  it('the most recently started player wins', () => {
+    expect(pickBottomBanner({ ...base, videoRoute: true, lastStarted: 'music' })).toBe('music')
+    expect(pickBottomBanner({ ...base, connectBar: 'here', videoPlayback: true, lastStarted: 'music' })).toBe('music')
+    expect(pickBottomBanner({ ...base, connectBar: 'here', lastStarted: 'video' })).toBe('connect')
+    expect(pickBottomBanner({ ...base, lastStarted: 'video' })).toBeNull()
+  })
   it('shows music when nothing else plays', () => {
     expect(pickBottomBanner(base)).toBe('music')
     expect(pickBottomBanner({ ...base, connectBar: 'idle' })).toBe('music')

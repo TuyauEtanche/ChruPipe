@@ -9,7 +9,7 @@ menu. When releasing, bump `version` in `frontend/package.json` and
 ## 2.32.7 — 2026-12-21
 
 - Only one banner at the bottom: the music mini player no longer shows next to
-  the "Playing on …" connection bar, and it hides while a video page is open.
+  the "Playing on …" connection bar, and it hides while a video you started later is on screen (the most recently started player wins).
 
 ## 2.32.6 — 2026-12-21
 
