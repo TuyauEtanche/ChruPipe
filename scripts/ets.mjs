@@ -5,6 +5,7 @@ import { closeSync, existsSync, fstatSync, mkdirSync, openSync, readFileSync, re
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { fetchRemote, PUBLISH_DEFAULTS } from './lib/ets-publish.mjs'
 import { ALWAYS, DEFAULTS, RULES, applyFloor, evaluate, formatStatus } from './lib/ets.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -34,14 +35,24 @@ export function logPath(args, env = process.env) {
   return env.ETS_LOG || join(homedir(), '.claude', 'ets', 'ets-probe.jsonl')
 }
 
-export function status(args, now = Date.now(), env = process.env) {
+export function status(args, now = Date.now(), env = process.env, remote = fetchRemote) {
   const config = { ...DEFAULTS, ...(readJson(join(root, '.claude', 'ets.json')) || {}) }
   const file = logPath(args, env)
   const sample = lastSample(file)
-  let r = sample ? evaluate(sample, config, now) : { ...evaluate(null, config, now), reason: 'no probe log' }
+  let r
+  let fromRemote = false
+  if (sample) r = evaluate(sample, config, now)
+  else {
+    // No local log (cloud thread): use the PC's published state. Older than remote_stale_hours counts as stale.
+    let rs = null
+    try { rs = remote(config) } catch { /* gh missing or failing: fall back */ }
+    const hours = config.remote_stale_hours ?? PUBLISH_DEFAULTS.remote_stale_hours
+    r = rs ? evaluate(rs, { ...config, stale_minutes: hours * 60 }, now) : { ...evaluate(null, config, now), reason: 'no probe log' }
+    fromRemote = !!rs
+  }
   const floor = readJson(join(root, '.claude', 'ets.local.json'))?.floor
   r = applyFloor(r, floor)
-  const lines = [formatStatus(r)]
+  const lines = [formatStatus(r) + (fromRemote ? ' [from the PC, via GitHub]' : '')]
   if (r.reason.startsWith('manual floor')) lines[0] += ` [${r.reason}]`
   if (args.includes('--hook')) lines.push(...RULES[r.mode], ALWAYS)
   return lines.join('\n')

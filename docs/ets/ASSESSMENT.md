@@ -59,3 +59,6 @@ Qwen read-only proof (Phase 3 runner tests) · concise usage demo (Phase 6).
 
 ## Data gap (2026-12-17 to 2026-12-19)
 The `statusLine` entry was lost from the user `settings.json` on 2026-12-17 at about 20:41 local (cause unknown, the file was rewritten) and restored on 2026-12-19. The probe's last sample before the loss is 2026-12-18T01:36:44Z, so samples are missing for that window. Review the presence rate and staleness with this gap in mind.
+
+## Sharing the mode with cloud threads
+The PC probe edits ONE issue comment on #3 (id in `.claude/ets.json` `publish_comment_id`) when the mode changes, plus a heartbeat every `heartbeat_hours` (12) so the value is not stale; no new comments, so no notifications. Cloud threads (no local log) read it in the SessionStart hook via `gh api`; older than `remote_stale_hours` (36) is flagged stale (never relaxes the mode); gh missing or offline falls back to conservation. A repository variable was rejected: the cloud proxy blocks the Actions API (403). Code: `scripts/lib/ets-publish.mjs`, `maybePublish` in `ets-probe.mjs`. The PC needs `gh` signed in with `repo` scope; publishing is silent otherwise.
