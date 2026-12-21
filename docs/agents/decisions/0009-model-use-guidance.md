@@ -8,4 +8,4 @@
 - **Rationale:** quality where it matters, token-heavy work on the cheaper tier (ETS, `AUTONOMY_DIRECTION.md` section 5).
 - **Consequences and constraints:** nothing here grants authority, enables a model, or allows a hosted or paid fallback (decision 0003). Running threads keep their model until they next pick up work; nothing is interrupted.
 - **Supersedes:** none.
-- **Canonical records:** issues #6 and #68; PR #69.
+- **Canonical records:** issues #6 and #68; PR #69; examples added in PR #77.
