@@ -1,4 +1,4 @@
-# 0008: Podcast feature authorized, including M5.2a
+# 0010: Podcast feature authorized, including M5.2a
 
 - **Status:** Approved
 - **Date / context:** 2026-12-21; the 2026-12-20 G6 run showed iOS pauses the Videos page player when the phone locks, so episodes need the Music audio engine. M5.2a was unauthorized (STATUS.md, issue #9).
