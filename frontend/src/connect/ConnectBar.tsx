@@ -12,6 +12,7 @@ import { selectBarMode, selectRemoteActive, useConnectStore, type BarMode } from
 import { useModeStore, type AppMode } from '../mode/appMode'
 import RemoteControls from './RemoteControls'
 import QueuePanel from './QueuePanel'
+import { useBottomBanner } from './bottomBanner'
 import DevicePicker, { DeviceIcon } from './DevicePicker'
 
 export function BlockedNotice({ deviceName }: { deviceName: string }) {
@@ -30,7 +31,8 @@ export function showsConnectBar(appMode: AppMode, barMode: BarMode | null): bool
 export default function ConnectBar() {
   const barMode = useConnectStore(selectBarMode)
   const appMode = useModeStore(s => s.mode)
-  const mode = showsConnectBar(appMode, barMode) ? barMode : null
+  const banner = useBottomBanner()
+  const mode = showsConnectBar(appMode, barMode) && banner === 'connect' ? barMode : null
   const remote = useConnectStore(selectRemoteActive)
   const playback = useConnectStore(s => s.playback)
   const devices = useConnectStore(s => s.devices)

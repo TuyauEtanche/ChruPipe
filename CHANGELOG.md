@@ -6,6 +6,11 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.32.7 — 2026-12-21
+
+- Only one banner at the bottom: the music mini player no longer shows next to
+  the "Playing on …" connection bar, and it hides while a video page is open.
+
 ## 2.32.6 — 2026-12-21
 
 - Archive HLS: storage connections are dropped as soon as ffmpeg stops reading
