@@ -9,7 +9,7 @@
  * so the backend can auto-detect the service.
  */
 
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { Ban } from 'lucide-react'
 import { ServiceBadge } from '../common'
 import { watchPath, thumbnailUrl } from '../../utils/playback'
@@ -162,7 +162,18 @@ export default function VideoCard({ video, originalTitle, avatarUrl, notOnArchiv
         {originalTitle && originalTitle !== video.title && (
           <p className="text-xs text-neutral-500 line-clamp-1 mb-0.5" title={originalTitle}>{originalTitle}</p>
         )}
-        <p className="text-xs text-neutral-400 truncate">{video.uploader}</p>
+        {video.uploaderUrl && !isArchive ? (
+          <Link
+            to={`/channel?url=${encodeURIComponent(video.uploaderUrl)}`}
+            onClick={e => e.stopPropagation()}
+            title={`Open ${video.uploader}`}
+            className="self-start max-w-full text-xs text-neutral-400 truncate hover:text-primary hover:underline focus-visible:text-primary focus-visible:underline"
+          >
+            {video.uploader}
+          </Link>
+        ) : (
+          <p className="text-xs text-neutral-400 truncate">{video.uploader}</p>
+        )}
 
         {/* Stats + eye button, pinned to the bottom of the card */}
         <div className="mt-auto flex items-center gap-2 pt-1">

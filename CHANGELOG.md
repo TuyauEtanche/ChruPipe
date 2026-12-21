@@ -6,6 +6,14 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.39.1 — 2026-12-21
+
+- Only one banner at the bottom: the music mini player no longer shows next to
+  the "Playing on …" connection bar, and it hides while a video you started later is on screen (the most recently started player wins).
+- Clicking a video card's channel name opens the channel instead of the video (#34).
+- Desktop fullscreen: when a video ends, the player no longer stays fullscreen-sized
+  after the browser has left fullscreen (#36).
+
 ## 2.39.0 — 2026-12-21
 
 - Playlists: Play all and Shuffle on a YouTube playlist. Videos play in order on

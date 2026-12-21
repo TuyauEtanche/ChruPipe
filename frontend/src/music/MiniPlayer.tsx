@@ -12,6 +12,7 @@ import { DevicesButton } from './DevicesButton'
 import { selectCurrentTrack, useMusicStore } from './useMusicStore'
 import { useIsLiked, useToggleLike } from './library'
 import { useModeStore } from '../mode/appMode'
+import { useBottomBanner } from '../connect/bottomBanner'
 
 /** How far through the song, 0–100 */
 export function progressPercent(position: number, duration: number): number {
@@ -31,8 +32,9 @@ export default function MiniPlayer() {
   const floating = useModeStore(s => s.mode) === 'music'
   const liked = useIsLiked(track?.id)
   const toggleLike = useToggleLike()
+  const banner = useBottomBanner()
 
-  if (!track || open) return null
+  if (!track || open || banner !== 'music') return null
   const progress = progressPercent(position, duration)
 
   return (
