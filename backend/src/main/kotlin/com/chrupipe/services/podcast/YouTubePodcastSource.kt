@@ -171,7 +171,12 @@ class YouTubePodcastSource(
             put("contentCheckOk", true)
             put("racyCheckOk", true)
         }
-        return InnerTubeParser.parseDescription(transport.postBounded("player", body, DESCRIPTION_MAX_BYTES, timeoutMs), videoId)
+        return when (val r = InnerTubeParser.parseDescription(transport.postBounded("player", body, DESCRIPTION_MAX_BYTES, timeoutMs), videoId)) {
+            is InnerTubeParser.DescriptionResult.Text -> r.text
+            InnerTubeParser.DescriptionResult.Empty -> null
+            // A reply without this video's details is a refusal (bot check, login wall), not "no description": stop, store nothing
+            InnerTubeParser.DescriptionResult.Unreadable -> throw PodcastSourceException("YouTube's reply for this video wasn't understood")
+        }
     }
 
     /** The channel behind a handle, or null when YouTube established there is none */

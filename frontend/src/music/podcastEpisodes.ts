@@ -148,7 +148,7 @@ export interface AutoPlan { save: string[]; remove: string[] }
 
 /**
  * Keeps the newest [count] unplayed episodes of a show on the phone.
- *  - save: wanted episodes with nothing saved yet (a failed save is not retried by the rule; the card offers Retry)
+ *  - save: wanted episodes with nothing saved yet, or only a failed copy (saving again restarts it)
  *  - remove: episodes the RULE saved that are played and no longer wanted. Never a hand-saved one, never one still unplayed.
  * `episodes` are newest first. `saved` are this show's saved episodes.
  */
@@ -160,7 +160,8 @@ export function autoDownloadPlan(
 ): AutoPlan {
   const wanted = episodes.filter(e => !isPlayed(e.videoId)).slice(0, count).map(e => e.videoId)
   const wantedSet = new Set(wanted)
-  const have = new Set(saved.map(s => s.id))
+  // A failed copy doesn't count as saved: saving it again starts it over (the rule retries it on the next pass)
+  const have = new Set(saved.filter(s => s.status !== 'failed').map(s => s.id))
   return {
     save: wanted.filter(id => !have.has(id)),
     remove: saved.filter(s => s.auto === true && !wantedSet.has(s.id) && isPlayed(s.id)).map(s => s.id),

@@ -188,13 +188,19 @@ object PodcastEpisodeRepository {
 
     // ── Descriptions ─────────────────────────────────────────
 
-    /** The newest visible episodes of a show that have no description yet (list order), at most [limit] */
+    /**
+     * The newest visible episodes of a show that have no description yet, at most [limit], in the same newest-first order
+     * as [list] (unplaced episodes first, then by position in the list's own direction)
+     */
     fun videosLackingDescription(showId: Int, limit: Int): List<String> = transaction {
+        val listNewestFirst = PodcastShowsTable.selectAll().where { PodcastShowsTable.id eq showId }.firstOrNull()
+            ?.get(PodcastShowsTable.positionsNewestFirst) == true
+        val dir = if (listNewestFirst) SortOrder.ASC else SortOrder.DESC   // newest first
         val p = PodcastShowEpisodesTable
         p.join(PodcastEpisodesTable, JoinType.INNER, additionalConstraint = { p.videoId eq PodcastEpisodesTable.videoId })
             .select(p.videoId)
-            .where { (p.showId eq showId) and (p.hidden eq false) and PodcastEpisodesTable.description.isNull() and p.position.isNotNull() }
-            .orderBy(p.position to SortOrder.ASC)
+            .where { (p.showId eq showId) and (p.hidden eq false) and PodcastEpisodesTable.description.isNull() }
+            .orderBy(p.position.isNull() to SortOrder.DESC, p.position to dir, p.id to dir)
             .limit(limit)
             .map { it[p.videoId] }
     }

@@ -558,13 +558,26 @@ class EpisodeRepositoryTest {
     @Test
     fun `descriptions are asked for newest first, only when missing and visible`() {
         val show = newShow()
+        // A list that runs oldest first (the unknown-direction default): the newest are the last positions
         apply(show, result(RefreshKind.COMPLETE, 0..14), t0)
-        assertEquals((0..9).map { Eps.id(it) }, PodcastEpisodeRepository.videosLackingDescription(show, 10))
-        PodcastEpisodeRepository.setDescription(Eps.id(0), "About it", t0)
-        PodcastEpisodeRepository.setDescription(Eps.id(1), "", t0)   // "no description" is remembered too
-        assertEquals((2..11).map { Eps.id(it) }, PodcastEpisodeRepository.videosLackingDescription(show, 10))
-        val first = (PodcastEpisodeRepository.list(show, false, 5, null, newestFirst = false) as PodcastEpisodeRepository.Page.Ok).episodes.first()
-        assertEquals("About it", first.description)
+        assertEquals((14 downTo 5).map { Eps.id(it) }, PodcastEpisodeRepository.videosLackingDescription(show, 10))
+        PodcastEpisodeRepository.setDescription(Eps.id(14), "About it", t0)
+        PodcastEpisodeRepository.setDescription(Eps.id(13), "", t0)   // "no description" is remembered too
+        assertEquals((12 downTo 3).map { Eps.id(it) }, PodcastEpisodeRepository.videosLackingDescription(show, 10))
+        val newest = (PodcastEpisodeRepository.list(show, false, 5, null, newestFirst = true) as PodcastEpisodeRepository.Page.Ok).episodes.first()
+        assertEquals("About it", newest.description)
+    }
+
+    @Test
+    fun `descriptions follow the list direction and put unplaced new episodes first`() {
+        val show = newShow()
+        apply(show, WalkResult(RefreshKind.COMPLETE, null, dated(6, newestFirstList = false), Eps.header()))
+        apply(show, result(RefreshKind.LIMITED, 0..7, RefreshReason.ALERT), t0.plusHours(1))     // 6 and 7 unplaced
+        val asked = PodcastEpisodeRepository.videosLackingDescription(show, 4)
+        // the same order as the newest-first list: unplaced first, then the highest positions of an oldest-first list
+        assertEquals(ids(show, newest = true).take(4), asked)
+        assertEquals(setOf(Eps.id(6), Eps.id(7)), asked.take(2).toSet())
+        assertEquals(listOf(Eps.id(5), Eps.id(4)), asked.drop(2))
     }
 
     // ── Newest first / oldest first ──────────────────────────

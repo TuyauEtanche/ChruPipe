@@ -27,11 +27,11 @@ class PodcastRefresherTest {
 
     private fun refresher(
         source: PodcastSource = ListSource(150),
-        capacity: Int = 200, pending: Int = 10, gate: RequestGate = RequestGate(minGapMs = 0),
+        capacity: Int = 200, pending: Int = 10, gate: RequestGate = RequestGate(minGapMs = 0), descriptionBatch: Int = PodcastRefresher.DESCRIPTION_BATCH,
     ) = PodcastRefresher(
         source = { source }, gate = gate, limits = WalkLimits(retryDelayMs = 5), intervalMs = 3_600_000L,
         clock = { now.get() }, random = Random(1), queueCapacity = capacity, maxPendingPerUser = pending,
-        manualCooldownMs = 300_000L, startupDelayMs = 0, tickMs = 50,
+        manualCooldownMs = 300_000L, startupDelayMs = 0, tickMs = 50, descriptionBatch = descriptionBatch,
     )
 
     private var n = 0
@@ -279,8 +279,8 @@ class PodcastRefresherTest {
 
     // ── Descriptions ─────────────────────────────────────────
 
-    private class DescSource(val failAt: Int? = null) : PodcastSource {
-        val inner = ListSource(25)
+    private class DescSource(val failAt: Int? = null, val total: Int = 25) : PodcastSource {
+        val inner = ListSource(total)
         val asked = mutableListOf<String>()
         override suspend fun search(query: String, cursor: String?) = inner.search(query, cursor)
         override suspend fun resolve(target: PodcastUrlTarget) = inner.resolve(target)
@@ -318,5 +318,32 @@ class PodcastRefresherTest {
         gate.note429()
         r.fillDescriptions(id)
         assertTrue(src.asked.isEmpty())
+    }
+
+    @Test
+    fun `descriptions are fetched newest first on an oldest-first list, unplaced new episodes included`() = runBlocking {
+        val src = DescSource(total = 12); val r = refresher(src, descriptionBatch = 4); val id = show()
+        r.requestRefresh(id, user); r.processAll()
+        // 12 episodes, list runs oldest first (no dates): the newest are the last positions
+        assertEquals((11 downTo 8).map { Eps.id(it) }, src.asked)
+    }
+
+    @Test
+    fun `an unreadable reply stops the pass and stores nothing, not an empty description`() = runBlocking {
+        val src = object : PodcastSource {
+            val inner = ListSource(12)
+            var asked = 0
+            override suspend fun search(query: String, cursor: String?) = inner.search(query, cursor)
+            override suspend fun resolve(target: PodcastUrlTarget) = inner.resolve(target)
+            override suspend fun episodePage(ref: ShowRef, cursor: String?, timeoutMs: Long) = inner.episodePage(ref, cursor, timeoutMs)
+            override suspend fun episodeDescription(videoId: String, timeoutMs: Long): String? {
+                asked++
+                throw PodcastSourceException("YouTube's reply for this video wasn't understood")
+            }
+        }
+        val r = refresher(src); val id = show()
+        r.requestRefresh(id, user); r.processAll()
+        assertEquals(1, src.asked)
+        assertEquals(10, PodcastEpisodeRepository.videosLackingDescription(id, 10).size)   // still all missing: tried again next refresh
     }
 }

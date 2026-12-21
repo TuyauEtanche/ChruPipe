@@ -76,12 +76,22 @@ class EpisodeParserTest {
     fun `the description comes from videoDetails shortDescription of the right video, capped`() {
         val long = "x".repeat(5000)
         val reply = """{"videoDetails":{"videoId":"BS7ygdTMous","shortDescription":"Line one\n\nhttps://example.com <b>bold</b>"}}"""
-        assertEquals("Line one\n\nhttps://example.com <b>bold</b>", InnerTubeParser.parseDescription(reply, "BS7ygdTMous"))
-        assertNull(InnerTubeParser.parseDescription(reply, "2A6oD86D3J4"))   // another video's reply
-        assertNull(InnerTubeParser.parseDescription("""{"videoDetails":{"videoId":"BS7ygdTMous"}}""", "BS7ygdTMous"))
-        assertNull(InnerTubeParser.parseDescription("not json", "BS7ygdTMous"))
+        assertEquals(InnerTubeParser.DescriptionResult.Text("Line one\n\nhttps://example.com <b>bold</b>"), InnerTubeParser.parseDescription(reply, "BS7ygdTMous"))
         val capped = InnerTubeParser.parseDescription("""{"videoDetails":{"videoId":"BS7ygdTMous","shortDescription":"$long"}}""", "BS7ygdTMous")
-        assertEquals(InnerTubeParser.DESCRIPTION_MAX, capped?.length)
+        assertEquals(InnerTubeParser.DESCRIPTION_MAX, (capped as InnerTubeParser.DescriptionResult.Text).text.length)
+    }
+
+    @Test
+    fun `a video with no description is empty, but a reply without its details is unreadable`() {
+        val empty = InnerTubeParser.DescriptionResult.Empty
+        val bad = InnerTubeParser.DescriptionResult.Unreadable
+        assertEquals(empty, InnerTubeParser.parseDescription("""{"videoDetails":{"videoId":"BS7ygdTMous"}}""", "BS7ygdTMous"))
+        assertEquals(empty, InnerTubeParser.parseDescription("""{"videoDetails":{"videoId":"BS7ygdTMous","shortDescription":"  "}}""", "BS7ygdTMous"))
+        // A bot check / login wall: playability says so and there are no videoDetails
+        assertEquals(bad, InnerTubeParser.parseDescription("""{"playabilityStatus":{"status":"LOGIN_REQUIRED","reason":"Sign in to confirm you're not a bot"}}""", "BS7ygdTMous"))
+        assertEquals(bad, InnerTubeParser.parseDescription("""{"videoDetails":{"videoId":"2A6oD86D3J4","shortDescription":"x"}}""", "BS7ygdTMous"))   // another video's
+        assertEquals(bad, InnerTubeParser.parseDescription("not json", "BS7ygdTMous"))
+        assertEquals(bad, InnerTubeParser.parseDescription("{}", "BS7ygdTMous"))
     }
 
     // ── Continuation pages ───────────────────────────────────

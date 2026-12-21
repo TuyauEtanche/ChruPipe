@@ -413,13 +413,23 @@ object InnerTubeParser {
         return null
     }
 
-    /** `videoDetails.shortDescription` of a `player` reply, trimmed and capped; null when absent, empty or unreadable */
-    fun parseDescription(raw: String, videoId: String): String? {
-        val root = parseObject(raw) ?: return null
-        val details = root["videoDetails"] as? JsonObject ?: return null
-        if (details["videoId"].str() != videoId) return null
+    /** What a `player` reply says about the description */
+    sealed interface DescriptionResult {
+        /** The video's description (trimmed, capped) */
+        data class Text(val text: String) : DescriptionResult
+        /** The reply is the video's own and it has no description */
+        data object Empty : DescriptionResult
+        /** Not usable: no video details (a bot check or LOGIN_REQUIRED reply looks like this), another video's, or not JSON */
+        data object Unreadable : DescriptionResult
+    }
+
+    /** `videoDetails.shortDescription` of a `player` reply for [videoId] */
+    fun parseDescription(raw: String, videoId: String): DescriptionResult {
+        val root = parseObject(raw) ?: return DescriptionResult.Unreadable
+        val details = root["videoDetails"] as? JsonObject ?: return DescriptionResult.Unreadable
+        if (details["videoId"].str() != videoId) return DescriptionResult.Unreadable
         val text = details["shortDescription"].str()?.replace("\r\n", "\n")?.trim().orEmpty()
-        return text.take(DESCRIPTION_MAX).ifEmpty { null }
+        return if (text.isEmpty()) DescriptionResult.Empty else DescriptionResult.Text(text.take(DESCRIPTION_MAX))
     }
 
     const val DESCRIPTION_MAX = 2000

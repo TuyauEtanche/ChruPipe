@@ -120,9 +120,9 @@ describe('autoDownloadPlan', () => {
     const played = (id: string) => id === 'e1' || id === 'e3'
     expect(autoDownloadPlan(eps, played, []).save).toEqual(['e2', 'e4', 'e5', 'e6', 'e7'])
   })
-  it('does not save what is already saved or coming (a failed one is left to the card)', () => {
-    const saved = [{ id: 'e1', auto: true, status: 'done' as const }, { id: 'e2', auto: false, status: 'failed' as const }]
-    expect(autoDownloadPlan(eps, none, saved).save).toEqual(['e3', 'e4', 'e5'])
+  it('does not save what is already saved or coming, but tries a failed one again', () => {
+    const saved = [{ id: 'e1', auto: true, status: 'done' as const }, { id: 'e2', auto: false, status: 'failed' as const }, { id: 'e3', auto: true, status: 'queued' as const }]
+    expect(autoDownloadPlan(eps, none, saved).save).toEqual(['e2', 'e4', 'e5'])
   })
   it('removes auto-saved episodes that are played and no longer wanted', () => {
     const played = (id: string) => id === 'e1'
