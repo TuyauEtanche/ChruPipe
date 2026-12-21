@@ -18,13 +18,10 @@ describe('ChannelPlaylistGrid', () => {
 })
 
 describe('ChannelTabs', () => {
-  it('shows both tabs with the current one selected', () => {
-    const html = renderToStaticMarkup(<ChannelTabs tab="playlists" tabs={['videos', 'playlists']} onChange={() => {}} />)
+  it('always shows all four tabs, with the current one selected', () => {
+    const html = renderToStaticMarkup(<ChannelTabs tab="playlists" onChange={() => {}} />)
     expect(html).toMatch(/aria-selected="true"[^>]*>Playlists</)
-    expect(html).toMatch(/aria-selected="false"[^>]*>Videos</)
-  })
-  it('shows nothing when the channel has no Playlists tab', () => {
-    expect(renderToStaticMarkup(<ChannelTabs tab="videos" tabs={['videos', 'shorts']} onChange={() => {}} />)).toBe('')
-    expect(renderToStaticMarkup(<ChannelTabs tab="videos" tabs={undefined} onChange={() => {}} />)).toBe('')
+    for (const name of ['Videos', 'Shorts', 'Live']) expect(html).toMatch(new RegExp(`aria-selected="false"[^>]*>${name}<`))
+    expect(html.match(/role="tab"/g)).toHaveLength(4)
   })
 })

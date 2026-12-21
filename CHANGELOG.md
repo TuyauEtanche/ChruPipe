@@ -32,6 +32,12 @@ menu. When releasing, bump `version` in `frontend/package.json` and
   When ChruPipe can't be reached, screens say "Can't reach ChruPipe right now."
   A podcast page opened with no connection shows that line and the episodes saved
   on the phone.
+- Channels: the Playlists tab was missing because the app read each tab's name
+  from the wrong field (it got the channel id, not "playlists"). Fixed. A channel
+  page now always shows Videos, Shorts, Live and Playlists, in YouTube's order,
+  even when one is empty, and Shorts and Live open their own lists that load as
+  you scroll (Refs #95).
+
 ## 2.37.0 — 2026-12-21
 
 - Playlists: a playlist from a channel's Playlists tab now opens. The page shows

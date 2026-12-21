@@ -452,7 +452,7 @@ object ExtractorService {
             return ChannelVideosPage(listedVideos(more.items), more.nextPage?.let { ChannelVideosToken(token.tab, it) })
         }
         val channelInfo = ChannelInfo.getInfo(service, url)
-        val tab = channelInfo.tabs.firstOrNull { it.id == tabId } ?: error("Channel has no $tabId tab")
+        val tab = channelInfo.tabs.firstOrNull { tabName(it) == tabId } ?: error("Channel has no $tabId tab")
         val tabInfo = ChannelTabInfo.getInfo(service, tab)
         return ChannelVideosPage(listedVideos(tabInfo.relatedItems), tabInfo.nextPage?.let { ChannelVideosToken(tab, it) })
     }

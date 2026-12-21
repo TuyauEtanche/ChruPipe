@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { InfiniteQueryObserver, QueryClient } from '@tanstack/react-query'
-import { channelTabFor, channelVideosOptions, youtubePlaylistOptions, isPageExpired, nextPageParam, uniqueBy } from './useChannelPaging'
+import { CHANNEL_TABS, apiTabName, channelTabFor, channelVideosOptions, youtubePlaylistOptions, isPageExpired, nextPageParam, uniqueBy } from './useChannelPaging'
 import { extractorApi } from '../api/client'
 import { QueryObserver } from '@tanstack/react-query'
 import { channelQueryOptions } from './index'
@@ -18,12 +18,17 @@ const channel = (over: Partial<ChannelModel> = {}) => ({
 }) as ChannelModel
 
 describe('channel tabs', () => {
-  it('opens Playlists only when the URL asks for it and the channel has that tab', () => {
-    expect(channelTabFor('playlists', ['videos', 'playlists'])).toBe('playlists')
-    expect(channelTabFor('playlists', ['videos'])).toBe('videos')
-    expect(channelTabFor('playlists', undefined)).toBe('videos')
-    expect(channelTabFor(null, ['videos', 'playlists'])).toBe('videos')
-    expect(channelTabFor('shorts', ['videos', 'playlists'])).toBe('videos')
+  it('opens the tab the address asks for, Videos otherwise', () => {
+    expect(channelTabFor('playlists')).toBe('playlists')
+    expect(channelTabFor('shorts')).toBe('shorts')
+    expect(channelTabFor('live')).toBe('live')
+    expect(channelTabFor(null)).toBe('videos')
+    expect(channelTabFor('posts')).toBe('videos')
+  })
+  it('lists all four tabs in YouTube order, and maps Live to the backend name', () => {
+    expect(CHANNEL_TABS.map(t => t.id)).toEqual(['videos', 'shorts', 'live', 'playlists'])
+    expect(apiTabName('live')).toBe('livestreams')
+    expect(apiTabName('shorts')).toBe('shorts')
   })
 })
 

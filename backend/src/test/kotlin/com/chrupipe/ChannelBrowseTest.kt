@@ -4,6 +4,7 @@ import com.chrupipe.services.ChannelBrowse
 import com.chrupipe.services.ChannelSource
 import com.chrupipe.services.PageCursor
 import com.chrupipe.services.PageTokenStore
+import com.chrupipe.services.tabName
 import io.ktor.client.request.*
 import io.ktor.client.statement.*
 import io.ktor.http.*
@@ -22,7 +23,8 @@ class ChannelBrowseTest {
     private val channelUrl = "https://www.youtube.com/channel/UCuAXFkgsw1L7xaCfnd5JJOw"
     private val enc = { s: String -> java.net.URLEncoder.encode(s, "UTF-8") }
 
-    private fun handler(id: String) = ListLinkHandler("$channelUrl/$id", "$channelUrl/$id", id, emptyList(), "")
+    /** Built like NewPipe builds tab handlers: the id is the CHANNEL id, the tab name is the content filter */
+    private fun handler(tab: String) = ListLinkHandler("$channelUrl/$tab", "$channelUrl/$tab", "UCuAXFkgsw1L7xaCfnd5JJOw", listOf(tab), "")
 
     private fun videoUrl(n: Int) = "https://www.youtube.com/watch?v=" + "v".repeat(10) + n
 
@@ -65,7 +67,7 @@ class ChannelBrowseTest {
         override fun moreTab(url: String, handler: ListLinkHandler, page: Page): ChannelSource.Chunk {
             fetchedPages += page.url!!
             val n = page.url!!.substringAfter("page=").toInt()
-            return pages["${handler.id}:$n"] ?: ChannelSource.Chunk(emptyList(), null)
+            return pages["${tabName(handler)}:$n"] ?: ChannelSource.Chunk(emptyList(), null)
         }
 
         override fun firstPlaylist(url: String): ChannelSource.FirstPlaylist {
@@ -143,6 +145,35 @@ class ChannelBrowseTest {
         assertEquals(3, channel["videos"]!!.jsonArray.size)
         val next = channel["nextPage"]!!.jsonPrimitive.content
         assertFalse(next.contains("internal.example"), "the NewPipe page URL never reaches the client")
+    }
+
+    @Test
+    fun `a tab is named by its content filter, not by the channel id NewPipe puts in handler id`() {
+        assertEquals("playlists", tabName(handler("playlists")))
+        assertEquals("videos", tabName(handler("videos")))
+        assertEquals("UCx", tabName(ListLinkHandler("u", "u", "UCx", emptyList(), "")))
+    }
+
+    @Test
+    fun `shorts and live pages follow their own tokens, and a channel without them answers empty`() = withApi {
+        install(FakeSource(
+            tabs = listOf("videos", "shorts"),
+            firstItems = mapOf("videos" to listOf(stream(1)), "shorts" to listOf(stream(7), stream(8))),
+            pages = mapOf("shorts:1" to ChannelSource.Chunk(listOf(stream(9)), null)),
+            handlerFor = ::handler,
+        ))
+        val (me, _) = ownerAndKid()
+        val shorts = me.get("/channel/videos?url=${enc(channelUrl)}&tab=shorts").json().jsonObject
+        assertEquals(2, shorts["videos"]!!.jsonArray.size)
+        val token = shorts["nextPage"]!!.jsonPrimitive.content
+        assertEquals(1, me.get("/channel/videos?url=${enc(channelUrl)}&tab=shorts&page=$token").json().jsonObject["videos"]!!.jsonArray.size)
+        // A Shorts token cannot be used on the Videos tab
+        assertEquals(HttpStatusCode.Gone, me.get("/channel/videos?url=${enc(channelUrl)}&page=$token").status)
+        // No Live tab on this channel: an empty list, not an error; an unknown tab is a 400
+        val live = me.get("/channel/videos?url=${enc(channelUrl)}&tab=livestreams")
+        assertEquals(HttpStatusCode.OK, live.status)
+        assertEquals(0, live.json().jsonObject["videos"]!!.jsonArray.size)
+        assertEquals(HttpStatusCode.BadRequest, me.get("/channel/videos?url=${enc(channelUrl)}&tab=posts").status)
     }
 
     @Test

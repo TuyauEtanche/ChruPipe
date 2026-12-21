@@ -120,15 +120,21 @@ internal interface ChannelSource {
     fun morePlaylist(url: String, page: Page): Chunk
 }
 
+/**
+ * A channel tab's name (videos, shorts, livestreams, playlists, ...). NewPipe builds each tab handler with the
+ * CHANNEL's id as its `id` and the tab name as its only content filter, so `handler.id` is never the tab name.
+ */
+internal fun tabName(handler: ListLinkHandler): String = handler.contentFilters.firstOrNull() ?: handler.id
+
 private object NewPipeChannelSource : ChannelSource {
     override fun firstTab(url: String, tabId: String): ChannelSource.FirstTab {
         val service = ChannelBrowse.serviceOf(url)
         val info = ChannelInfo.getInfo(service, url)
         val wanted = if (tabId == ChannelTabs.VIDEOS) {
             // Same pick as always: Videos, SoundCloud's Tracks, or whatever comes first
-            info.tabs.firstOrNull { it.id == ChannelTabs.VIDEOS || it.id == ChannelTabs.TRACKS } ?: info.tabs.firstOrNull()
+            info.tabs.firstOrNull { tabName(it) == ChannelTabs.VIDEOS || tabName(it) == ChannelTabs.TRACKS } ?: info.tabs.firstOrNull()
         } else {
-            info.tabs.firstOrNull { it.id == tabId }
+            info.tabs.firstOrNull { tabName(it) == tabId }
         }
         val first = wanted?.let {
             try {
@@ -145,7 +151,7 @@ private object NewPipeChannelSource : ChannelSource {
             subscriberCount = info.subscriberCount,
             avatarUrl = info.avatars.firstOrNull()?.url ?: "",
             bannerUrl = info.banners.firstOrNull()?.url ?: "",
-            tabs = info.tabs.map { it.id },
+            tabs = info.tabs.map(::tabName),
             tab = wanted,
             service = service.serviceInfo.name.lowercase(),
             items = first?.relatedItems?.filterNotNull() ?: emptyList(),
@@ -275,15 +281,28 @@ object ChannelBrowse {
 
     // ── /channel/videos ──────────────────────────────────────
 
-    fun channelVideos(url: String, page: String?, owner: Int): ChannelVideosPageModel {
-        // The Videos tab pages YouTube channels only (D1); the older getChannel still opens legacy services
+    /** The video tabs a channel page can open: Videos, Shorts and Live (YouTube's names) */
+    val VIDEO_TABS = setOf(ChannelTabs.VIDEOS, ChannelTabs.SHORTS, ChannelTabs.LIVESTREAMS)
+
+    fun channelVideos(url: String, page: String?, owner: Int, tab: String = ChannelTabs.VIDEOS): ChannelVideosPageModel {
+        // Paging works for YouTube channels only (D1); the older getChannel still opens legacy services
         requireYouTubeChannelUrl(url)
+        require(tab in VIDEO_TABS) { "Unknown channel tab" }
         if (page == null) {
-            val first = firstVideos(url, owner)
-            return ChannelVideosPageModel(first.videos, first.nextPage)
+            if (tab == ChannelTabs.VIDEOS) {
+                val first = firstVideos(url, owner)
+                return ChannelVideosPageModel(first.videos, first.nextPage)
+            }
+            // Shorts / Live: a channel without that tab answers an empty list (the tab is still shown, as on YouTube)
+            val first = source.firstTab(url, tab)
+            val handler = first.tab ?: return ChannelVideosPageModel(emptyList(), null)
+            val next = first.next?.let {
+                tokens.put(owner, PageCursor.ChannelTab(tab, handler, it, first.channelName, first.channelUrl, first.service))
+            }
+            return ChannelVideosPageModel(videos(first.items, first.channelName, first.channelUrl, first.service), next)
         }
         val cursor = tokens.get(owner, page) as? PageCursor.ChannelTab
-        if (cursor == null || cursor.tabId != ChannelTabs.VIDEOS) throw PageTokenGoneException()
+        if (cursor == null || cursor.tabId != tab) throw PageTokenGoneException()
         val more = source.moreTab(url, cursor.handler, cursor.page)
         val next = more.next?.let { tokens.put(owner, PageCursor.ChannelTab(cursor.tabId, cursor.handler, it, cursor.channelName, cursor.channelUrl, cursor.service)) }
         return ChannelVideosPageModel(videos(more.items, cursor.channelName, cursor.channelUrl, cursor.service), next)
