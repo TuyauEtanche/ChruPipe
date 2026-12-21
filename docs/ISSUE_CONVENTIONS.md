@@ -41,12 +41,12 @@ On a match, comment on the existing issue instead of creating a new one.
 ## Lifecycle
 
 1. Work happens on a `feature/*` branch (or the session's assigned branch).
-2. The PR targets `main` and says `Refs #N`. Use `Fixes #N` only if the owner already accepted the scope as complete on Dev; GitHub closes the issue on `Fixes`, so prefer `Refs`.
+2. The PR targets `main`. If it completes the issue, its body says `Closes #N` (one keyword per issue, e.g. `Closes #4, closes #6`); if it is partial work, it says `Refs #N`. GitHub closes a `Closes` issue when the PR merges into `main` (the default branch), so the issue closes by itself (decision 0012).
 3. Merge means the change is on Dev. Comment "On Dev in vX.Y.Z".
-4. The owner verifies on Dev.
-5. Close with a comment that names the PR and the evidence, once the owner accepts, or when it reaches `stable` if the owner wants production as the bar.
+4. The owner verifies on Dev. A problem found there is reported as a new issue or by reopening the issue.
+5. Closing is automatic. Do not close an issue by hand to mean "accepted"; reaching `stable` is a separate production step and not the closing bar.
 
-A merge to `main` never closes an issue by itself.
+The keyword works only in a PR body or commit message that lands on `main`; it does nothing in a PR to `stable` or in a comment. Use `Refs #N` whenever the issue must stay open, such as a tracking issue or a task with later parts.
 
 ## Commands
 
