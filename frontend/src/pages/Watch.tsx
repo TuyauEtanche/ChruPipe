@@ -445,7 +445,8 @@ export default function Watch() {
       if (hlsRef.current === hls) hlsRef.current = null
       hls.destroy()
     }
-  }, [playbackUrl, useHls, isYoutubeHls, stream?.title, fallbackFromHls, reloadNonce])
+  // showRemote: while this video plays on another device there is no <video> yet, so HLS has to attach when it appears
+  }, [playbackUrl, useHls, isYoutubeHls, stream?.title, fallbackFromHls, reloadNonce, showRemote])
 
   // ─────────────────────────────────────────────────────────
   // Sync volume and playback rate from stored preferences
@@ -454,7 +455,7 @@ export default function Watch() {
     if (!videoRef.current) return
     videoRef.current.volume = volume
     videoRef.current.playbackRate = playbackRate
-  }, [playbackUrl, volume, playbackRate])
+  }, [playbackUrl, volume, playbackRate, showRemote])
 
   // Resume position, saving progress and adding to History: see hooks/useWatchProgress
   const progressInfo = stream && contentKey

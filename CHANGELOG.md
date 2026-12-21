@@ -6,6 +6,13 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.33.1 — 2026-12-21
+
+- Fix: opening a long video that is already playing on another device and
+  tapping "Play here instead" no longer leaves the player stuck. The video
+  player is created only after the video moves here, and it did not start
+  streaming on its own. Short videos were not affected.
+
 ## 2.33.0 — 2026-12-21
 
 - Podcasts in ChruPipe Music (M5.2a). Search has a Podcasts chip (or paste a
