@@ -41,7 +41,7 @@ All issues below were returned as **open** by GitHub on 2026-12-18. Issue state 
 | [#2](https://github.com/TuyauEtanche/ChruPipe/issues/2) | Protect main and stable branches | Rulesets and required checks are active; issue remains open for remaining verification/follow-up |
 | [#3](https://github.com/TuyauEtanche/ChruPipe/issues/3) | Emergency Token Saving (ETS) | In progress; signal validation pending; no automatic thresholds or modes |
 | [#4](https://github.com/TuyauEtanche/ChruPipe/issues/4) | GitHub issue workflow | Open tooling epic |
-| [#5](https://github.com/TuyauEtanche/ChruPipe/issues/5) | Roadmap board and automation | Board built and linked (`docs/ROADMAP_BOARD.md`); open until the owner accepts |
+| [#5](https://github.com/TuyauEtanche/ChruPipe/issues/5) | Roadmap board and automation | Board built (`docs/ROADMAP_BOARD.md`), PR #85 |
 | [#6](https://github.com/TuyauEtanche/ChruPipe/issues/6) | Claude model selection and delegation | Open task |
 | [#7](https://github.com/TuyauEtanche/ChruPipe/issues/7) | Videos and Music redesign umbrella | Binding product direction; child issues retain their own gates |
 | [#8](https://github.com/TuyauEtanche/ChruPipe/issues/8) | Implement approved M5.1c design | Owner-authorized implementation merged in PR #38; issue remains open |
