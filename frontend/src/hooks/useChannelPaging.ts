@@ -1,6 +1,7 @@
 import { useEffect, useRef, type RefObject } from 'react'
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
 import { apiStatus, extractorApi } from '../api/client'
+import { CHANNEL_STALE_MS } from './index'
 import type { ChannelModel, ChannelPlaylistItem, ChannelPlaylistsPage, ChannelVideosPage, VideoModel } from '../types'
 
 /** The tab ids a channel page can show */
@@ -44,6 +45,8 @@ export function channelVideosOptions(channel: ChannelModel) {
     },
     getNextPageParam: nextPageParam,
     staleTime: Infinity,
+    // Kept as long as the channel itself, so coming back after a video keeps the loaded list
+    gcTime: CHANNEL_STALE_MS,
     retry: (count: number, error: unknown) => !isPageExpired(error) && count < 2,
   }
 }

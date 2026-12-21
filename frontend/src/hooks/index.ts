@@ -67,6 +67,7 @@ export function channelQueryOptions(id: string) {
       : extractorApi.getChannelById(id),
     enabled: !!id,
     staleTime: CHANNEL_STALE_MS,
+    gcTime: CHANNEL_STALE_MS,
   }
 }
 
