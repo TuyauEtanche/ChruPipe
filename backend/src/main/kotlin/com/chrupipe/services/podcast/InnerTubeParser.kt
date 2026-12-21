@@ -396,8 +396,33 @@ object InnerTubeParser {
         val thumb = largestImage(image.at("image", "sources") as? JsonArray, "url", "width")
             .takeIf { it.startsWith("https://i.ytimg.com/vi/$id/") }
             ?: "https://i.ytimg.com/vi/$id/hqdefault.jpg"
-        return ParsedEpisode(id, title.take(500), durationOf(image), thumb, index)
+        return ParsedEpisode(id, title.take(500), durationOf(image), thumb, index, publishedTextOf(lockup))
     }
+
+    /** The relative publish text in the metadata row ("2 days ago"), or null. Only text that looks relative is returned. */
+    internal fun publishedTextOf(lockup: JsonObject): String? {
+        val rows = lockup.at("metadata", "lockupMetadataViewModel", "metadata", "contentMetadataViewModel", "metadataRows") as? JsonArray
+            ?: return null
+        for (row in rows) {
+            val parts = (row as? JsonObject)?.get("metadataParts") as? JsonArray ?: continue
+            for (part in parts) {
+                val text = (part as? JsonObject)?.at("text", "content").str()?.trim() ?: continue
+                if (text.length <= 40 && RelativeDate.parse(text, java.time.LocalDate.now()) != null) return text
+            }
+        }
+        return null
+    }
+
+    /** `videoDetails.shortDescription` of a `player` reply, trimmed and capped; null when absent, empty or unreadable */
+    fun parseDescription(raw: String, videoId: String): String? {
+        val root = parseObject(raw) ?: return null
+        val details = root["videoDetails"] as? JsonObject ?: return null
+        if (details["videoId"].str() != videoId) return null
+        val text = details["shortDescription"].str()?.replace("\r\n", "\n")?.trim().orEmpty()
+        return text.take(DESCRIPTION_MAX).ifEmpty { null }
+    }
+
+    const val DESCRIPTION_MAX = 2000
 
     /** The duration shown in the bottom-overlay badge ("52:50", "1:05:36"), or null */
     private fun durationOf(image: JsonObject?): Long? {

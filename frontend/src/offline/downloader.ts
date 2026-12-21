@@ -116,9 +116,10 @@ function newItem(base: Pick<OfflineItem, 'kind' | 'id' | 'title' | 'artist' | 'd
 /**
  * Saves these songs on the phone (songs already there or on their way are
  * skipped). `alone`: saved for themselves, not only as part of an album or
- * playlist, so removing that list keeps them.
+ * playlist, so removing that list keeps them. `auto`: saved by the podcast
+ * "download new episodes" rule (an episode, never a song).
  */
-export async function saveSongs(tracks: MusicTrack[], { alone = true } = {}): Promise<number> {
+export async function saveSongs(tracks: MusicTrack[], { alone = true, auto = false } = {}): Promise<number> {
   const { owner, items, songQuality } = useOfflineStore.getState()
   if (owner == null) return 0
   let added = 0
@@ -126,8 +127,9 @@ export async function saveSongs(tracks: MusicTrack[], { alone = true } = {}): Pr
   for (const track of tracks) {
     const existing = items[offlineKey(owner, 'song', track.id)]
     if (existing && existing.status !== 'failed') {
-      if (alone && !existing.alone) {
-        const kept = { ...existing, alone: true }
+      // Saved by hand something the auto rule had saved: it is the person's now and is never removed automatically
+      if (!auto && ((alone && !existing.alone) || existing.auto === true)) {
+        const kept = { ...existing, alone: alone || !!existing.alone, ...(existing.auto ? { auto: false } : {}) }
         await putItem(kept)
         showItem(kept)
       }
@@ -136,6 +138,7 @@ export async function saveSongs(tracks: MusicTrack[], { alone = true } = {}): Pr
     const item = newItem({
       kind: 'song', id: track.id, title: track.title, artist: track.artist,
       duration: track.duration, thumbnailUrl: track.thumbnailUrl, track, alone, songQuality,
+      ...(track.kind === 'podcast' ? { source: 'podcast' as const, auto } : {}),
       addedAt: at++, // keeps the list's order
     }, owner)
     await resetItem(item)

@@ -32,6 +32,7 @@ import Settings      from './pages/Settings'
 import ArchivePicker from './pages/ArchivePicker'
 import ArchiveList   from './pages/ArchiveList'
 import ArchivePlayer from './pages/ArchivePlayer'
+import PodcastAutoDownload from './music/PodcastAutoDownload'
 import AuthGate      from './components/auth/AuthGate'
 import UpdateBanner  from './components/updates/UpdateBanner'
 import ConnectProvider from './connect/ConnectProvider'
@@ -82,6 +83,7 @@ export default function App() {
       <ConnectProvider />
       <ModeSync />
       <LibraryRecents />
+      <PodcastAutoDownload />
       <div className="flex flex-col h-app bg-surface text-primary overflow-hidden pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
 
           {/* Top navigation bar */}

@@ -57,3 +57,17 @@ export function useUnfollowPodcast() {
     onSettled: () => qc.invalidateQueries({ queryKey: PODCAST_SUBSCRIPTIONS }),
   })
 }
+
+/** The episode list must be asked for again: the first fetch just finished (was coming, now isn't) */
+export function episodesJustArrived(wasComing: boolean, coming: boolean): boolean {
+  return wasComing && !coming
+}
+
+/**
+ * "Getting the episodes…" instead of "No episodes yet.": followed, no episodes, and the server hasn't completed a refresh
+ * of this show (or is working on one right now)
+ */
+export function stillGettingEpisodes(sub: PodcastSubscription | null | undefined, episodeCount: number): boolean {
+  if (!sub || episodeCount > 0) return false
+  return episodesComing(sub) || (sub.refresh.status !== 'complete' && sub.refresh.status !== 'limited' && sub.refresh.status !== 'failed' && !sub.refresh.lastRefreshedAt)
+}

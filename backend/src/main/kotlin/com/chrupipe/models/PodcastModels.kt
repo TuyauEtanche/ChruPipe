@@ -115,6 +115,12 @@ data class PodcastEpisodeModel(
      * that were already known before this field existed.
      */
     val firstSeenAt: String? = null,
+    /** Approximate publish date (ISO yyyy-MM-dd) from YouTube's relative text; null when it couldn't be read */
+    val publishedAt: String? = null,
+    /** day | week | month | year: how exact [publishedAt] is */
+    val publishedPrecision: String? = null,
+    /** Plain text, filled in by the server after a refresh; null until then. Never rendered as HTML. */
+    val description: String? = null,
 )
 
 @Serializable

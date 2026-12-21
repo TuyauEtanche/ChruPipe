@@ -479,6 +479,12 @@ export interface PodcastEpisode {
   position?: number | null
   status?: string | null
   firstSeenAt?: string | null
+  /** Approximate publish date (yyyy-MM-dd) the server worked out from YouTube's relative text */
+  publishedAt?: string | null
+  /** day | week | month | year */
+  publishedPrecision?: string | null
+  /** Plain text, filled in by the server after a refresh (never HTML) */
+  description?: string | null
 }
 
 export interface PodcastEpisodePage {

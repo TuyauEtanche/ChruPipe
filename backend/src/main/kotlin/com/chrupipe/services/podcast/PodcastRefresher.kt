@@ -47,6 +47,7 @@ class PodcastRefresher(
     private val manualCooldownMs: Long = MANUAL_COOLDOWN_MS,
     private val tickMs: Long = 60_000L,
     private val startupDelayMs: Long = 30_000L,
+    private val descriptionBatch: Int = DESCRIPTION_BATCH,
 ) {
     private val log = LoggerFactory.getLogger(PodcastRefresher::class.java)
 
@@ -192,7 +193,32 @@ class PodcastRefresher(
                 )
             }
         }
+        if (result.kind == RefreshKind.COMPLETE || result.kind == RefreshKind.LIMITED) fillDescriptions(showId)
         log.debug("Podcast show {} refreshed: {} {} ({} episodes, {} pages)", showId, result.kind, result.reason, result.episodes.size, result.pages)
+    }
+
+    /**
+     * Descriptions of the newest [descriptionBatch] episodes that lack one: one `player` request each, as background work at
+     * the shared gate (which spaces them). Stops at the first error or when the gate is cooling down; what is missing is picked
+     * up by the next refresh. Never runs per card or per user request.
+     */
+    suspend fun fillDescriptions(showId: Int) {
+        val videos = PodcastEpisodeRepository.videosLackingDescription(showId, descriptionBatch)
+        for (videoId in videos) {
+            if (gate.cooldownRemainingMs() > 0) return
+            val text = try {
+                withContext(RequestGate.background()) { source().episodeDescription(videoId, limits.requestTimeoutMs) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                log.debug("Stopped fetching descriptions for show {}: {}", showId, e.message)
+                return
+            }
+            // No description (or an empty one): stored as an empty string so it isn't asked for again on every refresh
+            withContext(NonCancellable + Dispatchers.IO) {
+                dbWriteLock.withLock { PodcastEpisodeRepository.setDescription(videoId, text.orEmpty(), clock()) }
+            }
+        }
     }
 
     private fun toLocal(epochMs: Long): LocalDateTime =
@@ -234,6 +260,8 @@ class PodcastRefresher(
         const val MAX_PENDING_PER_USER = 10
         const val MANUAL_COOLDOWN_MS = 5 * 60_000L
         private const val DUE_BATCH = 20
+        /** At most this many descriptions are fetched after one refresh */
+        const val DESCRIPTION_BATCH = 10
     }
 }
 

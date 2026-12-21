@@ -276,4 +276,47 @@ class PodcastRefresherTest {
         // each walk is a page plus the head recheck
         times.zipWithNext().forEach { (a, b) -> assertTrue(b - a >= 70, "gap ${b - a}") }
     }
+
+    // ── Descriptions ─────────────────────────────────────────
+
+    private class DescSource(val failAt: Int? = null) : PodcastSource {
+        val inner = ListSource(25)
+        val asked = mutableListOf<String>()
+        override suspend fun search(query: String, cursor: String?) = inner.search(query, cursor)
+        override suspend fun resolve(target: PodcastUrlTarget) = inner.resolve(target)
+        override suspend fun episodePage(ref: ShowRef, cursor: String?, timeoutMs: Long) = inner.episodePage(ref, cursor, timeoutMs)
+        override suspend fun episodeDescription(videoId: String, timeoutMs: Long): String? {
+            asked += videoId
+            if (asked.size == failAt) throw httpError(429)
+            return "About $videoId"
+        }
+    }
+
+    @Test
+    fun `a refresh fetches descriptions for at most ten episodes`() = runBlocking {
+        val src = DescSource(); val r = refresher(src); val id = show()
+        r.requestRefresh(id, user); r.processAll()
+        assertEquals(10, src.asked.size)
+        assertEquals((0..9).map { Eps.id(it) }, src.asked)
+        // The next refresh continues with the next ten, not the same ones again
+        assertEquals((10..19).map { Eps.id(it) }, PodcastEpisodeRepository.videosLackingDescription(id, 10))
+    }
+
+    @Test
+    fun `descriptions stop at the first error and the rest wait for the next refresh`() = runBlocking {
+        val src = DescSource(failAt = 3); val r = refresher(src); val id = show()
+        r.requestRefresh(id, user); r.processAll()
+        assertEquals(3, src.asked.size)
+        assertEquals("complete", state(id).status)   // the refresh itself was not affected
+        assertEquals(Eps.id(2), PodcastEpisodeRepository.videosLackingDescription(id, 10).first())
+    }
+
+    @Test
+    fun `descriptions are not fetched while the gate is cooling down`() = runBlocking {
+        val gate = RequestGate(minGapMs = 0)
+        val src = DescSource(); val r = refresher(src, gate = gate); val id = show()
+        gate.note429()
+        r.fillDescriptions(id)
+        assertTrue(src.asked.isEmpty())
+    }
 }

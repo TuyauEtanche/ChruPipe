@@ -6,6 +6,33 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.35.0 — 2026-12-21
+
+- Podcasts: episodes are now cards like Spotify's: a big picture, the title with a
+  blue dot when the episode is new for you (you follow the show, it appeared in the
+  last 7 days, and you haven't played it), the show name, a short description, the
+  release day ("Sunday", "Dec 13") with the length or the time left, a download
+  button (green check once it's on this device), a "..." menu (mark as played or
+  unplayed, download or remove, watch video) and Play. Release dates are worked out
+  by the server from YouTube's "2 days ago" text, so they are approximate; episode
+  descriptions are fetched by the server after a refresh (10 per refresh) and shown
+  as plain text.
+- Podcasts: episodes can be downloaded to the phone like songs (they play with no
+  connection and show under Podcasts in On this device). Each show has "Download new
+  episodes automatically", which keeps the newest 5 unplayed episodes on this device
+  while the app is open and removes the ones it saved once you've played them.
+- Podcasts: episodes now show newest first by default (some shows were listed oldest
+  first). The server works out each show's list direction from the release dates and
+  sorts, so paging stays correct. Filter a show's episodes (All Episodes, Unplayed,
+  In Progress) and switch to oldest first; the choice is remembered per show on this
+  device.
+- Podcasts: following a show for the first time no longer says "No episodes yet."
+  until you reload; it says "Getting the episodes..." and the list appears by itself.
+- Error messages never show a web page any more (such as the proxy's 502 page).
+  When ChruPipe can't be reached, screens say "Can't reach ChruPipe right now."
+  A podcast page opened with no connection shows that line and the episodes saved
+  on the phone.
+
 ## 2.34.1 — 2026-12-21
 
 - Podcasts: YouTube Shorts no longer show up in a show's episodes. A row is left

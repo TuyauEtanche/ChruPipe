@@ -33,7 +33,7 @@ private const val MAX_CURSOR = 8192
  *   GET    /podcasts/subscriptions/{showId}              one follow, with its refresh state
  *   DELETE /podcasts/subscriptions/{showId}              unfollow (the shared show and its episodes stay)
  *   POST   /podcasts/subscriptions/{showId}/refresh      ask for a refresh now
- *   GET    /podcasts/shows/{id}/episodes?limit=&cursor=&include=all   episodes of a show this profile follows
+ *   GET    /podcasts/shows/{id}/episodes?limit=&cursor=&include=all&order=newest|oldest   episodes of a show this profile follows (newest first by default)
  */
 fun Route.podcastRoutes() {
     route("/podcasts") {
@@ -312,6 +312,11 @@ private suspend fun PipelineContext<Unit, ApplicationCall>.episodeList() {
         "all" -> true
         else -> return call.respond(HttpStatusCode.BadRequest, PodcastApiError("include can only be \"all\"", "invalid_include"))
     }
+    val newestFirst = when (call.parameters["order"]) {
+        null, "", "newest" -> true
+        "oldest" -> false
+        else -> return call.respond(HttpStatusCode.BadRequest, PodcastApiError("order can only be \"newest\" or \"oldest\"", "invalid_order"))
+    }
     val cursor = call.parameters["cursor"]?.takeIf { it.isNotEmpty() }
     if (cursor != null && cursor.length > 200) return call.respond(HttpStatusCode.BadRequest, PodcastApiError("Invalid cursor", "invalid_cursor"))
 
@@ -320,7 +325,7 @@ private suspend fun PipelineContext<Unit, ApplicationCall>.episodeList() {
     val followed = withContext(Dispatchers.IO) { PodcastSubscriptionRepository.isSubscribed(userId, showId) }
     if (!followed) return call.respond(HttpStatusCode.NotFound, PodcastApiError("Not following this show", "not_subscribed"))
 
-    when (val page = withContext(Dispatchers.IO) { PodcastEpisodeRepository.list(showId, includeAll, limit, cursor) }) {
+    when (val page = withContext(Dispatchers.IO) { PodcastEpisodeRepository.list(showId, includeAll, limit, cursor, newestFirst) }) {
         is PodcastEpisodeRepository.Page.Ok ->
             call.respond(PodcastEpisodeListResponse(showId, page.generation, page.episodes, page.nextCursor))
         is PodcastEpisodeRepository.Page.Stale ->

@@ -44,13 +44,34 @@ api.interceptors.response.use(
   },
 )
 
-/** The server's error message for a failed request, if it sent one */
+/** Said when ChruPipe can't be reached (no network, or the proxy in front of it answers 502/503/504) */
+export const CANT_REACH_MESSAGE = "Can't reach ChruPipe right now."
+
+/** A message longer than this is a page or a dump, not something to show a person */
+const MAX_ERROR_MESSAGE = 200
+
+/** True when the request never got an answer from ChruPipe: no connection, or the proxy in front of it is down */
+export function isUnreachable(error: unknown): boolean {
+  const e = error as { response?: { status?: number }; code?: string; message?: string } | undefined
+  if (!e || typeof e !== 'object') return false
+  const status = e.response?.status
+  if (status === 502 || status === 503 || status === 504) return true
+  return !e.response && (e.code === 'ERR_NETWORK' || e.code === 'ECONNABORTED' || e.message === 'Network Error')
+}
+
+/**
+ * The server's error message for a failed request, if it sent a short readable one. Never HTML or a long body (a proxy's
+ * error page), and a request that couldn't reach ChruPipe says so in one line instead of the caller's fallback.
+ */
 export function apiErrorMessage(error: unknown, fallback = 'Something went wrong'): string {
+  if (isUnreachable(error)) return CANT_REACH_MESSAGE
   const data = (error as { response?: { data?: unknown } })?.response?.data
-  if (data && typeof data === 'object' && 'error' in data && typeof (data as { error: unknown }).error === 'string') {
+  const usable = (text: unknown): text is string =>
+    typeof text === 'string' && text.trim() !== '' && text.length <= MAX_ERROR_MESSAGE && !/^\s*</.test(text)
+  if (data && typeof data === 'object' && 'error' in data && usable((data as { error: unknown }).error)) {
     return (data as { error: string }).error
   }
-  if (typeof data === 'string' && data) return data
+  if (usable(data)) return data
   return fallback
 }
 
@@ -544,9 +565,10 @@ export const podcastApi = {
   resolve: (url: string) =>
     api.get<PodcastResolved>('/podcasts/resolve', { params: { url } }).then(r => r.data),
   show: (id: number) => api.get<PodcastShow>(`/podcasts/shows/${id}`).then(r => r.data),
-  episodes: (id: number, cursor?: string | null) =>
+  /** Newest first unless `order` says otherwise (the server sorts, so paging stays right) */
+  episodes: (id: number, cursor?: string | null, order: 'newest' | 'oldest' = 'newest') =>
     api.get<PodcastEpisodePage>(`/podcasts/shows/${id}/episodes`, {
-      params: cursor ? { limit: 50, cursor } : { limit: 50 },
+      params: cursor ? { limit: 50, order, cursor } : { limit: 50, order },
     }).then(r => r.data),
   subscriptions: () =>
     api.get<{ subscriptions: PodcastSubscription[] }>('/podcasts/subscriptions').then(r => r.data.subscriptions),

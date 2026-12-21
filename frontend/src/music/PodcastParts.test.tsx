@@ -4,7 +4,8 @@ import { MemoryRouter } from 'react-router-dom'
 import type { ReactElement } from 'react'
 import { EpisodeRow, episodeLine } from './PodcastParts'
 import { LinkResultView } from './PodcastSearch'
-import { EpisodeList, PodcastShowHeaderView } from '../pages/MusicPodcastShow'
+import { EpisodeList, OfflineShowView, PodcastShowHeaderView, savedEpisodesOf } from '../pages/MusicPodcastShow'
+import type { OfflineItem } from '../offline/types'
 import type { PodcastEpisode, PodcastResolved, PodcastShow } from '../types'
 
 const html = (el: ReactElement) => renderToStaticMarkup(<MemoryRouter>{el}</MemoryRouter>)
@@ -27,7 +28,7 @@ describe('episodeLine', () => {
 
 describe('EpisodeRow', () => {
   const row = (state: Parameters<typeof EpisodeRow>[0]['state'], current = false, playing = false) =>
-    html(<EpisodeRow episode={ep} state={state} current={current} playing={playing} onPlay={noop} onWatch={noop} />)
+    html(<EpisodeRow episode={ep} showTitle="Deep Talks" state={state} current={current} playing={playing} onPlay={noop} onWatch={noop} />)
   it('a new episode shows its length', () => {
     const h = row({ state: 'new' })
     expect(h).toContain('45 min')
@@ -42,10 +43,41 @@ describe('EpisodeRow', () => {
   it('a played episode says Played', () => {
     expect(row({ state: 'played' })).toContain('Played')
   })
-  it('has a Watch video button and a Play label', () => {
+  it('has a More menu button, a download button and a Play label', () => {
     const h = row({ state: 'new' })
-    expect(h).toContain('aria-label="Watch the video of Ep One"')
+    expect(h).toContain('aria-label="More options for Ep One"')
+    expect(h).toContain('aria-label="Download Ep One to this device"')
     expect(h).toContain('aria-label="Play Ep One"')
+  })
+  it('shows the show name, the date and length, and the description as plain text', () => {
+    const h = html(<EpisodeRow episode={{ ...ep, description: 'Hello <b>x</b> https://a.b' }} showTitle="Deep Talks" state={{ state: 'new' }}
+      current={false} playing={false} dateText="Sunday" onPlay={noop} onWatch={noop} />)
+    expect(h).toContain('Deep Talks')
+    expect(h).toContain('Sunday • 45 min')
+    expect(h).toContain('Hello &lt;b&gt;x&lt;/b&gt; https://a.b')
+    expect(h).not.toContain('<b>x</b>')
+    expect(h).not.toContain('<a ')
+  })
+  it('has no description line when there is none', () => {
+    expect(row({ state: 'new' })).not.toContain('episode-description')
+  })
+  it('a new episode has a blue dot, an old one does not', () => {
+    const dot = (isNew: boolean) => html(<EpisodeRow episode={ep} showTitle="S" state={{ state: 'new' }} current={false} playing={false} isNew={isNew} onPlay={noop} onWatch={noop} />)
+    expect(dot(true)).toContain('data-testid="new-dot"')
+    expect(dot(false)).not.toContain('new-dot')
+  })
+  it('download states: saved (green check), downloading, failed', () => {
+    const d = (download: Parameters<typeof EpisodeRow>[0]['download']) => html(
+      <EpisodeRow episode={ep} showTitle="S" state={{ state: 'new' }} current={false} playing={false} download={download} onPlay={noop} onWatch={noop} />)
+    expect(d({ state: 'saved' })).toContain('aria-label="Downloaded"')
+    expect(d({ state: 'saved' })).toContain('text-green-500')
+    expect(d({ state: 'working', progress: 0.4 })).toContain('Downloading Ep One: 40%')
+    expect(d({ state: 'failed' })).toContain("Couldn&#x27;t download Ep One")
+    expect(d({ state: 'none' })).not.toContain('Downloaded')
+  })
+  it('hides the download button when downloads are not available', () => {
+    const h = html(<EpisodeRow episode={ep} showTitle="S" state={{ state: 'new' }} current={false} playing={false} canDownload={false} onPlay={noop} onWatch={noop} />)
+    expect(h).not.toContain('to this device')
   })
   it('the current episode says Pause only while it plays', () => {
     expect(row({ state: 'new' }, true, true)).toContain('aria-label="Pause Ep One"')
@@ -68,6 +100,24 @@ describe('EpisodeList', () => {
   })
   it('says when fetching failed', () => {
     expect(list({ failed: true })).toContain("Couldn&#x27;t get the episodes from YouTube yet")
+  })
+  it('says it is getting the episodes of a followed show that was never refreshed, instead of "No episodes yet."', () => {
+    const h = list({ gettingEpisodes: true })
+    expect(h).toContain('Getting the episodes…')
+    expect(h).not.toContain('No episodes yet.')
+  })
+  it('says nothing matches when a filter hides everything', () => {
+    expect(list({ filteredOut: true })).toContain('No episodes match')
+  })
+  it('has filter and sort menus and the auto-download switch', () => {
+    const h = list({ view: { filter: 'all', sort: 'newest' }, onView: noop, autoDownload: { on: false, showHint: false, toggle: noop } })
+    expect(h).toContain('All Episodes')
+    expect(h).toContain('Unplayed')
+    expect(h).toContain('In Progress')
+    expect(h).not.toContain('>Played<')
+    expect(h).toContain('Newest first')
+    expect(h).toContain('Oldest first')
+    expect(h).toContain('Download new episodes automatically')
   })
   it('says there are none', () => {
     expect(list()).toContain('No episodes yet.')
@@ -141,3 +191,30 @@ describe('LinkResultView', () => {
   })
 })
 
+
+describe('offline show page (#89)', () => {
+  const saved = (id: string, showId: number, over: Partial<OfflineItem> = {}): OfflineItem => ({
+    key: `1:song:${id}`, kind: 'song', id, owner: 1, title: `Saved ${id}`, artist: 'Deep Talks', duration: 600, thumbnailUrl: '',
+    track: { id, title: `Saved ${id}`, artist: 'Deep Talks', duration: 600, thumbnailUrl: '', kind: 'podcast', showId },
+    status: 'done', bytes: 1, total: 1, pieces: 1, mimeType: '', addedAt: Number(id.slice(1)), attempts: 0, source: 'podcast', ...over,
+  })
+  it('picks only this show\'s finished saved episodes, newest save first', () => {
+    const items = Object.fromEntries([
+      saved('e1', 7), saved('e2', 7), saved('e3', 8), saved('e4', 7, { status: 'downloading' }), saved('e5', 7, { source: undefined }),
+    ].map(i => [i.key, i]))
+    expect(savedEpisodesOf(items, 7).map(i => i.id)).toEqual(['e2', 'e1'])
+  })
+  it('shows one friendly line and Try again, never raw error text', () => {
+    const h = html(<OfflineShowView title="Deep Talks" saved={[]} currentId={null} playing={false} onRetry={noop} onPlay={noop} />)
+    expect(h).toContain("Can&#x27;t reach ChruPipe right now.")
+    expect(h).toContain('Try again')
+    expect(h).not.toContain('502')
+    expect(h).not.toContain('On this device')
+  })
+  it('lists the episodes saved on the phone so they can play', () => {
+    const h = html(<OfflineShowView title="Deep Talks" saved={[saved('e1', 7), saved('e2', 7)]} currentId={null} playing={false} onRetry={noop} onPlay={noop} />)
+    expect(h).toContain('On this device')
+    expect(h.match(/data-testid="episode-row"/g)).toHaveLength(2)
+    expect(h).toContain('Play Saved e1')
+  })
+})

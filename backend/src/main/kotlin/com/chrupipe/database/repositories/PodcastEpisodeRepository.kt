@@ -11,6 +11,7 @@ import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.greater
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.inList
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.isNotNull
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.less
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.isNull
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.plus
 import org.jetbrains.exposed.sql.transactions.transaction
@@ -105,6 +106,15 @@ object PodcastEpisodeRepository {
                 updateShowMetadata(showId, result.show, now)
             }
         }
+        if (kind != RefreshKind.PARTIAL || firstSyncPrefix) recordPublished(showId, result.episodes, now.toLocalDate())
+        // The list's direction is only worked out from a whole list; unknown keeps what was known
+        if (kind == RefreshKind.COMPLETE) {
+            val direction = detectDirection(showId)
+            if (direction != null && direction != show[PodcastShowsTable.positionsNewestFirst]) {
+                PodcastShowsTable.update({ PodcastShowsTable.id eq showId }) { it[positionsNewestFirst] = direction }
+                changed = true   // the order people see changes with it: cursors from before are stale
+            }
+        }
         if (changed) {
             PodcastShowsTable.update({ PodcastShowsTable.id eq showId }) {
                 it.update(episodeGeneration, episodeGeneration + 1)
@@ -144,6 +154,55 @@ object PodcastEpisodeRepository {
             }
         }
         Applied(kind, reason, changed, added)
+    }
+
+    /**
+     * Approximate publish dates from the relative text ("2 days ago"). Written the first time an episode is seen with one,
+     * then only replaced by a strictly finer value: "3 weeks ago" read later must not move a date that was read as "5 days ago".
+     * Rows whose text can't be read stay null.
+     */
+    private fun recordPublished(showId: Int, episodes: List<ParsedEpisode>, today: java.time.LocalDate) {
+        val parsed = episodes.mapNotNull { e -> RelativeDate.parse(e.publishedText, today)?.let { e.videoId to it } }
+        for (chunk in parsed.chunked(CHUNK)) {
+            val stored = PodcastShowEpisodesTable.selectAll()
+                .where { (PodcastShowEpisodesTable.showId eq showId) and (PodcastShowEpisodesTable.videoId inList chunk.map { it.first }) }
+                .associate { it[PodcastShowEpisodesTable.videoId] to it[PodcastShowEpisodesTable.publishedPrecision] }
+            for ((videoId, approx) in chunk) {
+                if (videoId !in stored || !RelativeDate.improves(stored[videoId], approx.precision)) continue
+                PodcastShowEpisodesTable.update({
+                    (PodcastShowEpisodesTable.showId eq showId) and (PodcastShowEpisodesTable.videoId eq videoId)
+                }) {
+                    it[publishedAt] = approx.date; it[publishedPrecision] = approx.precision.code
+                }
+            }
+        }
+    }
+
+    /** Newest-first or oldest-first, from the stored dates of the positioned episodes (null: can't tell) */
+    private fun detectDirection(showId: Int): Boolean? {
+        val p = PodcastShowEpisodesTable
+        val dates = p.selectAll().where { (p.showId eq showId) and p.position.isNotNull() }
+            .orderBy(p.position to SortOrder.ASC).map { it[p.publishedAt] }
+        return ListDirection.newestFirst(dates)
+    }
+
+    // ── Descriptions ─────────────────────────────────────────
+
+    /** The newest visible episodes of a show that have no description yet (list order), at most [limit] */
+    fun videosLackingDescription(showId: Int, limit: Int): List<String> = transaction {
+        val p = PodcastShowEpisodesTable
+        p.join(PodcastEpisodesTable, JoinType.INNER, additionalConstraint = { p.videoId eq PodcastEpisodesTable.videoId })
+            .select(p.videoId)
+            .where { (p.showId eq showId) and (p.hidden eq false) and PodcastEpisodesTable.description.isNull() and p.position.isNotNull() }
+            .orderBy(p.position to SortOrder.ASC)
+            .limit(limit)
+            .map { it[p.videoId] }
+    }
+
+    fun setDescription(videoId: String, text: String, now: LocalDateTime) = transaction {
+        PodcastEpisodesTable.update({ PodcastEpisodesTable.videoId eq videoId }) {
+            it[description] = text.take(InnerTubeParser.DESCRIPTION_MAX); it[updatedAt] = now
+        }
     }
 
     private fun membersOf(showId: Int): List<Member> =
@@ -333,55 +392,79 @@ object PodcastEpisodeRepository {
         data object NoShow : Page
     }
 
-    private class Cursor(val showId: Int, val all: Boolean, val generation: Int, val position: Int?, val id: Int)
+    private class Cursor(val showId: Int, val all: Boolean, val generation: Int, val newest: Boolean, val position: Int?, val id: Int)
 
     private fun encode(c: Cursor): String {
-        val raw = "v1|${c.showId}|${if (c.all) 1 else 0}|${c.generation}|${c.position?.toString() ?: "n"}|${c.id}"
+        val raw = "v2|${c.showId}|${if (c.all) 1 else 0}|${c.generation}|${if (c.newest) "n" else "o"}|${c.position?.toString() ?: "n"}|${c.id}"
         return Base64.getUrlEncoder().withoutPadding().encodeToString(raw.toByteArray(Charsets.UTF_8))
     }
 
-    private fun decode(text: String): Cursor? = runCatching {
+    private fun rawParts(text: String): List<String>? = runCatching {
         if (text.length > 200) return null
-        val parts = String(Base64.getUrlDecoder().decode(text), Charsets.UTF_8).split('|')
-        if (parts.size != 6 || parts[0] != "v1") return null
+        String(Base64.getUrlDecoder().decode(text), Charsets.UTF_8).split('|')
+    }.getOrNull()
+
+    /** A cursor from before the order existed: its position means something else now */
+    private fun isV1(text: String): Boolean = rawParts(text)?.firstOrNull() == "v1"
+
+    private fun decode(text: String): Cursor? = runCatching {
+        val parts = rawParts(text) ?: return null
+        if (parts.size != 7 || parts[0] != "v2") return null
         val all = when (parts[2]) { "1" -> true; "0" -> false; else -> return null }
-        Cursor(parts[1].toInt(), all, parts[3].toInt(), if (parts[4] == "n") null else parts[4].toInt(), parts[5].toInt())
+        val newest = when (parts[4]) { "n" -> true; "o" -> false; else -> return null }
+        Cursor(parts[1].toInt(), all, parts[3].toInt(), newest, if (parts[5] == "n") null else parts[5].toInt(), parts[6].toInt())
     }.getOrNull()
 
     /**
-     * One page of a show's episodes, in a fixed order: placed episodes by position, then
-     * unplaced ones by the order their rows were added (the row id, which follows the source
-     * order of the refresh that added them). The generation and the page are read together,
-     * so a cursor from before a change is reported as stale instead of skipping or repeating rows.
+     * One page of a show's episodes, newest first (or oldest first with [newestFirst] false), in a fixed order.
+     * Positions follow YouTube's list, which runs newest first for some shows and oldest first for others
+     * (`positions_newest_first`, unknown = oldest first). Unplaced episodes (NULL position) are new: first when newest
+     * comes first, last otherwise. The oldest-first order is exactly the reverse of the newest-first one, rows tied on
+     * position are ordered by row id in the same direction as the position. The generation and the page are read
+     * together, so a cursor from before a change is reported as stale instead of skipping or repeating rows; so is a
+     * cursor from before sorting existed (v1).
      */
-    fun list(showId: Int, includeAll: Boolean, limit: Int, cursor: String?): Page = transaction {
-        val generation = PodcastShowsTable.selectAll().where { PodcastShowsTable.id eq showId }
-            .firstOrNull()?.get(PodcastShowsTable.episodeGeneration) ?: return@transaction Page.NoShow
+    fun list(showId: Int, includeAll: Boolean, limit: Int, cursor: String?, newestFirst: Boolean = true): Page = transaction {
+        val showRow = PodcastShowsTable.selectAll().where { PodcastShowsTable.id eq showId }.firstOrNull()
+            ?: return@transaction Page.NoShow
+        val generation = showRow[PodcastShowsTable.episodeGeneration]
         val after = if (cursor == null) null else {
+            if (isV1(cursor)) return@transaction Page.Stale(generation)
             val c = decode(cursor)
-            if (c == null || c.showId != showId || c.all != includeAll) return@transaction Page.BadCursor
+            if (c == null || c.showId != showId || c.all != includeAll || c.newest != newestFirst) return@transaction Page.BadCursor
             if (c.generation != generation) return@transaction Page.Stale(generation)
             c
         }
+
+        val listNewestFirst = showRow[PodcastShowsTable.positionsNewestFirst] == true
+        // Position (and row id) run upwards when the page order and the list's own order agree
+        val ascending = newestFirst == listNewestFirst
+        val nullsFirst = newestFirst
+        val dir = if (ascending) SortOrder.ASC else SortOrder.DESC
 
         val p = PodcastShowEpisodesTable
         var where: Op<Boolean> = p.showId eq showId
         if (!includeAll) where = where and (p.hidden eq false)
         if (after != null) {
-            where = where and if (after.position != null) {
-                p.position.isNull() or (p.position greater after.position) or ((p.position eq after.position) and (p.id greater after.id))
+            fun nullsAfter(): Op<Boolean> = p.position.isNull() and (if (ascending) p.id greater after.id else p.id less after.id)
+            fun placedAfter(pos: Int): Op<Boolean> = p.position.isNotNull() and (
+                if (ascending) (p.position greater pos) or ((p.position eq pos) and (p.id greater after.id))
+                else (p.position less pos) or ((p.position eq pos) and (p.id less after.id))
+            )
+            where = where and if (after.position == null) {
+                if (nullsFirst) nullsAfter() or p.position.isNotNull() else nullsAfter()
             } else {
-                p.position.isNull() and (p.id greater after.id)
+                if (nullsFirst) placedAfter(after.position) else placedAfter(after.position) or p.position.isNull()
             }
         }
         val rows = p.join(PodcastEpisodesTable, JoinType.INNER, additionalConstraint = { p.videoId eq PodcastEpisodesTable.videoId })
             .selectAll().where { where }
-            .orderBy(p.position.isNull() to SortOrder.ASC, p.position to SortOrder.ASC, p.id to SortOrder.ASC)
+            .orderBy(p.position.isNull() to (if (nullsFirst) SortOrder.DESC else SortOrder.ASC), p.position to dir, p.id to dir)
             .limit(limit + 1)
             .toList()
         val page = rows.take(limit)
         val next = if (rows.size > limit) page.last().let {
-            encode(Cursor(showId, includeAll, generation, it[p.position], it[p.id]))
+            encode(Cursor(showId, includeAll, generation, newestFirst, it[p.position], it[p.id]))
         } else null
         Page.Ok(
             generation,
@@ -392,6 +475,8 @@ object PodcastEpisodeRepository {
                     thumbnailUrl = it[PodcastEpisodesTable.thumbnailUrl], position = it[p.position],
                     status = if (includeAll) (if (it[p.hidden]) "missing" else "listed") else null,
                     firstSeenAt = it[p.firstSeenAt]?.toString(),
+                    publishedAt = it[p.publishedAt]?.toString(), publishedPrecision = it[p.publishedPrecision],
+                    description = it[PodcastEpisodesTable.description],
                 )
             },
             next,
