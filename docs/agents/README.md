@@ -31,6 +31,7 @@ Naming caution: in `docs/agents/`, `M1`-`M5.5` are **agent-coordination mileston
 
 ## Maintenance rules
 - **Decision made** → add `decisions/NNNN-slug.md` in the same PR that acts on it (or the next one); update the index below and any plan row it changes.
+- **Work in progress** → progress, findings, blockers and PR links go on the task's GitHub issue as comments while working (`PROTOCOL.md` "Progress on GitHub issues").
 - **State changed** (milestone done, PR merged, limit found) → update `PLAN.md` in the PR that caused it. Status words follow `AUTONOMY_DIRECTION.md` section 8.
 - **Something found wrong** → add a superseding record or a dated correction; never silently edit history.
 - **Chat-only agreement** → not yet memory. The agent that heard it records it as a *proposed* decision and asks the owner to confirm in chat or on the issue.
@@ -46,3 +47,4 @@ Naming caution: in `docs/agents/`, `M1`-`M5.5` are **agent-coordination mileston
 | [0005](decisions/0005-m5-authorization.md) | Agent M5 (interoperability rehearsal) authorized; M5.5 not | Approved; M5 implementation merged (PR #30), partially met, not complete |
 | [0006](decisions/0006-feature-branch-autonomy-and-protected-promotion.md) | Feature-branch commits/pushes and PR creation are pre-authorized; protected-branch merges remain owner-controlled (merge clause superseded for `main` by 0007) | Approved 2026-12-19 |
 | [0007](decisions/0007-dev-merge-preauthorized.md) | Merging a validated PR into `main` (Dev) is pre-authorized; `stable`/production stays gated | Approved 2026-12-19 |
+| [0008](decisions/0008-progress-on-github-issues.md) | Agent sessions post progress, findings and PR links on the task's GitHub issue (opened first if none exists); agent-protocol posting stays disabled (0004) | Approved 2026-12-21 (issue #68) |
