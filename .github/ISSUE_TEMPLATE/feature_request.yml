@@ -1,6 +1,6 @@
 name: Feature request
 description: Suggest something new
-labels: ["feature request", "needs triage"]
+labels: ["type: feature", "status: needs-triage"]
 body:
   - type: checkboxes
     attributes:

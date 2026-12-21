@@ -4,7 +4,7 @@
 
 ## Related issue
 
-Fixes #
+Refs # (use `Fixes #` only if the owner already accepted the scope; see docs/ISSUE_CONVENTIONS.md)
 
 ## Checklist
 

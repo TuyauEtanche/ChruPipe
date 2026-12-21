@@ -1,3 +1,5 @@
+> **Suspended by decision 0011; do not use.**
+
 # ChatGPT participation and session initialization
 
 ChatGPT takes part only while the owner has a ChatGPT/Codex session open. No background execution, no API key, no

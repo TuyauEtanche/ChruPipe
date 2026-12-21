@@ -25,7 +25,7 @@ Naming caution: in `docs/agents/`, `M1`-`M5.5` are **agent-coordination mileston
 
 ## Who finds the rules how
 - **Claude Code:** `CLAUDE.md` is loaded automatically and points here ("Project memory" section).
-- **ChatGPT:** the owner pastes the startup prompt in `CHATGPT_SESSION.md`; it needs repository read access only.
+- **ChatGPT:** suspended until the owner says otherwise (decision 0011). Do not start ChatGPT sessions.
 - **Qwen:** loads no project instruction files (disabled by the runner, `SECURITY.md`). Its task envelope must carry what it needs; it never reads this memory on its own.
 - **Any other agent:** add a `registry.json` entry and point it at this file.
 
@@ -50,3 +50,4 @@ Naming caution: in `docs/agents/`, `M1`-`M5.5` are **agent-coordination mileston
 | [0008](decisions/0008-progress-on-github-issues.md) | Agent sessions post progress, findings and PR links on the task's GitHub issue (opened first if none exists); agent-protocol posting stays disabled (0004) | Approved 2026-12-21 (issue #68) |
 | [0009](decisions/0009-model-use-guidance.md) | Model use guidance: Sonnet default, Opus for planning/security/review, Haiku for mechanical work; authorizes nothing | Approved 2026-12-21 (issue #6) |
 | [0010](decisions/0010-podcast-feature-authorized.md) | The whole podcast feature is authorized, including M5.2a; O4 = follow-only | Approved 2026-12-21 |
+| [0011](decisions/0011-chatgpt-suspended.md) | ChatGPT is suspended from the process until the owner says otherwise | Approved 2026-12-21 (issue #4) |
