@@ -19,12 +19,15 @@ object Eps {
         discarded: Int = 0,
         malformed: Boolean = false,
         targetId: String? = null,
+        /** Source indexes in [range] that were Shorts: left out of the episodes, but counted as seen and kept in the indexes */
+        shortIndexes: Set<Int> = emptySet(),
     ): ParsedEpisodePage {
-        val episodes = range.map { episode(it, id = idOf(it)) }
+        val episodes = range.filter { it !in shortIndexes }.map { episode(it, id = idOf(it)) }
         return ParsedEpisodePage(
             episodes = episodes, nextCursor = next, unavailableAlert = alert,
-            rowsSeen = episodes.size + discarded, discardedRows = discarded,
+            rowsSeen = episodes.size + discarded + shortIndexes.size, discardedRows = discarded,
             indexes = range.toList(), rowsWithoutIndex = 0, malformed = malformed, targetId = targetId, show = show,
+            shortsSkipped = shortIndexes.size,
         )
     }
 
