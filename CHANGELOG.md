@@ -6,6 +6,14 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.38.0 — 2026-12-21
+
+- Channels: the Playlists tab was missing because the app read each tab's name
+  from the wrong field (it got the channel id, not "playlists"). Fixed. A channel
+  page now always shows Videos, Shorts, Live and Playlists, in YouTube's order,
+  even when one is empty, and Shorts and Live open their own lists that load as
+  you scroll (Refs #95).
+
 ## 2.37.0 — 2026-12-21
 
 - Playlists: a playlist from a channel's Playlists tab now opens. The page shows

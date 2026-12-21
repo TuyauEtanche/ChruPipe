@@ -1,7 +1,7 @@
 // Channel.tsx
 import { useParams, useSearchParams } from 'react-router-dom'
 import { useChannel, useSubscribe, useSubscriptions, useUnsubscribe } from '../hooks'
-import { channelTabFor, useChannelPlaylists, useChannelVideos, useEndlessScroll, useRestartChannel } from '../hooks/useChannelPaging'
+import { channelTabFor, useChannelPlaylists, useChannelTabVideos, useChannelVideos, useEndlessScroll, useRestartChannel } from '../hooks/useChannelPaging'
 import VideoGrid, { VideoGridSkeleton } from '../components/video/VideoGrid'
 import ChannelTabs from '../components/video/ChannelTabs'
 import ChannelPlaylistGrid from '../components/video/ChannelPlaylistGrid'
@@ -23,6 +23,29 @@ function ChannelVideosTab({ channel }: { channel: Parameters<typeof useChannelVi
           message={expired ? 'This list went out of date.' : 'Could not load more videos.'}
           onRetry={expired ? () => { void restart() } : () => { void fetchNextPage() }}
         />
+      )}
+      {hasNextPage && !isError && <div ref={sentinel} className="h-8" aria-hidden />}
+    </div>
+  )
+}
+
+/** The Shorts or Live tab: loaded when opened, then more as you scroll */
+function ChannelOtherVideosTab({ url, tab }: { url: string; tab: 'shorts' | 'live' }) {
+  const { videos, isLoading, isError, expired, hasNextPage, isFetchingNextPage, fetchNextPage } = useChannelTabVideos(url, tab)
+  const restart = useRestartChannel()
+  const sentinel = useEndlessScroll(hasNextPage && !isError, isFetchingNextPage, fetchNextPage)
+  const label = tab === 'live' ? 'live streams' : 'Shorts'
+  if (isLoading) return <div className="p-6"><VideoGridSkeleton count={8} label={`Loading ${label}`} /></div>
+  if (isError && !videos.length) {
+    return <ErrorMessage message={`Could not load ${label}.`} onRetry={expired ? () => { void restart() } : () => { void fetchNextPage() }} />
+  }
+  if (!videos.length) return <div className="p-6"><EmptyState icon="📭" title={`No ${label}`} subtitle={`This channel has no ${label} yet.`} /></div>
+  return (
+    <div className="p-6">
+      <VideoGrid videos={videos} />
+      {isFetchingNextPage && <div className="mt-4"><VideoGridSkeleton count={4} label={`Loading more ${label}`} /></div>}
+      {isError && (
+        <ErrorMessage message={`Could not load more ${label}.`} onRetry={expired ? () => { void restart() } : () => { void fetchNextPage() }} />
       )}
       {hasNextPage && !isError && <div ref={sentinel} className="h-8" aria-hidden />}
     </div>
@@ -68,7 +91,9 @@ export default function Channel() {
   if (isLoading) return <LoadingSpinner text="Loading channel..." />
   if (isError || !channel) return <ErrorMessage message="Could not load channel." onRetry={refetch} />
 
-  const tab = channelTabFor(searchParams.get('tab'), channel.tabs)
+  // Only YouTube channels have these tabs; a legacy service's channel shows just its videos
+  const isYouTube = channel.service === 'youtube'
+  const tab = isYouTube ? channelTabFor(searchParams.get('tab')) : 'videos'
 
   const sub = subscriptions?.find(s =>
     s.channelId === id || s.channelUrl === channel?.url || s.channelUrl === channelUrl
@@ -117,18 +142,17 @@ export default function Channel() {
         </button>
       </div>
 
-      <ChannelTabs
+      {isYouTube && <ChannelTabs
         tab={tab}
-        tabs={channel.tabs}
         onChange={next => setSearchParams(prev => {
           const params = new URLSearchParams(prev)
           if (next === 'videos') params.delete('tab'); else params.set('tab', next)
           return params
         }, { replace: true })}
-      />
+      />}
 
-      {tab === 'playlists'
-        ? <ChannelPlaylistsTab url={channel.url} />
+      {tab === 'playlists' ? <ChannelPlaylistsTab url={channel.url} />
+        : tab === 'shorts' || tab === 'live' ? <ChannelOtherVideosTab url={channel.url} tab={tab} />
         : <ChannelVideosTab channel={channel} />}
     </div>
   )
