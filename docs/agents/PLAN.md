@@ -30,7 +30,7 @@ The following issues were open on the reconciliation date. Their open state does
 | [#6](https://github.com/TuyauEtanche/ChruPipe/issues/6) | Claude model-selection and delegation policy |
 | [#7](https://github.com/TuyauEtanche/ChruPipe/issues/7) | Videos/Music product-redesign umbrella |
 | [#8](https://github.com/TuyauEtanche/ChruPipe/issues/8) | M5.1c: owner authorization is recorded in an owner comment; implementation merged in PR #38; issue remains open |
-| [#9](https://github.com/TuyauEtanche/ChruPipe/issues/9) | M5.2 redesign scope proposal; implementation unauthorized |
+| [#9](https://github.com/TuyauEtanche/ChruPipe/issues/9) | M5.2 scope; owner authorized the podcast feature incl. M5.2a on 2026-12-21 (decision 0010) |
 | [#13](https://github.com/TuyauEtanche/ChruPipe/issues/13) | Debian IPv4 routing investigation |
 | [#14](https://github.com/TuyauEtanche/ChruPipe/issues/14) | Popular/Home feed pagination; awaiting approval |
 | [#18](https://github.com/TuyauEtanche/ChruPipe/issues/18) | PR size-label workflow startup failure |

@@ -18,7 +18,9 @@ import { selectCurrentTrack, useMusicStore } from './useMusicStore'
 import TrackRow from './TrackRow'
 import { useModeStore } from '../mode/appMode'
 import { DevicesButton } from './DevicesButton'
-import { addToMusicPlaylist, artistPath, useIsLiked, useToggleLike } from './library'
+import { addToMusicPlaylist, useIsLiked, useToggleLike } from './library'
+import { ownerPath } from './podcast'
+import { PodcastControls } from './PodcastParts'
 
 export default function NowPlaying() {
   const musicMode = useModeStore(s => s.mode) === 'music'
@@ -60,6 +62,8 @@ export default function NowPlaying() {
   const shownPosition = scrub ?? position
   const upcoming = queue.slice(index + 1)
   const RepeatIcon = repeat === 'one' ? Repeat1 : Repeat
+  // Episodes: no like, playlist or radio (those are for songs); speed, skip and sleep instead
+  const episode = track.kind === 'podcast'
 
   return (
     <div
@@ -138,12 +142,12 @@ export default function NowPlaying() {
             <div className="min-w-0">
               <h2 className="truncate text-xl font-bold">{track.title}</h2>
               <button type="button"
-                onClick={() => { setNowPlayingOpen(false); navigate(artistPath(track)) }}
+                onClick={() => { setNowPlayingOpen(false); navigate(ownerPath(track)) }}
                 className="max-w-full truncate text-left text-sm text-neutral-400 hover:text-primary hover:underline">
                 {track.artist}
               </button>
             </div>
-            <div className="flex shrink-0 items-center">
+            {!episode && <div className="flex shrink-0 items-center">
               <button type="button" onClick={() => toggleLike.mutate({ track, liked: !liked })}
                 aria-label={liked ? 'Remove from liked songs' : 'Like'} aria-pressed={liked} title={liked ? 'Liked' : 'Like'}
                 className="rounded-full p-2 text-neutral-300 hover:bg-white/10">
@@ -159,7 +163,7 @@ export default function NowPlaying() {
                 className="rounded-full p-2 text-neutral-300 hover:bg-white/10 disabled:opacity-50">
                 {radioLoading ? <Loader2 size={20} className="animate-spin" /> : <Radio size={20} />}
               </button>
-            </div>
+            </div>}
           </div>
 
           {(error || needsTap) && (
@@ -213,6 +217,7 @@ export default function NowPlaying() {
               <RepeatIcon size={20} />
             </button>
           </div>
+          <PodcastControls track={track} className="mt-3" />
           <div className="mt-2 flex items-center justify-between">
             <DevicesButton className="rounded-full p-2 hover:bg-white/10" size={20} />
           </div>

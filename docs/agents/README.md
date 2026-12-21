@@ -49,3 +49,4 @@ Naming caution: in `docs/agents/`, `M1`-`M5.5` are **agent-coordination mileston
 | [0007](decisions/0007-dev-merge-preauthorized.md) | Merging a validated PR into `main` (Dev) is pre-authorized; `stable`/production stays gated | Approved 2026-12-19 |
 | [0008](decisions/0008-progress-on-github-issues.md) | Agent sessions post progress, findings and PR links on the task's GitHub issue (opened first if none exists); agent-protocol posting stays disabled (0004) | Approved 2026-12-21 (issue #68) |
 | [0009](decisions/0009-model-use-guidance.md) | Model use guidance: Sonnet default, Opus for planning/security/review, Haiku for mechanical work; authorizes nothing | Approved 2026-12-21 (issue #6) |
+| [0010](decisions/0010-podcast-feature-authorized.md) | The whole podcast feature is authorized, including M5.2a; O4 = follow-only | Approved 2026-12-21 |

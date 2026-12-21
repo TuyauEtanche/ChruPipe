@@ -632,7 +632,8 @@ async function load(track: MusicTrack, play: boolean, startAt = 0) {
   // Restart the lock screen's timer now; otherwise it keeps counting on from
   // the previous song until the new one has loaded
   resetPositionState(track, startAt)
-  if (play) set(s => ({ recent: addRecent(s.recent, track) }))
+  // Recent songs feed Music home and radio seeds: episodes stay out of them
+  if (play && kindOf(track) === 'music') set(s => ({ recent: addRecent(s.recent, track) }))
   const started = Date.now()
   firstPlay = play ? { token, song: track.id, at: started, from: 'unknown', wait: 'n/a' } : null
   musicLog('load', { song: track.id, play, startAt, hidden: document.hidden })
@@ -728,6 +729,7 @@ async function extendWithRadioIfLast() {
   const { queue, index, repeat, radioLoading } = get()
   if (!useAppStore.getState().autoplay || repeat !== 'off' || radioLoading) return
   if (index < 0 || index !== queue.length - 1) return
+  if (kindOf(queue[index]) !== 'music') return // an episode is not followed by similar songs
   await addRadio(queue[index].id)
 }
 
@@ -1008,8 +1010,8 @@ export async function next(auto = false) {
     await stopAtBoundary(n, index)
     return
   }
-  if (n < 0 && auto && useAppStore.getState().autoplay && queue.length > 0) {
-    // Out of songs: add similar ones and keep going
+  if (n < 0 && auto && useAppStore.getState().autoplay && queue.length > 0 && kindOf(queue[queue.length - 1]) === 'music') {
+    // Out of songs: add similar ones and keep going (never songs after an episode)
     const added = await addRadio(queue[queue.length - 1].id)
     if (added > 0) n = index + 1
   }

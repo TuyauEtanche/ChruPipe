@@ -43,6 +43,7 @@ import MusicLibrary  from './pages/MusicLibrary'
 import MusicLiked    from './pages/MusicLiked'
 import MusicPlaylist from './pages/MusicPlaylist'
 import MusicArtist   from './pages/MusicArtist'
+import MusicPodcastShow from './pages/MusicPodcastShow'
 import PlaylistPicker from './music/PlaylistPicker'
 import MusicSubpage  from './music/BackButton'
 import MiniPlayer    from './music/MiniPlayer'
@@ -107,6 +108,7 @@ export default function App() {
                   <Route path="/music/liked"    element={<MusicLiked />}    />
                   <Route path="/music/playlist/:id" element={<MusicPlaylist />} />
                   <Route path="/music/artist/:id"   element={<MusicArtist />}   />
+                  <Route path="/music/podcast/:id"  element={<MusicPodcastShow />} />
                 </Route>
                 <Route path="/archive"        element={<ArchivePicker />} />
                 <Route path="/archive/:source" element={<ArchiveList />}  />

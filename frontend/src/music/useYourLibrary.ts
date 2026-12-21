@@ -7,6 +7,7 @@ import { useEffect, useMemo } from 'react'
 import { useLocation } from 'react-router-dom'
 import { useFollowed, useLikes, useMusicPlaylists, useSaved } from './library'
 import { useMusicStore } from './useMusicStore'
+import { usePodcastSubscriptions } from './podcastData'
 import { useOfflineStore } from '../offline/useOfflineStore'
 import { batchProgress, listProgress } from '../offline/helpers'
 import {
@@ -25,6 +26,7 @@ export function useYourLibrary(searchText = '', fixed?: { filter: LibraryFilter;
   const { data: playlists, isLoading } = useMusicPlaylists()
   const { data: artists } = useFollowed()
   const { data: saved } = useSaved()
+  const { data: podcasts } = usePodcastSubscriptions()
   const offlineItems = useOfflineStore(s => s.items)
   const offlineLists = useOfflineStore(s => s.lists)
 
@@ -38,7 +40,7 @@ export function useYourLibrary(searchText = '', fixed?: { filter: LibraryFilter;
     const savedSongCount = songs.filter(i => i.status === 'done').length
     const items = libraryItems({
       likedCount: likes?.length ?? 0, savedSongCount,
-      playlists: playlists ?? [], artists: artists ?? [], saved: saved ?? [], downloads,
+      playlists: playlists ?? [], artists: artists ?? [], saved: saved ?? [], podcasts: podcasts ?? [], downloads,
     }, filter)
     const batch = batchProgress(songs)
     return {
@@ -47,7 +49,7 @@ export function useYourLibrary(searchText = '', fixed?: { filter: LibraryFilter;
       downloading: downloadingLine(batch.finished, batch.active),
       downloadProgress: batch.progress,
     }
-  }, [likes, playlists, artists, saved, offlineItems, offlineLists, filter, sort, opened, searchText, isLoading])
+  }, [likes, playlists, artists, saved, podcasts, offlineItems, offlineLists, filter, sort, opened, searchText, isLoading])
 }
 
 export const setLibraryFilter = (libraryFilter: ReturnType<typeof useMusicStore.getState>['libraryFilter']) =>
