@@ -91,7 +91,9 @@ export default function Channel() {
   if (isLoading) return <LoadingSpinner text="Loading channel..." />
   if (isError || !channel) return <ErrorMessage message="Could not load channel." onRetry={refetch} />
 
-  const tab = channelTabFor(searchParams.get('tab'))
+  // Only YouTube channels have these tabs; a legacy service's channel shows just its videos
+  const isYouTube = channel.service === 'youtube'
+  const tab = isYouTube ? channelTabFor(searchParams.get('tab')) : 'videos'
 
   const sub = subscriptions?.find(s =>
     s.channelId === id || s.channelUrl === channel?.url || s.channelUrl === channelUrl
@@ -140,14 +142,14 @@ export default function Channel() {
         </button>
       </div>
 
-      <ChannelTabs
+      {isYouTube && <ChannelTabs
         tab={tab}
         onChange={next => setSearchParams(prev => {
           const params = new URLSearchParams(prev)
           if (next === 'videos') params.delete('tab'); else params.set('tab', next)
           return params
         }, { replace: true })}
-      />
+      />}
 
       {tab === 'playlists' ? <ChannelPlaylistsTab url={channel.url} />
         : tab === 'shorts' || tab === 'live' ? <ChannelOtherVideosTab url={channel.url} tab={tab} />
