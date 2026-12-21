@@ -34,6 +34,15 @@ Guidance for choosing the Claude tier. It authorizes nothing: no new model, no h
 - **Plan with Opus, build with Sonnet, review with Opus.** Anything covered by `SECURITY.md` stays on Opus for both writing and review. If a Sonnet session fails twice at the same thing, move it up to Opus instead of retrying.
 - **Helpers:** subagents consume Claude usage too, so use them only when the owner, `CLAUDE.md` or a skill allows it; where allowed, hand repo sweeps to a Haiku or Sonnet helper. Qwen remains the read-only local option (rule 5).
 - **Running threads** keep their model; apply this guidance when they next pick up work, never by interrupting them.
+- **Examples:**
+  - Known-cause bug fix in one component: Sonnet.
+  - Cause unknown (like the 9h resume stall): Opus finds it; Sonnet fixes it if the fix is routine.
+  - Proxy, SSRF or auth change: Opus writes and reviews.
+  - Summarize a CI log or list open PRs: Haiku.
+  - Find where a symbol is used, on the owner's PC with the runner: local Qwen, read-only; report `unverified` until checked.
+  - G-gate or final PR review: Opus.
+  - Typo or a `STATUS.md` line: Haiku.
+- **No automatic escalation and no hosted fallback.** Move Sonnet to Opus only after two failures on the same problem.
 
 ## Task identity
 - `task_id`: `T<issue>-<NNN>`, the next number in that issue's ledger comment. Example `T16-004`.
