@@ -297,9 +297,10 @@ class PodcastRefresherTest {
         val src = DescSource(); val r = refresher(src); val id = show()
         r.requestRefresh(id, user); r.processAll()
         assertEquals(10, src.asked.size)
-        assertEquals((0..9).map { Eps.id(it) }, src.asked)
+        // 25 episodes on a list that runs oldest first: the newest ten are the last positions
+        assertEquals((24 downTo 15).map { Eps.id(it) }, src.asked)
         // The next refresh continues with the next ten, not the same ones again
-        assertEquals((10..19).map { Eps.id(it) }, PodcastEpisodeRepository.videosLackingDescription(id, 10))
+        assertEquals((14 downTo 5).map { Eps.id(it) }, PodcastEpisodeRepository.videosLackingDescription(id, 10))
     }
 
     @Test
@@ -308,7 +309,7 @@ class PodcastRefresherTest {
         r.requestRefresh(id, user); r.processAll()
         assertEquals(3, src.asked.size)
         assertEquals("complete", state(id).status)   // the refresh itself was not affected
-        assertEquals(Eps.id(2), PodcastEpisodeRepository.videosLackingDescription(id, 10).first())
+        assertEquals(Eps.id(22), PodcastEpisodeRepository.videosLackingDescription(id, 10).first())   // the third newest failed: still missing
     }
 
     @Test
