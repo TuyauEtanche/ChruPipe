@@ -120,7 +120,7 @@ Qwen process, a fake git and an in-memory issue thread. Nothing is posted, no mo
 - **Not proven:** that any real agent produces correct envelopes, reads the thread, or behaves on live GitHub; real `gh` and posting paths (not
   implemented); real Qwen output quality; ChatGPT session behavior; the `poll.mjs` CLI end to end (it has no offline stub and writes real
   state); wall-clock timing and concurrency of two pollers beyond the lock file.
-- **Still deliberately disabled:** posting and comments, scheduled polling, autonomous Claude invocation, any live model call, unattended runs.
+- **Still deliberately disabled:** agent-protocol posting and comments (plain progress comments by owner-started sessions are separate, decision 0008), scheduled polling, autonomous Claude invocation, any live model call, unattended runs.
 - **Known leftovers:** the registry `may_send_to` mismatch was fixed in M4; the inbox import described for ChatGPT is not implemented.
 - **Historical next step (superseded):** the proposed owner-supervised rehearsal was subsequently carried out in M3 and M5. A qualifying real ChatGPT-authored thread is still missing; see decision 0004 and the current M5 row above.
 
