@@ -620,7 +620,7 @@ class EpisodeRepositoryTest {
     }
 
     @Test
-    fun `unplaced episodes are new: first for newest, last for oldest, and paging never skips or repeats`() {
+    fun `unplaced episodes are new, first for newest and last for oldest, and paging never skips or repeats`() {
         val show = newShow()
         apply(show, WalkResult(RefreshKind.COMPLETE, null, dated(5, newestFirstList = false), Eps.header()))
         apply(show, result(RefreshKind.LIMITED, 0..7, RefreshReason.ALERT), t0.plusHours(1))     // 5, 6, 7 unplaced
