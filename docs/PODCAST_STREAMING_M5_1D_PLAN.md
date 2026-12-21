@@ -211,3 +211,37 @@ Scope: the files changed by PR #43 (backend proxy route, logback, tests, docs, v
 - **Responses**: `/proxy` answers carry `Cache-Control: private, no-store` (line 295).
 Result: no stream URL is persisted or logged by the PR #43 change (D11). Not covered: runtime log grep on a live server (part of G5). Pending: owner review to close G7.
 
+## 16. G5/G6 live results (2026-12-20, Dev 2.32.6, run by the owner)
+Episode: YouTube `Tymd-8Kgwj8` (3 h+). Player: Videos watch page (no podcast screen yet, M5.2a); desktop Chrome uses HLS via `/api/proxy`.
+Note: an earlier burst of plain nginx `502 Bad Gateway` (02:17 UTC) was the Dev backend restarting after the PR #65 merge redeploy, not a proxy failure.
+
+### G5 (desktop Chrome, Windows)
+| # | Check | Result |
+|---|---|---|
+| 1 | Resolve time | NOT RUN (lookup cached client-side, no request on reload) |
+| 2 | First byte | 56.74 ms (server log: proxy pieces 13-250 ms to first byte) |
+| 3 | Start | instant |
+| 4-6 | Seek 0/50/95% | audio and video resume; pieces answer 200 (HLS, `range=none`, expected) |
+| 7 | Past `expire` | NOT RUN (owner chose to skip; expiry recovery covered only by simulated tests) |
+| 8 | Mid-stream abort | no "interrupted"/"ended after commit" line; NOT OBSERVED: HLS pieces finish in < 0.5 s, so closing the tab rarely catches one in flight |
+| 9 | Tab memory | 428 MB -> 464 MB after ~1 h |
+| 10 | 429 | none, all 200 |
+| E2 | Signed-link leak count in logs (12 h) | 0 (PASS) |
+
+### G6 (iPhone, iOS 27.2.1, Videos watch page)
+| # | Check | Safari | PWA |
+|---|---|---|---|
+| 1 | Plays, seek to 50% | PASS (instant) | PASS (instant) |
+| 2 | Lock screen continues, controls | FAIL: playback stops | FAIL: stops, no lock-screen controls |
+| 3 | Other app 5 min continues | FAIL: Play on controls started the last Music song instead | FAIL: controls show, Play does nothing |
+| 4 | Airplane 20 s, recovers | PASS (recovers by itself) | PASS |
+| 5 | Pause 10 min, resume | NOT RUN | NOT RUN |
+| 6 | 206/Content-Range | NOT RUN (no Web Inspector) | NOT RUN |
+
+Reading: rows 2-3 test the Videos page's <video> element, which iOS pauses in the background; the lock screen stays owned by the Music player's media session. This is not caused by the proxy, but it means background podcast playback on iOS is unproven until episodes play through the Music engine (M5.2a) or are retested there.
+Retest via Music: the episode title returns no result in Music search, so D2-D3 could not be retried on the Music player (NOT RUN).
+
+**Verdict.**
+- G5: PASS for proxied playback, seeks, first byte, no 429 and no signed-link fragment in the logs. NOT RUN: resolve time, playback past the link's `expire` (owner skipped). NOT OBSERVED: mid-stream abort (HLS pieces are too short to catch in flight).
+- G6: PASS for playback, seeking and recovery after a network drop. FAIL for background and lock-screen playback on the Videos page (iOS pauses the `<video>` element). Background podcast playback on iOS stays unproven until episodes play through the Music player (M5.2a). 206/`Content-Range` NOT RUN.
+- M5.1d acceptance is not complete; the owner decides whether to accept with these gaps.
