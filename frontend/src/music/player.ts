@@ -1132,6 +1132,11 @@ export function skip(seconds: number) {
   seek(skipTarget(el().currentTime, seconds, realDuration() || get().duration))
 }
 
+/** Where the audio really is (seconds), for things that follow it, like the episode video */
+export function audioTime(): number {
+  return audio && Number.isFinite(audio.currentTime) ? audio.currentTime : 0
+}
+
 export const rewind = () => skip(-REWIND_S)
 export const forward = () => skip(FORWARD_S)
 

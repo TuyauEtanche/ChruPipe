@@ -140,11 +140,16 @@ export function SkipButton({ direction, size }: { direction: 'back' | 'forward';
   )
 }
 
-export function WatchButton({ track, size }: { track: MusicTrack; size: number }) {
+/** Watch video: shows or hides the picture inside the player where there is room for it (`inline`), else opens the video page */
+export function WatchButton({ track, size, inline = false }: { track: MusicTrack; size: number; inline?: boolean }) {
   const watch = useWatchEpisode()
+  const open = useMusicStore(s => s.episodeVideo)
+  const shown = inline && open
   return (
-    <button type="button" onClick={() => watch(track.id)} aria-label="Watch the video" title="Watch video"
-      className="rounded-full p-2 text-neutral-200 hover:bg-white/10">
+    <button type="button" aria-pressed={inline ? shown : undefined}
+      onClick={() => (inline ? useMusicStore.setState({ episodeVideo: !open }) : watch(track.id))}
+      aria-label={shown ? 'Hide the video' : 'Watch the video'} title={shown ? 'Hide video' : 'Watch video'}
+      className={clsx('rounded-full p-2 hover:bg-white/10', shown ? 'text-red-400' : 'text-neutral-200')}>
       <Tv size={size} />
     </button>
   )
@@ -162,7 +167,7 @@ export function PodcastControls({ track, className }: { track: MusicTrack | null
       <SkipButton direction="back" size={22} />
       <SkipButton direction="forward" size={22} />
       <SleepButton size={20} />
-      <WatchButton track={track} size={20} />
+      <WatchButton track={track} size={20} inline />
     </div>
   )
 }
