@@ -154,7 +154,7 @@ private object NewPipeChannelSource : ChannelSource {
     }
 
     override fun moreTab(url: String, handler: ListLinkHandler, page: Page): ChannelSource.Chunk {
-        val more = ChannelTabInfo.getMoreItems(ChannelBrowse.serviceOf(url), handler, page)
+        val more = ChannelTabInfo.getMoreItems(NewPipe.getService(0), handler, page)
         return ChannelSource.Chunk(more.items.filterNotNull(), more.nextPage)
     }
 
@@ -189,7 +189,11 @@ object ChannelBrowse {
 
     private const val YOUTUBE = "youtube"
 
-    /** The service that owns [url]; throws IllegalArgumentException (400) for anything NewPipe does not recognise */
+    /**
+     * The service that owns [url] for the older channel route (legacy services stay readable). This is NOT an
+     * SSRF guard: NewPipe's Bandcamp handler accepts any https host, so the new endpoints call [requireYouTubeChannelUrl]
+     * first and never reach this.
+     */
     fun serviceOf(url: String): StreamingService {
         require(url.length <= 500 && url.startsWith("https://")) { "Not a supported channel link" }
         return try {
@@ -197,6 +201,15 @@ object ChannelBrowse {
         } catch (e: Exception) {
             throw IllegalArgumentException("Not a supported channel link")
         }
+    }
+
+    /** True for https links on a YouTube host only; pure, so it runs before NewPipe sees the URL */
+    internal fun isYouTubeHttps(url: String): Boolean =
+        url.length <= 500 && url.startsWith("https://") && YouTubeHosts.isGated(url)
+
+    /** The SSRF guard of the new channel endpoints: refuse anything but https on a YouTube host, before any lookup */
+    internal fun requireYouTubeChannelUrl(url: String) {
+        require(isYouTubeHttps(url)) { "Not a supported channel link" }
     }
 
     fun playlistUrl(id: String): String {
@@ -263,7 +276,7 @@ object ChannelBrowse {
 
     fun channelVideos(url: String, page: String?, owner: Int): ChannelVideosPageModel {
         // The Videos tab pages YouTube channels only (D1); the older getChannel still opens legacy services
-        require(serviceOf(url).serviceInfo.name.lowercase() == YOUTUBE) { "Not a supported channel link" }
+        requireYouTubeChannelUrl(url)
         if (page == null) {
             val first = firstVideos(url, owner)
             return ChannelVideosPageModel(first.videos, first.nextPage)
@@ -278,8 +291,7 @@ object ChannelBrowse {
     // ── /channel/playlists ───────────────────────────────────
 
     fun channelPlaylists(url: String, page: String?, owner: Int): ChannelPlaylistsPageModel {
-        val service = serviceOf(url)
-        if (service.serviceInfo.name.lowercase() != YOUTUBE) return ChannelPlaylistsPageModel(emptyList(), null)
+        requireYouTubeChannelUrl(url)
         if (page == null) {
             val first = source.firstTab(url, ChannelTabs.PLAYLISTS)
             val tab = first.tab ?: return ChannelPlaylistsPageModel(emptyList(), null)

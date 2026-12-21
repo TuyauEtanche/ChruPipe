@@ -236,6 +236,10 @@ class ChannelBrowseTest {
             "http://169.254.169.254/latest/meta-data/",
             "file:///etc/passwd",
             "ftp://www.youtube.com/channel/x",
+            "https://10.0.0.5/",
+            "https://evil.example",
+            "https://evil.example/music",
+            "https://localhost:8080/music",
             "not a url",
         )) {
             assertEquals(HttpStatusCode.BadRequest, me.get("/channel/videos?url=${enc(url)}").status, url)
@@ -243,6 +247,18 @@ class ChannelBrowseTest {
         }
         assertEquals(0, fake.firstTabCalls)
         assertTrue(fake.fetchedPages.isEmpty())
+    }
+
+    @Test
+    fun `the host check is pure and runs before NewPipe sees a link`() {
+        assertTrue(ChannelBrowse.isYouTubeHttps("https://www.youtube.com/@RickAstley"))
+        assertTrue(ChannelBrowse.isYouTubeHttps("https://m.youtube.com/channel/UCuAXFkgsw1L7xaCfnd5JJOw"))
+        for (bad in listOf("https://10.0.0.5/", "https://evil.example/music", "http://www.youtube.com/x",
+            "https://youtube.com.evil.example/", "https://www.youtube.com@evil.example/", "https://evil.example/?https://www.youtube.com/",
+            "https://" + "a".repeat(600) + ".youtube.com/")) {
+            assertFalse(ChannelBrowse.isYouTubeHttps(bad), bad)
+        }
+        assertFailsWith<IllegalArgumentException> { ChannelBrowse.requireYouTubeChannelUrl("https://10.0.0.5/") }
     }
 
     @Test
