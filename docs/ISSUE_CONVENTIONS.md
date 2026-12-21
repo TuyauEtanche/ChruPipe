@@ -22,7 +22,7 @@ The one canonical place for how issues are opened, labelled and closed (issue #4
 - `status: blocked`: say on what, in a comment.
 - `status: needs-review`: a PR is open.
 
-There is no "in progress" label: an assignee or a linked open PR says that. Future: when the #5 board exists, its Status field becomes authoritative and the status labels are retired.
+There is no "in progress" label: an assignee or a linked open PR says that. The roadmap board (`docs/ROADMAP_BOARD.md`) tracks lifecycle status in its own Status field, but the labels above are kept: cloud sessions cannot write to GitHub Projects, so the labels remain the agents' interface to the board.
 
 Priority, authorization and status are separate. A priority label authorizes nothing.
 
