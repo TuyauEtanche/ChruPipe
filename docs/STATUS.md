@@ -1,6 +1,6 @@
 # ChruPipe: current status
 
-Updated 2026-12-18 against GitHub `main` = `caf2c3e` (version 2.27.0). This file is a current-state summary, not a substitute for the linked issue bodies, approved decisions or live GitHub checks. History belongs in `docs/archive/`.
+Updated 2026-12-18 against GitHub `main` = `caf2c3e` (version 2.27.0). The M5.1d lines were updated on 2026-12-21; other sections still reflect 2026-12-18. This file is a current-state summary, not a substitute for the linked issue bodies, approved decisions or live GitHub checks. History belongs in `docs/archive/`.
 
 ## Branches and deployment
 
@@ -16,7 +16,8 @@ Updated 2026-12-18 against GitHub `main` = `caf2c3e` (version 2.27.0). This file
 
 - Podcast backend (M5.1a catalog, M5.1b subscriptions and episode sync), the application-wide interactive-first YouTube request gate, and M5.1c per-profile podcast user state.
 - M5.1c (podcast user state) was explicitly authorized by the owner in issue #8 and merged in [PR #38](https://github.com/TuyauEtanche/ChruPipe/pull/38), version 2.27.0. It adds per-profile progress, follows, acknowledgements/history and import/export synchronization. Its accepted limitations are documented in `docs/PODCAST_USER_STATE.md`.
-- Podcast UI remains unimplemented: PR #38 adds user state, not podcast screens. M5.2a/M5.2b and M5.1d remain separate work and are not authorized by the M5.1c approval.
+- Podcast UI remains unimplemented: PR #38 adds user state, not podcast screens. M5.2a/M5.2b remain separate work and are not authorized.
+- M5.1d/S2 (media proxy hardening) was owner-authorized on 2026-12-19 and merged in [PR #43](https://github.com/TuyauEtanche/ChruPipe/pull/43), version 2.27.2 (merge `f3f527c`). Acceptance is still open: G5 (live three-hour episode run) and G6 (iPhone run) are owner-triggered and not yet run; the G7 code review is recorded in `docs/PODCAST_STREAMING_M5_1D_PLAN.md` section 15 and awaits the owner's review. See that file for gates and known limitations.
 - S1 download hardening (client-supplied stream links are treated as selectors; the server re-extracts and validates permitted links/redirects) is present on `main`.
 - Frontend M1-M4a playback, Videos and Music work, plus search suggestions.
 - T1 tooling: `CLAUDE.md`, `.claude/`, `scripts/` (check, repo-state, review-bundle, git-guard).
@@ -70,4 +71,4 @@ All issues below were returned as **open** by GitHub on 2026-12-18. Issue state 
 
 O1 (Git checkpoint), O2 (M5.1b approval), and O9 (S1 priority) are historical decisions now resolved by the merged work. O5's `first_seen_at` semantics are recorded in `docs/PODCAST_USER_STATE.md`: it is first seen by this server, never a publication date; the later "new for you" rule is based on the follow's `subscribedAt`.
 
-M5.1c does not authorize M5.1d, M5.2a/M5.2b, dependency upgrades, or production deployment. The owner must separately authorize those scopes.
+Neither M5.1c nor M5.1d authorizes M5.2a/M5.2b, dependency upgrades, live/authenticated tests (G5/G6 need an explicit owner go-ahead), or production deployment. The owner must separately authorize those scopes.
