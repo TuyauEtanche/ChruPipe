@@ -4,7 +4,7 @@
 
 ## Related issue
 
-Refs # (use `Fixes #` only if the owner already accepted the scope; see docs/ISSUE_CONVENTIONS.md)
+Closes # (if this PR completes the issue; merging into `main` closes it) or Refs # (partial work; the issue stays open). See docs/ISSUE_CONVENTIONS.md
 
 ## Checklist
 

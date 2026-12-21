@@ -43,7 +43,7 @@ ChruPipe contribution guidelines
 * Open your PR **against `main`**. `stable` only moves once a change has been tested on the dev copy.
 * For Claude-assisted work in this repository, completed task-sized changes are committed and pushed to the task's `feature/*` branch without repeated owner approval. Claude may open a PR against `main` after validation and merge it once the required checks pass (Dev; decision 0007). Direct pushes to `main`/`stable` are prohibited; anything touching `stable`/production (PRs to `stable`, promotion, releases, deploys) needs the owner's explicit authorization. See `CLAUDE.md` and decisions 0006 and 0007.
 * **Test your code before submitting.** For backend changes, run `cd backend && ./gradlew build`. For frontend changes, run `cd frontend && pnpm install && pnpm run build`. Confirm both pass locally, don't rely solely on an editor's inline diagnostics.
-* If your PR fixes an open issue, say so in the description, e.g. `Fixes #12`, so it closes automatically on merge.
+* If your PR fixes an open issue, say so in the description with `Closes #12` so it closes automatically on merge into `main`. Use `Refs #12` for partial work.
 * Keep commit messages descriptive. Prefixing with the type of change is encouraged where it fits:
   * `feat: add download pause and resume controls`
   * `fix: resolve shadowed thumbnailUrl in AddToPlaylistModal`
