@@ -6,6 +6,15 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.32.6 — 2026-12-21
+
+- Archive HLS: storage connections are dropped as soon as ffmpeg stops reading
+  (it hangs up once it has its ~6 MB segment). They used to stay open with a
+  full receive buffer until the socket timeout, one or more per segment, and
+  filled the server's TCP memory during playback (buffering, then connect
+  timeouts). Storage is also read in 4 MB pieces instead of 16 MB, and each
+  segment's ffmpeg and storage-read time is logged.
+
 ## 2.32.5 — 2026-12-20
 
 - Archive: admin `POST /api/archive/{source}/rematch` clears every YouTube

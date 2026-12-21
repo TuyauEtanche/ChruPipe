@@ -113,7 +113,9 @@ class LocalVodServer(private val hls: ArchiveHls) {
                                 var pos = piece.from
                                 while (pos <= piece.to) {
                                     val end = minOf(piece.to, pos + CHUNK - 1)
+                                    val t0 = System.nanoTime()
                                     ArchiveUpstream.range(sourceId, key, pos, end) { body, _ -> body.copyTo(channel, end - pos + 1) }
+                                    hls.recordUpstream(end - pos + 1, System.nanoTime() - t0)
                                     pos = end + 1
                                 }
                             }
@@ -128,4 +130,9 @@ class LocalVodServer(private val hls: ArchiveHls) {
     }
 }
 
-private const val CHUNK = 16L * 1024 * 1024
+/**
+ * Storage is read in small pieces: ffmpeg often hangs up mid-range once it has its segment (a segment is about 6 MB),
+ * and whatever was already requested is wasted. Open-ended Range requests from ffmpeg are served piece by piece, so
+ * an early hang-up wastes at most one piece.
+ */
+private const val CHUNK = 4L * 1024 * 1024
