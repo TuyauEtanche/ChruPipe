@@ -6,7 +6,7 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
-## 2.35.0 — 2026-12-21
+## 2.38.0 — 2026-12-21
 
 - Podcasts: episodes are now cards like Spotify's: a big picture, the title with a
   blue dot when the episode is new for you (you follow the show, it appeared in the
@@ -32,6 +32,34 @@ menu. When releasing, bump `version` in `frontend/package.json` and
   When ChruPipe can't be reached, screens say "Can't reach ChruPipe right now."
   A podcast page opened with no connection shows that line and the episodes saved
   on the phone.
+## 2.37.0 — 2026-12-21
+
+- Playlists: a playlist from a channel's Playlists tab now opens. The page shows
+  its title, the channel (a link) and the video count, then the videos in
+  YouTube's order, loading more as you scroll. Play all and Shuffle come later
+  (Refs #95).
+
+## 2.36.0 — 2026-12-21
+
+- Channels: a channel's Videos list now keeps loading as you scroll, instead of
+  stopping at 30 videos. Channels that have playlists get a Playlists tab next to
+  Videos (the tab is in the address, `?tab=playlists`) showing the creator's own
+  YouTube playlists with a video count. If a list went out of date while the page
+  stayed open, it offers a reload. Opening a playlist comes in the next release
+  (Refs #95).
+
+## 2.35.0 — 2026-12-21
+
+- Channels (backend only, no screen change yet): a channel now lists its tabs and
+  can be read page by page, with no 30-video cap. New `GET /channel/videos`
+  (next pages of the Videos tab), `GET /channel/playlists` (the creator's own
+  YouTube playlists; empty when there is no Playlists tab) and
+  `GET /youtube/playlist?id=` (a YouTube playlist with its videos). Page tokens
+  stay on the server, last 30 minutes and belong to one profile; an expired one
+  answers 410. Playlist ids are checked and the playlist address is built
+  server-side. The new channel endpoints only accept https links on a YouTube
+  host. `GET /channel` no longer falls back to YouTube for links NewPipe does not
+  recognise (it answers 400). The screens follow in the next releases (Refs #95).
 
 ## 2.34.1 — 2026-12-21
 

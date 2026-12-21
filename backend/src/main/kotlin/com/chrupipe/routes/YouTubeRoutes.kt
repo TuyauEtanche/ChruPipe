@@ -18,7 +18,10 @@ import com.chrupipe.services.podcast.rethrowGateRefusal
 import com.chrupipe.database.repositories.PopularHiddenRepository
 import com.chrupipe.models.HideChannelRequest
 import com.chrupipe.models.ServiceInfoModel
+import com.chrupipe.services.ChannelBrowse
 import com.chrupipe.services.ExtractorService
+import com.chrupipe.services.MusicService
+import com.chrupipe.services.PageTokenGoneException
 import com.chrupipe.services.StreamExtractionErrorClassifier
 import io.ktor.http.*
 import io.ktor.server.application.*
@@ -119,7 +122,7 @@ fun Route.channelRoutes() {
     get("/channel") {
         val url = call.parameters["url"]
             ?: return@get call.respond(HttpStatusCode.BadRequest, "Missing 'url' parameter")
-        val channel = ExtractorService.getChannel(url)
+        val channel = ExtractorService.getChannel(url, call.userId)
         call.respond(channel)
     }
 
@@ -128,8 +131,50 @@ fun Route.channelRoutes() {
         val id = call.parameters["id"]
             ?: return@get call.respond(HttpStatusCode.BadRequest, "Missing channel id")
         val url = "https://www.youtube.com/channel/$id"
-        val channel = ExtractorService.getChannel(url)
+        val channel = ExtractorService.getChannel(url, call.userId)
         call.respond(channel)
+    }
+
+    // One more page of a channel's Videos tab; `page` is the nextPage token of the previous page
+    get("/channel/videos") {
+        val url = call.parameters["url"]
+            ?: return@get call.respond(HttpStatusCode.BadRequest, "Missing 'url' parameter")
+        val page = call.parameters["page"]?.takeIf { it.isNotEmpty() }
+        val result = withContext(Dispatchers.IO) { runCatching { ChannelBrowse.channelVideos(url, page, call.userId) } }
+        result.fold(onSuccess = { call.respond(it) }, onFailure = { call.respondChannelFailure(it) })
+    }
+
+    // The channel's own playlists (YouTube's Playlists tab); a channel without one answers an empty list
+    get("/channel/playlists") {
+        val url = call.parameters["url"]
+            ?: return@get call.respond(HttpStatusCode.BadRequest, "Missing 'url' parameter")
+        val page = call.parameters["page"]?.takeIf { it.isNotEmpty() }
+        val result = withContext(Dispatchers.IO) { runCatching { ChannelBrowse.channelPlaylists(url, page, call.userId) } }
+        result.fold(onSuccess = { call.respond(it) }, onFailure = { call.respondChannelFailure(it) })
+    }
+}
+
+/** A YouTube playlist: GET /youtube/playlist?id=PL...&page= (the id is checked, the URL is built here) */
+fun Route.youtubePlaylistRoutes() {
+    get("/youtube/playlist") {
+        val id = call.parameters["id"]
+            ?: return@get call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Missing 'id' parameter"))
+        if (!MusicService.isListId(id)) {
+            return@get call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Invalid playlist id"))
+        }
+        val page = call.parameters["page"]?.takeIf { it.isNotEmpty() }
+        val result = withContext(Dispatchers.IO) { runCatching { ChannelBrowse.playlist(id, page, call.userId) } }
+        result.fold(onSuccess = { call.respond(it) }, onFailure = { call.respondChannelFailure(it) })
+    }
+}
+
+/** 410 for an expired page token (the client restarts from page 1), 400 for bad input, 502 for a YouTube failure */
+private suspend fun ApplicationCall.respondChannelFailure(e: Throwable) {
+    e.rethrowGateRefusal()
+    when (e) {
+        is PageTokenGoneException -> respond(HttpStatusCode.Gone, mapOf("error" to (e.message ?: "Page expired")))
+        is IllegalArgumentException -> respond(HttpStatusCode.BadRequest, mapOf("error" to (e.message ?: "Invalid request")))
+        else -> respond(HttpStatusCode.BadGateway, mapOf("error" to "YouTube could not be reached. Try again."))
     }
 }
 

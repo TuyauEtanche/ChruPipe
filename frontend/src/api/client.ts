@@ -12,7 +12,7 @@
 
 import axios from 'axios'
 import type {
-  SearchModel, VideoModel, StreamModel, ChannelModel,
+  SearchModel, VideoModel, StreamModel, ChannelModel, ChannelVideosPage, ChannelPlaylistsPage, YoutubePlaylistPage,
   CommentsModel, HistoryModel, WatchlistModel, PlaylistModel,
   PlaylistWithVideos, SubscriptionModel, DownloadModel, ServiceInfo,
   UserModel, AuthStatus, DownloadUsage,
@@ -155,6 +155,18 @@ export const extractorApi = {
    */
   getChannel: (url: string) =>
     api.get<ChannelModel>('/channel', { params: { url } }).then(r => r.data),
+
+  /** A page of a channel's Videos tab; `page` is the previous page's nextPage token. 410 = token expired. */
+  getChannelVideos: (url: string, page?: string) =>
+    api.get<ChannelVideosPage>('/channel/videos', { params: page ? { url, page } : { url } }).then(r => r.data),
+
+  /** A page of the channel's own YouTube playlists (empty when it has none) */
+  getChannelPlaylists: (url: string, page?: string) =>
+    api.get<ChannelPlaylistsPage>('/channel/playlists', { params: page ? { url, page } : { url } }).then(r => r.data),
+
+  /** A YouTube playlist: the header and first videos, or `page` (a nextPage token) for later videos. 410 = token expired. */
+  getYoutubePlaylist: (id: string, page?: string) =>
+    api.get<YoutubePlaylistPage>('/youtube/playlist', { params: page ? { id, page } : { id } }).then(r => r.data),
 
   /**
    * Get YouTube channel by ID (legacy shorthand).
