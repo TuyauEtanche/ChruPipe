@@ -202,6 +202,20 @@ export default function PlayerControls({
     return () => document.removeEventListener('fullscreenchange', onChange)
   }, [shellRef, onFullscreenChange])
 
+  // The real fullscreen is the truth: when a video ends or the next one loads the
+  // browser can leave it without telling us, so check, and drop a stale flag.
+  // (Only where real fullscreen exists; iPhone's fill-the-window fallback stays.)
+  useEffect(() => {
+    const video = videoRef.current
+    const sync = () => {
+      const real = Boolean(shellRef.current?.requestFullscreen && document.fullscreenEnabled)
+      if (fullscreen && real && document.fullscreenElement !== shellRef.current) onFullscreenChange(false)
+    }
+    sync()
+    video?.addEventListener('ended', sync)
+    return () => video?.removeEventListener('ended', sync)
+  }, [videoRef, shellRef, videoKey, fullscreen, onFullscreenChange])
+
   // While the fallback fullscreen is on, stop the page behind it scrolling
   useEffect(() => {
     if (!fullscreen || document.fullscreenElement) return

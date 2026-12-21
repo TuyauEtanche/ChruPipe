@@ -10,6 +10,9 @@ menu. When releasing, bump `version` in `frontend/package.json` and
 
 - Only one banner at the bottom: the music mini player no longer shows next to
   the "Playing on …" connection bar, and it hides while a video you started later is on screen (the most recently started player wins).
+- Clicking a video card's channel name opens the channel instead of the video (#34).
+- Desktop fullscreen: when a video ends, the player no longer stays fullscreen-sized
+  after the browser has left fullscreen (#36).
 
 ## 2.32.6 — 2026-12-21
 
