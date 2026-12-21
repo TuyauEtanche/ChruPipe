@@ -14,6 +14,17 @@ menu. When releasing, bump `version` in `frontend/package.json` and
 - Desktop fullscreen: when a video ends, the player no longer stays fullscreen-sized
   after the browser has left fullscreen (#36).
 
+## 2.39.0 — 2026-12-21
+
+- Playlists: Play all and Shuffle on a YouTube playlist. Videos play in order on
+  the Watch page and "Up next" offers the next one when a video ends, after
+  anything you queued and before autoplay. A shuffle keeps its order for the
+  session. The shared up-next queue (visible on your other devices) is not
+  touched. A playlist panel on the Watch page, under the usual queue, is headed
+  like YouTube does it ("Playlist title · Channel · 3/25"). If a queued video
+  plays in the middle of a playlist, the playlist carries on after it. Playlists
+  longer than 300 videos play their first 300 (Closes #95).
+
 ## 2.38.0 — 2026-12-21
 
 - Podcasts: episodes are now cards like Spotify's: a big picture, the title with a
@@ -45,6 +56,7 @@ menu. When releasing, bump `version` in `frontend/package.json` and
   page now always shows Videos, Shorts, Live and Playlists, in YouTube's order,
   even when one is empty, and Shorts and Live open their own lists that load as
   you scroll (Refs #95).
+
 
 ## 2.37.0 — 2026-12-21
 
