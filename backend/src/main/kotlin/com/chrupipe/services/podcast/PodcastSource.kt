@@ -104,6 +104,8 @@ data class ParsedEpisodePage(
     val targetId: String?,
     /** First page only: the show header, when it could be read */
     val show: ParsedShow? = null,
+    /** Rows left out on purpose because they are YouTube Shorts. Not "discarded": a refresh that only skipped Shorts is still complete. */
+    val shortsSkipped: Int = 0,
 )
 
 /** What a handle lookup answered */

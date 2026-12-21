@@ -222,8 +222,10 @@ class EpisodeWalker(
         if (page.malformed) return End.Stopped(RefreshReason.MALFORMED)
         if (page.rowsWithoutIndex > 0) return End.Stopped(RefreshReason.INDEX_MISSING)
         if (page.episodes.isEmpty()) {
-            if (page.rowsSeen > 0) return End.Stopped(RefreshReason.MALFORMED)   // rows, but none usable
-            return End.Stopped(if (first) RefreshReason.EMPTY else RefreshReason.EMPTY_PAGE)
+            if (page.rowsSeen > page.shortsSkipped) return End.Stopped(RefreshReason.MALFORMED)   // rows, but none usable
+            // Only Shorts on a later page is fine (the list goes on). A first page of nothing but Shorts is treated as
+            // empty, so a mistaken Shorts check can never wipe a show's stored episodes.
+            if (first || page.shortsSkipped == 0) return End.Stopped(if (first) RefreshReason.EMPTY else RefreshReason.EMPTY_PAGE)
         }
         val ix = page.indexes
         for (j in 1 until ix.size) if (ix[j] != ix[j - 1] + 1) return End.Stopped(RefreshReason.INDEX_GAP)

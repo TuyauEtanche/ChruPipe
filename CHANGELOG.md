@@ -6,6 +6,15 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.34.1 — 2026-12-21
+
+- Podcasts: YouTube Shorts no longer show up in a show's episodes. A row is left
+  out when it links to /shorts/, has the Shorts page type or a reel link, carries
+  a Shorts badge, or has #shorts in its title. Left-out Shorts do not make a
+  refresh "limited", and a show that only ever returned Shorts keeps what it had
+  instead of being emptied. Shorts already listed leave the list after the
+  show's next few full refreshes (about a day).
+
 ## 2.34.0 — 2026-12-21
 
 - Podcasts: "Watch video" now shows the episode's video inside Now Playing (and
