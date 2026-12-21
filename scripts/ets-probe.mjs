@@ -1,14 +1,18 @@
 #!/usr/bin/env node
-// TEMPORARY ETS status-line probe (issue #3). Not enabled until the owner approves the settings change.
+// ETS status-line probe (issue #3), permanent. Enabled by the owner's local statusLine setting.
 // Reads the documented status-line JSON on stdin, records ONLY rate-limit presence/values and the Claude
 // Code version to logs/ets-probe.jsonl (git-ignored), prints one short status line, always exits 0.
-// No prompts, paths, transcript or session content is recorded. Stops recording after MAX_SAMPLES or EXPIRES.
-import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
+// No prompts, paths, transcript or session content is recorded. Rolling log: keeps the newest MAX_SAMPLES lines.
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { evaluate } from './lib/ets.mjs'
+
+function loadConfig() {
+  try { return JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', '.claude', 'ets.json'), 'utf8')) } catch { return {} }
+}
 
 export const MAX_SAMPLES = 1000
-export const EXPIRES = Date.parse('2027-01-07T00:00:00Z')
 export const MIN_GAP_MS = 240_000 // at most one sample per 4 minutes (status line refreshes every 5)
 
 export function summarize(input, now = Date.now()) {
@@ -31,23 +35,23 @@ export function summarize(input, now = Date.now()) {
   }
 }
 
-export function statusText(s) {
-  if (!s.rate_limits_present) return 'ETS probe: no rate_limits (conservation)'
+export function statusText(s, now = Date.now()) {
+  if (!s.rate_limits_present) return 'ETS conservation · no rate_limits'
   const f = s.five_hour?.used_percentage
   const d = s.seven_day?.used_percentage
-  return `ETS probe: 5h ${f ?? '?'}% 7d ${d ?? '?'}%`
+  const mode = evaluate(s, loadConfig(), now).mode
+  return `ETS ${mode} · 5h ${f ?? '?'}% 7d ${d ?? '?'}%`
 }
 
-/** Append one sample unless the file is full, expired or too recent. Never throws. Returns true when written. */
+/** Append one sample unless too recent; past MAX_SAMPLES the oldest lines are dropped. Never throws. Returns true when written. */
 export function record(file, s, now = Date.now()) {
-  if (now >= EXPIRES) return false
   try {
     mkdirSync(dirname(file), { recursive: true })
     const lines = existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter(Boolean) : []
-    if (lines.length >= MAX_SAMPLES) return false
     let last = 0
     try { last = Date.parse(JSON.parse(lines.at(-1)).ts) || 0 } catch { /* corrupt or empty tail: treat as no previous sample */ }
     if (now - last < MIN_GAP_MS) return false
+    if (lines.length >= MAX_SAMPLES) writeFileSync(file, lines.slice(lines.length - MAX_SAMPLES + 1).join('\n') + '\n')
     appendFileSync(file, JSON.stringify(s) + '\n')
     return true
   } catch { return false }
