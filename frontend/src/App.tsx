@@ -20,6 +20,7 @@ import Popular       from './pages/Popular'
 import Watch         from './pages/Watch'
 import Search        from './pages/Search'
 import Channel       from './pages/Channel'
+import YoutubePlaylist from './pages/YoutubePlaylist'
 import History       from './pages/History'
 import Watchlist     from './pages/Watchlist'
 import Library       from './pages/Library'
@@ -122,6 +123,7 @@ export default function App() {
                 <Route path="/watchlist"      element={<Watchlist />}     />
                 <Route path="/library"        element={<Library />}       />
                 <Route path="/playlist/:id"   element={<PlaylistView />}  />
+                <Route path="/youtube-playlist/:id" element={<YoutubePlaylist />} />
                 <Route path="/subscriptions"  element={<Subscriptions />} />
                 <Route path="/feed"           element={<Feed />}          />
                 <Route path="/downloads"      element={<Downloads />}     />

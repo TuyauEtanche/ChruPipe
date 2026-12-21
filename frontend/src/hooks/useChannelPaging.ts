@@ -2,7 +2,7 @@ import { useEffect, useRef, type RefObject } from 'react'
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
 import { apiStatus, extractorApi } from '../api/client'
 import { CHANNEL_STALE_MS } from './index'
-import type { ChannelModel, ChannelPlaylistItem, ChannelPlaylistsPage, ChannelVideosPage, VideoModel } from '../types'
+import type { YoutubePlaylistPage, ChannelModel, ChannelPlaylistItem, ChannelPlaylistsPage, ChannelVideosPage, VideoModel } from '../types'
 
 /** The tab ids a channel page can show */
 export type ChannelTab = 'videos' | 'playlists'
@@ -98,4 +98,30 @@ export function useEndlessScroll(
     return () => observer.disconnect()
   }, [hasNext, busy, loadMore])
   return sentinel
+}
+
+export function youtubePlaylistOptions(id: string) {
+  return {
+    queryKey: ['youtube-playlist', id] as const,
+    queryFn: ({ pageParam }: { pageParam: string | undefined }) => extractorApi.getYoutubePlaylist(id, pageParam),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last: YoutubePlaylistPage) => nextPageParam(last),
+    enabled: !!id,
+    staleTime: 5 * 60_000,
+    retry: (count: number, error: unknown) => !isPageExpired(error) && count < 2,
+  }
+}
+
+/** A YouTube playlist, endlessly: the first page has the header, later pages only videos (kept in YouTube's order, repeats included) */
+export function useYoutubePlaylist(id: string) {
+  const query = useInfiniteQuery(youtubePlaylistOptions(id))
+  const header = query.data?.pages[0]
+  const videos: VideoModel[] = query.data?.pages.flatMap(p => p.videos) ?? []
+  return { ...query, header, videos, expired: isPageExpired(query.error) }
+}
+
+/** After a 410 (expired token) drop the cached playlist and load it again from page 1 */
+export function useRestartPlaylist(id: string) {
+  const qc = useQueryClient()
+  return () => qc.resetQueries({ queryKey: ['youtube-playlist', id] })
 }

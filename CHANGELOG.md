@@ -6,6 +6,13 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.37.0 — 2026-12-21
+
+- Playlists: a playlist from a channel's Playlists tab now opens. The page shows
+  its title, the channel (a link) and the video count, then the videos in
+  YouTube's order, loading more as you scroll. Play all and Shuffle come later
+  (Refs #95).
+
 ## 2.36.0 — 2026-12-21
 
 - Channels: a channel's Videos list now keeps loading as you scroll, instead of

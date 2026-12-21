@@ -140,6 +140,19 @@ export interface ChannelPlaylistItem {
   uploader: string
 }
 
+/** A YouTube playlist with one page of its videos (GET /youtube/playlist). Later pages carry no header fields. */
+export interface YoutubePlaylistPage {
+  id: string
+  title: string
+  uploader: string
+  uploaderUrl: string
+  thumbnailUrl: string
+  /** -1 when unknown */
+  videoCount: number
+  videos: VideoModel[]
+  nextPage?: string | null
+}
+
 export interface ChannelPlaylistsPage {
   items: ChannelPlaylistItem[]
   nextPage?: string | null

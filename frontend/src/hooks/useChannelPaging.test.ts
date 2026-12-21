@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { InfiniteQueryObserver, QueryClient } from '@tanstack/react-query'
-import { channelTabFor, channelVideosOptions, isPageExpired, nextPageParam, uniqueBy } from './useChannelPaging'
+import { channelTabFor, channelVideosOptions, youtubePlaylistOptions, isPageExpired, nextPageParam, uniqueBy } from './useChannelPaging'
 import { extractorApi } from '../api/client'
 import { QueryObserver } from '@tanstack/react-query'
 import { channelQueryOptions } from './index'
@@ -8,7 +8,7 @@ import type { ChannelModel, VideoModel } from '../types'
 
 vi.mock('../api/client', async importOriginal => ({
   ...(await importOriginal<typeof import('../api/client')>()),
-  extractorApi: { getChannelVideos: vi.fn(), getChannel: vi.fn() },
+  extractorApi: { getChannelVideos: vi.fn(), getChannel: vi.fn(), getYoutubePlaylist: vi.fn() },
 }))
 
 const video = (id: string) => ({ id, title: id } as VideoModel)
@@ -84,5 +84,31 @@ describe('coming back to a channel', () => {
     expect(extractorApi.getChannel).toHaveBeenCalledTimes(1)
     expect(again.getCurrentResult().isStale).toBe(false)
     unsub2()
+  })
+})
+
+describe('YouTube playlist paging', () => {
+  const page = (ids: string[], nextPage: string | null, title = '') => ({
+    id: 'PLabc', title, uploader: 'Rick', uploaderUrl: '', thumbnailUrl: '', videoCount: 3, videos: ids.map(video), nextPage,
+  })
+
+  it('loads the header page, then page 2 in order (a repeated video stays), then stops', async () => {
+    vi.mocked(extractorApi.getYoutubePlaylist).mockReset()
+      .mockResolvedValueOnce(page(['a', 'b'], 't1', 'Best of'))
+      .mockResolvedValueOnce(page(['b', 'c'], null))
+    const observer = new InfiniteQueryObserver(new QueryClient(), youtubePlaylistOptions('PLabc'))
+    await observer.fetchNextPage() // first load
+    expect(extractorApi.getYoutubePlaylist).toHaveBeenLastCalledWith('PLabc', undefined)
+    expect(observer.getCurrentResult().hasNextPage).toBe(true)
+    await observer.fetchNextPage()
+    expect(extractorApi.getYoutubePlaylist).toHaveBeenLastCalledWith('PLabc', 't1')
+    const done = observer.getCurrentResult()
+    expect(done.data?.pages[0].title).toBe('Best of')
+    expect(done.data?.pages.flatMap(p => p.videos.map(v => v.id))).toEqual(['a', 'b', 'b', 'c'])
+    expect(done.hasNextPage).toBe(false)
+  })
+
+  it('does nothing without an id', () => {
+    expect(youtubePlaylistOptions('').enabled).toBe(false)
   })
 })
