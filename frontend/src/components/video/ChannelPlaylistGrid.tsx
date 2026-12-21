@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import type { ChannelPlaylistItem } from '../../types'
 
-/** Where a creator playlist opens (the playlist page comes in the next release) */
+/** Where a creator playlist opens */
 export const youtubePlaylistPath = (id: string) => `/youtube-playlist/${encodeURIComponent(id)}`
 
 export function ChannelPlaylistCard({ playlist }: { playlist: ChannelPlaylistItem }) {
