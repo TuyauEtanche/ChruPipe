@@ -1,14 +1,57 @@
 // Channel.tsx
 import { useParams, useSearchParams } from 'react-router-dom'
 import { useChannel, useSubscribe, useSubscriptions, useUnsubscribe } from '../hooks'
-import VideoGrid from '../components/video/VideoGrid'
-import { LoadingSpinner, ErrorMessage } from '../components/common'
+import { channelTabFor, useChannelPlaylists, useChannelVideos, useEndlessScroll, useRestartChannel } from '../hooks/useChannelPaging'
+import VideoGrid, { VideoGridSkeleton } from '../components/video/VideoGrid'
+import ChannelTabs from '../components/video/ChannelTabs'
+import ChannelPlaylistGrid from '../components/video/ChannelPlaylistGrid'
+import { LoadingSpinner, ErrorMessage, EmptyState } from '../components/common'
 import { Bell, BellOff } from 'lucide-react'
 import { formatSubscribers } from '../utils/format'
 
+/** The Videos tab: the channel's first page, then more as you scroll */
+function ChannelVideosTab({ channel }: { channel: Parameters<typeof useChannelVideos>[0] }) {
+  const { videos, hasNextPage, isFetchingNextPage, fetchNextPage, isError, expired, refetch } = useChannelVideos(channel)
+  const restart = useRestartChannel()
+  const sentinel = useEndlessScroll(hasNextPage && !isError, isFetchingNextPage, fetchNextPage)
+  return (
+    <div className="p-6">
+      <VideoGrid videos={videos} title="Videos" />
+      {isFetchingNextPage && <div className="mt-4"><VideoGridSkeleton count={4} label="Loading more videos" /></div>}
+      {isError && (
+        <ErrorMessage
+          message={expired ? 'This list went out of date.' : 'Could not load more videos.'}
+          onRetry={expired ? () => { void restart() } : () => { void refetch() }}
+        />
+      )}
+      {hasNextPage && !isError && <div ref={sentinel} className="h-8" aria-hidden />}
+    </div>
+  )
+}
+
+/** The Playlists tab: the creator's own YouTube playlists */
+function ChannelPlaylistsTab({ url }: { url: string }) {
+  const { playlists, isLoading, isError, expired, hasNextPage, isFetchingNextPage, fetchNextPage, refetch } =
+    useChannelPlaylists(url, true)
+  const restart = useRestartChannel()
+  const sentinel = useEndlessScroll(hasNextPage && !isError, isFetchingNextPage, fetchNextPage)
+  if (isLoading) return <div className="p-6"><VideoGridSkeleton count={8} label="Loading playlists" /></div>
+  if (isError && !playlists.length) {
+    return <ErrorMessage message="Could not load playlists." onRetry={expired ? () => { void restart() } : () => { void refetch() }} />
+  }
+  if (!playlists.length) return <div className="p-6"><EmptyState icon="📋" title="No playlists" subtitle="This channel has not made any playlists." /></div>
+  return (
+    <div className="p-6">
+      <ChannelPlaylistGrid playlists={playlists} />
+      {isFetchingNextPage && <div className="mt-4"><VideoGridSkeleton count={4} label="Loading more playlists" /></div>}
+      {hasNextPage && !isError && <div ref={sentinel} className="h-8" aria-hidden />}
+    </div>
+  )
+}
+
 export default function Channel() {
   const { id } = useParams<{ id: string }>()
-  const [searchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams()
   const channelUrl = searchParams.get('url') ?? ''
   const channelKey = channelUrl || id || ''
   const { data: channel, isLoading, isError, refetch } = useChannel(channelKey)
@@ -18,6 +61,8 @@ export default function Channel() {
 
   if (isLoading) return <LoadingSpinner text="Loading channel..." />
   if (isError || !channel) return <ErrorMessage message="Could not load channel." onRetry={refetch} />
+
+  const tab = channelTabFor(searchParams.get('tab'), channel.tabs)
 
   const sub = subscriptions?.find(s =>
     s.channelId === id || s.channelUrl === channel?.url || s.channelUrl === channelUrl
@@ -66,9 +111,19 @@ export default function Channel() {
         </button>
       </div>
 
-      <div className="p-6">
-        <VideoGrid videos={channel.videos} title="Videos" />
-      </div>
+      <ChannelTabs
+        tab={tab}
+        tabs={channel.tabs}
+        onChange={next => setSearchParams(prev => {
+          const params = new URLSearchParams(prev)
+          if (next === 'videos') params.delete('tab'); else params.set('tab', next)
+          return params
+        }, { replace: true })}
+      />
+
+      {tab === 'playlists'
+        ? <ChannelPlaylistsTab url={channel.url} />
+        : <ChannelVideosTab channel={channel} />}
     </div>
   )
 }
