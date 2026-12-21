@@ -29,7 +29,7 @@ export default function YoutubePlaylist() {
         all = result.data.pages.flatMap(p => p.videos)
         more = result.hasNextPage
       }
-      const context = buildContext(id, header.title, all, shuffle)
+      const context = buildContext(id, header.title, header.uploader, all, shuffle)
       if (!context.videos.length) { setStartFailed(true); return }
       saveContext(context)
       navigate(playlistWatchPath(context.videos[0], id, 0))

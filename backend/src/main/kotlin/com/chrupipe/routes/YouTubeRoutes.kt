@@ -135,12 +135,13 @@ fun Route.channelRoutes() {
         call.respond(channel)
     }
 
-    // One more page of a channel's Videos tab; `page` is the nextPage token of the previous page
+    // A page of a channel's Videos, Shorts or Live tab (`tab=videos|shorts|livestreams`, default videos); `page` is the nextPage token of the previous page
     get("/channel/videos") {
         val url = call.parameters["url"]
             ?: return@get call.respond(HttpStatusCode.BadRequest, "Missing 'url' parameter")
         val page = call.parameters["page"]?.takeIf { it.isNotEmpty() }
-        val result = withContext(Dispatchers.IO) { runCatching { ChannelBrowse.channelVideos(url, page, call.userId) } }
+        val tab = call.parameters["tab"]?.takeIf { it.isNotEmpty() } ?: "videos"
+        val result = withContext(Dispatchers.IO) { runCatching { ChannelBrowse.channelVideos(url, page, call.userId, tab) } }
         result.fold(onSuccess = { call.respond(it) }, onFailure = { call.respondChannelFailure(it) })
     }
 

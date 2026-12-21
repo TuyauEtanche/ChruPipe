@@ -6,13 +6,25 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
-## 2.38.0 — 2026-12-21
+## 2.39.0 — 2026-12-21
 
 - Playlists: Play all and Shuffle on a YouTube playlist. Videos play in order on
   the Watch page and "Up next" offers the next one when a video ends, after
   anything you queued and before autoplay. A shuffle keeps its order for the
   session. The shared up-next queue (visible on your other devices) is not
-  touched. Playlists longer than 300 videos play their first 300 (Closes #95).
+  touched. A playlist panel on the Watch page, under the usual queue, is headed
+  like YouTube does it ("Playlist title · Channel · 3/25"). If a queued video
+  plays in the middle of a playlist, the playlist carries on after it. Playlists
+  longer than 300 videos play their first 300 (Closes #95).
+
+## 2.38.0 — 2026-12-21
+
+- Channels: the Playlists tab was missing because the app read each tab's name
+  from the wrong field (it got the channel id, not "playlists"). Fixed. A channel
+  page now always shows Videos, Shorts, Live and Playlists, in YouTube's order,
+  even when one is empty, and Shorts and Live open their own lists that load as
+  you scroll (Refs #95).
+
 
 ## 2.37.0 — 2026-12-21
 

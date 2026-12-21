@@ -4,13 +4,22 @@ import { apiStatus, extractorApi } from '../api/client'
 import { CHANNEL_STALE_MS } from './index'
 import type { YoutubePlaylistPage, ChannelModel, ChannelPlaylistItem, ChannelPlaylistsPage, ChannelVideosPage, VideoModel } from '../types'
 
-/** The tab ids a channel page can show */
-export type ChannelTab = 'videos' | 'playlists'
+/** The tabs of a channel page, in YouTube's order. They are always all shown, even for a channel with nothing in one. */
+export const CHANNEL_TABS = [
+  { id: 'videos', label: 'Videos' },
+  { id: 'shorts', label: 'Shorts' },
+  { id: 'live', label: 'Live' },
+  { id: 'playlists', label: 'Playlists' },
+] as const
+export type ChannelTab = typeof CHANNEL_TABS[number]['id']
 
-/** Which tab the URL asks for; Playlists only when the channel has that tab */
-export function channelTabFor(param: string | null, tabs: string[] | undefined): ChannelTab {
-  return param === 'playlists' && !!tabs?.includes('playlists') ? 'playlists' : 'videos'
+/** Which tab the address (`?tab=`) asks for; anything else is Videos */
+export function channelTabFor(param: string | null): ChannelTab {
+  return CHANNEL_TABS.find(t => t.id === param)?.id ?? 'videos'
 }
+
+/** The backend's name for a Shorts / Live tab */
+export const apiTabName = (tab: 'shorts' | 'live'): 'shorts' | 'livestreams' => tab === 'live' ? 'livestreams' : 'shorts'
 
 /** The token for the next page, or undefined at the end (stops the paging) */
 export function nextPageParam(last: { nextPage?: string | null }): string | undefined {
@@ -58,6 +67,21 @@ export function useChannelVideos(channel: ChannelModel) {
   return { ...query, videos, expired: isPageExpired(query.error) }
 }
 
+/** The Shorts or Live tab of a channel, endlessly (the Videos tab starts from the channel's own first page instead) */
+export function useChannelTabVideos(url: string, tab: 'shorts' | 'live') {
+  const query = useInfiniteQuery({
+    queryKey: ['channel-tab-videos', url, tab],
+    queryFn: ({ pageParam }) => extractorApi.getChannelVideos(url, pageParam, apiTabName(tab)),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last: ChannelVideosPage) => nextPageParam(last),
+    staleTime: CHANNEL_STALE_MS,
+    gcTime: CHANNEL_STALE_MS,
+    retry: (count, error) => !isPageExpired(error) && count < 2,
+  })
+  const videos: VideoModel[] = uniqueBy(query.data?.pages.map(p => p.videos) ?? [], v => v.id)
+  return { ...query, videos, expired: isPageExpired(query.error) }
+}
+
 /** The channel's own YouTube playlists, endlessly; only runs when [enabled] (the tab is open) */
 export function useChannelPlaylists(url: string, enabled: boolean) {
   const query = useInfiniteQuery({
@@ -79,6 +103,7 @@ export function useRestartChannel() {
   return () => {
     qc.removeQueries({ queryKey: ['channel-videos'] })
     qc.removeQueries({ queryKey: ['channel-playlists'] })
+    qc.removeQueries({ queryKey: ['channel-tab-videos'] })
     return qc.invalidateQueries({ queryKey: ['channel'] })
   }
 }

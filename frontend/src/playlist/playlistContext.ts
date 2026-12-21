@@ -13,6 +13,8 @@ export const MAX_PLAYLIST_VIDEOS = 300
 export interface PlaylistContext {
   id: string
   title: string
+  /** The channel that made the playlist, for the heading */
+  uploader: string
   /** Videos in the order they play (shuffled once, when Shuffle started) */
   videos: ConnectVideo[]
 }
@@ -32,10 +34,10 @@ export function shuffled<T>(items: readonly T[], random: () => number = Math.ran
 
 /** The play order for a playlist: live streams (no length) are left out, the rest keep YouTube's order or are shuffled */
 export function buildContext(
-  id: string, title: string, videos: VideoModel[], shuffle: boolean, random: () => number = Math.random,
+  id: string, title: string, uploader: string, videos: VideoModel[], shuffle: boolean, random: () => number = Math.random,
 ): PlaylistContext {
   const playable = videos.filter(v => v.duration > 0 && !v.isLive).slice(0, MAX_PLAYLIST_VIDEOS).map(toConnectVideo)
-  return { id, title, videos: shuffle ? shuffled(playable, random) : playable }
+  return { id, title, uploader, videos: shuffle ? shuffled(playable, random) : playable }
 }
 
 export function saveContext(ctx: PlaylistContext, store: Store = sessionStorage) {
@@ -52,21 +54,40 @@ export function loadContext(id: string, store: Store = sessionStorage): Playlist
 }
 
 /**
- * The playlist item after [currentId]. [index] is the position from the address; when it does not match the
- * playing video (a stale link), the video is looked up by id. Null at the end or when the video is not in the list.
+ * Where the playing video is in the list: the address's [index] when it matches, else the video looked up by id.
+ * When a queued video interrupted the playlist ([resume]), the playing video is not in the list and [index] is the last
+ * playlist item played. -1 when unknown.
+ */
+export function playlistPosition(ctx: PlaylistContext | null, currentId: string, index: number, resume = false): number {
+  if (!ctx) return -1
+  if (ctx.videos[index]?.videoId === currentId) return index
+  const found = ctx.videos.findIndex(v => v.videoId === currentId)
+  if (found >= 0) return found
+  return resume && index >= 0 && index < ctx.videos.length ? index : -1
+}
+
+/** The playlist's heading, as YouTube words it: "Title · Channel · 3/25" (video 3 of 25) */
+export function playlistHeading(ctx: PlaylistContext, position: number): string {
+  const count = `${Math.min(Math.max(position + 1, 1), ctx.videos.length)}/${ctx.videos.length}`
+  return [ctx.title, ctx.uploader, count].filter(Boolean).join(' · ')
+}
+
+/**
+ * The playlist item after [currentId]; null at the end or when the video is not in the list (unless [resume]:
+ * a queued video was played in the middle of the playlist, which then carries on where it stopped).
  */
 export function playlistNext(
-  ctx: PlaylistContext | null, currentId: string, index: number,
+  ctx: PlaylistContext | null, currentId: string, index: number, resume = false,
 ): { video: ConnectVideo; index: number } | null {
   if (!ctx) return null
-  const at = ctx.videos[index]?.videoId === currentId ? index : ctx.videos.findIndex(v => v.videoId === currentId)
+  const at = playlistPosition(ctx, currentId, index, resume)
   if (at < 0) return null
   const next = ctx.videos[at + 1]
   return next ? { video: next, index: at + 1 } : null
 }
 
 /** The Watch address for a playlist item */
-export function playlistWatchPath(video: { videoId: string; url?: string }, listId: string, index: number): string {
+export function playlistWatchPath(video: { videoId: string; url?: string }, listId: string, index: number, resume = false): string {
   const path = watchPath({ id: video.videoId, url: video.url || undefined })
-  return `${path}${path.includes('?') ? '&' : '?'}list=${encodeURIComponent(listId)}&index=${index}`
+  return `${path}${path.includes('?') ? '&' : '?'}list=${encodeURIComponent(listId)}&index=${index}${resume ? '&resume=1' : ''}`
 }
