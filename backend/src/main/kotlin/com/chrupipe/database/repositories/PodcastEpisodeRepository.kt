@@ -405,7 +405,7 @@ object PodcastEpisodeRepository {
     }.getOrNull()
 
     /** A cursor from before the order existed: its position means something else now */
-    private fun isV1(text: String): Boolean = rawParts(text)?.firstOrNull() == "v1"
+    private fun isV1(text: String): Boolean = rawParts(text)?.let { it.size == 6 && it[0] == "v1" } == true
 
     private fun decode(text: String): Cursor? = runCatching {
         val parts = rawParts(text) ?: return null
