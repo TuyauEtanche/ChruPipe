@@ -72,7 +72,7 @@ test('status line format', () => {
 test('log: missing log, corrupt last line falls back to the previous valid one', () => {
   const dir = mkdtempSync(join(tmpdir(), 'ets-'))
   assert.equal(lastSample(join(dir, 'none.jsonl')), null)
-  assert.match(status(['--log', join(dir, 'none.jsonl')], NOW, {}), /conservation \(unknown: no probe log\)/)
+  assert.match(status(['--log', join(dir, 'none.jsonl')], NOW, {}, () => null), /conservation \(unknown: no probe log\)/)
   const f = join(dir, 'p.jsonl')
   writeFileSync(f, JSON.stringify(sample(50)) + '\n{"broken\n')
   assert.equal(lastSample(f).seven_day.used_percentage, 50)
