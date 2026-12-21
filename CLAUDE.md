@@ -65,6 +65,7 @@ Keep tokens low without lowering quality:
 - Read by line range or grep; don't re-read a file you already have. Prefer the scripts in Commands.
 - `check.mjs` without `--full` while working; `--full` at a milestone end. Paste only its per-suite lines and failure excerpts.
 - Model choice (Haiku mechanical, Sonnet default, Opus planning/security/review): `docs/agents/PROTOCOL.md` "Model use" (decision 0009).
+- ETS mode (printed at session start; `node scripts/ets.mjs status`): rules in `docs/ets/ASSESSMENT.md` "Modes (adopted)". Conservation is the default.
 - Quality is not negotiable: tests for new behaviour, check.mjs before every push, NOT RUN is never a pass.
 
 ## Reporting

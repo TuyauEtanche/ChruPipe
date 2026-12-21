@@ -5,7 +5,7 @@ Direction: `AUTONOMY_DIRECTION.md`. Index and rules for keeping this file curren
 ## Strategic sequence (decision 0002)
 | Step | State |
 |---|---|
-| 1. ETS (#3) | **In progress.** Assessment and local status-line probe done; probe enabled locally by the owner (about 3 days of data wanted). Not built: the `ets` command, thresholds, stale/missing-signal tests. Issue open |
+| 1. ETS (#3) | **Built, awaiting merge/acceptance.** Permanent rolling probe, `scripts/ets.mjs` (status, floor), pure evaluator with tests, SessionStart hook, adopted modes (docs/ets/ASSESSMENT.md). Remaining: owner points `statusLine` at the repo probe. Issue open |
 | 2. GitHub-based memory | **Done.** The authoritative memory index, direction, decisions, session initialization and maintenance rules are merged (PR #28). The separate autonomy roadmap (PR #29) remains **Proposed** and authorizes nothing |
 | 3. Progressive autonomy (#16) | **In progress**, milestone by milestone below; every further milestone needs its own owner approval |
 
