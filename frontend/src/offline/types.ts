@@ -63,6 +63,10 @@ export interface OfflineItem {
   cover?: Blob
   /** Songs: saved on its own (from its menu), not only as part of a list */
   alone?: boolean
+  /** Songs: where it came from. 'podcast' = an episode (shown under Podcasts, not Songs) */
+  source?: 'podcast'
+  /** Episodes: saved by the "download new episodes" rule, not by hand. Only these are removed automatically. */
+  auto?: boolean
 }
 
 /** An album or playlist saved on the phone: its songs are OfflineItems */

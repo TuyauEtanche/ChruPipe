@@ -178,18 +178,22 @@ class SubscriptionRoutesTest {
     }
 
     @Test
-    fun `episodes are listed in source order, a page at a time, for followers only`() {
+    fun `episodes are listed newest first by default, oldest first on request, a page at a time, for followers only`() {
         val source = Source()
         with(source, refresher(source)) { r ->
             val (owner, kid, id) = followed(r, source)
-            val first = owner.get("/podcasts/shows/$id/episodes?limit=100").json()
+            val first = owner.get("/podcasts/shows/$id/episodes?limit=100&order=oldest").json()
             assertEquals(100, first.jsonObject["episodes"]!!.jsonArray.size)
             assertEquals(Eps.id(0), first.jsonObject["episodes"]!!.jsonArray[0].str("videoId"))
+            // The list's direction isn't known (no dates): it is taken as oldest first, so newest first is the other end
+            val newest = owner.get("/podcasts/shows/$id/episodes?limit=1").json()
+            assertEquals(Eps.id(249), newest.jsonObject["episodes"]!!.jsonArray[0].str("videoId"))
+            assertEquals(Eps.id(249), owner.get("/podcasts/shows/$id/episodes?limit=1&order=newest").json().jsonObject["episodes"]!!.jsonArray[0].str("videoId"))
             assertNotNull(first.str("nextCursor"))
             val seen = mutableListOf<String>()
             var cursor: String? = null
             do {
-                val page = owner.get("/podcasts/shows/$id/episodes?limit=70" + (cursor?.let { "&cursor=$it" } ?: "")).json()
+                val page = owner.get("/podcasts/shows/$id/episodes?limit=70&order=oldest" + (cursor?.let { "&cursor=$it" } ?: "")).json()
                 seen += page.jsonObject["episodes"]!!.jsonArray.map { it.str("videoId")!! }
                 cursor = page.str("nextCursor")
             } while (cursor != null)
@@ -227,6 +231,8 @@ class SubscriptionRoutesTest {
         with(source, refresher(source)) { r ->
             val (owner, _, id) = followed(r, source)
             for (q in listOf("limit=0", "limit=201", "limit=x")) assertEquals("invalid_limit", owner.get("/podcasts/shows/$id/episodes?$q").json().str("code"), q)
+            assertEquals("invalid_order", owner.get("/podcasts/shows/$id/episodes?order=sideways").json().str("code"))
+            assertEquals(HttpStatusCode.OK, owner.get("/podcasts/shows/$id/episodes?order=oldest").status)
             assertEquals("invalid_include", owner.get("/podcasts/shows/$id/episodes?include=bogus").json().str("code"))
             assertEquals("invalid_cursor", owner.get("/podcasts/shows/$id/episodes?cursor=garbage").json().str("code"))
             assertEquals("invalid_cursor", owner.get("/podcasts/shows/$id/episodes?cursor=" + "x".repeat(201)).json().str("code"))

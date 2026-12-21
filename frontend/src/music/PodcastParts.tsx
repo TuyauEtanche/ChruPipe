@@ -6,7 +6,7 @@
  */
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Check, Gauge, Moon, Pause, Play, RotateCcw, RotateCw, Tv } from 'lucide-react'
+import { ArrowDownToLine, Check, CircleCheck, Gauge, MoreHorizontal, Moon, Pause, Play, RotateCcw, RotateCw, Tv } from 'lucide-react'
 import clsx from 'clsx'
 import type { MusicTrack, PodcastEpisode } from '../types'
 import { thumbnailUrl } from '../utils/playback'
@@ -16,6 +16,7 @@ import { SLEEP_MINUTES, formatRemaining, remainingMs } from './sleepTimer'
 import { selectCurrentTrack, useMusicStore } from './useMusicStore'
 import { episodeProgress } from './episodeProgress'
 import { episodeState, formatMinutes, podcastShowPath, watchEpisodePath, type EpisodeState } from './podcast'
+import { episodeMetaLine, type EpisodeDownload } from './podcastEpisodes'
 
 /** A show in a list: cover, title, publisher */
 export function ShowRow({ id, title, publisher, thumbnail, trailing }: {
@@ -46,46 +47,151 @@ export function episodeLine(state: EpisodeState, durationSeconds?: number | null
 
 export interface EpisodeRowProps {
   episode: PodcastEpisode
+  showTitle: string
   state: EpisodeState
   /** This episode is the one in the player */
   current: boolean
   playing: boolean
+  /** Blue dot: a new episode of a show you follow */
+  isNew?: boolean
+  /** "Sunday", "Dec 13"... (empty when unknown) */
+  dateText?: string
+  download?: EpisodeDownload
+  /** Hides the download button (no profile signed in on this device) */
+  canDownload?: boolean
   onPlay: () => void
   onWatch: () => void
+  onDownload?: () => void
+  onRemoveDownload?: () => void
+  onMarkPlayed?: () => void
+  onMarkUnplayed?: () => void
 }
 
-export function EpisodeRow({ episode, state, current, playing, onPlay, onWatch }: EpisodeRowProps) {
-  const line = episodeLine(state, episode.durationSeconds)
+/**
+ * An episode card like Spotify's: big picture, title (blue dot when new), show, a description, "Sunday • 1 hr 31 min"
+ * (or the time left, with a thin bar), then the download button, "…" menu and Play. The description is plain text.
+ */
+export function EpisodeRow({
+  episode, showTitle, state, current, playing, isNew = false, dateText = '', download = { state: 'none' }, canDownload = true,
+  onPlay, onWatch, onDownload, onRemoveDownload, onMarkPlayed, onMarkUnplayed,
+}: EpisodeRowProps) {
+  const meta = episodeMetaLine(dateText, state, episode.durationSeconds)
+  const description = episode.description?.trim()
   return (
-    <div data-testid="episode-row" className={clsx('flex items-center gap-3 rounded-lg px-2 py-2.5', current ? 'bg-neutral-800' : 'hover:bg-neutral-800/70')}>
-      <button type="button" onClick={onPlay} className="flex min-w-0 flex-1 items-center gap-3 text-left"
-        aria-label={current && playing ? `Pause ${episode.title}` : `Play ${episode.title}`}>
-        <span className="relative h-14 w-24 shrink-0 overflow-hidden rounded-md bg-neutral-800">
+    <div data-testid="episode-row" className={clsx('rounded-xl p-3', current ? 'bg-neutral-800' : 'bg-neutral-900/60 hover:bg-neutral-800/70')}>
+      <div className="flex gap-3">
+        <button type="button" onClick={onPlay} aria-label={current && playing ? `Pause ${episode.title}` : `Play ${episode.title}`}
+          className="relative aspect-video w-28 shrink-0 self-start overflow-hidden rounded-lg bg-neutral-800 md:w-56">
           {episode.thumbnailUrl && <img src={thumbnailUrl(episode.thumbnailUrl)} alt="" loading="lazy" className="h-full w-full object-cover" />}
-          {state.state === 'progress' && (
-            <span className="absolute inset-x-0 bottom-0 h-1 bg-neutral-600">
-              <span className="block h-full bg-red-600" style={{ width: `${Math.round(state.fraction * 100)}%` }} />
-            </span>
-          )}
-        </span>
-        <span className="min-w-0">
-          <span className={clsx('line-clamp-2 text-sm', current ? 'text-red-400' : state.state === 'played' ? 'text-neutral-400' : 'text-primary')}>
-            {episode.title}
-          </span>
-          <span className="mt-0.5 flex items-center gap-1 text-xs text-neutral-400">
-            {state.state === 'played' && <Check size={12} aria-hidden />}
-            {line}
-          </span>
-        </span>
+        </button>
+        <div className="min-w-0 flex-1">
+          <p className={clsx('flex items-start gap-2 text-sm font-semibold', current ? 'text-red-400' : state.state === 'played' ? 'text-neutral-400' : 'text-primary')}>
+            {isNew && <span data-testid="new-dot" role="img" aria-label="New episode" className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-blue-500" />}
+            <span className="line-clamp-2">{episode.title}</span>
+          </p>
+          <p className="mt-0.5 truncate text-xs text-neutral-400">{showTitle}</p>
+          {description && <p data-testid="episode-description" className="mt-1 line-clamp-3 whitespace-pre-line text-xs text-neutral-300 md:line-clamp-2">{description}</p>}
+        </div>
+      </div>
+      <div className="mt-2 flex items-center gap-1">
+        {download.state === 'saved' && <Check size={14} className="text-green-500" role="img" aria-label="Downloaded" />}
+        {state.state === 'played' && <span className="text-xs text-neutral-400">Played{meta ? ' • ' : ''}</span>}
+        <span className="min-w-0 truncate text-xs text-neutral-300">{meta}</span>
+        <span className="flex-1" />
+        {canDownload && <DownloadButton title={episode.title} download={download} onDownload={onDownload} onRemove={onRemoveDownload} />}
+        <EpisodeMenu title={episode.title} played={state.state === 'played'} download={download} canDownload={canDownload}
+          onWatch={onWatch} onDownload={onDownload} onRemove={onRemoveDownload} onMarkPlayed={onMarkPlayed} onMarkUnplayed={onMarkUnplayed} />
+        <button type="button" onClick={onPlay} aria-hidden tabIndex={-1}
+          className="shrink-0 rounded-full bg-white p-2.5 text-black hover:scale-105">
+          {current && playing ? <Pause size={16} fill="currentColor" /> : <Play size={16} fill="currentColor" />}
+        </button>
+      </div>
+      {state.state === 'progress' && (
+        <div className="mt-2 h-1 overflow-hidden rounded-full bg-neutral-600">
+          <div className="h-full bg-red-600" style={{ width: `${Math.round(state.fraction * 100)}%` }} />
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** Not saved (download icon) · downloading (ring) · saved (green check, tap to remove) · failed (retry) */
+function DownloadButton({ title, download, onDownload, onRemove }: {
+  title: string; download: EpisodeDownload; onDownload?: () => void; onRemove?: () => void
+}) {
+  const base = 'shrink-0 rounded-full p-2 hover:bg-neutral-700'
+  switch (download.state) {
+    case 'saved':
+      return (
+        <button type="button" onClick={onRemove} aria-label={`Downloaded. Remove ${title} from this device`} title="On this device. Tap to remove" className={base}>
+          <CircleCheck size={22} className="text-green-500" fill="currentColor" stroke="black" />
+        </button>
+      )
+    case 'working':
+      return (
+        <button type="button" onClick={onRemove} aria-label={`Downloading ${title}: ${Math.round(download.progress * 100)}%. Tap to cancel`} title="Downloading. Tap to cancel" className={base}>
+          <MiniRing progress={download.progress} />
+        </button>
+      )
+    case 'failed':
+      return (
+        <button type="button" onClick={onDownload} aria-label={`Couldn't download ${title}. Try again`} title="Couldn't download. Tap to try again" className={base}>
+          <RotateCw size={20} className="text-amber-400" />
+        </button>
+      )
+    default:
+      return (
+        <button type="button" onClick={onDownload} aria-label={`Download ${title} to this device`} title="Download to this device" className={clsx(base, 'text-neutral-300')}>
+          <ArrowDownToLine size={20} />
+        </button>
+      )
+  }
+}
+
+function MiniRing({ progress }: { progress: number }) {
+  const r = 9
+  const around = 2 * Math.PI * r
+  const p = Math.min(1, Math.max(0, progress))
+  return (
+    <svg viewBox="0 0 24 24" width={22} height={22} className="-rotate-90" aria-hidden>
+      <circle cx="12" cy="12" r={r} fill="none" strokeWidth="3" className="stroke-neutral-700" />
+      <circle cx="12" cy="12" r={r} fill="none" strokeWidth="3" strokeLinecap="round" className="stroke-red-600"
+        strokeDasharray={around} strokeDashoffset={around * (1 - Math.max(p, 0.05))} />
+    </svg>
+  )
+}
+
+/** "…": played or not, download or remove, watch the video */
+function EpisodeMenu({ title, played, download, canDownload, onWatch, onDownload, onRemove, onMarkPlayed, onMarkUnplayed }: {
+  title: string; played: boolean; download: EpisodeDownload; canDownload: boolean
+  onWatch: () => void; onDownload?: () => void; onRemove?: () => void; onMarkPlayed?: () => void; onMarkUnplayed?: () => void
+}) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const close = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false) }
+    document.addEventListener('pointerdown', close)
+    return () => document.removeEventListener('pointerdown', close)
+  }, [open])
+  const item = (label: string, fn: (() => void) | undefined) => fn && (
+    <button type="button" role="menuitem" onClick={() => { setOpen(false); fn() }} className="block w-full px-4 py-2.5 text-left text-sm hover:bg-neutral-700">{label}</button>
+  )
+  return (
+    <div ref={ref} className="relative">
+      <button type="button" onClick={() => setOpen(o => !o)} aria-haspopup="menu" aria-expanded={open}
+        aria-label={`More options for ${title}`} title="More"
+        className="shrink-0 rounded-full p-2 text-neutral-300 hover:bg-neutral-700">
+        <MoreHorizontal size={20} />
       </button>
-      <button type="button" onClick={onWatch} aria-label={`Watch the video of ${episode.title}`} title="Watch video"
-        className="shrink-0 rounded-full p-2 text-neutral-400 hover:bg-neutral-700 hover:text-primary">
-        <Tv size={18} />
-      </button>
-      <button type="button" onClick={onPlay} aria-hidden tabIndex={-1}
-        className="shrink-0 rounded-full bg-neutral-800 p-2 text-primary hover:bg-neutral-700">
-        {current && playing ? <Pause size={16} fill="currentColor" /> : <Play size={16} fill="currentColor" />}
-      </button>
+      {open && (
+        <div role="menu" className="absolute bottom-full right-0 z-20 mb-1 w-52 overflow-hidden rounded-lg bg-neutral-800 py-1 shadow-xl">
+          {played ? item('Mark as unplayed', onMarkUnplayed) : item('Mark as played', onMarkPlayed)}
+          {canDownload && (download.state === 'none' || download.state === 'failed') && item('Download', onDownload)}
+          {canDownload && (download.state === 'saved' || download.state === 'working') && item('Remove download', onRemove)}
+          {item('Watch video', onWatch)}
+        </div>
+      )}
     </div>
   )
 }

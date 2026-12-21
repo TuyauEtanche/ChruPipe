@@ -99,7 +99,7 @@ class HttpInnerTubeTransport(
     }
 
     private companion object {
-        val ALLOWED_ENDPOINTS = setOf("search", "browse", "navigation/resolve_url")
+        val ALLOWED_ENDPOINTS = setOf("search", "browse", "navigation/resolve_url", "player")
         const val DEFAULT_TIMEOUT_MS = 20_000L
         const val MAX_RESPONSE_BYTES = 12 * 1024 * 1024
         const val MAX_ERROR_BODY_BYTES = 16 * 1024
@@ -163,6 +163,22 @@ class YouTubePodcastSource(
         return if (cursor == null) page.copy(show = InnerTubeParser.parseShowPage(reply, ref)) else page
     }
 
+    override suspend fun episodeDescription(videoId: String, timeoutMs: Long): String? {
+        require(VIDEO_ID.matches(videoId)) { "Not a video id" }
+        val body = buildJsonObject {
+            put("context", CONTEXT)
+            put("videoId", videoId)
+            put("contentCheckOk", true)
+            put("racyCheckOk", true)
+        }
+        return when (val r = InnerTubeParser.parseDescription(transport.postBounded("player", body, DESCRIPTION_MAX_BYTES, timeoutMs), videoId)) {
+            is InnerTubeParser.DescriptionResult.Text -> r.text
+            InnerTubeParser.DescriptionResult.Empty -> null
+            // A reply without this video's details is a refusal (bot check, login wall), not "no description": stop, store nothing
+            InnerTubeParser.DescriptionResult.Unreadable -> throw PodcastSourceException("YouTube's reply for this video wasn't understood")
+        }
+    }
+
     /** The channel behind a handle, or null when YouTube established there is none */
     private suspend fun lookUpHandle(handle: String): ShowRef? {
         val body = buildJsonObject {
@@ -188,6 +204,11 @@ class YouTubePodcastSource(
 
         /** Episode pages were 1.3-1.6 MB when captured: 4 MiB leaves room without trusting an unbounded reply */
         const val EPISODE_PAGE_MAX_BYTES = 4 * 1024 * 1024
+
+        /** A `player` reply is large (streaming formats); only one field is read */
+        const val DESCRIPTION_MAX_BYTES = 4 * 1024 * 1024
+
+        private val VIDEO_ID = Regex("^[A-Za-z0-9_-]{11}$")
 
         private val CONTEXT = buildJsonObject {
             putJsonObject("client") {

@@ -19,6 +19,7 @@ import {
 } from '../offline/helpers'
 import type { OfflineItem, OfflineList, SongQuality } from '../offline/types'
 import { formatTrackTime } from '../music/queue'
+import { podcastShowPath } from '../music/podcast'
 import { useAuth } from '../components/auth/AuthGate'
 import { useDownloads } from '../hooks'
 
@@ -42,7 +43,7 @@ export function trackOf(item: OfflineItem): MusicTrack {
 export default function OnThisPhone() {
   const items = useOfflineStore(s => s.items)
   const loaded = useOfflineStore(s => s.loaded)
-  const { songs, videos, inProgress } = useMemo(() => sections(Object.values(items)), [items])
+  const { songs, podcasts, videos, inProgress } = useMemo(() => sections(Object.values(items)), [items])
   const lists = useOfflineStore(s => s.lists)
   const savedLists = useMemo(() => Object.values(lists).sort((a, b) => a.addedAt - b.addedAt), [lists])
   const tracks = useMemo(() => songs.map(trackOf), [songs])
@@ -59,7 +60,7 @@ export default function OnThisPhone() {
 
       {!loaded ? (
         <p className="py-10 text-center text-sm text-neutral-400">Loading…</p>
-      ) : songs.length + videos.length + inProgress.length === 0 ? (
+      ) : songs.length + podcasts.length + videos.length + inProgress.length === 0 ? (
         <div className="rounded-xl bg-neutral-900 p-5 text-sm text-neutral-300">
           <p className="font-medium text-primary">Nothing saved yet</p>
           <p className="mt-2">
@@ -101,6 +102,8 @@ export default function OnThisPhone() {
         </section>
       )}
 
+      {podcasts.length > 0 && <PodcastsSection items={podcasts} />}
+
       {videos.length > 0 && (
         <section aria-label="Videos">
           <h2 className="mb-2 text-lg font-semibold text-neutral-200">Videos · {videos.length}</h2>
@@ -111,6 +114,37 @@ export default function OnThisPhone() {
       )}
       <ServerDownloadsLink />
     </div>
+  )
+}
+
+/** Saved podcast episodes, under their show */
+function PodcastsSection({ items }: { items: OfflineItem[] }) {
+  const groups = useMemo(() => {
+    const byShow = new Map<string, OfflineItem[]>()
+    for (const i of items) {
+      const key = String(i.track?.showId ?? i.artist)
+      byShow.set(key, [...(byShow.get(key) ?? []), i])
+    }
+    return [...byShow.values()]
+  }, [items])
+  return (
+    <section className="mb-6" aria-label="Podcasts">
+      <h2 className="mb-2 text-lg font-semibold text-neutral-200">Podcasts · {items.length}</h2>
+      {groups.map(group => {
+        const tracks = group.map(trackOf)
+        const showId = group[0].track?.showId
+        return (
+          <div key={group[0].key} className="mb-3" data-testid="saved-podcast-show">
+            <p className="mb-1 text-sm font-medium text-neutral-300">
+              {showId != null ? <Link to={podcastShowPath(showId)} className="hover:underline">{group[0].artist}</Link> : group[0].artist}
+            </p>
+            <div className="-mx-2">
+              {group.map((item, i) => <SongRow key={item.key} item={item} onPlay={() => playTracks(tracks, i)} />)}
+            </div>
+          </div>
+        )
+      })}
+    </section>
   )
 }
 
