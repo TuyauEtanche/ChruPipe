@@ -7,6 +7,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } fr
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { evaluate } from './lib/ets.mjs'
+import { encodeBody, publish, shouldPublish } from './lib/ets-publish.mjs'
 
 function loadConfig() {
   try { return JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', '.claude', 'ets.json'), 'utf8')) } catch { return {} }
@@ -57,6 +58,21 @@ export function record(file, s, now = Date.now()) {
   } catch { return false }
 }
 
+/** After a written sample: edit the shared comment on a mode change or heartbeat. Returns true when published. Never throws. */
+export function maybePublish(file, s, config, now = Date.now(), run) {
+  try {
+    if (!config.publish_comment_id || !s.rate_limits_present) return false
+    const mode = evaluate(s, config, now).mode
+    const stateFile = file + '.published.json'
+    let prev = null
+    try { prev = JSON.parse(readFileSync(stateFile, 'utf8')) } catch { /* first run */ }
+    if (!shouldPublish(prev, mode, now, config.heartbeat_hours)) return false
+    if (!publish(config, encodeBody(s, mode), run)) return false
+    writeFileSync(stateFile, JSON.stringify({ mode, ts: new Date(now).toISOString() }) + '\n')
+    return true
+  } catch { return false }
+}
+
 function main() {
   let raw = ''
   try { raw = readFileSync(0, 'utf8') } catch { /* no stdin */ }
@@ -66,7 +82,7 @@ function main() {
   // Default log is repo-local (git-ignored). The installed copy passes --log to keep data outside any repository.
   const li = process.argv.indexOf('--log')
   const file = li >= 0 && process.argv[li + 1] ? process.argv[li + 1] : join(dirname(fileURLToPath(import.meta.url)), '..', 'logs', 'ets-probe.jsonl')
-  record(file, s)
+  if (record(file, s)) maybePublish(file, s, loadConfig())
   process.stdout.write(statusText(s))
 }
 
