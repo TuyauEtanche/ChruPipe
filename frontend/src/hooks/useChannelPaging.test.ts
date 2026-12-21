@@ -2,11 +2,13 @@ import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { InfiniteQueryObserver, QueryClient } from '@tanstack/react-query'
 import { channelTabFor, channelVideosOptions, isPageExpired, nextPageParam, uniqueBy } from './useChannelPaging'
 import { extractorApi } from '../api/client'
+import { QueryObserver } from '@tanstack/react-query'
+import { channelQueryOptions } from './index'
 import type { ChannelModel, VideoModel } from '../types'
 
 vi.mock('../api/client', async importOriginal => ({
   ...(await importOriginal<typeof import('../api/client')>()),
-  extractorApi: { getChannelVideos: vi.fn() },
+  extractorApi: { getChannelVideos: vi.fn(), getChannel: vi.fn() },
 }))
 
 const video = (id: string) => ({ id, title: id } as VideoModel)
@@ -64,5 +66,23 @@ describe('channel videos paging', () => {
 
   it('a reloaded channel (new token) gets a new cache key', () => {
     expect(channelVideosOptions(channel({ nextPage: 't1' })).queryKey).not.toEqual(channelVideosOptions(channel({ nextPage: 't2' })).queryKey)
+  })
+})
+
+describe('coming back to a channel', () => {
+  it('keeps the loaded channel (and its page token) instead of refetching it', async () => {
+    vi.mocked(extractorApi.getChannel).mockReset().mockResolvedValue(channel())
+    const client = new QueryClient()
+    const url = 'https://www.youtube.com/channel/UC1'
+    const first = new QueryObserver(client, channelQueryOptions(url))
+    await first.refetch()
+    const unsubscribe = first.subscribe(() => {})
+    unsubscribe() // leave the page
+    const again = new QueryObserver(client, channelQueryOptions(url)) // come back
+    const unsub2 = again.subscribe(() => {})
+    await Promise.resolve()
+    expect(extractorApi.getChannel).toHaveBeenCalledTimes(1)
+    expect(again.getCurrentResult().isStale).toBe(false)
+    unsub2()
   })
 })

@@ -11,7 +11,7 @@ import { formatSubscribers } from '../utils/format'
 
 /** The Videos tab: the channel's first page, then more as you scroll */
 function ChannelVideosTab({ channel }: { channel: Parameters<typeof useChannelVideos>[0] }) {
-  const { videos, hasNextPage, isFetchingNextPage, fetchNextPage, isError, expired, refetch } = useChannelVideos(channel)
+  const { videos, hasNextPage, isFetchingNextPage, fetchNextPage, isError, expired } = useChannelVideos(channel)
   const restart = useRestartChannel()
   const sentinel = useEndlessScroll(hasNextPage && !isError, isFetchingNextPage, fetchNextPage)
   return (
@@ -21,7 +21,7 @@ function ChannelVideosTab({ channel }: { channel: Parameters<typeof useChannelVi
       {isError && (
         <ErrorMessage
           message={expired ? 'This list went out of date.' : 'Could not load more videos.'}
-          onRetry={expired ? () => { void restart() } : () => { void refetch() }}
+          onRetry={expired ? () => { void restart() } : () => { void fetchNextPage() }}
         />
       )}
       {hasNextPage && !isError && <div ref={sentinel} className="h-8" aria-hidden />}
@@ -44,6 +44,12 @@ function ChannelPlaylistsTab({ url }: { url: string }) {
     <div className="p-6">
       <ChannelPlaylistGrid playlists={playlists} />
       {isFetchingNextPage && <div className="mt-4"><VideoGridSkeleton count={4} label="Loading more playlists" /></div>}
+      {isError && (
+        <ErrorMessage
+          message={expired ? 'This list went out of date.' : 'Could not load more playlists.'}
+          onRetry={expired ? () => { void restart() } : () => { void fetchNextPage() }}
+        />
+      )}
       {hasNextPage && !isError && <div ref={sentinel} className="h-8" aria-hidden />}
     </div>
   )

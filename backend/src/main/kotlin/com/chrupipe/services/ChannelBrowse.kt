@@ -266,7 +266,8 @@ object ChannelBrowse {
     internal fun firstVideos(url: String, owner: Int?): FirstChannelPage {
         val first = source.firstTab(url, ChannelTabs.VIDEOS)
         val videos = videos(first.items, first.channelName, first.channelUrl, first.service)
-        val token = if (owner != null && first.tab != null && first.next != null) {
+        // Only YouTube channels page through /channel/videos; a legacy service's channel shows its first page only
+        val token = if (owner != null && first.service == YOUTUBE && first.tab != null && first.next != null) {
             tokens.put(owner, PageCursor.ChannelTab(ChannelTabs.VIDEOS, first.tab, first.next, first.channelName, first.channelUrl, first.service))
         } else null
         return FirstChannelPage(first, videos, token)
