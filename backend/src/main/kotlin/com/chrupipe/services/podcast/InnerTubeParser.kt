@@ -278,6 +278,7 @@ object InnerTubeParser {
         val indexes = ArrayList<Int>()
         var seen = 0
         var discarded = 0
+        var shortsSkipped = 0
         var noIndex = 0
         var continuationItems = 0
         var token: String? = null
@@ -290,8 +291,10 @@ object InnerTubeParser {
                 if (seen > MAX_EPISODE_ROWS_PER_PAGE) return badEpisodePage()
                 val index = lockup.at("rendererContext", "commandContext", "onTap", "innertubeCommand", "watchEndpoint", "index").int()
                 if (index == null) noIndex++ else indexes += index
-                val episode = if (index == null) null else parseEpisodeRow(lockup, index)
-                if (episode == null) discarded++ else episodes += episode
+                // Shorts aren't podcast episodes. Their index was recorded above, so the list's numbering stays unbroken.
+                val short = index != null && isShortRow(lockup)
+                val episode = if (index == null || short) null else parseEpisodeRow(lockup, index)
+                if (short) shortsSkipped++ else if (episode == null) discarded++ else episodes += episode
             } else if (obj.keys.any { it.startsWith("continuationItem") }) {
                 continuationItems++
                 val candidate = (obj["continuationItemViewModel"] as? JsonObject)
@@ -310,6 +313,7 @@ object InnerTubeParser {
             unavailableAlert = hasUnavailableAlert(root),
             rowsSeen = seen,
             discardedRows = discarded,
+            shortsSkipped = shortsSkipped,
             indexes = indexes,
             rowsWithoutIndex = noIndex,
             malformed = malformed,
@@ -337,6 +341,47 @@ object InnerTubeParser {
             }
         }
         return firstSection
+    }
+
+    private val SHORTS_HASHTAG = Regex("(?i)(^|\\s)#shorts?(\\s|$)")
+
+    /**
+     * Whether a row is a YouTube Short, by what the row itself says: a /shorts/ link, the Shorts page type, a
+     * reel endpoint, a "Shorts" badge on the thumbnail, or a #shorts tag in the title. Duration alone is not
+     * used (Shorts can be up to three minutes, and a short trailer is a real episode).
+     */
+    internal fun isShortRow(lockup: JsonObject): Boolean {
+        val context = lockup["rendererContext"]
+        if (mentionsShorts(context, 0)) return true
+        val image = lockup.at("contentImage", "thumbnailViewModel") as? JsonObject
+        val overlays = image?.get("overlays") as? JsonArray
+        if (overlays != null && overlays.any { badgeSaysShorts(it) }) return true
+        val title = lockup.at("metadata", "lockupMetadataViewModel", "title", "content").str().orEmpty()
+        return SHORTS_HASHTAG.containsMatchIn(title)
+    }
+
+    /** A /shorts/ link, WEB_PAGE_TYPE_SHORTS, or a reelWatchEndpoint anywhere under the row's tap context */
+    private fun mentionsShorts(node: JsonElement?, depth: Int): Boolean {
+        if (node == null || depth > MAX_DEPTH) return false
+        return when (node) {
+            is JsonObject -> node.entries.any { (key, value) ->
+                key == "reelWatchEndpoint" || mentionsShorts(value, depth + 1)
+            }
+            is JsonArray -> node.any { mentionsShorts(it, depth + 1) }
+            is JsonPrimitive -> node.isString && node.content.let {
+                it == "WEB_PAGE_TYPE_SHORTS" || it.startsWith("/shorts/") || it.contains("youtube.com/shorts/")
+            }
+            else -> false
+        }
+    }
+
+    private fun badgeSaysShorts(overlay: JsonElement): Boolean {
+        val badges = (overlay as? JsonObject)?.at("thumbnailBottomOverlayViewModel", "badges") as? JsonArray ?: return false
+        return badges.any { badge ->
+            val model = (badge as? JsonObject)?.get("thumbnailBadgeViewModel") as? JsonObject
+            model?.get("text").str()?.trim().equals("shorts", ignoreCase = true)
+                || model?.get("badgeStyle").str()?.contains("SHORTS", ignoreCase = true) == true
+        }
     }
 
     private fun parseEpisodeRow(lockup: JsonObject, index: Int): ParsedEpisode? {

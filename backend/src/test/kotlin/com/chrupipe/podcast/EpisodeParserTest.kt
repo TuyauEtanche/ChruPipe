@@ -123,6 +123,72 @@ class EpisodeParserTest {
         assertEquals(listOf(0, 1, 2, 3, 4, 5), page.indexes)   // contiguous, so pagination checks still hold
     }
 
+    // ── Shorts ───────────────────────────────────────────────
+
+    /** A row like [row] (it keeps its watch index) with one Shorts signal added */
+    private fun shortsRow(
+        id: String,
+        index: Int,
+        title: String = "T $id",
+        url: String = "/watch?v=$id&list=PLx&index=$index",
+        pageType: String = "WEB_PAGE_TYPE_WATCH",
+        reel: Boolean = false,
+        badge: String? = null,
+        badgeStyle: String = "THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT",
+    ): String {
+        val reelPart = if (reel) "\"reelWatchEndpoint\":{\"videoId\":\"$id\"}," else ""
+        val image = if (badge == null) "" else
+            ",\"contentImage\":{\"thumbnailViewModel\":{\"overlays\":[{\"thumbnailBottomOverlayViewModel\":{\"badges\":[" +
+                "{\"thumbnailBadgeViewModel\":{\"text\":\"$badge\",\"badgeStyle\":\"$badgeStyle\"}}]}}]}}"
+        return "{\"lockupViewModel\":{\"contentId\":\"$id\",\"contentType\":\"LOCKUP_CONTENT_TYPE_VIDEO\"$image," +
+            "\"metadata\":{\"lockupMetadataViewModel\":{\"title\":{\"content\":\"$title\"}}}," +
+            "\"rendererContext\":{\"commandContext\":{\"onTap\":{\"innertubeCommand\":{" +
+            "\"commandMetadata\":{\"webCommandMetadata\":{\"url\":\"$url\",\"webPageType\":\"$pageType\"}}," +
+            "$reelPart\"watchEndpoint\":{\"videoId\":\"$id\",\"index\":$index}}}}}}}"
+    }
+
+    private fun parsed(vararg children: String) = InnerTubeParser.parseEpisodePage(reply(*children), first = true)
+
+    @Test
+    fun `a row is a Short by its shorts link, its Shorts page type, a reel endpoint, a Shorts badge or a hashtag`() {
+        val page = parsed(
+            row("aaaaaaaaaaa", 0),
+            shortsRow("bbbbbbbbbbb", 1, url = "/shorts/bbbbbbbbbbb"),
+            shortsRow("ccccccccccc", 2, pageType = "WEB_PAGE_TYPE_SHORTS"),
+            shortsRow("ddddddddddd", 3, reel = true),
+            shortsRow("eeeeeeeeeee", 4, badge = "SHORTS"),
+            shortsRow("fffffffffff", 5, badge = "0:45", badgeStyle = "THUMBNAIL_OVERLAY_BADGE_STYLE_SHORTS"),
+            shortsRow("ggggggggggg", 6, title = "Scary story #Shorts"),
+            row("hhhhhhhhhhh", 7),
+        )
+        assertFalse(page.malformed)
+        assertEquals(listOf("aaaaaaaaaaa", "hhhhhhhhhhh"), page.episodes.map { it.videoId })
+        assertEquals(6, page.shortsSkipped)
+        assertEquals(0, page.discardedRows)          // left out on purpose, not "unusable"
+        assertEquals(8, page.rowsSeen)
+        assertEquals((0..7).toList(), page.indexes)   // the numbering stays unbroken
+        assertEquals(0, page.rowsWithoutIndex)
+    }
+
+    @Test
+    fun `ordinary rows are never taken for Shorts, even short ones or ones that talk about shorts`() {
+        val page = parsed(
+            shortsRow("aaaaaaaaaaa", 0),
+            shortsRow("bbbbbbbbbbb", 1, title = "Shorts of the week: a recap"),
+            shortsRow("ccccccccccc", 2, badge = "0:45"),
+            shortsRow("ddddddddddd", 3, title = "Why #shortsqueeze happened"),
+        )
+        assertEquals(4, page.episodes.size)
+        assertEquals(0, page.shortsSkipped)
+    }
+
+    @Test
+    fun `the captured show pages contain no Shorts`() {
+        for (name in listOf("episodes_show_first_page.json", "episodes_show_unavailable_shown.json", "episodes_show_unavailable_hidden.json")) {
+            assertEquals(0, first(name).shortsSkipped, name)
+        }
+    }
+
     // ── Damaged replies ──────────────────────────────────────
 
     private fun reply(vararg children: String) =

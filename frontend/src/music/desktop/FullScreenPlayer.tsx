@@ -11,6 +11,8 @@ import { thumbnailUrl } from '../../utils/playback'
 import { setNowPlayingOpen } from '../player'
 import { selectCurrentTrack, useMusicStore } from '../useMusicStore'
 import { ArtistCard, NextInQueueCard } from './SidePanel'
+import EpisodeVideo from '../EpisodeVideo'
+import { WatchButton } from '../PodcastParts'
 
 /** Opens the view, and the browser's full screen when allowed (call from a click) */
 export function enterFullScreen() {
@@ -26,6 +28,7 @@ export function leaveFullScreen() {
 export default function FullScreenPlayer() {
   const open = useMusicStore(s => s.nowPlayingOpen)
   const track = useMusicStore(selectCurrentTrack)
+  const videoOn = useMusicStore(s => s.episodeVideo)
 
   // Leaving the browser's full screen (Escape) closes the view too
   useEffect(() => {
@@ -47,14 +50,17 @@ export default function FullScreenPlayer() {
       style={{ backgroundImage: 'linear-gradient(to bottom, rgba(80, 80, 80, 0.55), rgba(10, 10, 10, 0) 70%)' }}>
       <div className="sticky top-0 flex items-center justify-between px-6 py-4">
         <p className="truncate font-bold">Now playing</p>
+        {track.kind === 'podcast' && <WatchButton track={track} size={20} inline />}
         <button type="button" onClick={leaveFullScreen} aria-label="Exit full screen" title="Exit full screen"
           className="rounded-full p-2 text-neutral-300 hover:bg-white/10 hover:text-primary">
           <Minimize2 size={20} />
         </button>
       </div>
       <div className="flex justify-center px-6 py-4">
-        <img src={thumbnailUrl(track.thumbnailUrl)} alt=""
-          className="aspect-square w-full max-w-[min(36rem,60vh)] rounded-xl object-cover bg-neutral-800 shadow-2xl" />
+        {track.kind === 'podcast' && videoOn
+          ? <EpisodeVideo key={track.id} videoId={track.id} className="max-w-[min(48rem,70vh)]" />
+          : <img src={thumbnailUrl(track.thumbnailUrl)} alt=""
+              className="aspect-square w-full max-w-[min(36rem,60vh)] rounded-xl object-cover bg-neutral-800 shadow-2xl" />}
       </div>
       <div className="mx-auto grid max-w-5xl gap-4 px-6 pb-6 pt-4 md:grid-cols-2">
         <ArtistCard className="bg-neutral-900" />

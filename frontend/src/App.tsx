@@ -20,6 +20,7 @@ import Popular       from './pages/Popular'
 import Watch         from './pages/Watch'
 import Search        from './pages/Search'
 import Channel       from './pages/Channel'
+import YoutubePlaylist from './pages/YoutubePlaylist'
 import History       from './pages/History'
 import Watchlist     from './pages/Watchlist'
 import Library       from './pages/Library'
@@ -43,6 +44,7 @@ import MusicLibrary  from './pages/MusicLibrary'
 import MusicLiked    from './pages/MusicLiked'
 import MusicPlaylist from './pages/MusicPlaylist'
 import MusicArtist   from './pages/MusicArtist'
+import MusicPodcastShow from './pages/MusicPodcastShow'
 import PlaylistPicker from './music/PlaylistPicker'
 import MusicSubpage  from './music/BackButton'
 import MiniPlayer    from './music/MiniPlayer'
@@ -109,6 +111,7 @@ export default function App() {
                   <Route path="/music/liked"    element={<MusicLiked />}    />
                   <Route path="/music/playlist/:id" element={<MusicPlaylist />} />
                   <Route path="/music/artist/:id"   element={<MusicArtist />}   />
+                  <Route path="/music/podcast/:id"  element={<MusicPodcastShow />} />
                 </Route>
                 <Route path="/archive"        element={<ArchivePicker />} />
                 <Route path="/archive/:source" element={<ArchiveList />}  />
@@ -122,6 +125,7 @@ export default function App() {
                 <Route path="/watchlist"      element={<Watchlist />}     />
                 <Route path="/library"        element={<Library />}       />
                 <Route path="/playlist/:id"   element={<PlaylistView />}  />
+                <Route path="/youtube-playlist/:id" element={<YoutubePlaylist />} />
                 <Route path="/subscriptions"  element={<Subscriptions />} />
                 <Route path="/feed"           element={<Feed />}          />
                 <Route path="/downloads"      element={<Downloads />}     />

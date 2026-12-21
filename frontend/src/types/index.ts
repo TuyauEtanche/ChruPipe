@@ -118,6 +118,44 @@ export interface ChannelModel {
   bannerUrl: string
   videos: VideoModel[]
   service: string
+  /** Ids of the channel's tabs: videos, shorts, livestreams, playlists */
+  tabs?: string[]
+  /** Opaque token for the next page of videos; absent at the end */
+  nextPage?: string | null
+}
+
+/** One page of a channel's Videos tab (GET /channel/videos) */
+export interface ChannelVideosPage {
+  videos: VideoModel[]
+  nextPage?: string | null
+}
+
+/** A creator-made YouTube playlist from a channel's Playlists tab */
+export interface ChannelPlaylistItem {
+  id: string
+  title: string
+  thumbnailUrl: string
+  /** -1 when YouTube does not say */
+  videoCount: number
+  uploader: string
+}
+
+/** A YouTube playlist with one page of its videos (GET /youtube/playlist). Later pages carry no header fields. */
+export interface YoutubePlaylistPage {
+  id: string
+  title: string
+  uploader: string
+  uploaderUrl: string
+  thumbnailUrl: string
+  /** -1 when unknown */
+  videoCount: number
+  videos: VideoModel[]
+  nextPage?: string | null
+}
+
+export interface ChannelPlaylistsPage {
+  items: ChannelPlaylistItem[]
+  nextPage?: string | null
 }
 
 // ─────────────────────────────────────────────
@@ -292,6 +330,8 @@ export interface MusicTrack {
   thumbnailUrl: string
   /** Absent means 'music' */
   kind?: PlaybackKind
+  /** Podcast episodes: the catalog show it belongs to (for the show page link) */
+  showId?: number
 }
 
 export interface MusicCollection {
@@ -418,4 +458,70 @@ export interface ArchivePlayModel {
   publicUrl?: string | null
   /** Set for a stitched entry (2+ files): plays only as HLS (hls.js where the browser has no native HLS) */
   chain?: ArchiveChainPart[] | null
+}
+
+// ── Podcasts (M5.2a). Server models: backend/.../models/PodcastModels.kt ──
+
+/** A show in the shared catalog */
+export interface PodcastShow {
+  id: number
+  sourceType: string
+  sourceId: string
+  title: string
+  publisher: string
+  publisherId: string
+  description: string
+  thumbnailUrl: string
+  episodeCount?: number | null
+  flaggedPodcast: boolean
+}
+
+/** What a pasted link points at; nothing is saved or followed */
+export interface PodcastResolved {
+  sourceType: string
+  sourceId: string
+  title: string
+  publisher: string
+  publisherId: string
+  description: string
+  thumbnailUrl: string
+  episodeCount?: number | null
+  isPodcastShowPage?: boolean | null
+  /** Set when the show is already in the catalog */
+  catalogId?: number | null
+}
+
+export interface PodcastRefreshInfo {
+  status: string
+  lastRefreshedAt?: string | null
+  lastAttemptAt?: string | null
+  nextRefreshAt?: string | null
+  error?: string | null
+  refreshing: boolean
+  queued: boolean
+}
+
+export interface PodcastSubscription {
+  showId: number
+  show: PodcastShow
+  addedVia: string
+  subscribedAt: string
+  refresh: PodcastRefreshInfo
+}
+
+export interface PodcastEpisode {
+  videoId: string
+  title: string
+  durationSeconds?: number | null
+  thumbnailUrl: string
+  position?: number | null
+  status?: string | null
+  firstSeenAt?: string | null
+}
+
+export interface PodcastEpisodePage {
+  showId: number
+  generation: number
+  episodes: PodcastEpisode[]
+  nextCursor?: string | null
 }

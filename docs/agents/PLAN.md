@@ -5,7 +5,7 @@ Direction: `AUTONOMY_DIRECTION.md`. Index and rules for keeping this file curren
 ## Strategic sequence (decision 0002)
 | Step | State |
 |---|---|
-| 1. ETS (#3) | **In progress.** Assessment and local status-line probe done; probe enabled locally by the owner (about 3 days of data wanted). Not built: the `ets` command, thresholds, stale/missing-signal tests. Issue open |
+| 1. ETS (#3) | **Built, awaiting merge/acceptance.** Permanent rolling probe, `scripts/ets.mjs` (status, floor), pure evaluator with tests, SessionStart hook, adopted modes (docs/ets/ASSESSMENT.md). Remaining: owner points `statusLine` at the repo probe. Issue open |
 | 2. GitHub-based memory | **Done.** The authoritative memory index, direction, decisions, session initialization and maintenance rules are merged (PR #28). The separate autonomy roadmap (PR #29) remains **Proposed** and authorizes nothing |
 | 3. Progressive autonomy (#16) | **In progress**, milestone by milestone below; every further milestone needs its own owner approval |
 
@@ -13,10 +13,10 @@ Direction: `AUTONOMY_DIRECTION.md`. Index and rules for keeping this file curren
 | Milestone | Status | Evidence |
 |---|---|---|
 | Phases 0-6, M1, M2, M3, M4 | **Done** (see table below). M3 closed with a documented limitation (no captured real T16-101 thread) | PRs #22-#27 merged |
-| M5 (interoperability rehearsal; branch `feature/m5-interop-rehearsal`) | **Approved and in progress; not complete.** The owner authorized the whole of M5 (decision 0005). It had not formally begun during worktree preparation and preflight; the T16-201 rehearsal was then actually executed (2026-12-17, local Qwen, dry-run), and Claude investigated and implemented a fix for the regression it exposed (scope-aware duplicate check, `policy.mjs`, with tests). That work was merged to `main` in PR #30 (`f57926e`): **M5 implementation merged; M5 partially met, not complete**. Blocked on decision 0004's real ChatGPT-authored, owner-supervised thread (the rehearsal used a local fixture); `check-thread.mjs` has not passed against a qualifying real thread. Merging does not declare completion; that is the owner's call | decision 0005; `docs/investigations/T16-201.md`, `docs/investigations/M5-closeout.md` (merged via PR #30) |
+| M5 (interoperability rehearsal; branch `feature/m5-interop-rehearsal`) | **Approved and in progress; not complete.** The owner authorized the whole of M5 (decision 0005). It had not formally begun during worktree preparation and preflight; the T16-201 rehearsal was then actually executed (2026-12-17, local Qwen, dry-run), and Claude investigated and implemented a fix for the regression it exposed (scope-aware duplicate check, `policy.mjs`, with tests). That work was merged to `main` in PR #30 (`f57926e`): **M5 implementation merged; M5 partially met, not complete**. Paused by decision 0011 (ChatGPT suspended); blocked on decision 0004's real ChatGPT-authored, owner-supervised thread (the rehearsal used a local fixture); `check-thread.mjs` has not passed against a qualifying real thread. Merging does not declare completion; that is the owner's call | decision 0005; `docs/investigations/T16-201.md`, `docs/investigations/M5-closeout.md` (merged via PR #30) |
 | M5.5 assisted-automation pilot | **Proposed.** Future work only; not authorized by this documentation task or anywhere else. Needs the owner's explicit approval and a decision record before any work. Posting, polling, scheduling and autonomous Claude stay disabled until then | none |
 
-Still unmet before posting may be enabled (decision 0004): one real ChatGPT-authored, owner-supervised thread captured and checked by `check-thread.mjs`.
+Still unmet before posting may be enabled (decision 0004; cannot be met while ChatGPT is suspended, decision 0011): one real ChatGPT-authored, owner-supervised thread captured and checked by `check-thread.mjs`.
 
 ## Other open issues (live GitHub inventory, 2026-12-18)
 
@@ -26,11 +26,11 @@ The following issues were open on the reconciliation date. Their open state does
 |---|---|
 | [#2](https://github.com/TuyauEtanche/ChruPipe/issues/2) | Protect `main` and `stable`; both rulesets and required checks are active, but the issue remains open for its outstanding verification/follow-up |
 | [#4](https://github.com/TuyauEtanche/ChruPipe/issues/4) | GitHub issue-management workflow |
-| [#5](https://github.com/TuyauEtanche/ChruPipe/issues/5) | Roadmap board and automation |
+| [#5](https://github.com/TuyauEtanche/ChruPipe/issues/5) | Roadmap board and automation; Board built (`docs/ROADMAP_BOARD.md`), PR #85 |
 | [#6](https://github.com/TuyauEtanche/ChruPipe/issues/6) | Claude model-selection and delegation policy |
 | [#7](https://github.com/TuyauEtanche/ChruPipe/issues/7) | Videos/Music product-redesign umbrella |
 | [#8](https://github.com/TuyauEtanche/ChruPipe/issues/8) | M5.1c: owner authorization is recorded in an owner comment; implementation merged in PR #38; issue remains open |
-| [#9](https://github.com/TuyauEtanche/ChruPipe/issues/9) | M5.2 redesign scope proposal; implementation unauthorized |
+| [#9](https://github.com/TuyauEtanche/ChruPipe/issues/9) | M5.2 scope; owner authorized the podcast feature incl. M5.2a on 2026-12-21 (decision 0010) |
 | [#13](https://github.com/TuyauEtanche/ChruPipe/issues/13) | Debian IPv4 routing investigation |
 | [#14](https://github.com/TuyauEtanche/ChruPipe/issues/14) | Popular/Home feed pagination; awaiting approval |
 | [#18](https://github.com/TuyauEtanche/ChruPipe/issues/18) | PR size-label workflow startup failure |
@@ -120,7 +120,7 @@ Qwen process, a fake git and an in-memory issue thread. Nothing is posted, no mo
 - **Not proven:** that any real agent produces correct envelopes, reads the thread, or behaves on live GitHub; real `gh` and posting paths (not
   implemented); real Qwen output quality; ChatGPT session behavior; the `poll.mjs` CLI end to end (it has no offline stub and writes real
   state); wall-clock timing and concurrency of two pollers beyond the lock file.
-- **Still deliberately disabled:** posting and comments, scheduled polling, autonomous Claude invocation, any live model call, unattended runs.
+- **Still deliberately disabled:** agent-protocol posting and comments (plain progress comments by owner-started sessions are separate, decision 0008), scheduled polling, autonomous Claude invocation, any live model call, unattended runs.
 - **Known leftovers:** the registry `may_send_to` mismatch was fixed in M4; the inbox import described for ChatGPT is not implemented.
 - **Historical next step (superseded):** the proposed owner-supervised rehearsal was subsequently carried out in M3 and M5. A qualifying real ChatGPT-authored thread is still missing; see decision 0004 and the current M5 row above.
 

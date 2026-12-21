@@ -43,6 +43,7 @@ object MusicService {
     private val LIST_ID = Regex("^[A-Za-z0-9_-]{2,64}$")
 
     fun isVideoId(id: String): Boolean = VIDEO_ID.matches(id)
+    fun isListId(id: String): Boolean = LIST_ID.matches(id)
 
     // ── Search ───────────────────────────────────────────────
 

@@ -1,0 +1,39 @@
+name: Task
+description: A defined piece of work (not a bug or a new feature)
+labels: ["type: task", "status: needs-triage"]
+body:
+  - type: checkboxes
+    attributes:
+      label: Checklist
+      options:
+        - label: I searched existing issues and this hasn't been requested
+          required: true
+  - type: textarea
+    attributes:
+      label: Goal
+      description: What should be true when this is done?
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Scope
+      description: What is in, and what is explicitly out.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Acceptance criteria
+      placeholder: |
+        - [ ] ...
+    validations:
+      required: true
+  - type: dropdown
+    attributes:
+      label: Authorization needed?
+      description: Does this need the owner's explicit OK (production, CI, deploy, deleting files)?
+      options:
+        - "No"
+        - "Yes"
+        - Unknown
+    validations:
+      required: true

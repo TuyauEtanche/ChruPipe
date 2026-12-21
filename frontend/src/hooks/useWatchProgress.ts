@@ -40,6 +40,8 @@ export interface WatchProgressOptions {
   sourceKey: string | undefined
   /** Finds the saved position when it isn't simply the entry under `info.key` (e.g. a stitched archive entry) */
   resolveEntry?: (history: HistoryModel[]) => Pick<HistoryModel, 'watchedSeconds'> | undefined
+  /** The link asked to start here (?t=, seconds, e.g. from a podcast's "Watch video"): wins over History */
+  startAt?: number | null
 }
 
 /** Where to resume from, or null (nothing saved, under 10 s, or watched to the end) */
@@ -64,7 +66,7 @@ export function progressPayload(info: WatchProgressInfo, seconds: number) {
 export function useWatchProgress(
   videoRef: RefObject<HTMLVideoElement | null>,
   info: WatchProgressInfo | null,
-  { pendingPositionRef, elementKey, sourceKey, resolveEntry }: WatchProgressOptions,
+  { pendingPositionRef, elementKey, sourceKey, resolveEntry, startAt }: WatchProgressOptions,
 ) {
   const { data: history, isFetchedAfterMount: historyFresh } = useHistory()
   const addToHistory = useAddToHistory()
@@ -90,7 +92,7 @@ export function useWatchProgress(
     if (hasPendingPosition(key)) return
 
     const entry = resolveEntry ? resolveEntry(history) : history.find(h => h.videoId === key)
-    const position = resumePosition(entry, progressInfo.current?.duration)
+    const position = startAt ?? resumePosition(entry, progressInfo.current?.duration)
     if (position !== null) {
       const video = videoRef.current
       if (video.readyState >= HTMLMediaElement.HAVE_METADATA) {

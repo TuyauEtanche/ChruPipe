@@ -9,7 +9,7 @@ Evidence labels used below: **[V]** verified by reading code or by a recorded te
 ## 1. Executive assessment
 
 - **Videos and Music are mature and must be preserved.** The current Dev branch is `main` at 2.27.0 (`caf2c3e`); production `stable` remains at 2.24.0. Remaining Videos/Music work is gap-filling, not a rebuild.
-- **Podcast backend and user state exist; the podcast UI does not yet.** Catalog, search, link resolution, subscriptions, episode sync and refresh (M5.1a/b) are present. M5.1c per-profile progress, saved/follow state, acknowledgements/history and import/export synchronization was owner-authorized in issue #8 and merged in PR #38. There is still no user-facing podcast entry point or podcast UI; M5.2a/M5.2b remain separate milestones.
+- **Podcast backend and user state exist; the podcast UI does not yet.** Catalog, search, link resolution, subscriptions, episode sync and refresh (M5.1a/b) are present. M5.1c per-profile progress, saved/follow state, acknowledgements/history and import/export synchronization was owner-authorized in issue #8 and merged in PR #38. The owner authorized the whole podcast feature, including M5.2a, on 2026-12-21 (decision 0010); M5.2a adds the first podcast UI in Music.
 - **M5.1d remains a separate streaming-validation milestone.** Episodes use YouTube video IDs and the existing music engine/proxy path; do not infer that M5.1c's user-state merge proves live long-episode streaming. M5.1d is not included in PR #38.
 - **Historical download SSRF finding: addressed on current `main`.** The current `DownloadSafety` implementation treats client-provided links as selectors, re-extracts current stream links on the server, and checks allowed host shape and public DNS addresses for every fetch/redirect hop. The source documents a remaining DNS-rebinding limitation because the checked address is not pinned to the HTTP connection. See `backend/src/main/kotlin/com/chrupipe/services/DownloadSafety.kt` and the S1 status in `docs/STATUS.md`.
 - **Historical profile-deletion omission: addressed on current `main`.** `UserRepository.delete` now deletes podcast subscriptions and calls `PodcastUserStateRepository.deleteAll(userId)` in the profile-deletion transaction.
@@ -58,7 +58,7 @@ M2(e) queue reorder/clear/manual-vs-context · hover video previews · related a
 | Plan §0/§5 statements that podcasts, speed, sleep timer, streaming do not exist | Delivered in M2/M5.1a/b |
 
 ## 14. Revised milestone roadmap
-**Proposal, not a decision.** Except for the rows that record approved work (M5.1b-R and the application-wide YouTube gate are done and approved as part of M5.1b), this roadmap is a recommended order. No later milestone is authorized by it. M5.1c was authorized separately by the owner in GitHub issue #8, is implemented and is **owner-approved** (see `docs/PODCAST_USER_STATE.md` for the accepted limitations). M5.2 and production deployment are not authorized by the M5.1 approval.
+**Proposal, not a decision.** Except for the rows that record approved work (M5.1b-R and the application-wide YouTube gate are done and approved as part of M5.1b), this roadmap is a recommended order. No later milestone is authorized by it. M5.1c was authorized separately by the owner in GitHub issue #8, is implemented and is **owner-approved** (see `docs/PODCAST_USER_STATE.md` for the accepted limitations). The podcast feature (M5.2a onward) was authorized on 2026-12-21 (decision 0010); production deployment is not.
 
 Every milestone: owner authorization before starting, review gate at the end, docs updated, no Git action without separate authorization.
 
@@ -100,17 +100,16 @@ Recommended (on a new branch, e.g. `redesign/m1-m5.1b`, not `main`): (1) portabi
 
 ## 16. Outstanding owner decisions
 
-Reconciled with GitHub on 2026-12-18. **Resolved:** O1 (the approved Git checkpoints and milestone work are merged); O2 (M5.1b approval); O5 (the `first_seen_at` semantics are recorded in `docs/PODCAST_USER_STATE.md`); O9 (S1 has been implemented on `main`). **Still unresolved:** O3 (the original D9 v4 source text is unavailable, although M5.1c was implemented from the binding summary); O4, O6, O7 and O8 below. M5.1c's implementation itself is merged; its accepted limitations are recorded in `docs/PODCAST_USER_STATE.md`.
+Reconciled with GitHub on 2026-12-18. **Resolved:** O1 (the approved Git checkpoints and milestone work are merged); O2 (M5.1b approval); O5 (the `first_seen_at` semantics are recorded in `docs/PODCAST_USER_STATE.md`); O9 (S1 has been implemented on `main`). **Still unresolved:** O3 (the original D9 v4 source text is unavailable, although M5.1c was implemented from the binding summary); O6, O7 and O8 below. O4 was resolved on 2026-12-21: follow-only. M5.1c's implementation itself is merged; its accepted limitations are recorded in `docs/PODCAST_USER_STATE.md`.
 
 | Id | Decision | Blocks |
 |---|---|---|
 | O3 | Original D9 v4 source text has not been recovered. M5.1c is merged based on the binding owner-restated summary and the recorded interpretation. | Historical design comparison only; does not block merged M5.1c |
-| O4 | Allow episode lists for flagged shows without following (read-only preview, triggers a fetch) or keep follow-only. | M5.2a show page |
 | O6 | YouTube-only staging (Y1 now, Y2 later) and the legacy policy in §7.2. | Y1 |
 | O7 | Connect for music/podcasts: in or out (default out; podcast resume via server progress). | No immediate work |
 | O8 | Tauri: declare unsupported in docs or fund a real desktop target. | M7 |
 
-O1, O2, O5 and O9 are resolved as described above. M5.2 and production deployment remain unauthorized by the M5.1c approval.
+O1, O2, O5 and O9 are resolved as described above. Production deployment remains unauthorized.
 
 ---
 

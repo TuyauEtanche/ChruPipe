@@ -50,7 +50,7 @@ Still needs the owner's explicit OK in the current conversation:
 The pre-authorized local integration merge is `git merge origin/main` while checked out on a `feature/*` branch; it must not update `main` or `stable`. Preserve unrelated work (other checkouts and worktrees, untracked files).
 
 ## Docs
-Read `docs/STATUS.md` first (current state, known issues, queue, open owner decisions). Product decisions: `docs/UX_REDESIGN_IMPLEMENTATION_PLAN.md` by section (binding decisions: section 3; roadmap: section 14; owner decisions: section 16): grep the heading, then read a line range. `docs/archive/` holds history; read it only when asked. Project memory: GitHub is authoritative; for agents, autonomy, ETS or milestone work read `docs/agents/README.md` and `docs/agents/AUTONOMY_DIRECTION.md` first, separate verified facts from assumptions, never widen authority on your own, and record approved decisions in `docs/agents/decisions/`.
+Read `docs/STATUS.md` first (current state, known issues, queue, open owner decisions). Product decisions: `docs/UX_REDESIGN_IMPLEMENTATION_PLAN.md` by section (binding decisions: section 3; roadmap: section 14; owner decisions: section 16): grep the heading, then read a line range. `docs/archive/` holds history; read it only when asked. Project memory: GitHub is authoritative; for agents, autonomy, ETS or milestone work read `docs/agents/README.md` and `docs/agents/AUTONOMY_DIRECTION.md` first, separate verified facts from assumptions, never widen authority on your own, and record approved decisions in `docs/agents/decisions/`. Issue labels, intake and lifecycle: `docs/ISSUE_CONVENTIONS.md`.
 
 ## Working with the lead (chat session)
 The technical lead is a chat session that reads this repo directly. Messages go through two untracked files, overwritten each time and never committed:
@@ -64,7 +64,10 @@ Keep tokens low without lowering quality:
 - Don't restate the assignment or the inbox. No code, diffs or whole logs in reports: give file:line refs and commit hashes; the lead reads the repo.
 - Read by line range or grep; don't re-read a file you already have. Prefer the scripts in Commands.
 - `check.mjs` without `--full` while working; `--full` at a milestone end. Paste only its per-suite lines and failure excerpts.
+- Model choice (Haiku mechanical, Sonnet default, Opus planning/security/review): `docs/agents/PROTOCOL.md` "Model use" (decision 0009).
+- ETS mode (printed at session start; `node scripts/ets.mjs status`): rules in `docs/ets/ASSESSMENT.md` "Modes (adopted)". Conservation is the default.
 - Quality is not negotiable: tests for new behaviour, check.mjs before every push, NOT RUN is never a pass.
 
 ## Reporting
+Progress, findings, blockers and PR links go on the task's GitHub issue as you work; open the issue first if none exists. A PR that completes its issue says `Closes #N` (merge into `main` closes it); partial work says `Refs #N` (decision 0012). Never close an existing issue by hand. Rules: `docs/agents/PROTOCOL.md` "Progress on GitHub issues" (decision 0008).
 End a milestone with the `milestone-report` skill (`.claude/skills/milestone-report/`), written to `.claude/lead-outbox.md`. Paste `repo-state.mjs` output there; never hand-type Git state. Use `review-bundle` only when the lead asks for an independent review, and `ci-status` to read CI runs.

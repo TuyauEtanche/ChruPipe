@@ -6,13 +6,89 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
-## 2.32.7 — 2026-12-21
+## 2.38.1 — 2026-12-21
 
 - Only one banner at the bottom: the music mini player no longer shows next to
   the "Playing on …" connection bar, and it hides while a video you started later is on screen (the most recently started player wins).
 - Clicking a video card's channel name opens the channel instead of the video (#34).
 - Desktop fullscreen: when a video ends, the player no longer stays fullscreen-sized
   after the browser has left fullscreen (#36).
+
+## 2.38.0 — 2026-12-21
+
+- Channels: the Playlists tab was missing because the app read each tab's name
+  from the wrong field (it got the channel id, not "playlists"). Fixed. A channel
+  page now always shows Videos, Shorts, Live and Playlists, in YouTube's order,
+  even when one is empty, and Shorts and Live open their own lists that load as
+  you scroll (Refs #95).
+
+## 2.37.0 — 2026-12-21
+
+- Playlists: a playlist from a channel's Playlists tab now opens. The page shows
+  its title, the channel (a link) and the video count, then the videos in
+  YouTube's order, loading more as you scroll. Play all and Shuffle come later
+  (Refs #95).
+
+## 2.36.0 — 2026-12-21
+
+- Channels: a channel's Videos list now keeps loading as you scroll, instead of
+  stopping at 30 videos. Channels that have playlists get a Playlists tab next to
+  Videos (the tab is in the address, `?tab=playlists`) showing the creator's own
+  YouTube playlists with a video count. If a list went out of date while the page
+  stayed open, it offers a reload. Opening a playlist comes in the next release
+  (Refs #95).
+
+## 2.35.0 — 2026-12-21
+
+- Channels (backend only, no screen change yet): a channel now lists its tabs and
+  can be read page by page, with no 30-video cap. New `GET /channel/videos`
+  (next pages of the Videos tab), `GET /channel/playlists` (the creator's own
+  YouTube playlists; empty when there is no Playlists tab) and
+  `GET /youtube/playlist?id=` (a YouTube playlist with its videos). Page tokens
+  stay on the server, last 30 minutes and belong to one profile; an expired one
+  answers 410. Playlist ids are checked and the playlist address is built
+  server-side. The new channel endpoints only accept https links on a YouTube
+  host. `GET /channel` no longer falls back to YouTube for links NewPipe does not
+  recognise (it answers 400). The screens follow in the next releases (Refs #95).
+
+## 2.34.1 — 2026-12-21
+
+- Podcasts: YouTube Shorts no longer show up in a show's episodes. A row is left
+  out when it links to /shorts/, has the Shorts page type or a reel link, carries
+  a Shorts badge, or has #shorts in its title. Left-out Shorts do not make a
+  refresh "limited", and a show that only ever returned Shorts keeps what it had
+  instead of being emptied. Shorts already listed leave the list after the
+  show's next few full refreshes (about a day).
+
+## 2.34.0 — 2026-12-21
+
+- Podcasts: "Watch video" now shows the episode's video inside Now Playing (and
+  the computer full-screen view) with no page change. The picture is muted and
+  small (up to 480p, no second copy of the sound); the Music player's audio
+  stays in charge, so locking an iPhone pauses the picture but not the sound.
+  On unlock the picture jumps to where the audio is. Speed, seeking and pausing
+  are followed. The button on an episode row and on the computer player bar
+  still opens the video page.
+
+## 2.33.1 — 2026-12-21
+
+- Fix: opening a long video that is already playing on another device and
+  tapping "Play here instead" no longer leaves the player stuck. The video
+  player is created only after the video moves here, and it did not start
+  streaming on its own. Short videos were not affected.
+
+## 2.33.0 — 2026-12-21
+
+- Podcasts in ChruPipe Music (M5.2a). Search has a Podcasts chip (or paste a
+  YouTube podcast playlist link) and you can Follow a show. A show page lists
+  its episodes once you follow it. Episodes play in the Music player, so they
+  keep going with the screen locked and use the lock-screen controls.
+  Now Playing and the computer player bar show speed, 15 s back, 30 s forward
+  and the sleep timer for episodes. Your Library has a Podcasts filter.
+  Each episode and Now Playing have a "Watch video" button: it pauses the audio
+  and opens the video page at the same spot (`/watch/<id>?t=<seconds>`).
+- Episodes are left out of Recent songs, and no similar songs are added after
+  the last episode.
 
 ## 2.32.6 — 2026-12-21
 

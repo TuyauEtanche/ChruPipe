@@ -316,6 +316,29 @@ describe('sleep timer in the engine', () => {
   })
 })
 
+describe('episodes in the Music player (M5.2a)', () => {
+  it('the last episode ending stops; no similar-songs radio, even with autoplay on', async () => {
+    const client = await import('../api/client')
+    const radio = vi.mocked(client.musicApi.radio)
+    radio.mockClear()
+    const a = await startPlaying([ep('a')])
+    a.currentTime = 3600
+    a.fire('ended')
+    await flush()
+    expect(radio).not.toHaveBeenCalled()
+    expect(store.getState().playing).toBe(false)
+    expect(store.getState().queue).toHaveLength(1)
+  })
+
+  it('episodes are not added to recent songs; songs still are', async () => {
+    store.setState({ recent: [] })
+    await startPlaying([ep('a')])
+    expect(store.getState().recent).toEqual([])
+    await startPlaying([ep('song', 'music')])
+    expect(store.getState().recent.map(t => t.id)).toEqual(['song'])
+  })
+})
+
 describe('existing music behaviour is unchanged', () => {
   it('plays and advances through songs with no kind set', async () => {
     const song = (id: string) => ({ id, title: id, artist: 'A', duration: 200, thumbnailUrl: '' })

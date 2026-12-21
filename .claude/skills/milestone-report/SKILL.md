@@ -16,4 +16,6 @@ Never restate the assignment. Max 20 lines. Facts only, no hedging. No code or d
 5. **NOT RUN and limitations**: each with its reason; what is unverified; follow-ups out of scope.
 6. **Git state**: `repo-state.mjs` output in a code block. Never hand-type it.
 
+Also post a short end-of-milestone comment on the task's GitHub issue (result, PR and commit links, check verdicts, what is still open) per `docs/agents/PROTOCOL.md` "Progress on GitHub issues". The outbox is untracked and is not project memory.
+
 Chat reply to the owner: at most 4 lines, "Outbox N ready." plus only what the owner must do or decide now.

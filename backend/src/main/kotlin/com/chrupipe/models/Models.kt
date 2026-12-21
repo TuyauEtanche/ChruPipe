@@ -126,7 +126,40 @@ data class ChannelModel(
     val avatarUrl: String,
     val bannerUrl: String,
     val videos: List<VideoModel>,
-    val service: String = "youtube"
+    val service: String = "youtube",
+    val tabs: List<String> = emptyList(),  // ids of the channel's tabs: videos, shorts, livestreams, playlists
+    val nextPage: String? = null           // opaque token for GET /channel/videos?page=; null at the end
+)
+
+/** One page of a channel's Videos tab (GET /channel/videos) */
+@Serializable
+data class ChannelVideosPageModel(val videos: List<VideoModel>, val nextPage: String? = null)
+
+/** A creator-made playlist from a channel's Playlists tab */
+@Serializable
+data class ChannelPlaylistItem(
+    val id: String,
+    val title: String,
+    val thumbnailUrl: String,
+    val videoCount: Long,         // -1 when YouTube does not say
+    val uploader: String
+)
+
+/** One page of a channel's Playlists tab (GET /channel/playlists) */
+@Serializable
+data class ChannelPlaylistsPageModel(val items: List<ChannelPlaylistItem>, val nextPage: String? = null)
+
+/** A YouTube playlist with one page of its videos (GET /youtube/playlist) */
+@Serializable
+data class YoutubePlaylistModel(
+    val id: String,
+    val title: String,
+    val uploader: String,
+    val uploaderUrl: String,
+    val thumbnailUrl: String,
+    val videoCount: Long,
+    val videos: List<VideoModel>,
+    val nextPage: String? = null
 )
 
 // ─────────────────────────────────────────────

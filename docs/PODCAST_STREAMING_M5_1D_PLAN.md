@@ -1,6 +1,6 @@
 # M5.1d specification: podcast streaming and proxy validation (S2 included)
 
-Status: **owner-authorized on 2026-12-19 (explicit owner decision in the working conversation; no GitHub issue or comment records it yet, and issue #8 / M5.1c did not authorize M5.1d). Implemented on `feature/m5-1d-s2-proxy-hardening`, a fresh branch from `origin/main` `fa6ed06`; acceptance is pending the PR review, the owner-triggered G5 (live long-episode run), G6 (iPhone run) and G7 (diff review).** The authorization covers implementation and validation on a feature branch only: no merge, deployment or live/authenticated test is authorized, and G5/G6 stay owner-triggered after the change is merged and deployed to Dev. M5.2 is not authorized. An earlier local WIP on `feature/m5-1d-stream-proxy` (based on `8998011`) was reviewed read-only and selectively ported; that branch is preserved untouched as evidence and was neither merged nor rebased. Sections 1-12 are the specification and evidence from that WIP; section 13 records what was built here and how it differs.
+Status: **owner-authorized on 2026-12-19 (explicit owner decision in the working conversation; no GitHub issue or comment records it yet, and issue #8 / M5.1c did not authorize M5.1d). Implemented on `feature/m5-1d-s2-proxy-hardening`, a fresh branch from `origin/main` `fa6ed06`; merged in PR #43 (version 2.27.2, merge `f3f527c`) on 2026-12-19; acceptance is pending the owner-triggered G5 (live long-episode run), G6 (iPhone run) and G7 (diff review).** The authorization covers implementation and validation on a feature branch only: no merge, deployment or live/authenticated test is authorized, and G5/G6 stay owner-triggered after the change is merged and deployed to Dev. M5.2 is not authorized. An earlier local WIP on `feature/m5-1d-stream-proxy` (based on `8998011`) was reviewed read-only and selectively ported; that branch is preserved untouched as evidence and was neither merged nor rebased. Sections 1-12 are the specification and evidence from that WIP; section 13 records what was built here and how it differs.
 
 ## 1. Owner decisions that bind this specification
 1. S2 (proxy security) is inside M5.1d; the roadmap prerequisite is not bypassed.
@@ -202,3 +202,46 @@ Ported unchanged from the reviewed WIP: `StreamProxyRoutes.kt` (as of the review
 **Slot-release ordering defect found by Linux CI (fixed).** The first version released the slot in the handler's `finally`, i.e. after the browser could already have seen the end of the response, so a browser asking again at once with a limit of 1 could get a 429. It showed on Linux/JDK 22 CI (`StreamProxyLimitTest` "slots are given back...", after two 410 answers) and not locally on Windows (timing). Fix: an idempotent `ProxyStreamLimiter.Slot` released (a) before an error answer is written, (b) before the answer is created when the upstream has no body (`Content-Length: 0`, 204, 304), (c) before the last body write when the length is declared (the engine ends such a response itself when the last byte is written), (d) at the end of `writeTo` for chunked bodies, with the handler `finally` as a safety net. A deterministic regression test slows the release by 400 ms through the seam `beforeSlotRelease`; it fails on the old ordering and when either (b) or (c) is removed (each mutation checked), and passes on the fix. This does not change the limit of 8 or the cleanup on every terminal path.
 **Evidence for the current PR head vs the historical WIP.** The numbers in sections 12 and 13 (616 tests, 56 tests, mutation lists, METRIC lines) belong to the earlier local WIP on `feature/m5-1d-stream-proxy` and are historical. For this PR: full backend run on Windows/JDK 22 after the slot fix: 630 tests, 0 skipped, 0 errors, 1 failure (the known `FeedAndDownloadsTest` Windows case); Linux CI results are recorded in the PR.
 **Known limitations (unchanged or accepted).** HTTPS-to-HTTP redirects are followed (owner: keep documented). Any public host is proxied (decision 5). Referer/Origin as before (D-g). `PeerGuard` closing the refused socket and the generic close reason are not distinguished by a test (surviving mutants of the WIP review). DNS rebinding is tested through the resolver seam, not a real resolver provider (spike only). G5, G6, googlevideo, HTTP/2 and Linux runs are not verified.
+
+## 15. G7 code review (2026-12-21, read-only, against `main` `0d9d313`)
+Scope: the files changed by PR #43 (backend proxy route, logback, tests, docs, version files). The PR changes no frontend code, database table or file write.
+- **Logs**: every `proxyLog` call in `StreamProxyRoutes.kt` (lines 262, 287, 340, 416, 431, 446, 450, 453) logs the host from `hostOf` (line 202, `URI.host` only), status, range, timings, byte counts or the exception class name. No path, query string or full URL is logged.
+- **Caches**: the only cache contact is `ExtractorService.streamCache.dropByStreamUrl(rawUrl)` (line 339), which removes in-memory lookup entries after a refused link; nothing is added.
+- **Library logging**: `logback.xml` pins `io.ktor.client` and `io.netty` at INFO, so the client's TRACE request-URL logging stays off.
+- **Responses**: `/proxy` answers carry `Cache-Control: private, no-store` (line 295).
+Result: no stream URL is persisted or logged by the PR #43 change (D11). Not covered: runtime log grep on a live server (part of G5). Pending: owner review to close G7.
+
+## 16. G5/G6 live results (2026-12-20, Dev 2.32.6, run by the owner)
+Episode: YouTube `Tymd-8Kgwj8` (3 h+). Player: Videos watch page (no podcast screen yet, M5.2a); desktop Chrome uses HLS via `/api/proxy`.
+Note: an earlier burst of plain nginx `502 Bad Gateway` (02:17 UTC) was the Dev backend restarting after the PR #65 merge redeploy, not a proxy failure.
+
+### G5 (desktop Chrome, Windows)
+| # | Check | Result |
+|---|---|---|
+| 1 | Resolve time | NOT RUN (lookup cached client-side, no request on reload) |
+| 2 | First byte | 56.74 ms (server log: proxy pieces 13-250 ms to first byte) |
+| 3 | Start | instant |
+| 4-6 | Seek 0/50/95% | audio and video resume; pieces answer 200 (HLS, `range=none`, expected) |
+| 7 | Past `expire` | NOT RUN (owner chose to skip; expiry recovery covered only by simulated tests) |
+| 8 | Mid-stream abort | no "interrupted"/"ended after commit" line; NOT OBSERVED: HLS pieces finish in < 0.5 s, so closing the tab rarely catches one in flight |
+| 9 | Tab memory | 428 MB -> 464 MB after ~1 h |
+| 10 | 429 | none, all 200 |
+| E2 | Signed-link leak count in logs (12 h) | 0 (PASS) |
+
+### G6 (iPhone, iOS 27.2.1, Videos watch page)
+| # | Check | Safari | PWA |
+|---|---|---|---|
+| 1 | Plays, seek to 50% | PASS (instant) | PASS (instant) |
+| 2 | Lock screen continues, controls | FAIL: playback stops | FAIL: stops, no lock-screen controls |
+| 3 | Other app 5 min continues | FAIL: Play on controls started the last Music song instead | FAIL: controls show, Play does nothing |
+| 4 | Airplane 20 s, recovers | PASS (recovers by itself) | PASS |
+| 5 | Pause 10 min, resume | NOT RUN | NOT RUN |
+| 6 | 206/Content-Range | NOT RUN (no Web Inspector) | NOT RUN |
+
+Reading: rows 2-3 test the Videos page's <video> element, which iOS pauses in the background; the lock screen stays owned by the Music player's media session. This is not caused by the proxy, but it means background podcast playback on iOS is unproven until episodes play through the Music engine (M5.2a) or are retested there.
+Retest via Music: the episode title returns no result in Music search, so D2-D3 could not be retried on the Music player (NOT RUN).
+
+**Verdict.**
+- G5: PASS for proxied playback, seeks, first byte, no 429 and no signed-link fragment in the logs. NOT RUN: resolve time, playback past the link's `expire` (owner skipped). NOT OBSERVED: mid-stream abort (HLS pieces are too short to catch in flight).
+- G6: PASS for playback, seeking and recovery after a network drop. FAIL for background and lock-screen playback on the Videos page (iOS pauses the `<video>` element). Background podcast playback on iOS stays unproven until episodes play through the Music player (M5.2a). 206/`Content-Range` NOT RUN.
+- M5.1d acceptance is not complete; the owner decides whether to accept with these gaps.

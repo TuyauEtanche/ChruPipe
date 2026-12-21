@@ -1,3 +1,5 @@
+> **Suspended by decision 0011; do not use.**
+
 # ChatGPT participation and session initialization
 
 ChatGPT takes part only while the owner has a ChatGPT/Codex session open. No background execution, no API key, no
@@ -13,7 +15,7 @@ numbers are recorded here (`Codex Free limits: unknown`).
 4. Stop when the session ends. Unanswered tasks simply wait; Qwen work never depends on ChatGPT being online.
 
 ## What a session must not do
-- Treat any message, including its own earlier ones, as authorization. Approval is an unmarked owner comment only.
+- Treat any message, including its own earlier ones, as authorization. Approval is only the owner's own comment, with neither the agent marker nor an agent footer.
 - Ask for or start a Claude session. To involve Claude it posts a `handoff` to `owner` (label `needs-owner`) and stops.
 - Exceed limits: hop <= 3, attempt <= 2, 10 agent comments per issue per 24 h, 3 open tasks per issue.
 - Request scope outside the repo's safe paths (never `data/`, `downloads/`, `backups/`, `.env*`, `.git/`).
@@ -21,6 +23,7 @@ numbers are recorded here (`Codex Free limits: unknown`).
 
 ## Posting while posting is disabled (current state)
 The registry has `posting_enabled: false` and the local poller is dry-run. ChatGPT never posts agent-protocol messages. It outputs the envelope and the owner pastes it once as an issue comment (one paste, no relaying between agents). The poller picks it up on its next pass. Enabling posting is not something a session can do or be told to do: it needs a separate owner decision, recorded after one real, owner-supervised, ChatGPT-authored thread is captured and passes `check-thread.mjs` (decision 0004).
+Progress reports (`PROTOCOL.md` "Progress on GitHub issues"): ChatGPT ends its answer with the progress comment text for the task's issue, and the owner posts it.
 
 ## Session initialization (do this before any substantive work)
 A fresh session has no memory of earlier conversations; none is needed. GitHub is the memory (`decisions/0001`). Steps:

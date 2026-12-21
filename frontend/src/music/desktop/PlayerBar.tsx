@@ -16,7 +16,9 @@ import {
 } from '../player'
 import { formatTrackTime } from '../queue'
 import { selectCurrentTrack, useMusicStore } from '../useMusicStore'
-import { artistPath, useIsLiked, useToggleLike } from '../library'
+import { useIsLiked, useToggleLike } from '../library'
+import { ownerPath } from '../podcast'
+import { RateButton, SkipButton, SleepButton, WatchButton } from '../PodcastParts'
 import { DevicesButton } from '../DevicesButton'
 import { coverClickOpens } from '../desktop'
 import { enterFullScreen, leaveFullScreen } from './FullScreenPlayer'
@@ -41,6 +43,16 @@ export function SeekBar({ className }: { className?: string }) {
   )
 }
 
+function PlayButton({ playing, loading }: { playing: boolean; loading: boolean }) {
+  return (
+    <button type="button" onClick={() => { void toggle() }} aria-label={playing ? 'Pause' : 'Play'}
+      className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-black transition-transform hover:scale-105">
+      {loading ? <Loader2 size={18} className="animate-spin" />
+        : playing ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" className="ml-0.5" />}
+    </button>
+  )
+}
+
 export default function PlayerBar() {
   const track = useMusicStore(selectCurrentTrack)
   const playing = useMusicStore(s => s.playing)
@@ -57,6 +69,7 @@ export default function PlayerBar() {
 
   if (!track) return null
   const RepeatIcon = repeat === 'one' ? Repeat1 : Repeat
+  const episode = track.kind === 'podcast'
   const VolumeIcon = volume === 0 ? VolumeX : volume < 0.5 ? Volume1 : Volume2
 
   return (
@@ -74,18 +87,27 @@ export default function PlayerBar() {
           <p className="truncate text-sm font-medium">{track.title}</p>
           {error
             ? <p className="truncate text-xs text-amber-400">{error}</p>
-            : <Link to={artistPath(track)} className="block truncate text-xs text-neutral-400 hover:text-primary hover:underline">{track.artist}</Link>}
+            : <Link to={ownerPath(track)} className="block truncate text-xs text-neutral-400 hover:text-primary hover:underline">{track.artist}</Link>}
         </div>
-        <button type="button" onClick={() => toggleLike.mutate({ track, liked: !liked })}
-          aria-label={liked ? 'Remove from liked songs' : 'Like'} aria-pressed={liked}
-          className={clsx('shrink-0 rounded-full p-2 hover:bg-neutral-800', liked ? 'text-red-500' : 'text-neutral-400 hover:text-primary')}>
-          <Heart size={18} fill={liked ? 'currentColor' : 'none'} />
-        </button>
+        {track.kind !== 'podcast' && (
+          <button type="button" onClick={() => toggleLike.mutate({ track, liked: !liked })}
+            aria-label={liked ? 'Remove from liked songs' : 'Like'} aria-pressed={liked}
+            className={clsx('shrink-0 rounded-full p-2 hover:bg-neutral-800', liked ? 'text-red-500' : 'text-neutral-400 hover:text-primary')}>
+            <Heart size={18} fill={liked ? 'currentColor' : 'none'} />
+          </button>
+        )}
       </div>
 
       {/* Controls and seek bar */}
       <div className="flex flex-col items-center gap-1">
         <div className="flex items-center gap-4">
+          {episode ? <>
+            <SleepButton size={18} />
+            <SkipButton direction="back" size={20} />
+            <PlayButton playing={playing} loading={loading} />
+            <SkipButton direction="forward" size={20} />
+            <RateButton compact />
+          </> : <>
           <button type="button" onClick={toggleShuffle} aria-label="Shuffle" aria-pressed={shuffle}
             className={clsx('rounded-full p-1.5', shuffle ? 'text-red-400' : 'text-neutral-400 hover:text-primary')}>
             <Shuffle size={18} />
@@ -93,11 +115,7 @@ export default function PlayerBar() {
           <button type="button" onClick={() => { void previous() }} aria-label="Previous song" className="rounded-full p-1.5 text-neutral-300 hover:text-primary">
             <SkipBack size={20} fill="currentColor" />
           </button>
-          <button type="button" onClick={() => { void toggle() }} aria-label={playing ? 'Pause' : 'Play'}
-            className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-black transition-transform hover:scale-105">
-            {loading ? <Loader2 size={18} className="animate-spin" />
-              : playing ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" className="ml-0.5" />}
-          </button>
+          <PlayButton playing={playing} loading={loading} />
           <button type="button" onClick={() => { void next(false) }} aria-label="Next song" className="rounded-full p-1.5 text-neutral-300 hover:text-primary">
             <SkipForward size={20} fill="currentColor" />
           </button>
@@ -106,12 +124,14 @@ export default function PlayerBar() {
             className={clsx('rounded-full p-1.5', repeat !== 'off' ? 'text-red-400' : 'text-neutral-400 hover:text-primary')}>
             <RepeatIcon size={18} />
           </button>
+          </>}
         </div>
         <SeekBar className="w-full max-w-xl" />
       </div>
 
-      {/* Queue, devices, volume, full screen */}
+      {/* Podcast controls, queue, devices, volume, full screen */}
       <div className="flex items-center justify-end gap-1">
+        {episode && <WatchButton track={track} size={18} />}
         <button type="button" onClick={() => showPanel('queue')} aria-label="Queue" aria-pressed={panel === 'queue'}
           className={clsx('hidden rounded-full p-2 lg:block', panel === 'queue' ? 'text-red-400' : 'text-neutral-400 hover:text-primary')}>
           <ListMusic size={18} />

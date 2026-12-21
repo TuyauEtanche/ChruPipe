@@ -12,13 +12,14 @@
 
 import axios from 'axios'
 import type {
-  SearchModel, VideoModel, StreamModel, ChannelModel,
+  SearchModel, VideoModel, StreamModel, ChannelModel, ChannelVideosPage, ChannelPlaylistsPage, YoutubePlaylistPage,
   CommentsModel, HistoryModel, WatchlistModel, PlaylistModel,
   PlaylistWithVideos, SubscriptionModel, DownloadModel, ServiceInfo,
   UserModel, AuthStatus, DownloadUsage,
   MusicSearchResult, MusicSearchType, MusicCollectionDetails, MusicTrack,
   ArchiveSourceModel, ArchiveVodModel, ArchivePlayModel,
   MusicArtistPage, MusicPlaylistSummary, MusicPlaylistDetails, FollowedArtist, MusicCollection, MusicArtist,
+  PodcastShow, PodcastResolved, PodcastSubscription, PodcastEpisodePage,
 } from '../types'
 
 const api = axios.create({
@@ -133,6 +134,18 @@ export const extractorApi = {
    */
   getChannel: (url: string) =>
     api.get<ChannelModel>('/channel', { params: { url } }).then(r => r.data),
+
+  /** A page of a channel's Videos tab (or its Shorts / Live tab with `tab`); `page` is the previous page's nextPage token. 410 = token expired. */
+  getChannelVideos: (url: string, page?: string, tab?: 'shorts' | 'livestreams') =>
+    api.get<ChannelVideosPage>('/channel/videos', { params: { url, ...(page ? { page } : {}), ...(tab ? { tab } : {}) } }).then(r => r.data),
+
+  /** A page of the channel's own YouTube playlists (empty when it has none) */
+  getChannelPlaylists: (url: string, page?: string) =>
+    api.get<ChannelPlaylistsPage>('/channel/playlists', { params: page ? { url, page } : { url } }).then(r => r.data),
+
+  /** A YouTube playlist: the header and first videos, or `page` (a nextPage token) for later videos. 410 = token expired. */
+  getYoutubePlaylist: (id: string, page?: string) =>
+    api.get<YoutubePlaylistPage>('/youtube/playlist', { params: page ? { id, page } : { id } }).then(r => r.data),
 
   /**
    * Get YouTube channel by ID (legacy shorthand).
@@ -528,4 +541,47 @@ export const podcastStateApi = {
     api.post<{ epoch: string; results: PodcastItemResult[] }>('/podcasts/progress/reset', { epoch, videoIds }).then(r => r.data),
   clearProgress: (epoch: string | null) =>
     api.post<{ epoch: string }>('/podcasts/progress/clear', epoch ? { epoch } : {}).then(r => r.data),
+}
+
+// ─────────────────────────────────────────────
+// Podcasts (M5.2a): find, follow and list episodes. Episodes are listed only
+// for shows you follow (owner decision O4); the server enforces it.
+// ─────────────────────────────────────────────
+
+export const podcastApi = {
+  search: (q: string, cursor?: string | null) =>
+    api.get<{ query: string; results: PodcastShow[]; nextCursor?: string | null }>('/podcasts/search', {
+      params: cursor ? { q, cursor } : { q },
+    }).then(r => r.data),
+  resolve: (url: string) =>
+    api.get<PodcastResolved>('/podcasts/resolve', { params: { url } }).then(r => r.data),
+  show: (id: number) => api.get<PodcastShow>(`/podcasts/shows/${id}`).then(r => r.data),
+  episodes: (id: number, cursor?: string | null) =>
+    api.get<PodcastEpisodePage>(`/podcasts/shows/${id}/episodes`, {
+      params: cursor ? { limit: 50, cursor } : { limit: 50 },
+    }).then(r => r.data),
+  subscriptions: () =>
+    api.get<{ subscriptions: PodcastSubscription[] }>('/podcasts/subscriptions').then(r => r.data.subscriptions),
+  subscription: (showId: number) =>
+    api.get<PodcastSubscription>(`/podcasts/subscriptions/${showId}`).then(r => r.data),
+  follow: (body: { showId: number } | { url: string; override?: boolean }) =>
+    api.post<PodcastSubscription>('/podcasts/subscriptions', body).then(r => r.data),
+  unfollow: (showId: number) => api.delete(`/podcasts/subscriptions/${showId}`).then(() => undefined),
+  refresh: (showId: number) =>
+    api.post<{ status: string; notBefore?: string | null }>(`/podcasts/subscriptions/${showId}/refresh`).then(r => r.data),
+}
+
+/** The server's machine-readable error code (PodcastApiError.code), if any */
+export function apiErrorCode(error: unknown): string | null {
+  const data = (error as { response?: { data?: unknown } })?.response?.data
+  if (data && typeof data === 'object' && 'code' in data && typeof (data as { code: unknown }).code === 'string') {
+    return (data as { code: string }).code
+  }
+  return null
+}
+
+/** The HTTP status of a failed request, if any */
+export function apiStatus(error: unknown): number | null {
+  const status = (error as { response?: { status?: unknown } })?.response?.status
+  return typeof status === 'number' ? status : null
 }

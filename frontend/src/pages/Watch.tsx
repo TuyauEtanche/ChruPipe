@@ -34,6 +34,7 @@ import { useAuth } from '../components/auth/AuthGate'
 import { connectApi } from '../api/client'
 import { usePlayerBridge } from '../connect/usePlayerBridge'
 import { useWatchProgress } from '../hooks/useWatchProgress'
+import { startSecondsParam } from '../music/podcast'
 import { selectRemoteActive, useConnectStore } from '../connect/useConnectStore'
 import RemotePlayerCard from '../connect/RemotePlayerCard'
 import DevicePicker from '../connect/DevicePicker'
@@ -152,7 +153,14 @@ export default function Watch() {
   const playbackUrl = playbackSourceUrl ? proxyMediaUrl(playbackSourceUrl, stream?.title) : ''
   const effectivePlaybackUrl = directPlaybackFallback ? playbackSourceUrl : playbackUrl
   const isYoutubeHls = stream?.service === 'youtube' && Boolean(hlsSourceUrl) && useHls
-  const videoElementKey = `${useHls ? `hls-${contentKey}` : effectivePlaybackUrl}#${reloadNonce}`
+  // While this video plays on another device there is no <video> here. The effects that attach to the element
+  // (HLS, subtitles, Up next, device reporting) are keyed on videoElementKey, so the key changes when the
+  // element appears ("Play here instead") and they run again.
+  const remoteActive = useConnectStore(selectRemoteActive)
+  const pendingLoadId = useConnectStore(s => s.pendingLoad?.videoId)
+  const [remoteFor, setRemoteFor] = useState<string | null>(null)
+  const showRemote = Boolean(remoteActive && remoteFor === contentKey && pendingLoadId !== contentKey)
+  const videoElementKey = `${useHls ? `hls-${contentKey}` : effectivePlaybackUrl}#${reloadNonce}${showRemote ? '#remote' : ''}`
 
   /**
    * Fetches fresh video links and rebuilds the player at [position]. Used
@@ -185,10 +193,7 @@ export default function Watch() {
     video: connectVideo,
     captions: stream && stream.subtitles.length > 0 ? { on: subtitlesEnabled, set: setSubtitlesEnabled } : null,
   })
-  const remoteActive = useConnectStore(selectRemoteActive)
   const connectEnabled = useConnectStore(s => s.enabled)
-  const pendingLoadId = useConnectStore(s => s.pendingLoad?.videoId)
-  const [remoteFor, setRemoteFor] = useState<string | null>(null)
   const [showDevicePicker, setShowDevicePicker] = useState(false)
   const connectDecidedRef = useRef<string | null>(null)
   // Like Spotify: while another of your devices is playing, opening a video
@@ -204,7 +209,6 @@ export default function Watch() {
       connectApi.command({ type: 'load', video: connectVideo, play: true }, remote.id).catch(() => setRemoteFor(null))
     }
   }, [connectVideo, contentKey])
-  const showRemote = Boolean(remoteActive && remoteFor === contentKey && pendingLoadId !== contentKey)
   useEffect(() => () => useConnectStore.getState().setNeedsTapForSound(false), [contentKey])
 
   // ─── Up next (queue, then autoplay) and chapters ──────────
@@ -444,7 +448,7 @@ export default function Watch() {
       if (hlsRef.current === hls) hlsRef.current = null
       hls.destroy()
     }
-  }, [playbackUrl, useHls, isYoutubeHls, stream?.title, fallbackFromHls, reloadNonce])
+  }, [playbackUrl, useHls, isYoutubeHls, stream?.title, fallbackFromHls, reloadNonce, showRemote])
 
   // ─────────────────────────────────────────────────────────
   // Sync volume and playback rate from stored preferences
@@ -453,7 +457,7 @@ export default function Watch() {
     if (!videoRef.current) return
     videoRef.current.volume = volume
     videoRef.current.playbackRate = playbackRate
-  }, [playbackUrl, volume, playbackRate])
+  }, [playbackUrl, volume, playbackRate, showRemote])
 
   // Resume position, saving progress and adding to History: see hooks/useWatchProgress
   const progressInfo = stream && contentKey
@@ -467,6 +471,7 @@ export default function Watch() {
     pendingPositionRef: pendingPlaybackPositionRef,
     elementKey: videoElementKey,
     sourceKey: playbackUrl,
+    startAt: startSecondsParam(searchParams.get('t')),
   })
 
   // ─────────────────────────────────────────────────────────

@@ -183,6 +183,42 @@ class EpisodeWalkerTest {
     }
 
     @Test
+    fun `skipped Shorts do not make a walk LIMITED, and the rest of the list is kept in order`() {
+        val shorts = setOf(3, 40, 41)
+        // The head recheck at the end asks again and must see the same list
+        val source = ListSource(100, intercept = { _, _ -> Eps.page(0..99, shortIndexes = shorts) })
+        val r = walk(source)
+        assertEquals(RefreshKind.COMPLETE, r.kind)
+        assertNull(r.reason)
+        assertEquals(0, r.discardedRows)
+        assertEquals((0..99).filter { it !in shorts }.map(Eps::id), r.episodes.map { it.videoId })
+    }
+
+    @Test
+    fun `a later page of nothing but Shorts does not stop the walk`() {
+        val source = ListSource(0, intercept = { n, _ ->
+            when (n) {
+                1 -> Eps.page(0..99, next = "t1")
+                2 -> Eps.page(100..149, next = "t2", shortIndexes = (100..149).toSet())
+                3 -> Eps.page(150..169)
+                else -> Eps.page(0..99, next = "t1")   // the head recheck
+            }
+        })
+        val r = walk(source)
+        assertEquals(RefreshKind.COMPLETE, r.kind)
+        assertEquals((0..99).plus(150..169).map(Eps::id), r.episodes.map { it.videoId })
+    }
+
+    @Test
+    fun `a first page of nothing but Shorts is treated as empty, so a wrong Shorts check cannot wipe a show`() {
+        val source = ListSource(0, intercept = { _, _ -> Eps.page(0..9, shortIndexes = (0..9).toSet()) })
+        val r = walk(source)
+        assertEquals(RefreshKind.PARTIAL, r.kind)
+        assertEquals(RefreshReason.EMPTY, r.reason)
+        assertTrue(r.episodes.isEmpty())
+    }
+
+    @Test
     fun `an empty first page is PARTIAL (nothing to apply), and rows that are all unusable are malformed`() {
         val empty = walk(ListSource(0))
         assertEquals(RefreshKind.PARTIAL, empty.kind)
