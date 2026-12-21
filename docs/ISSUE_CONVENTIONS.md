@@ -13,7 +13,7 @@ The one canonical place for how issues are opened, labelled and closed (issue #4
 - `priority: low`: when time allows.
 - `priority: deferred`: parked by the owner.
 
-**`area:`** one or more only when genuinely cross-cutting: `area: backend`, `area: frontend`, `area: extractor`, `area: music`, `area: videos`, `area: archive`, `area: infrastructure`, `area: tooling`, `area: security`.
+**`area:`** at least one; several only when genuinely cross-cutting: `area: backend`, `area: frontend`, `area: extractor`, `area: music`, `area: videos`, `area: archive`, `area: infrastructure`, `area: tooling`, `area: security`.
 
 **Status** (zero or one; remove it when it stops applying):
 - `status: needs-triage`: new, labels incomplete.
