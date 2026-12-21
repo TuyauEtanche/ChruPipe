@@ -53,14 +53,26 @@ export function useStream(id: string) {
   })
 }
 
-export function useChannel(id: string) {
-  return useQuery({
-    queryKey: ['channel', id],
+/**
+ * A channel stays fresh for 20 minutes: coming back to it keeps the same first page and next-page token, so the
+ * endless Videos list is not reset (page tokens last 30 minutes on the server)
+ */
+export const CHANNEL_STALE_MS = 20 * 60_000
+
+export function channelQueryOptions(id: string) {
+  return {
+    queryKey: ['channel', id] as const,
     queryFn: () => id.startsWith('http')
       ? extractorApi.getChannel(id)
       : extractorApi.getChannelById(id),
     enabled: !!id,
-  })
+    staleTime: CHANNEL_STALE_MS,
+    gcTime: CHANNEL_STALE_MS,
+  }
+}
+
+export function useChannel(id: string) {
+  return useQuery(channelQueryOptions(id))
 }
 
 export function useTrending() {

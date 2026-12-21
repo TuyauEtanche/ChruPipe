@@ -118,6 +118,31 @@ export interface ChannelModel {
   bannerUrl: string
   videos: VideoModel[]
   service: string
+  /** Ids of the channel's tabs: videos, shorts, livestreams, playlists */
+  tabs?: string[]
+  /** Opaque token for the next page of videos; absent at the end */
+  nextPage?: string | null
+}
+
+/** One page of a channel's Videos tab (GET /channel/videos) */
+export interface ChannelVideosPage {
+  videos: VideoModel[]
+  nextPage?: string | null
+}
+
+/** A creator-made YouTube playlist from a channel's Playlists tab */
+export interface ChannelPlaylistItem {
+  id: string
+  title: string
+  thumbnailUrl: string
+  /** -1 when YouTube does not say */
+  videoCount: number
+  uploader: string
+}
+
+export interface ChannelPlaylistsPage {
+  items: ChannelPlaylistItem[]
+  nextPage?: string | null
 }
 
 // ─────────────────────────────────────────────

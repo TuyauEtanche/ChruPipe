@@ -45,6 +45,7 @@ class ChannelBrowseTest {
         val playlistFirst: ChannelSource.FirstPlaylist? = null,
         val playlistPages: Map<String, ChannelSource.Chunk> = emptyMap(),
         val handlerFor: (String) -> ListLinkHandler,
+        val service: String = "youtube",
     ) : ChannelSource {
         val fetchedPages = mutableListOf<String>()
         var firstTabCalls = 0
@@ -55,7 +56,7 @@ class ChannelBrowseTest {
             val has = wanted in tabs
             return ChannelSource.FirstTab(
                 channelName = "Rick Astley", channelUrl = "https://www.youtube.com/channel/UCuAXFkgsw1L7xaCfnd5JJOw",
-                tabs = tabs, tab = if (has) handlerFor(wanted) else null, service = "youtube",
+                tabs = tabs, tab = if (has) handlerFor(wanted) else null, service = service,
                 items = if (has) firstItems[wanted].orEmpty() else emptyList(),
                 next = if (has && pages.containsKey("$wanted:1")) Page("https://internal.example/secret?page=1") else null,
             )
@@ -142,6 +143,19 @@ class ChannelBrowseTest {
         assertEquals(3, channel["videos"]!!.jsonArray.size)
         val next = channel["nextPage"]!!.jsonPrimitive.content
         assertFalse(next.contains("internal.example"), "the NewPipe page URL never reaches the client")
+    }
+
+    @Test
+    fun `a channel from another service gets no next-page token`() = withApi {
+        install(FakeSource(
+            tabs = listOf("videos"), firstItems = mapOf("videos" to listOf(stream(1))),
+            pages = mapOf("videos:1" to ChannelSource.Chunk(listOf(stream(2)), null)),
+            handlerFor = ::handler, service = "soundcloud",
+        ))
+        val (me, _) = ownerAndKid()
+        val channel = me.get("/channel?url=${enc(channelUrl)}").json().jsonObject
+        assertEquals(1, channel["videos"]!!.jsonArray.size)
+        assertEquals(JsonNull, channel["nextPage"] ?: JsonNull)
     }
 
     @Test

@@ -1,0 +1,101 @@
+import { useEffect, useRef, type RefObject } from 'react'
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
+import { apiStatus, extractorApi } from '../api/client'
+import { CHANNEL_STALE_MS } from './index'
+import type { ChannelModel, ChannelPlaylistItem, ChannelPlaylistsPage, ChannelVideosPage, VideoModel } from '../types'
+
+/** The tab ids a channel page can show */
+export type ChannelTab = 'videos' | 'playlists'
+
+/** Which tab the URL asks for; Playlists only when the channel has that tab */
+export function channelTabFor(param: string | null, tabs: string[] | undefined): ChannelTab {
+  return param === 'playlists' && !!tabs?.includes('playlists') ? 'playlists' : 'videos'
+}
+
+/** The token for the next page, or undefined at the end (stops the paging) */
+export function nextPageParam(last: { nextPage?: string | null }): string | undefined {
+  return last.nextPage || undefined
+}
+
+/** Pages joined into one list, a repeated item (the same video on two pages) kept once */
+export function uniqueBy<T>(pages: T[][], key: (item: T) => string): T[] {
+  const seen = new Set<string>()
+  const out: T[] = []
+  for (const item of pages.flat()) {
+    const k = key(item)
+    if (!seen.has(k)) { seen.add(k); out.push(item) }
+  }
+  return out
+}
+
+/** A page token stays valid about 30 minutes; the server answers 410 after that */
+export const isPageExpired = (error: unknown) => apiStatus(error) === 410
+
+/** Query options for the channel's videos: starts from the channel's own first page, then follows nextPage tokens */
+export function channelVideosOptions(channel: ChannelModel) {
+  const first = channel.nextPage ?? null
+  return {
+    // The first page's token is part of the key: a reloaded channel (new token) starts a fresh list
+    queryKey: ['channel-videos', channel.url, first, channel.videos.length] as const,
+    queryFn: ({ pageParam }: { pageParam: string | undefined }) => extractorApi.getChannelVideos(channel.url, pageParam),
+    initialPageParam: undefined as string | undefined,
+    initialData: {
+      pages: [{ videos: channel.videos, nextPage: first } satisfies ChannelVideosPage],
+      pageParams: [undefined as string | undefined],
+    },
+    getNextPageParam: nextPageParam,
+    staleTime: Infinity,
+    // Kept as long as the channel itself, so coming back after a video keeps the loaded list
+    gcTime: CHANNEL_STALE_MS,
+    retry: (count: number, error: unknown) => !isPageExpired(error) && count < 2,
+  }
+}
+
+/** The channel's videos, endlessly */
+export function useChannelVideos(channel: ChannelModel) {
+  const query = useInfiniteQuery(channelVideosOptions(channel))
+  const videos: VideoModel[] = uniqueBy(query.data?.pages.map(p => p.videos) ?? [], v => v.id)
+  return { ...query, videos, expired: isPageExpired(query.error) }
+}
+
+/** The channel's own YouTube playlists, endlessly; only runs when [enabled] (the tab is open) */
+export function useChannelPlaylists(url: string, enabled: boolean) {
+  const query = useInfiniteQuery({
+    queryKey: ['channel-playlists', url],
+    queryFn: ({ pageParam }) => extractorApi.getChannelPlaylists(url, pageParam),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last: ChannelPlaylistsPage) => nextPageParam(last),
+    enabled,
+    staleTime: 5 * 60_000,
+    retry: (count, error) => !isPageExpired(error) && count < 2,
+  })
+  const playlists: ChannelPlaylistItem[] = uniqueBy(query.data?.pages.map(p => p.items) ?? [], p => p.id)
+  return { ...query, playlists, expired: isPageExpired(query.error) }
+}
+
+/** After a 410 (expired token) throw away the cached lists and reload the channel from page 1 */
+export function useRestartChannel() {
+  const qc = useQueryClient()
+  return () => {
+    qc.removeQueries({ queryKey: ['channel-videos'] })
+    qc.removeQueries({ queryKey: ['channel-playlists'] })
+    return qc.invalidateQueries({ queryKey: ['channel'] })
+  }
+}
+
+/** Calls [loadMore] whenever the returned sentinel element comes near the bottom of the screen */
+export function useEndlessScroll(
+  hasNext: boolean, busy: boolean, loadMore: () => unknown,
+): RefObject<HTMLDivElement> {
+  const sentinel = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const element = sentinel.current
+    if (!element || !hasNext) return
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(e => e.isIntersecting) && !busy) void loadMore()
+    }, { rootMargin: '400px' })
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [hasNext, busy, loadMore])
+  return sentinel
+}

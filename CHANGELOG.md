@@ -6,6 +6,15 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.36.0 — 2026-12-21
+
+- Channels: a channel's Videos list now keeps loading as you scroll, instead of
+  stopping at 30 videos. Channels that have playlists get a Playlists tab next to
+  Videos (the tab is in the address, `?tab=playlists`) showing the creator's own
+  YouTube playlists with a video count. If a list went out of date while the page
+  stayed open, it offers a reload. Opening a playlist comes in the next release
+  (Refs #95).
+
 ## 2.35.0 — 2026-12-21
 
 - Channels (backend only, no screen change yet): a channel now lists its tabs and
