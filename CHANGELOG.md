@@ -6,6 +6,16 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.34.0 — 2026-12-21
+
+- Podcasts: "Watch video" now shows the episode's video inside Now Playing (and
+  the computer full-screen view) with no page change. The picture is muted and
+  small (up to 480p, no second copy of the sound); the Music player's audio
+  stays in charge, so locking an iPhone pauses the picture but not the sound.
+  On unlock the picture jumps to where the audio is. Speed, seeking and pausing
+  are followed. The button on an episode row and on the computer player bar
+  still opens the video page.
+
 ## 2.33.0 — 2026-12-21
 
 - Podcasts in ChruPipe Music (M5.2a). Search has a Podcasts chip (or paste a

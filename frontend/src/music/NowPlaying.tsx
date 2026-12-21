@@ -21,6 +21,7 @@ import { DevicesButton } from './DevicesButton'
 import { addToMusicPlaylist, useIsLiked, useToggleLike } from './library'
 import { ownerPath } from './podcast'
 import { PodcastControls } from './PodcastParts'
+import EpisodeVideo from './EpisodeVideo'
 
 export default function NowPlaying() {
   const musicMode = useModeStore(s => s.mode) === 'music'
@@ -37,6 +38,7 @@ export default function NowPlaying() {
   const error = useMusicStore(s => s.error)
   const needsTap = useMusicStore(s => s.needsTap)
   const radioLoading = useMusicStore(s => s.radioLoading)
+  const videoOn = useMusicStore(s => s.episodeVideo)
   const [showQueue, setShowQueue] = useState(false)
   // While dragging the seek bar, show where it will go
   const [scrub, setScrub] = useState<number | null>(null)
@@ -129,11 +131,13 @@ export default function NowPlaying() {
           </div>
         ) : (
           <div className="flex flex-1 items-center justify-center py-4 min-h-0">
-            <img
-              src={thumbnailUrl(track.thumbnailUrl)}
-              alt=""
-              className="aspect-square w-full max-h-full max-w-[min(100%,24rem)] rounded-xl object-cover bg-neutral-800 shadow-2xl"
-            />
+            {episode && videoOn ? <EpisodeVideo key={track.id} videoId={track.id} className="max-h-full" /> : (
+              <img
+                src={thumbnailUrl(track.thumbnailUrl)}
+                alt=""
+                className="aspect-square w-full max-h-full max-w-[min(100%,24rem)] rounded-xl object-cover bg-neutral-800 shadow-2xl"
+              />
+            )}
           </div>
         )}
 

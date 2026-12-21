@@ -52,6 +52,8 @@ export interface MusicState {
   streamRanges: boolean | null
   /** The sleep timer, if one is running (not kept across reloads) */
   sleep: SleepTimer | null
+  /** Now Playing shows the video of the episode that is playing (muted; the audio stays the master). Not kept across reloads. */
+  episodeVideo: boolean
 }
 
 export const useMusicStore = create<MusicState>()(
@@ -76,6 +78,7 @@ export const useMusicStore = create<MusicState>()(
       position: 0,
       duration: 0,
       needsTap: false,
+      episodeVideo: false,
       nowPlayingOpen: false,
       connectOpen: false,
       radioLoading: false,
