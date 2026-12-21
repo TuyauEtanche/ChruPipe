@@ -3,16 +3,18 @@
  * the filter chips, the sort order and the downloaded badges. Pure helpers
  * (tested); the screens are pages/MusicLibrary.tsx and desktop/LibraryPanel.tsx.
  */
-import type { FollowedArtist, MusicCollection, MusicPlaylistSummary } from '../types'
+import type { FollowedArtist, MusicCollection, MusicPlaylistSummary, PodcastSubscription } from '../types'
 import { artistPath, musicPlaylistPath, songCount } from './library'
 import { collectionPath } from './CollectionGrid'
+import { podcastShowPath } from './podcast'
 
-export type LibraryFilter = 'all' | 'playlists' | 'artists' | 'albums' | 'downloaded'
+export type LibraryFilter = 'all' | 'playlists' | 'podcasts' | 'artists' | 'albums' | 'downloaded'
 export type LibrarySort = 'recents' | 'added' | 'az'
 export type LibraryView = 'list' | 'grid'
 
 export const LIBRARY_FILTERS: { id: Exclude<LibraryFilter, 'all'>; label: string }[] = [
   { id: 'playlists', label: 'Playlists' },
+  { id: 'podcasts', label: 'Podcasts' },
   { id: 'artists', label: 'Artists' },
   { id: 'albums', label: 'Albums' },
   { id: 'downloaded', label: 'Downloaded' },
@@ -29,7 +31,7 @@ export interface ListDownload { saved: number; coming: number }
 
 export interface LibraryItem {
   key: string
-  kind: 'liked' | 'device' | 'playlist' | 'artist' | 'album'
+  kind: 'liked' | 'device' | 'playlist' | 'artist' | 'album' | 'podcast'
   title: string
   subtitle: string
   covers: string[]
@@ -48,6 +50,8 @@ export interface LibrarySources {
   playlists: MusicPlaylistSummary[]
   artists: FollowedArtist[]
   saved: MusicCollection[]
+  /** Followed podcast shows (absent: none, or not loaded yet) */
+  podcasts?: PodcastSubscription[]
   /** Lists saved on this device, by their page (e.g. /music/playlist/3) */
   downloads?: Record<string, ListDownload>
 }
@@ -88,6 +92,14 @@ export function libraryItems(src: LibrarySources, filter: LibraryFilter): Librar
   for (const a of src.artists) {
     add({ key: `a${a.channelId}`, kind: 'artist', title: a.name, subtitle: 'Artist', covers: a.thumbnailUrl ? [a.thumbnailUrl] : [], to: artistPath(a), addedAt: a.followedAt })
   }
+  for (const s of src.podcasts ?? []) {
+    add({
+      key: `pod${s.showId}`, kind: 'podcast', title: s.show.title,
+      subtitle: `Podcast${s.show.publisher ? ` · ${s.show.publisher}` : ''}`,
+      covers: s.show.thumbnailUrl ? [s.show.thumbnailUrl] : [],
+      to: podcastShowPath(s.showId), addedAt: Date.parse(s.subscribedAt) || 0,
+    })
+  }
   return all.filter(item => matchesFilter(item, filter))
 }
 
@@ -95,6 +107,7 @@ export function matchesFilter(item: LibraryItem, filter: LibraryFilter): boolean
   switch (filter) {
     case 'all': return true
     case 'playlists': return item.kind === 'liked' || item.kind === 'playlist'
+    case 'podcasts': return item.kind === 'podcast'
     case 'artists': return item.kind === 'artist'
     case 'albums': return item.kind === 'album'
     case 'downloaded': return item.download !== null
@@ -122,7 +135,7 @@ export function searchLibrary(items: LibraryItem[], text: string): LibraryItem[]
 
 /** Pages that count as opening something in your library (for Recents) */
 export function libraryPageOf(pathname: string, search: string): string | null {
-  if (/^\/music\/(playlist|artist)\/[^/]+$/.test(pathname) || pathname === '/music/liked' || pathname === '/offline') return pathname
+  if (/^\/music\/(playlist|artist|podcast)\/[^/]+$/.test(pathname) || pathname === '/music/liked' || pathname === '/offline') return pathname
   if (pathname === '/music/collection' && search) return pathname + search
   return null
 }
@@ -146,6 +159,7 @@ export function downloadingLine(finished: number, active: number): string | null
 export function emptyLibraryHint(filter: LibraryFilter, searching: boolean): string {
   if (searching) return 'Nothing in your library matches that.'
   switch (filter) {
+    case 'podcasts': return 'Search for a podcast and tap Follow.'
     case 'artists': return 'Open an artist and tap Follow.'
     case 'albums': return 'Open an album and tap the bookmark to keep it here.'
     case 'downloaded': return 'Tap the download button on an album or playlist to keep it on this device.'

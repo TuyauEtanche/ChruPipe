@@ -34,6 +34,7 @@ import { useAuth } from '../components/auth/AuthGate'
 import { connectApi } from '../api/client'
 import { usePlayerBridge } from '../connect/usePlayerBridge'
 import { useWatchProgress } from '../hooks/useWatchProgress'
+import { startSecondsParam } from '../music/podcast'
 import { selectRemoteActive, useConnectStore } from '../connect/useConnectStore'
 import RemotePlayerCard from '../connect/RemotePlayerCard'
 import DevicePicker from '../connect/DevicePicker'
@@ -467,6 +468,7 @@ export default function Watch() {
     pendingPositionRef: pendingPlaybackPositionRef,
     elementKey: videoElementKey,
     sourceKey: playbackUrl,
+    startAt: startSecondsParam(searchParams.get('t')),
   })
 
   // ─────────────────────────────────────────────────────────
