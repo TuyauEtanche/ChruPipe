@@ -47,6 +47,12 @@ class ArchiveHls(
     private val layouts = ConcurrentHashMap<String, Mp4Layout>()
     private val locks = ConcurrentHashMap<String, Mutex>()
     private val evictLock = Any()
+    private val log = org.slf4j.LoggerFactory.getLogger(ArchiveHls::class.java)
+    private val upstreamBytes = java.util.concurrent.atomic.AtomicLong()
+    private val upstreamNanos = java.util.concurrent.atomic.AtomicLong()
+
+    /** Storage reads made for ffmpeg (bytes, wall time), reported per segment in the log */
+    fun recordUpstream(bytes: Long, nanos: Long) { upstreamBytes.addAndGet(bytes); upstreamNanos.addAndGet(nanos) }
 
     val token: ArchiveHlsToken by lazy { ArchiveHlsToken.fromFile(File(root, "secret.key")) }
 
@@ -224,9 +230,13 @@ class ArchiveHls(
         val tmp = File(out.parentFile, "seg-$n.ts.part")
         val err = File(out.parentFile, "seg-$n.err")
         var failure: String? = null
+        val queuedAt = System.nanoTime()
+        var ffmpegMs = 0L
+        val bytes0 = upstreamBytes.get(); val nanos0 = upstreamNanos.get()
         try {
         for (attempt in 1..ATTEMPTS) {
             failure = ffmpegSlots.withPermit {
+                val runStart = System.nanoTime()
                 val process = ProcessBuilder(
                     ffmpeg, "-nostdin", "-v", "error", "-y", "-copyts",
                     "-ss", fmt(ss), "-i", "${localBase?.invoke() ?: local.baseUrl()}/vod/$id", "-to", fmt(to),
@@ -243,6 +253,7 @@ class ArchiveHls(
                     }
                 } finally {
                     if (process.isAlive) { process.destroyForcibly(); process.waitFor(5, TimeUnit.SECONDS) }
+                    ffmpegMs += (System.nanoTime() - runStart) / 1_000_000
                 }
             }
             if (failure == null) break
@@ -254,6 +265,10 @@ class ArchiveHls(
         err.delete()
         if (failure != null) error(failure)
         if (!tmp.renameTo(out)) { out.delete(); if (!tmp.renameTo(out)) error("Couldn't store segment $n") }
+        // the storage numbers are totals over every segment generated in the same window, so approximate under prefetch
+        log.info("HLS segment {}#{} ready in {} ms (ffmpeg {} ms, storage reads in window {} KB / {} ms, segment {} bytes)",
+            id.take(8), n, (System.nanoTime() - queuedAt) / 1_000_000, ffmpegMs,
+            (upstreamBytes.get() - bytes0) / 1024, (upstreamNanos.get() - nanos0) / 1_000_000, out.length())
         evict(keep = out)
         return out
     }
