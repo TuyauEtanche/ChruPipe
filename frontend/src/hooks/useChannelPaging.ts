@@ -107,7 +107,9 @@ export function youtubePlaylistOptions(id: string) {
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last: YoutubePlaylistPage) => nextPageParam(last),
     enabled: !!id,
-    staleTime: 5 * 60_000,
+    staleTime: CHANNEL_STALE_MS,
+    // As long as page tokens live, so coming back after a video keeps the loaded list
+    gcTime: CHANNEL_STALE_MS,
     retry: (count: number, error: unknown) => !isPageExpired(error) && count < 2,
   }
 }
