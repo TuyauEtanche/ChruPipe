@@ -42,6 +42,7 @@ import TapForSound from '../connect/TapForSound'
 import UpNextOverlay from '../connect/UpNextOverlay'
 import QueuePanel from '../connect/QueuePanel'
 import ChapterList from '../components/video/ChapterList'
+import { loadContext, playlistNext, playlistWatchPath } from '../playlist/playlistContext'
 import { pickUpNext, useQueue, useQueueActions, type UpNext } from '../connect/queue'
 import { isWatched } from '../utils/watched'
 import { watchPath } from '../utils/playback'
@@ -218,17 +219,21 @@ export default function Watch() {
   const autoplay = useAppStore(s => s.autoplay)
   const [upNext, setUpNext] = useState<UpNext | null>(null)
   const [playheadSecond, setPlayheadSecond] = useState(0)
-  const upNextInputs = useRef({ queue, history, autoplay, hideShorts, stream, contentKey })
-  upNextInputs.current = { queue, history, autoplay, hideShorts, stream, contentKey }
+  // Play all on a YouTube playlist: /watch/:id?list=&index= (Watch page only; the shared queue is not used)
+  const listId = searchParams.get('list')
+  const listIndex = Number(searchParams.get('index') ?? 0) || 0
+  const upNextInputs = useRef({ queue, history, autoplay, hideShorts, stream, contentKey, listId, listIndex })
+  upNextInputs.current = { queue, history, autoplay, hideShorts, stream, contentKey, listId, listIndex }
   useEffect(() => { setUpNext(null) }, [contentKey])
   useEffect(() => {
     const video = videoRef.current
     if (!video) return
     const onEnded = () => {
-      const { queue, history, autoplay, hideShorts, stream, contentKey } = upNextInputs.current
+      const { queue, history, autoplay, hideShorts, stream, contentKey, listId, listIndex } = upNextInputs.current
       if (!stream) return
       setUpNext(pickUpNext(queue, stream.relatedVideos, {
         currentId: contentKey, autoplay, hideShorts,
+        playlistNext: listId ? playlistNext(loadContext(listId), contentKey, listIndex) : null,
         isWatched: (id, duration) => isWatched(history?.find(h => h.videoId === id), duration),
       }))
     }
@@ -248,8 +253,10 @@ export default function Watch() {
     if (!upNext) return
     setUpNext(null)
     if (upNext.itemId != null) queueActions.remove.mutate(upNext.itemId)
-    navigate(watchPath({ id: upNext.video.videoId, url: upNext.video.url || undefined }))
-  }, [upNext, navigate, queueActions.remove])
+    navigate(upNext.playlistIndex != null && listId
+      ? playlistWatchPath(upNext.video, listId, upNext.playlistIndex)
+      : watchPath({ id: upNext.video.videoId, url: upNext.video.url || undefined }))
+  }, [upNext, navigate, queueActions.remove, listId])
   const preferredQualityRef = useRef(preferredQuality)
   preferredQualityRef.current = preferredQuality
 

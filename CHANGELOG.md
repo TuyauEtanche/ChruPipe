@@ -6,6 +6,14 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.38.0 — 2026-12-21
+
+- Playlists: Play all and Shuffle on a YouTube playlist. Videos play in order on
+  the Watch page and "Up next" offers the next one when a video ends, after
+  anything you queued and before autoplay. A shuffle keeps its order for the
+  session. The shared up-next queue (visible on your other devices) is not
+  touched. Playlists longer than 300 videos play their first 300 (Closes #95).
+
 ## 2.37.0 — 2026-12-21
 
 - Playlists: a playlist from a channel's Playlists tab now opens. The page shows
