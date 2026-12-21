@@ -42,7 +42,7 @@ Guidance for choosing the Claude tier. It authorizes nothing: no new model, no h
   - Find where a symbol is used, on the owner's PC with the runner: local Qwen, read-only; report `unverified` until checked.
   - G-gate or final PR review: Opus.
   - Typo or a `STATUS.md` line: Haiku.
-- **No automatic escalation and no hosted fallback.** Move Sonnet to Opus only after two failures on the same problem.
+- **No automatic escalation and no hosted fallback.** A Sonnet task that fails twice on the same problem moves to Opus; Opus-first work (above) starts on Opus.
 
 ## Task identity
 - `task_id`: `T<issue>-<NNN>`, the next number in that issue's ledger comment. Example `T16-004`.
