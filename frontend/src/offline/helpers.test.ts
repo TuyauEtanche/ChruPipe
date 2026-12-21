@@ -80,6 +80,17 @@ describe('the "On this device" page', () => {
     expect(s.inProgress.map(i => i.key)).toEqual(['3', '4'])
   })
 
+  it('keeps saved podcast episodes out of Songs and in their own list', () => {
+    const s = sections([
+      item({ key: 'a', kind: 'song', addedAt: 1 }),
+      item({ key: 'b', kind: 'song', source: 'podcast', addedAt: 2 }),
+      item({ key: 'c', kind: 'song', source: 'podcast', status: 'downloading', addedAt: 3 }),
+    ])
+    expect(s.songs.map(i => i.key)).toEqual(['a'])
+    expect(s.podcasts.map(i => i.key)).toEqual(['b'])
+    expect(s.inProgress.map(i => i.key)).toEqual(['c'])
+  })
+
   it('shows progress and sizes in everyday units', () => {
     expect(progressOf(item({ status: 'downloading', bytes: 25, total: 100 }))).toBe(0.25)
     expect(progressOf(item({ status: 'preparing', bytes: 0, total: 0 }))).toBe(0)

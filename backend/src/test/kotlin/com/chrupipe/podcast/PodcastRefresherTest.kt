@@ -27,11 +27,11 @@ class PodcastRefresherTest {
 
     private fun refresher(
         source: PodcastSource = ListSource(150),
-        capacity: Int = 200, pending: Int = 10, gate: RequestGate = RequestGate(minGapMs = 0),
+        capacity: Int = 200, pending: Int = 10, gate: RequestGate = RequestGate(minGapMs = 0), descriptionBatch: Int = PodcastRefresher.DESCRIPTION_BATCH,
     ) = PodcastRefresher(
         source = { source }, gate = gate, limits = WalkLimits(retryDelayMs = 5), intervalMs = 3_600_000L,
         clock = { now.get() }, random = Random(1), queueCapacity = capacity, maxPendingPerUser = pending,
-        manualCooldownMs = 300_000L, startupDelayMs = 0, tickMs = 50,
+        manualCooldownMs = 300_000L, startupDelayMs = 0, tickMs = 50, descriptionBatch = descriptionBatch,
     )
 
     private var n = 0
@@ -275,5 +275,76 @@ class PodcastRefresherTest {
         r.processAll()
         // each walk is a page plus the head recheck
         times.zipWithNext().forEach { (a, b) -> assertTrue(b - a >= 70, "gap ${b - a}") }
+    }
+
+    // ── Descriptions ─────────────────────────────────────────
+
+    private class DescSource(val failAt: Int? = null, val total: Int = 25) : PodcastSource {
+        val inner = ListSource(total)
+        val asked = mutableListOf<String>()
+        override suspend fun search(query: String, cursor: String?) = inner.search(query, cursor)
+        override suspend fun resolve(target: PodcastUrlTarget) = inner.resolve(target)
+        override suspend fun episodePage(ref: ShowRef, cursor: String?, timeoutMs: Long) = inner.episodePage(ref, cursor, timeoutMs)
+        override suspend fun episodeDescription(videoId: String, timeoutMs: Long): String? {
+            asked += videoId
+            if (asked.size == failAt) throw httpError(429)
+            return "About $videoId"
+        }
+    }
+
+    @Test
+    fun `a refresh fetches descriptions for at most ten episodes`() = runBlocking {
+        val src = DescSource(); val r = refresher(src); val id = show()
+        r.requestRefresh(id, user); r.processAll()
+        assertEquals(10, src.asked.size)
+        // 25 episodes on a list that runs oldest first: the newest ten are the last positions
+        assertEquals((24 downTo 15).map { Eps.id(it) }, src.asked)
+        // The next refresh continues with the next ten, not the same ones again
+        assertEquals((14 downTo 5).map { Eps.id(it) }, PodcastEpisodeRepository.videosLackingDescription(id, 10))
+    }
+
+    @Test
+    fun `descriptions stop at the first error and the rest wait for the next refresh`() = runBlocking {
+        val src = DescSource(failAt = 3); val r = refresher(src); val id = show()
+        r.requestRefresh(id, user); r.processAll()
+        assertEquals(3, src.asked.size)
+        assertEquals("complete", state(id).status)   // the refresh itself was not affected
+        assertEquals(Eps.id(22), PodcastEpisodeRepository.videosLackingDescription(id, 10).first())   // the third newest failed: still missing
+    }
+
+    @Test
+    fun `descriptions are not fetched while the gate is cooling down`() = runBlocking {
+        val gate = RequestGate(minGapMs = 0)
+        val src = DescSource(); val r = refresher(src, gate = gate); val id = show()
+        gate.note429()
+        r.fillDescriptions(id)
+        assertTrue(src.asked.isEmpty())
+    }
+
+    @Test
+    fun `descriptions are fetched newest first on an oldest-first list, unplaced new episodes included`() = runBlocking {
+        val src = DescSource(total = 12); val r = refresher(src, descriptionBatch = 4); val id = show()
+        r.requestRefresh(id, user); r.processAll()
+        // 12 episodes, list runs oldest first (no dates): the newest are the last positions
+        assertEquals((11 downTo 8).map { Eps.id(it) }, src.asked)
+    }
+
+    @Test
+    fun `an unreadable reply stops the pass and stores nothing, not an empty description`() = runBlocking {
+        val src = object : PodcastSource {
+            val inner = ListSource(12)
+            var asked = 0
+            override suspend fun search(query: String, cursor: String?) = inner.search(query, cursor)
+            override suspend fun resolve(target: PodcastUrlTarget) = inner.resolve(target)
+            override suspend fun episodePage(ref: ShowRef, cursor: String?, timeoutMs: Long) = inner.episodePage(ref, cursor, timeoutMs)
+            override suspend fun episodeDescription(videoId: String, timeoutMs: Long): String? {
+                asked++
+                throw PodcastSourceException("YouTube's reply for this video wasn't understood")
+            }
+        }
+        val r = refresher(src); val id = show()
+        r.requestRefresh(id, user); r.processAll()
+        assertEquals(1, src.asked)
+        assertEquals(10, PodcastEpisodeRepository.videosLackingDescription(id, 10).size)   // still all missing: tried again next refresh
     }
 }

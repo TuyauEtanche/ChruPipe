@@ -360,3 +360,40 @@ describe('song quality', () => {
     expect(audioCalls.every(u => u.includes('itag=139'))).toBe(true)
   })
 })
+
+describe('podcast episodes saved as songs', () => {
+  const episode: MusicTrack = { id: 'ep1', title: 'Episode', artist: 'Show', duration: 3000, thumbnailUrl: '', kind: 'podcast', showId: 7 }
+  const epKey = offlineKey(OWNER, 'song', 'ep1')
+  const stub = () => vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) =>
+    String(url).includes('hqdefault') ? new Response('', { status: 404 }) : rangeResponse(url, init)))
+
+  it('is marked as a podcast, and as automatic when the rule saved it', async () => {
+    stub()
+    expect(await saveSongs([episode], { alone: false, auto: true })).toBe(1)
+    await settle()
+    const saved = await getItem(epKey)
+    expect(saved?.status).toBe('done')
+    expect(saved?.source).toBe('podcast')
+    expect(saved?.auto).toBe(true)
+    expect(saved?.alone).toBe(false)
+  })
+
+  it('a hand save of an automatic one makes it the person\'s, never removed by the rule', async () => {
+    stub()
+    await saveSongs([episode], { alone: false, auto: true })
+    await settle()
+    expect(await saveSongs([episode])).toBe(0)
+    const kept = await getItem(epKey)
+    expect(kept?.auto).toBe(false)
+    expect(kept?.alone).toBe(true)
+  })
+
+  it('a plain song has no podcast mark', async () => {
+    stub()
+    await saveSongs([song])
+    await settle()
+    const saved = await getItem(songKey)
+    expect(saved?.source).toBeUndefined()
+    expect(saved?.auto).toBeUndefined()
+  })
+})

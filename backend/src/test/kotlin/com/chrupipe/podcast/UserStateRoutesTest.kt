@@ -286,7 +286,7 @@ class UserStateRoutesTest {
     }
 
     @Test
-    fun `episode lists show when the server first saw an episode, not a publication date`() {
+    fun `episode lists show when the server first saw an episode, and no date when none could be read`() {
         val source = ListSource(5)
         val r = com.chrupipe.services.podcast.PodcastRefresher(
             source = { source }, gate = com.chrupipe.services.podcast.RequestGate(minGapMs = 0),
@@ -303,7 +303,8 @@ class UserStateRoutesTest {
                 val episodes = me.get("/podcasts/shows/$show/episodes").json().jsonObject["episodes"]!!.jsonArray
                 assertTrue(episodes.isNotEmpty())
                 assertTrue(episodes.all { it.str("firstSeenAt") != null })
-                assertTrue(episodes.none { it.jsonObject.containsKey("publishedAt") })
+                // no date was readable from this source: the approximate publish date is absent or null
+                assertTrue(episodes.all { (it.jsonObject["publishedAt"] ?: kotlinx.serialization.json.JsonNull) is kotlinx.serialization.json.JsonNull })
             }
         } finally {
             com.chrupipe.services.podcast.PodcastRefresh.override = null

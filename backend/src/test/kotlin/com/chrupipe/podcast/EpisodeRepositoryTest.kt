@@ -48,7 +48,7 @@ class EpisodeRepositoryTest {
     private fun state(show: Int) = PodcastEpisodeRepository.refreshState(show)!!
     private fun generation(show: Int) = state(show).generation
     private fun listed(show: Int, all: Boolean = false, limit: Int = 500): List<String> =
-        (PodcastEpisodeRepository.list(show, all, limit, null) as PodcastEpisodeRepository.Page.Ok).episodes.map { it.videoId }
+        (PodcastEpisodeRepository.list(show, all, limit, null, newestFirst = false) as PodcastEpisodeRepository.Page.Ok).episodes.map { it.videoId }
 
     // ── COMPLETE ─────────────────────────────────────────────
 
@@ -367,7 +367,7 @@ class EpisodeRepositoryTest {
 
     // ── Episode lists ────────────────────────────────────────
 
-    private fun page(show: Int, limit: Int, cursor: String?, all: Boolean = false) = PodcastEpisodeRepository.list(show, all, limit, cursor)
+    private fun page(show: Int, limit: Int, cursor: String?, all: Boolean = false) = PodcastEpisodeRepository.list(show, all, limit, cursor, newestFirst = false)
 
     @Test
     fun `lists page through a stable list without skips or repeats`() {
@@ -531,5 +531,157 @@ class EpisodeRepositoryTest {
         val out = mutableListOf<String>()
         exec("SELECT name FROM sqlite_master WHERE type='index' AND name LIKE 'podcast%' ORDER BY name") { rs -> while (rs.next()) out += rs.getString(1) }
         out
+    }
+
+    // ── Approximate publish dates and descriptions ───────────
+
+    @Test
+    fun `publish dates come from relative text, are kept, and only a finer value replaces them`() {
+        val show = newShow()
+        fun withText(vararg texts: String?) = texts.mapIndexed { i, t -> Eps.episode(i).copy(publishedText = t) }
+        fun res(vararg texts: String?) = WalkResult(RefreshKind.COMPLETE, null, withText(*texts), Eps.header())
+        fun dates() = PodcastEpisodeRepository.list(show, false, 50, null).let { (it as PodcastEpisodeRepository.Page.Ok).episodes }
+            .associate { it.videoId to (it.publishedAt to it.publishedPrecision) }
+
+        apply(show, res("2 days ago", "3 weeks ago", "weird text"), t0)
+        assertEquals("2026-12-08" to "day", dates()[Eps.id(0)])
+        assertEquals("2026-11-19" to "week", dates()[Eps.id(1)])
+        assertEquals(null to null, dates()[Eps.id(2)])
+
+        // A later refresh reads coarser or equal text: nothing moves (a day later "3 days ago" would drift the date otherwise)
+        apply(show, res("1 week ago", "1 month ago", "5 days ago"), t0.plusDays(1))
+        assertEquals("2026-12-08" to "day", dates()[Eps.id(0)])
+        assertEquals("2026-11-19" to "week", dates()[Eps.id(1)])
+        assertEquals("2026-12-06" to "day", dates()[Eps.id(2)])   // was unknown: now filled
+    }
+
+    @Test
+    fun `descriptions are asked for newest first, only when missing and visible`() {
+        val show = newShow()
+        // A list that runs oldest first (the unknown-direction default): the newest are the last positions
+        apply(show, result(RefreshKind.COMPLETE, 0..14), t0)
+        assertEquals((14 downTo 5).map { Eps.id(it) }, PodcastEpisodeRepository.videosLackingDescription(show, 10))
+        PodcastEpisodeRepository.setDescription(Eps.id(14), "About it", t0)
+        PodcastEpisodeRepository.setDescription(Eps.id(13), "", t0)   // "no description" is remembered too
+        assertEquals((12 downTo 3).map { Eps.id(it) }, PodcastEpisodeRepository.videosLackingDescription(show, 10))
+        val newest = (PodcastEpisodeRepository.list(show, false, 5, null, newestFirst = true) as PodcastEpisodeRepository.Page.Ok).episodes.first()
+        assertEquals("About it", newest.description)
+    }
+
+    @Test
+    fun `descriptions follow the list direction and put unplaced new episodes first`() {
+        val show = newShow()
+        apply(show, WalkResult(RefreshKind.COMPLETE, null, dated(6, newestFirstList = false), Eps.header()))
+        apply(show, result(RefreshKind.LIMITED, 0..7, RefreshReason.ALERT), t0.plusHours(1))     // 6 and 7 unplaced
+        val asked = PodcastEpisodeRepository.videosLackingDescription(show, 4)
+        // the same order as the newest-first list: unplaced first, then the highest positions of an oldest-first list
+        assertEquals(ids(show, newest = true).take(4), asked)
+        assertEquals(setOf(Eps.id(6), Eps.id(7)), asked.take(2).toSet())
+        assertEquals(listOf(Eps.id(5), Eps.id(4)), asked.drop(2))
+    }
+
+    // ── Newest first / oldest first ──────────────────────────
+
+    private fun ids(show: Int, newest: Boolean, limit: Int = 100, cursor: String? = null): List<String> =
+        (PodcastEpisodeRepository.list(show, false, limit, cursor, newest) as PodcastEpisodeRepository.Page.Ok).episodes.map { it.videoId }
+
+    private fun walk(show: Int, newest: Boolean, limit: Int): List<String> {
+        val seen = mutableListOf<String>()
+        var cursor: String? = null
+        do {
+            val p = PodcastEpisodeRepository.list(show, false, limit, cursor, newest) as PodcastEpisodeRepository.Page.Ok
+            seen += p.episodes.map { it.videoId }
+            cursor = p.nextCursor
+        } while (cursor != null)
+        return seen
+    }
+
+    /** Episodes 0..n-1 in list order, with dates that fall (newest first list) or rise (oldest first list) down the list */
+    private fun dated(n: Int, newestFirstList: Boolean?): List<ParsedEpisode> = (0 until n).map { i ->
+        val ago = when (newestFirstList) { true -> i + 1; false -> n - i; null -> null }
+        Eps.episode(i).copy(publishedText = ago?.let { "$it days ago" })
+    }
+
+    @Test
+    fun `newest first reverses a list that runs oldest first, and oldest first keeps it`() {
+        val show = newShow()
+        apply(show, WalkResult(RefreshKind.COMPLETE, null, dated(6, newestFirstList = false), Eps.header()))
+        assertEquals(false, transaction { PodcastShowsTable.selectAll().single()[PodcastShowsTable.positionsNewestFirst] })
+        assertEquals((5 downTo 0).map(Eps::id), ids(show, newest = true))
+        assertEquals((0..5).map(Eps::id), ids(show, newest = false))
+    }
+
+    @Test
+    fun `a list that runs newest first is shown as it is for newest first`() {
+        val show = newShow()
+        apply(show, WalkResult(RefreshKind.COMPLETE, null, dated(6, newestFirstList = true), Eps.header()))
+        assertEquals(true, transaction { PodcastShowsTable.selectAll().single()[PodcastShowsTable.positionsNewestFirst] })
+        assertEquals((0..5).map(Eps::id), ids(show, newest = true))
+        assertEquals((5 downTo 0).map(Eps::id), ids(show, newest = false))
+    }
+
+    @Test
+    fun `unknown dates assume oldest first, and a later refresh with dates fixes it and makes old cursors stale`() {
+        val show = newShow()
+        apply(show, WalkResult(RefreshKind.COMPLETE, null, dated(6, null), Eps.header()))
+        assertNull(transaction { PodcastShowsTable.selectAll().single()[PodcastShowsTable.positionsNewestFirst] })
+        assertEquals((5 downTo 0).map(Eps::id), ids(show, newest = true))
+        val cursor = (PodcastEpisodeRepository.list(show, false, 2, null, true) as PodcastEpisodeRepository.Page.Ok).nextCursor
+        apply(show, WalkResult(RefreshKind.COMPLETE, null, dated(6, newestFirstList = true), Eps.header()), t0.plusHours(1))
+        assertEquals(PodcastEpisodeRepository.Page.Stale(generation(show)), PodcastEpisodeRepository.list(show, false, 2, cursor, true))
+        assertEquals((0..5).map(Eps::id), ids(show, newest = true))
+    }
+
+    @Test
+    fun `unplaced episodes are new, first for newest and last for oldest, and paging never skips or repeats`() {
+        val show = newShow()
+        apply(show, WalkResult(RefreshKind.COMPLETE, null, dated(5, newestFirstList = false), Eps.header()))
+        apply(show, result(RefreshKind.LIMITED, 0..7, RefreshReason.ALERT), t0.plusHours(1))     // 5, 6, 7 unplaced
+        val newest = ids(show, newest = true)
+        val oldest = ids(show, newest = false)
+        assertEquals(newest.reversed(), oldest)
+        assertEquals(setOf(5, 6, 7).map(Eps::id).toSet(), newest.take(3).toSet())
+        assertEquals((4 downTo 0).map(Eps::id), newest.drop(3))
+        for (size in 1..4) {
+            assertEquals(newest, walk(show, true, size), "newest, pages of $size")
+            assertEquals(oldest, walk(show, false, size), "oldest, pages of $size")
+        }
+    }
+
+    @Test
+    fun `paging works the same for a list that runs newest first`() {
+        val show = newShow()
+        apply(show, WalkResult(RefreshKind.COMPLETE, null, dated(7, newestFirstList = true), Eps.header()))
+        apply(show, result(RefreshKind.LIMITED, 0..9, RefreshReason.ALERT), t0.plusHours(1))
+        val newest = ids(show, true)
+        assertEquals(10, newest.size)
+        assertEquals(newest.reversed(), ids(show, false))
+        for (size in 1..4) {
+            assertEquals(newest, walk(show, true, size))
+            assertEquals(newest.reversed(), walk(show, false, size))
+        }
+    }
+
+    @Test
+    fun `a cursor belongs to its order, and a v1 cursor is stale`() {
+        val show = newShow()
+        apply(show, WalkResult(RefreshKind.COMPLETE, null, dated(6, newestFirstList = true), Eps.header()))
+        val cursor = (PodcastEpisodeRepository.list(show, false, 2, null, true) as PodcastEpisodeRepository.Page.Ok).nextCursor
+        assertEquals(PodcastEpisodeRepository.Page.BadCursor, PodcastEpisodeRepository.list(show, false, 2, cursor, false))
+        val v1 = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString("v1|$show|0|${generation(show)}|1|2".toByteArray())
+        assertEquals(PodcastEpisodeRepository.Page.Stale(generation(show)), PodcastEpisodeRepository.list(show, false, 2, v1, true))
+    }
+
+    @Test
+    fun `direction detection reads dates in either order and ignores unknown or equal ones`() {
+        fun d(vararg days: Int?) = days.map { it?.let { n -> java.time.LocalDate.of(2026, 12, n) } }
+        assertEquals(true, ListDirection.newestFirst(d(20, 15, 10, 1)))
+        assertEquals(false, ListDirection.newestFirst(d(1, 10, 15, 20)))
+        assertEquals(true, ListDirection.newestFirst(d(20, null, 15, 15, 10)))
+        assertEquals(true, ListDirection.newestFirst(d(20, 15, 16, 10, 5)))   // one odd pair, majority wins
+        assertNull(ListDirection.newestFirst(d(null, null)))
+        assertNull(ListDirection.newestFirst(d(5, 5, 5)))
+        assertNull(ListDirection.newestFirst(d(10, 20, 5)))   // a tie
+        assertNull(ListDirection.newestFirst(emptyList()))
     }
 }

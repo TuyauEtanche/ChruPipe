@@ -1,6 +1,7 @@
 package com.chrupipe.database.tables
 
 import org.jetbrains.exposed.sql.Table
+import org.jetbrains.exposed.sql.javatime.date
 import org.jetbrains.exposed.sql.javatime.datetime
 
 object HistoryTable : Table("history") {
@@ -348,6 +349,9 @@ object PodcastShowsTable : Table("podcast_shows") {
     // Bumped, in the same transaction as the change, whenever the episode list's
     // membership, visibility or order changes (never for metadata or last-seen updates)
     val episodeGeneration = integer("episode_generation").default(0)
+    // Whether `position` 0 is the NEWEST episode (YouTube lists some shows newest first, some oldest first). Worked out
+    // from the episodes' publish dates at each complete refresh; NULL = not known yet (treated as oldest first).
+    val positionsNewestFirst = bool("positions_newest_first").nullable()
     override val primaryKey = PrimaryKey(id)
     init { uniqueIndex("podcast_shows_source_unique", sourceType, sourceId) }
 }
@@ -359,6 +363,8 @@ object PodcastEpisodesTable : Table("podcast_episodes") {
     val title = varchar("title", 500)
     val durationSeconds = long("duration_seconds").nullable()
     val thumbnailUrl = varchar("thumbnail_url", 2000).default("")
+    // Filled by the server only (a `player` request after a refresh); plain text, never HTML
+    val description = varchar("description", 2000).nullable()
     val createdAt = datetime("created_at")
     val updatedAt = datetime("updated_at")
     override val primaryKey = PrimaryKey(id)
@@ -379,6 +385,10 @@ object PodcastShowEpisodesTable : Table("podcast_show_episodes") {
     // When THIS SERVER first saw the episode in this show's list (M5.1c, O5). Not a publication date: YouTube's
     // list gives none. NULL for rows that existed before the column was added (their first sighting is unknown).
     val firstSeenAt = datetime("first_seen_at").nullable()
+    // Approximate publish date worked out from YouTube's relative text ("2 days ago") the first time it was seen;
+    // `published_precision` is day | week | month | year. Only replaced by a strictly finer value.
+    val publishedAt = date("published_at").nullable()
+    val publishedPrecision = varchar("published_precision", 8).nullable()
     override val primaryKey = PrimaryKey(id)
     init { uniqueIndex("podcast_show_episodes_unique", showId, videoId) }
 }

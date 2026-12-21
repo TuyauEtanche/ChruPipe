@@ -134,7 +134,7 @@ class EpisodeTransportTest {
 
     @Test
     fun `unknown endpoints are refused before any request`() = runBlocking {
-        assertFailsWith<IllegalArgumentException> { transport().postBounded("player", body, 1000, 1000) }
+        assertFailsWith<IllegalArgumentException> { transport().postBounded("next", body, 1000, 1000) }
         assertEquals(0, hits.get())
     }
 }

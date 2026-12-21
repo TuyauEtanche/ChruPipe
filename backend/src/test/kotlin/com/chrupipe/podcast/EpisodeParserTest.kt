@@ -61,8 +61,37 @@ class EpisodeParserTest {
     }
 
     @Test
-    fun `relative publish text is not part of the episode model`() {
-        assertTrue(ParsedEpisode::class.java.declaredFields.none { it.name.contains("publish", ignoreCase = true) })
+    fun `relative publish text is read from the metadata row and kept only as transient text`() {
+        val page = first("episodes_show_first_page.json")
+        assertEquals(listOf("2 days ago", "9 days ago", "2 weeks ago", "3 weeks ago"), page.episodes.map { it.publishedText })
+    }
+
+    @Test
+    fun `a row without relative text has no publish text`() {
+        val raw = Fixtures.read("episodes_show_first_page.json").replace("\"2 days ago\"", "\"Not a date\"")
+        assertNull(InnerTubeParser.parseEpisodePage(raw, first = true).episodes.first().publishedText)
+    }
+
+    @Test
+    fun `the description comes from videoDetails shortDescription of the right video, capped`() {
+        val long = "x".repeat(5000)
+        val reply = """{"videoDetails":{"videoId":"BS7ygdTMous","shortDescription":"Line one\n\nhttps://example.com <b>bold</b>"}}"""
+        assertEquals(InnerTubeParser.DescriptionResult.Text("Line one\n\nhttps://example.com <b>bold</b>"), InnerTubeParser.parseDescription(reply, "BS7ygdTMous"))
+        val capped = InnerTubeParser.parseDescription("""{"videoDetails":{"videoId":"BS7ygdTMous","shortDescription":"$long"}}""", "BS7ygdTMous")
+        assertEquals(InnerTubeParser.DESCRIPTION_MAX, (capped as InnerTubeParser.DescriptionResult.Text).text.length)
+    }
+
+    @Test
+    fun `a video with no description is empty, but a reply without its details is unreadable`() {
+        val empty = InnerTubeParser.DescriptionResult.Empty
+        val bad = InnerTubeParser.DescriptionResult.Unreadable
+        assertEquals(empty, InnerTubeParser.parseDescription("""{"videoDetails":{"videoId":"BS7ygdTMous"}}""", "BS7ygdTMous"))
+        assertEquals(empty, InnerTubeParser.parseDescription("""{"videoDetails":{"videoId":"BS7ygdTMous","shortDescription":"  "}}""", "BS7ygdTMous"))
+        // A bot check / login wall: playability says so and there are no videoDetails
+        assertEquals(bad, InnerTubeParser.parseDescription("""{"playabilityStatus":{"status":"LOGIN_REQUIRED","reason":"Sign in to confirm you're not a bot"}}""", "BS7ygdTMous"))
+        assertEquals(bad, InnerTubeParser.parseDescription("""{"videoDetails":{"videoId":"2A6oD86D3J4","shortDescription":"x"}}""", "BS7ygdTMous"))   // another video's
+        assertEquals(bad, InnerTubeParser.parseDescription("not json", "BS7ygdTMous"))
+        assertEquals(bad, InnerTubeParser.parseDescription("{}", "BS7ygdTMous"))
     }
 
     // ── Continuation pages ───────────────────────────────────

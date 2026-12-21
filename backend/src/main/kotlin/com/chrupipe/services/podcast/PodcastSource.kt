@@ -69,7 +69,7 @@ data class ParsedShow(
     val isPodcastShowPage: Boolean?,
 )
 
-/** One episode row of a show page, as the server parsed it. Relative publish text is deliberately not kept. */
+/** One episode row of a show page, as the server parsed it. */
 data class ParsedEpisode(
     val videoId: String,
     val title: String,
@@ -81,6 +81,8 @@ data class ParsedEpisode(
      * every view) and is never stored.
      */
     val sourceIndex: Int,
+    /** The relative publish text YouTube showed ("2 days ago"), or null. Turned into an approximate date by [RelativeDate]; never stored as text. */
+    val publishedText: String? = null,
 )
 
 /** One page of a show's episode list (the first page, or a continuation) */
@@ -153,6 +155,13 @@ interface PodcastSource {
      */
     suspend fun episodePage(ref: ShowRef, cursor: String?, timeoutMs: Long = DEFAULT_REQUEST_TIMEOUT_MS): ParsedEpisodePage =
         throw PodcastSourceException("This source doesn't list episodes")
+
+    /**
+     * The episode's description (YouTube's `shortDescription`), or null when it has none or the reply was unreadable.
+     * Failures throw [PodcastSourceException].
+     */
+    suspend fun episodeDescription(videoId: String, timeoutMs: Long = DEFAULT_REQUEST_TIMEOUT_MS): String? =
+        throw PodcastSourceException("This source doesn't give descriptions")
 
     companion object {
         const val DEFAULT_REQUEST_TIMEOUT_MS = 20_000L
