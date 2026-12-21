@@ -25,6 +25,15 @@ GitHub is the source of truth (`decisions/0001`), so the state of a task is on i
 - **Who posts.** Owner-started Claude Code sessions post directly. ChatGPT does not post: it ends its answer with the comment text for the owner (`CHATGPT_SESSION.md`). Qwen never posts (read-only).
 - **Not protocol messages.** Progress comments carry no `agent-msg` marker, are ignored by the poller and do not count towards the per-issue agent-comment limits. They do not enable the runner to post and do not change rule 6.
 
+## Model use (decision 0009, issue #6)
+Guidance for choosing the Claude tier. It authorizes nothing: no new model, no hosted or paid fallback (decision 0003), no Claude session started by an agent (rule 3). Token conservation and ETS stay the floor (`AUTONOMY_DIRECTION.md` section 5); tests and review are never traded away.
+- **Haiku:** mechanical read-only work: repo search, listing files, summarizing logs and CI output, checking issue/PR status, routine progress comments (still with the footer, see above), simple docs edits (typos, links, `STATUS.md` lines).
+- **Sonnet (default):** implementing a milestone whose scope is already approved, tests and fixes, small refactors, docs PRs, version-bump and release steps, following a written runbook or a prompt drafted by Opus.
+- **Opus:** scope proposals, architecture and milestone planning, security reviews (SSRF, proxy, auth), G-gate code reviews, debugging when the cause is unknown, and the final review of a Sonnet PR before merge.
+- **Plan with Opus, build with Sonnet, review with Opus.** Anything covered by `SECURITY.md` stays on Opus for both writing and review. If a Sonnet session fails twice at the same thing, move it up to Opus instead of retrying.
+- **Helpers:** subagents consume Claude usage too, so use them only when the owner, `CLAUDE.md` or a skill allows it; where allowed, hand repo sweeps to a Haiku or Sonnet helper. Qwen remains the read-only local option (rule 5).
+- **Running threads** keep their model; apply this guidance when they next pick up work, never by interrupting them.
+
 ## Task identity
 - `task_id`: `T<issue>-<NNN>`, the next number in that issue's ledger comment. Example `T16-004`.
 - `dedup_key`: lowercase `<kind>:<subject-slug>:<path-or-symbol-set-hash>`. A new `request` whose `dedup_key`

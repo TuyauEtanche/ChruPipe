@@ -64,6 +64,7 @@ Keep tokens low without lowering quality:
 - Don't restate the assignment or the inbox. No code, diffs or whole logs in reports: give file:line refs and commit hashes; the lead reads the repo.
 - Read by line range or grep; don't re-read a file you already have. Prefer the scripts in Commands.
 - `check.mjs` without `--full` while working; `--full` at a milestone end. Paste only its per-suite lines and failure excerpts.
+- Model choice (Haiku mechanical, Sonnet default, Opus planning/security/review): `docs/agents/PROTOCOL.md` "Model use" (decision 0009).
 - Quality is not negotiable: tests for new behaviour, check.mjs before every push, NOT RUN is never a pass.
 
 ## Reporting
