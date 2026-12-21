@@ -243,7 +243,7 @@ object ChannelBrowse {
 
     // ── First page of the channel (used by getChannel) ───────
 
-    class FirstChannelPage(
+    internal class FirstChannelPage(
         val first: ChannelSource.FirstTab,
         val videos: List<VideoModel>,
         val nextPage: String?,
