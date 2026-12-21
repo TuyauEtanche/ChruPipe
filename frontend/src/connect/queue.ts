@@ -42,6 +42,8 @@ export interface UpNext {
   fromQueue: boolean
   /** The queue entry, to take it off when it plays */
   itemId?: number
+  /** Comes from Play all on a YouTube playlist (Watch page only, never the shared queue); `playlistIndex` is its position */
+  playlistIndex?: number
 }
 
 /**
@@ -52,10 +54,15 @@ export interface UpNext {
 export function pickUpNext(
   queue: QueueItem[],
   related: VideoModel[],
-  options: { currentId: string; autoplay: boolean; hideShorts: boolean; isWatched: (id: string, duration: number) => boolean },
+  options: {
+    currentId: string; autoplay: boolean; hideShorts: boolean; isWatched: (id: string, duration: number) => boolean
+    /** The next item of a playlist being played with Play all: after the queue, before autoplay, whatever the autoplay setting */
+    playlistNext?: { video: ConnectVideo; index: number } | null
+  },
 ): UpNext | null {
   const queued = queue.find(item => item.video.videoId !== options.currentId)
   if (queued) return { video: queued.video, fromQueue: true, itemId: queued.id }
+  if (options.playlistNext) return { video: options.playlistNext.video, fromQueue: false, playlistIndex: options.playlistNext.index }
   if (!options.autoplay) return null
   const candidate = related.find(v =>
     v.id !== options.currentId &&

@@ -42,6 +42,8 @@ import TapForSound from '../connect/TapForSound'
 import UpNextOverlay from '../connect/UpNextOverlay'
 import QueuePanel from '../connect/QueuePanel'
 import ChapterList from '../components/video/ChapterList'
+import { loadContext, playlistNext, playlistPosition, playlistWatchPath } from '../playlist/playlistContext'
+import PlaylistPanel from '../playlist/PlaylistPanel'
 import { pickUpNext, useQueue, useQueueActions, type UpNext } from '../connect/queue'
 import { isWatched } from '../utils/watched'
 import { watchPath } from '../utils/playback'
@@ -218,17 +220,25 @@ export default function Watch() {
   const autoplay = useAppStore(s => s.autoplay)
   const [upNext, setUpNext] = useState<UpNext | null>(null)
   const [playheadSecond, setPlayheadSecond] = useState(0)
-  const upNextInputs = useRef({ queue, history, autoplay, hideShorts, stream, contentKey })
-  upNextInputs.current = { queue, history, autoplay, hideShorts, stream, contentKey }
+  // Play all on a YouTube playlist: /watch/:id?list=&index= (Watch page only; the shared queue is not used)
+  const listId = searchParams.get('list')
+  const listIndex = Number(searchParams.get('index') ?? 0) || 0
+  // A queued video played in the middle of the playlist: the playlist carries on after it
+  const listResume = searchParams.get('resume') === '1'
+  const playlistCtx = useMemo(() => (listId ? loadContext(listId) : null), [listId])
+  const playlistPos = playlistPosition(playlistCtx, contentKey, listIndex, listResume)
+  const upNextInputs = useRef({ queue, history, autoplay, hideShorts, stream, contentKey, listId, listIndex, listResume })
+  upNextInputs.current = { queue, history, autoplay, hideShorts, stream, contentKey, listId, listIndex, listResume }
   useEffect(() => { setUpNext(null) }, [contentKey])
   useEffect(() => {
     const video = videoRef.current
     if (!video) return
     const onEnded = () => {
-      const { queue, history, autoplay, hideShorts, stream, contentKey } = upNextInputs.current
+      const { queue, history, autoplay, hideShorts, stream, contentKey, listId, listIndex, listResume } = upNextInputs.current
       if (!stream) return
       setUpNext(pickUpNext(queue, stream.relatedVideos, {
         currentId: contentKey, autoplay, hideShorts,
+        playlistNext: listId ? playlistNext(loadContext(listId), contentKey, listIndex, listResume) : null,
         isWatched: (id, duration) => isWatched(history?.find(h => h.videoId === id), duration),
       }))
     }
@@ -248,8 +258,13 @@ export default function Watch() {
     if (!upNext) return
     setUpNext(null)
     if (upNext.itemId != null) queueActions.remove.mutate(upNext.itemId)
-    navigate(watchPath({ id: upNext.video.videoId, url: upNext.video.url || undefined }))
-  }, [upNext, navigate, queueActions.remove])
+    navigate(upNext.playlistIndex != null && listId
+      ? playlistWatchPath(upNext.video, listId, upNext.playlistIndex)
+      // A queued video in the middle of a playlist: remember where the playlist was, so it carries on afterwards
+      : listId && upNext.fromQueue
+        ? playlistWatchPath(upNext.video, listId, playlistPosition(loadContext(listId), contentKey, listIndex, listResume), true)
+        : watchPath({ id: upNext.video.videoId, url: upNext.video.url || undefined }))
+  }, [upNext, navigate, queueActions.remove, listId, contentKey, listIndex, listResume])
   const preferredQualityRef = useRef(preferredQuality)
   preferredQualityRef.current = preferredQuality
 
@@ -945,6 +960,7 @@ export default function Watch() {
       {/* ── Right column: related videos ──────────────────── */}
       <div className="w-full lg:w-96 shrink-0">
         <QueuePanel />
+        {playlistCtx && <PlaylistPanel ctx={playlistCtx} position={playlistPos} />}
         <h3 className="text-sm font-semibold text-neutral-400 mb-3 uppercase tracking-wide">
           {queue.length > 0 ? 'Related' : 'Up Next'}
         </h3>
