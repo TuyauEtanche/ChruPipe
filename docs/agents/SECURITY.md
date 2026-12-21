@@ -52,4 +52,4 @@ The Qwen runner is a **non-production prototype**. It must only be pointed at a 
 - `scope` is advisory for reads.
 - `opencode run --standalone` takes 90-125 s to start on this machine before any output; runs take 2-3 minutes. A 4B model can ignore instructions or hallucinate evidence; reports are leads, not facts.
 - `from` is self-declared because all agents share one GitHub identity; the allowlist protects against strangers, not against a compromised owner account.
-- The planned ChatGPT path depends on the Codex Free limits and GitHub access of a session, both unverified.
+- ChatGPT is suspended (decision 0011). The planned ChatGPT path depends on the Codex Free limits and GitHub access of a session, both unverified.
