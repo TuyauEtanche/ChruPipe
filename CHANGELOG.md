@@ -6,6 +6,19 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.35.0 — 2026-12-21
+
+- Channels (backend only, no screen change yet): a channel now lists its tabs and
+  can be read page by page, with no 30-video cap. New `GET /channel/videos`
+  (next pages of the Videos tab), `GET /channel/playlists` (the creator's own
+  YouTube playlists; empty when there is no Playlists tab) and
+  `GET /youtube/playlist?id=` (a YouTube playlist with its videos). Page tokens
+  stay on the server, last 30 minutes and belong to one profile; an expired one
+  answers 410. Playlist ids are checked and the playlist address is built
+  server-side. The new channel endpoints only accept https links on a YouTube
+  host. `GET /channel` no longer falls back to YouTube for links NewPipe does not
+  recognise (it answers 400). The screens follow in the next releases (Refs #95).
+
 ## 2.34.1 — 2026-12-21
 
 - Podcasts: YouTube Shorts no longer show up in a show's episodes. A row is left

@@ -37,6 +37,7 @@ fun Application.configureRouting() {
             streamRoutes()       // GET /stream?url= or /stream/{youtubeId}
             streamProxyRoutes()  // GET /proxy?url= — CORS-safe media playback
             channelRoutes()      // GET /channel?url= or /channel/{youtubeId}
+            youtubePlaylistRoutes() // GET /youtube/playlist?id=
             trendingRoutes()     // GET /trending?service=
             commentRoutes()      // GET /comments?url= or /comments/{youtubeId}
             musicRoutes()        // /music — YouTube Music search, albums, radio

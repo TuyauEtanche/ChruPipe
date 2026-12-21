@@ -475,62 +475,25 @@ object ExtractorService {
     fun getChannelAvatar(url: String): String =
         ChannelInfo.getInfo(serviceFromUrl(url), url).avatars.maxByOrNull { it.height }?.url ?: ""
 
-    fun getChannel(url: String): ChannelModel {
-        val service     = serviceFromUrl(url)
-        val channelInfo = ChannelInfo.getInfo(service, url)
-
-        val videosTab = channelInfo.tabs.firstOrNull { 
-            it.id == ChannelTabs.VIDEOS || it.id == ChannelTabs.TRACKS 
-        } ?: channelInfo.tabs.firstOrNull()
-
-        val rawVideos = if (videosTab != null) {
-            try {
-                ChannelTabInfo.getInfo(service, videosTab).relatedItems
-            } catch (e: Exception) {
-                e.rethrowGateRefusal()
-                emptyList()
-            }
-        } else {
-            emptyList()
-        }
-
-        val videos = rawVideos
-            .filterNotNull()
-            .take(30)
-            .mapNotNull { item ->
-                if (item !is StreamInfoItem) return@mapNotNull null
-                try {
-                    VideoModel(
-                        id           = extractId(item.url),
-                        title        = item.name ?: "Unknown",
-                        uploader     = channelInfo.name,
-                        uploaderUrl  = channelInfo.url,
-                        duration     = item.duration,
-                        viewCount    = item.viewCount,
-                        uploadDate   = item.textualUploadDate ?: "",
-                        uploadDateTimestamp = item.uploadDate?.instant?.toEpochMilli(),
-                        thumbnailUrl = item.thumbnails.lastOrNull()?.url ?: "",
-                        isLive       = item.streamType == StreamType.LIVE_STREAM || item.streamType == StreamType.AUDIO_LIVE_STREAM,
-                        isShort      = item.looksLikeShort(),
-                        url          = item.url ?: "",
-                        service      = service.serviceInfo.name.lowercase()
-                    )
-                } catch (e: Exception) {
-                    e.rethrowGateRefusal()
-                    null
-                }
-            }
-
+    /**
+     * A channel with its first page of videos and the ids of its tabs. [owner] (a profile id) asks for a
+     * `nextPage` token to continue with GET /channel/videos; callers without a profile (the feed refresher) pass null.
+     */
+    fun getChannel(url: String, owner: Int? = null): ChannelModel {
+        val page = ChannelBrowse.firstVideos(url, owner)
+        val c = page.first
         return ChannelModel(
             id              = extractId(url),
-            name            = channelInfo.name,
-            url             = channelInfo.url,
-            description     = channelInfo.description ?: "",
-            subscriberCount = channelInfo.subscriberCount,
-            avatarUrl       = channelInfo.avatars.firstOrNull()?.url ?: "",
-            bannerUrl       = channelInfo.banners.firstOrNull()?.url ?: "",
-            videos          = videos,
-            service         = service.serviceInfo.name.lowercase()
+            name            = c.channelName,
+            url             = c.channelUrl,
+            description     = c.description,
+            subscriberCount = c.subscriberCount,
+            avatarUrl       = c.avatarUrl,
+            bannerUrl       = c.bannerUrl,
+            videos          = page.videos,
+            service         = c.service,
+            tabs            = c.tabs,
+            nextPage        = page.nextPage
         )
     }
 
