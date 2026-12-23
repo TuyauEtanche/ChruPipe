@@ -11,8 +11,8 @@ menu. When releasing, bump `version` in `frontend/package.json` and
 - Popular keeps loading more videos as you scroll, in the same mix, until they
   run out (#14). If a page fails to load, what is already there stays and you can
   retry.
-- Home no longer stops at 30 days: scrolling reaches older videos you haven't
-  watched.
+- Home no longer stops at 30 days: scrolling reaches older recent uploads you
+  haven't watched (the latest 15 of each channel).
 
 ## 2.42.0 — 2026-12-23
 

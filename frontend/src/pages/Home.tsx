@@ -71,7 +71,7 @@ export default function Home() {
     return (
       <div className="p-6">
         <EmptyState icon="✅" title="You're all caught up"
-          subtitle="You've watched everything from your subscriptions." />
+          subtitle="No recent videos from your subscriptions are left to watch. Open a channel for its older ones." />
         <div className="flex justify-center gap-3 mt-4">
           <button onClick={() => navigate('/feed')} className="btn-primary">Open Subscriptions</button>
           <button onClick={() => navigate('/popular')} className="btn-secondary">Browse popular</button>
@@ -121,9 +121,7 @@ export default function Home() {
           </button>
         ) : (
           <p className="text-sm text-neutral-500 text-center">
-            That's everything you haven't watched.{' '}
-            <button onClick={() => navigate('/feed')} className="text-red-400 hover:underline">Open Subscriptions</button>
-            {' '}to see the rest.
+            No more recent videos from your subscriptions. Open a channel for its older ones.
           </p>
         )}
       </div>

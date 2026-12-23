@@ -126,7 +126,7 @@ export default function Popular() {
       )}
       {visible.length > 0 && <VideoGrid videos={visible} onHideChannel={hideChannel} />}
 
-      {data && videos.length > 0 && (
+      {data && (videos.length > 0 || hasNextPage) && (
         <div ref={sentinel} className="flex justify-center pt-8 pb-4">
           {isFetchNextPageError ? (
             <ErrorMessage message="Could not load more videos." onRetry={() => void fetchNextPage()} />
