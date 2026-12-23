@@ -9,6 +9,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { QUEUE_KEY } from './queue'
 import { useConnectStore } from './useConnectStore'
 import type { ConnectCommand, ConnectSnapshot } from './types'
+import { playlistWatchPath } from '../playlist/playlistContext'
 import { watchPath } from '../utils/playback'
 
 const RETRY_MS = 10_000
@@ -67,7 +68,10 @@ export default function ConnectProvider() {
         // The open watch page plays it if it's the same video; otherwise open it
         if (player?.(command)) return
         setPendingLoad({ videoId: command.video.videoId, position: command.position ?? null, play: command.play ?? true })
-        navigateRef.current(watchPath({ id: command.video.videoId, url: command.video.url }))
+        // A video that belongs to a Play all playlist keeps its playlist on this device too
+        navigateRef.current(command.playlist
+          ? playlistWatchPath(command.video, command.playlist.id, command.playlist.index, command.playlist.resume)
+          : watchPath({ id: command.video.videoId, url: command.video.url }))
         return
       }
       player?.(command)

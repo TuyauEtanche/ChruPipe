@@ -14,6 +14,15 @@ menu. When releasing, bump `version` in `frontend/package.json` and
 - Desktop fullscreen: when a video ends, the player no longer stays fullscreen-sized
   after the browser has left fullscreen (#36).
 
+## 2.40.0 — 2026-12-23
+
+- Channels: the Shorts tab is hidden while Shorts are turned off in Settings
+  (an address with `?tab=shorts` opens Videos instead).
+- Playlists: Play all started on one device and playing on another (for example
+  from the phone to the PC) now shows the playlist there too, with its Up next,
+  heading and position. The order is kept on the server for 12 hours, per
+  profile, apart from the shared queue, which is still never used (Refs #95).
+
 ## 2.39.0 — 2026-12-21
 
 - Playlists: Play all and Shuffle on a YouTube playlist. Videos play in order on

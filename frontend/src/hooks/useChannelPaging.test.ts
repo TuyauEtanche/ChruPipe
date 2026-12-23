@@ -25,6 +25,10 @@ describe('channel tabs', () => {
     expect(channelTabFor(null)).toBe('videos')
     expect(channelTabFor('posts')).toBe('videos')
   })
+  it('falls back to Videos for ?tab=shorts while Shorts are turned off', () => {
+    expect(channelTabFor('shorts', true)).toBe('videos')
+    expect(channelTabFor('live', true)).toBe('live')
+  })
   it('lists all four tabs in YouTube order, and maps Live to the backend name', () => {
     expect(CHANNEL_TABS.map(t => t.id)).toEqual(['videos', 'shorts', 'live', 'playlists'])
     expect(apiTabName('live')).toBe('livestreams')

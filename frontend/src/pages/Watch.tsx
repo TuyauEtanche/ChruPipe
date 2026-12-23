@@ -42,7 +42,7 @@ import TapForSound from '../connect/TapForSound'
 import UpNextOverlay from '../connect/UpNextOverlay'
 import QueuePanel from '../connect/QueuePanel'
 import ChapterList from '../components/video/ChapterList'
-import { loadContext, playlistNext, playlistPosition, playlistWatchPath } from '../playlist/playlistContext'
+import { fetchContext, loadContext, playlistNext, playlistPosition, playlistWatchPath } from '../playlist/playlistContext'
 import PlaylistPanel from '../playlist/PlaylistPanel'
 import { pickUpNext, useQueue, useQueueActions, type UpNext } from '../connect/queue'
 import { isWatched } from '../utils/watched'
@@ -197,6 +197,11 @@ export default function Watch() {
   })
   const connectEnabled = useConnectStore(s => s.enabled)
   const [showDevicePicker, setShowDevicePicker] = useState(false)
+  // Play all on a YouTube playlist: /watch/:id?list=&index= (Watch page only; the shared queue is not used)
+  const listId = searchParams.get('list')
+  const listIndex = Number(searchParams.get('index') ?? 0) || 0
+  // A queued video played in the middle of the playlist: the playlist carries on after it
+  const listResume = searchParams.get('resume') === '1'
   const connectDecidedRef = useRef<string | null>(null)
   // Like Spotify: while another of your devices is playing, opening a video
   // plays it there, and this page becomes its remote
@@ -208,9 +213,13 @@ export default function Watch() {
     if (!remote || connect.pendingLoad?.videoId === contentKey) return
     setRemoteFor(contentKey)
     if (connect.playback?.video?.videoId !== contentKey) {
-      connectApi.command({ type: 'load', video: connectVideo, play: true }, remote.id).catch(() => setRemoteFor(null))
+      connectApi.command({
+        type: 'load', video: connectVideo, play: true,
+        // Play all handed to the other device: it carries on with the playlist
+        ...(listId ? { playlist: { id: listId, index: listIndex, resume: listResume } } : {}),
+      }, remote.id).catch(() => setRemoteFor(null))
     }
-  }, [connectVideo, contentKey])
+  }, [connectVideo, contentKey, listId, listIndex, listResume])
   useEffect(() => () => useConnectStore.getState().setNeedsTapForSound(false), [contentKey])
 
   // ─── Up next (queue, then autoplay) and chapters ──────────
@@ -220,12 +229,15 @@ export default function Watch() {
   const autoplay = useAppStore(s => s.autoplay)
   const [upNext, setUpNext] = useState<UpNext | null>(null)
   const [playheadSecond, setPlayheadSecond] = useState(0)
-  // Play all on a YouTube playlist: /watch/:id?list=&index= (Watch page only; the shared queue is not used)
-  const listId = searchParams.get('list')
-  const listIndex = Number(searchParams.get('index') ?? 0) || 0
-  // A queued video played in the middle of the playlist: the playlist carries on after it
-  const listResume = searchParams.get('resume') === '1'
-  const playlistCtx = useMemo(() => (listId ? loadContext(listId) : null), [listId])
+  // This browser's copy of the playlist order; on a device the playlist was handed to (started on the phone), the
+  // server's copy is fetched once and cached here, so Up next and the panel work the same
+  const [playlistCtx, setPlaylistCtx] = useState(() => (listId ? loadContext(listId) : null))
+  useEffect(() => {
+    if (!listId) { setPlaylistCtx(null); return }
+    let current = true
+    void fetchContext(listId).then(ctx => { if (current) setPlaylistCtx(ctx) })
+    return () => { current = false }
+  }, [listId])
   const playlistPos = playlistPosition(playlistCtx, contentKey, listIndex, listResume)
   const upNextInputs = useRef({ queue, history, autoplay, hideShorts, stream, contentKey, listId, listIndex, listResume })
   upNextInputs.current = { queue, history, autoplay, hideShorts, stream, contentKey, listId, listIndex, listResume }
