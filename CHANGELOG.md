@@ -17,6 +17,14 @@ menu. When releasing, bump `version` in `frontend/package.json` and
 - Podcasts: episode cards skip sponsor reads and link or timestamp lists at the top of a
   YouTube description and show the episode's own text. Tap the description to read it all (#87).
 
+## 2.41.0 — 2026-12-23
+
+- Saved songs, podcast episodes and videos now keep their SponsorBlock segments
+  on the phone, so sponsor reads and the other categories you chose are skipped
+  with no connection (#91). Streamed podcast episodes skip them too. Segments are
+  fetched after the save finishes (never delaying it) and renewed weekly when the
+  app opens online. No server change.
+
 ## 2.39.3 — 2026-12-23
 
 - Security: video, channel and comment links (and stored subscriptions) are now

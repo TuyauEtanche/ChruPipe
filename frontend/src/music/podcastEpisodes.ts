@@ -188,8 +188,10 @@ export function episodeDownloadState(item: Pick<OfflineItem, 'status' | 'bytes' 
 // ── Descriptions that open with ads ─────────────────────────
 
 const PROMO = [
-  /use code/i, /promo code/i, /code [A-Z0-9]{3,}/i, /\d+% off/i, /sponsor/i, /#ad\b/i, /ad ?choices/i, /free trial/i,
-  /sign up/i, /go to \S+\.(com|co|io|fm)/i, /visit \S+\./i, /download .* app/i, /patreon/i, /merch/i,
+  /use code/i, /promo code/i,
+  // The code itself is in capitals ("code CREEPCAST"), so "the code that..." is not an ad
+  /\b[Cc][Oo][Dd][Ee] [A-Z0-9]{3,}\b/, /\d+% off/i, /sponsor/i, /#ad\b/i, /ad ?choices/i, /free trial/i,
+  /sign up/i, /go to \S+\.(com|co|io|fm)/i, /visit \S+\.(com|co|io|fm|net|org|tv|shop)\b/i, /download .* app/i, /patreon/i, /\bmerch\b/i,
   /join this channel/i, /subscribe/i,
 ]
 const WORD_NOISE = /^(https?:\/\/|www\.|@|#)/i

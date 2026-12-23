@@ -10,7 +10,7 @@ vi.mock('../api/client', () => ({
   musicApi: { radio: vi.fn(async () => []) },
 }))
 vi.mock('../api/sponsorblock', () => ({ fetchSponsorSegments: vi.fn(async () => []) }))
-vi.mock('../offline/files', () => ({ savedSongFile: vi.fn(async () => ({ url: 'blob:saved', duration: 3600 })) }))
+vi.mock('../offline/files', () => ({ savedSegments: vi.fn(async () => undefined), savedSongFile: vi.fn(async () => ({ url: 'blob:saved', duration: 3600 })) }))
 vi.mock('../utils/playback', () => ({ pickAudioStream: () => ({ url: 'u' }), proxyMediaUrl: (u: string) => u }))
 
 class FakeAudio extends EventTarget {

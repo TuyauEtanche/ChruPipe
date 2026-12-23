@@ -5,7 +5,7 @@
  * Tapping an episode plays it in the Music player; "Watch video" opens it in
  * the video player instead.
  */
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { useParams } from 'react-router-dom'
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Loader2, WifiOff } from 'lucide-react'
@@ -121,6 +121,8 @@ export function PodcastShowHeaderView({ show, followed, busy, error, onFollow, o
 function ShowSettings({ show, sub }: { show: PodcastShow; sub: PodcastSubscription }) {
   const [open, setOpen] = useState(false)
   const button = useRef<HTMLSpanElement>(null)
+  // Stable: the sheet's effect depends on it, and a new object each render would move the focus back to Close
+  const returnTo = useMemo(() => returnToButton(button), [])
   const auto = useAutoDownload(show.id)
   const qc = useQueryClient()
   const close = useCallback(() => setOpen(false), [])
@@ -138,7 +140,7 @@ function ShowSettings({ show, sub }: { show: PodcastShow; sub: PodcastSubscripti
   return (
     <span ref={button} className="contents">
       <ShowSettingsButton onClick={() => setOpen(true)} />
-      <ShowSettingsSheet open={open} returnTo={returnToButton(button)} onClose={close}
+      <ShowSettingsSheet open={open} returnTo={returnTo} onClose={close}
         autoOn={auto} showHint={isAppleMobile() && !isHomeScreenApp()}
         onAutoChange={on => {
           setAutoDownload(show.id, on)

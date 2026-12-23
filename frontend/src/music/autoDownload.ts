@@ -13,6 +13,7 @@ import { episodeProgress } from './episodeProgress'
 import { episodeTrack } from './podcast'
 import { autoDownloadPlan } from './podcastEpisodes'
 import { autoDownloadShows } from './podcastPrefs'
+import { selectCurrentTrack, useMusicStore } from './useMusicStore'
 
 export const PASS_EVERY_MS = 10 * 60_000
 const lastPass = new Map<string, number>()
@@ -48,7 +49,12 @@ export async function runAutoDownloadPass(
   const byId = new Map(list.map(e => [e.videoId, e]))
   const tracks = plan.save.flatMap(id => { const e = byId.get(id); return e ? [episodeTrack(e, sub.show)] : [] })
   if (tracks.length > 0) await saveSongs(tracks, { alone: false, auto: true })
-  for (const id of plan.remove) await removeSaved(offlineKey(owner, 'song', id))
+  // Never the one being played: the cleanup (autoCleanup.ts) removes it once the player moves on or stops
+  const music = useMusicStore.getState()
+  const playingId = music.playing ? selectCurrentTrack(music)?.id : null
+  for (const id of plan.remove) {
+    if (id !== playingId) await removeSaved(offlineKey(owner, 'song', id))
+  }
   return true
 }
 

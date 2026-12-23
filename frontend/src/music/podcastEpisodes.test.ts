@@ -181,3 +181,16 @@ describe('episodeSummary', () => {
     expect(episodeSummary('  ')).toEqual({ summary: '', full: '' })
   })
 })
+
+describe('episodeSummary does not mistake story text for ads', () => {
+  it('keeps "the code that", "visit her." and "merchant"', () => {
+    const story = 'He cannot crack the code that was left behind. She goes to visit her. The merchant never came back.'
+    expect(episodeSummary(`${story}\n\nUse code CREEP for 20% off.`).summary).toBe(story)
+  })
+  it('still drops a real code, visit-a-site and merch line', () => {
+    const story = 'A long enough story about a lighthouse keeper who stops sleeping.'
+    for (const ad of ['Get it with code CREEPCAST today.', 'Visit acme.com for more.', 'New merch is out now.']) {
+      expect(episodeSummary(`${story} ${ad}`).summary).toBe(story)
+    }
+  })
+})
