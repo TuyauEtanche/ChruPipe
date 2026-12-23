@@ -6,12 +6,20 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
-## 2.44.0 — 2026-12-23
+## 2.45.0 — 2026-12-23
 
 - Settings are split into categories; on desktop they use the full width. On a phone you
   pick a category from a list that shows what is set now (Refs #92).
 - Background audio is now also in Settings → Video playback, and song download quality in
   Music & podcasts. Music diagnostics moved to About.
+
+## 2.44.0 — 2026-12-23
+
+- Turning a phone sideways while watching a video fills the screen with it, and
+  turning it back restores the page (#35). Leaving fullscreen by hand is kept
+  until the next turn. In an iPhone Safari tab, Safari's own bars may stay
+  visible; the Home Screen app is edge to edge. Tablets and computers are
+  unchanged.
 
 ## 2.43.0 — 2026-12-23
 
