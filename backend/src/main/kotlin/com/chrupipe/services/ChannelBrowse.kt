@@ -196,15 +196,14 @@ object ChannelBrowse {
     private const val YOUTUBE = "youtube"
 
     /**
-     * The service that owns [url] for the older channel route (legacy services stay readable). This is NOT an
-     * SSRF guard: NewPipe's Bandcamp handler accepts any https host, so the new endpoints call [requireYouTubeChannelUrl]
-     * first and never reach this.
+     * The service that owns [url] for the older channel route (legacy services stay readable): https only, then
+     * picked by host ([ServiceHosts], the SSRF guard, issue #97). The paged endpoints also call [requireYouTubeChannelUrl].
      */
     fun serviceOf(url: String): StreamingService {
         require(url.length <= 500 && url.startsWith("https://")) { "Not a supported channel link" }
         return try {
-            NewPipe.getServiceByUrl(url)
-        } catch (e: Exception) {
+            ServiceHosts.serviceFor(url)
+        } catch (e: IllegalArgumentException) {
             throw IllegalArgumentException("Not a supported channel link")
         }
     }

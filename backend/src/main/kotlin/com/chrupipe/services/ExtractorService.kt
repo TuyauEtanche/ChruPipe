@@ -124,17 +124,11 @@ object ExtractorService {
     }
 
     /**
-     * Auto-detect the service from a full URL.
-     * NewPipeExtractor can identify which service owns any given URL.
-     * Falls back to YouTube on failure.
+     * The service that owns a full URL, picked by its host ([ServiceHosts], the SSRF guard, issue #97).
+     * A link on any other host is refused with IllegalArgumentException (400) and nothing is fetched; there is
+     * no YouTube fallback.
      */
-    private fun serviceFromUrl(url: String): StreamingService {
-        return try {
-            NewPipe.getServiceByUrl(url)
-        } catch (e: Exception) {
-            NewPipe.getService(0) // YouTube fallback
-        }
-    }
+    private fun serviceFromUrl(url: String): StreamingService = ServiceHosts.serviceFor(url)
 
     /**
      * Extract a clean ID from any URL for use as a local key.
