@@ -83,4 +83,6 @@ kotlin {
 tasks.test {
     environment("DOWNLOADS_DIR", layout.buildDirectory.dir("test-downloads").get().asFile.absolutePath)
     environment("DATA_DIR", layout.buildDirectory.dir("test-data").get().asFile.absolutePath)
+    // CI shows only a file and line otherwise: print the message and stack trace of a failed test
+    testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
 }
