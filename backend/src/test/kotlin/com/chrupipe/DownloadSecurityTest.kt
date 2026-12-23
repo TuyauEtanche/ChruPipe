@@ -4,6 +4,7 @@ import com.chrupipe.database.repositories.DownloadRepository
 import com.chrupipe.models.StreamModel
 import com.chrupipe.models.StreamUrl
 import com.chrupipe.models.SubtitleTrack
+import com.chrupipe.routes.usesPostRequest
 import com.chrupipe.routes.LOCAL_INPUT_ONLY
 import com.chrupipe.routes.downloadHttpClient
 import com.chrupipe.routes.downloadStreamSource
