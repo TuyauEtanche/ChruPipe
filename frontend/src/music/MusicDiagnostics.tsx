@@ -1,5 +1,5 @@
 /**
- * Settings → Player → Music diagnostics: copy the Music player's log to send
+ * Settings → About → Music diagnostics: copy the Music player's log to send
  * when something goes wrong (see ./diagnostics.ts).
  */
 import { useState } from 'react'

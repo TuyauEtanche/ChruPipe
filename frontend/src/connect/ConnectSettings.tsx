@@ -5,7 +5,11 @@ import { useConnectStore } from './useConnectStore'
 import PairDevice from './PairDevice'
 import ScopeLabel from '../components/settings/ui/ScopeLabel'
 
-export default function ConnectSettings({ Toggle }: { Toggle: (p: { checked: boolean; onChange: () => void }) => ReactElement }) {
+export default function ConnectSettings({ Toggle, heading = true }: {
+  Toggle: (p: { checked: boolean; onChange: () => void }) => ReactElement
+  /** Off where the page already has this title */
+  heading?: boolean
+}) {
   const enabled = useConnectStore(s => s.enabled)
   const setEnabled = useConnectStore(s => s.setEnabled)
   const deviceName = useConnectStore(s => s.deviceName)
@@ -15,10 +19,12 @@ export default function ConnectSettings({ Toggle }: { Toggle: (p: { checked: boo
 
   return (
     <section>
-      <h2 className="text-lg font-semibold mb-1 text-neutral-200 flex items-center gap-2">
-        <MonitorSpeaker size={18} className="text-red-400" />
-        Remote playback <ScopeLabel scope="device" />
-      </h2>
+      {heading && (
+        <h2 className="text-lg font-semibold mb-1 text-neutral-200 flex items-center gap-2">
+          <MonitorSpeaker size={18} className="text-red-400" />
+          Remote playback <ScopeLabel scope="device" />
+        </h2>
+      )}
       <p className="text-xs text-neutral-400 mb-4">
         Like Spotify: control what plays on your other devices, or move a video between them.
         Only devices signed in to your profile appear.

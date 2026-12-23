@@ -6,6 +6,13 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.43.0 — 2026-12-23
+
+- Settings are split into categories; on desktop they use the full width. On a phone you
+  pick a category from a list that shows what is set now (Refs #92).
+- Background audio is now also in Settings → Video playback, and song download quality in
+  Music & podcasts. Music diagnostics moved to About.
+
 ## 2.42.1 — 2026-12-23
 
 - Settings show whether each choice is saved on this device, follows your profile,

@@ -89,7 +89,7 @@ export default function Popular() {
         <div role="status" className="mb-4 flex items-center justify-between gap-3 rounded-xl bg-neutral-900 px-4 py-3 text-sm">
           <span className="min-w-0">
             <span className="font-medium">{lastHidden.name}</span> won't show in Popular.{' '}
-            <Link to="/settings#hidden-channels" className="text-neutral-400 underline">Manage</Link>
+            <Link to="/settings/content#hidden-channels" className="text-neutral-400 underline">Manage</Link>
           </span>
           <button
             type="button"

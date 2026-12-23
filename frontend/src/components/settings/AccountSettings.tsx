@@ -19,7 +19,7 @@ import ScopeLabel from './ui/ScopeLabel'
 
 const input = 'w-full rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-sm text-primary outline-none focus:border-red-500'
 
-export function AccountSection() {
+export function AccountSection({ heading = true }: { heading?: boolean } = {}) {
   const { user, signOut } = useAuth()
   const [changing, setChanging] = useState(false)
   const [current, setCurrent] = useState('')
@@ -46,7 +46,9 @@ export function AccountSection() {
 
   return (
     <section id="account">
-      <h2 className="text-lg font-semibold mb-4 text-neutral-200 flex items-center gap-2">Account <ScopeLabel scope="profile" /></h2>
+      {heading && (
+        <h2 className="text-lg font-semibold mb-4 text-neutral-200 flex items-center gap-2">Account <ScopeLabel scope="profile" /></h2>
+      )}
       <div className="bg-neutral-900 rounded-xl p-4 space-y-4">
         <div className="flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-full bg-neutral-700 font-semibold">
