@@ -6,6 +6,13 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.39.2 — 2026-12-23
+
+- Desktop fullscreen stays on when a video ends or the next one starts (Up next,
+  autoplay, playlist). The player used to be torn down while the next video loaded,
+  which made the browser leave fullscreen. It now stays in place with a spinner
+  (Refs #36).
+
 ## 2.39.1 — 2026-12-21
 
 - Only one banner at the bottom: the music mini player no longer shows next to

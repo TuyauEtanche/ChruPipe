@@ -612,6 +612,21 @@ export default function Watch() {
   if (!contentUrl) {
     return <ErrorMessage message="No video URL provided." />
   }
+  if (isLoading && playerFullscreen) {
+    // Same element tree as the player below, so the fullscreen element survives the
+    // switch to the next video (a different tree would drop us out of fullscreen)
+    return (
+      <div className="flex flex-col lg:flex-row gap-6 p-6 max-w-screen-2xl mx-auto">
+        <div className="flex-1 min-w-0">
+          <div ref={playerShellRef} className="fixed inset-0 z-[100] flex items-center justify-center bg-black">
+            <div className="relative h-full w-full bg-black">
+              <LoadingSpinner text="Loading video..." />
+            </div>
+          </div>
+        </div>
+      </div>
+    )
+  }
   if (isLoading) return <LoadingSpinner text="Loading video..." />
   if (isError || !stream) return <ErrorMessage message="Could not load video." onRetry={refetch} />
 
