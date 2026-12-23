@@ -25,8 +25,8 @@ export default function MusicDiagnostics() {
 
   return (
     <div>
-      <div className="flex items-center justify-between gap-4">
-        <div>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <div className="min-w-[14rem] flex-1">
           <p className="text-sm font-medium">Music diagnostics</p>
           <p className="text-xs text-neutral-400 mt-0.5">
             What the music player did on this device ({count} events), to send when something goes wrong
