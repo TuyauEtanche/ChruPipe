@@ -4,7 +4,7 @@
  */
 import { getItem, readFile } from './db'
 import { useOfflineStore } from './useOfflineStore'
-import { offlineKey, type OfflineItem, type OfflineKind } from './types'
+import { offlineKey, type OfflineItem, type OfflineKind, type StoredSegment } from './types'
 
 async function savedItem(kind: OfflineKind, id: string): Promise<OfflineItem | undefined> {
   const { owner, items, loaded } = useOfflineStore.getState()
@@ -34,4 +34,12 @@ export async function savedVideoFile(id: string): Promise<{ url: string; item: O
   const file = await readFile(item)
   if (file.size === 0) return null
   return { url: URL.createObjectURL(file), item }
+}
+
+/**
+ * SponsorBlock segments kept with a saved item; undefined when it isn't saved
+ * or they were never fetched.
+ */
+export async function savedSegments(kind: OfflineKind, id: string): Promise<StoredSegment[] | undefined> {
+  return (await savedItem(kind, id))?.segments
 }
