@@ -4,6 +4,7 @@ import com.chrupipe.database.repositories.DownloadRepository
 import com.chrupipe.models.StreamModel
 import com.chrupipe.models.StreamUrl
 import com.chrupipe.models.SubtitleTrack
+import com.chrupipe.routes.usesPostRequest
 import com.chrupipe.routes.LOCAL_INPUT_ONLY
 import com.chrupipe.routes.downloadHttpClient
 import com.chrupipe.routes.downloadStreamSource
@@ -193,6 +194,9 @@ class DownloadSecurityTest {
     private fun content(itag: Int) = ByteArray(size) { ((it * 31 + itag) and 0xff).toByte() }
     private fun client(itag: Int, extra: String = "") = "https://rr1---sn-x.googlevideo.com/videoplayback?itag=$itag&expire=9&sig=CLIENTSECRET$extra"
 
+    private val methods: MutableList<String> = Collections.synchronizedList(mutableListOf())
+    private val agents: MutableList<String> = Collections.synchronizedList(mutableListOf())
+
     private class Upstream(val server: HttpServer, val hits: AtomicInteger, val paths: MutableList<String>) {
         val base get() = "http://127.0.0.1:${server.address.port}"
     }
@@ -257,6 +261,24 @@ class DownloadSecurityTest {
             ex.responseBody.write(full, start, last - start + 1 - 1000); ex.responseBody.flush(); ex.close()
         }
         faulty("/mstart/", CHUNK) { ex, start, last, full -> send(ex, 206, full.copyOfRange(start, last + 1), mapOf("Content-Range" to "bytes ${start + 1}-${last + 1}/$size")) }
+        // Answers a ranged slice exactly, like /videoplayback
+        fun slice(ex: HttpExchange) {
+            val full = content(itagOf(ex))
+            val range = Regex("bytes=(\\d+)-(\\d+)").find(ex.requestHeaders.getFirst("Range") ?: "")
+            if (range == null) return send(ex, 200, full)
+            val start = range.groupValues[1].toInt()
+            val last = minOf(range.groupValues[2].toInt(), size - 1)
+            send(ex, 206, full.copyOfRange(start, last + 1), mapOf("Content-Range" to "bytes $start-$last/$size"))
+        }
+        // Like YouTube did on Dev for visionOS links: a POST is refused, a plain GET is served
+        handle("/getonly/") { ex ->
+            methods += ex.requestMethod; agents += ex.requestHeaders.getFirst("User-Agent") ?: ""
+            if (ex.requestMethod != "GET") send(ex, 403, ByteArray(0)) else slice(ex)
+        }
+        handle("/e403/") { ex -> send(ex, 403, ByteArray(0)) }
+        // Refuses the first request it ever gets (a stale link), then serves normally
+        val refusedOnce = java.util.concurrent.atomic.AtomicBoolean(false)
+        handle("/once403/") { ex -> if (refusedOnce.compareAndSet(false, true)) send(ex, 403, ByteArray(0)) else slice(ex) }
         handle("/norange/") { ex -> send(ex, 200, content(itagOf(ex))) }
         handle("/badrange/") { ex -> send(ex, 206, content(itagOf(ex)).copyOfRange(10, size), mapOf("Content-Range" to "bytes 10-${size - 1}/$size")) }
         handle("/toprivate/") { ex -> redirect(ex, "http://169.254.169.254/latest/meta-data/?sig=REDIRECTSECRET") }
@@ -278,14 +300,14 @@ class DownloadSecurityTest {
     }
 
     /** What the server's own extraction returns: its links point at the local upstream, under [prefix] */
-    private fun extraction(base: String, prefix: String) = StreamModel(
+    private fun extraction(base: String, prefix: String, q: String = "") = StreamModel(
         id = id, title = "T", uploader = "U", duration = 10,
         videoStreams = listOf(
-            StreamUrl("$base$prefix/videoplayback?itag=137&sig=SERVERSECRET", "1080p", "MPEG_4", isVideoOnly = true),
+            StreamUrl("$base$prefix/videoplayback?itag=137$q&sig=SERVERSECRET", "1080p", "MPEG_4", isVideoOnly = true),
             StreamUrl("$base$prefix/videoplayback?itag=18&sig=SERVERSECRET", "360p", "MPEG_4"),
         ),
         audioStreams = listOf(
-            StreamUrl("$base$prefix/videoplayback?itag=140&sig=SERVERSECRET", "128kbps", "M4A"),
+            StreamUrl("$base$prefix/videoplayback?itag=140$q&sig=SERVERSECRET", "128kbps", "M4A"),
             StreamUrl("$base$prefix/videoplayback?itag=251&xtags=acont%3Doriginal&sig=SERVERSECRET", "160kbps", "WEBMA_OPUS"),
             StreamUrl("$base$prefix/videoplayback?itag=251&xtags=acont%3Ddubbed&sig=SERVERSECRET", "160kbps", "WEBMA_OPUS"),
         ),
@@ -298,6 +320,8 @@ class DownloadSecurityTest {
 
     private class Env(val up: Upstream, val other: Upstream, val guardCalls: MutableList<String>, val extractions: AtomicInteger) {
         @Volatile var prefix = ""
+        /** Extra query parameters on every media link of the extraction, e.g. the player client */
+        @Volatile var query = ""
         @Volatile var extraSubs: List<SubtitleTrack> = emptyList()
     }
 
@@ -310,7 +334,7 @@ class DownloadSecurityTest {
         val saved = listOf(downloadStreamSource, downloadUrlGuard, muxRunner, downloadHttpClient, DownloadSafety.resolveHost)
         val savedChunk = muxChunkBytes
         muxChunkBytes = CHUNK.toLong()
-        downloadStreamSource = { vid -> assertEquals(id, vid); env.extractions.incrementAndGet(); extraction(up.base, env.prefix).let { it.copy(subtitles = it.subtitles + env.extraSubs) } }
+        downloadStreamSource = { vid -> assertEquals(id, vid); env.extractions.incrementAndGet(); extraction(up.base, env.prefix, env.query).let { it.copy(subtitles = it.subtitles + env.extraSubs) } }
         // Only the first upstream's own address is let through; everything else meets the real rules
         downloadUrlGuard = { url, target -> env.guardCalls += url; url.startsWith(up.base + "/") || DownloadSafety.isAllowedFetch(url, target) }
         muxRunner = { _, v, a, s, _, out, _ -> out.writeBytes(v.readBytes() + (a?.readBytes() ?: ByteArray(0)) + (s?.readBytes() ?: ByteArray(0))) }
@@ -333,9 +357,9 @@ class DownloadSecurityTest {
 
     private suspend fun start(me: HttpClient, json: String): HttpResponse = me.postJson("/downloads", json)
 
-    private fun body(stream: String = client(140), audio: String? = null, subs: String? = null, audioOnly: Boolean = true, phone: Boolean = false) =
+    private fun body(stream: String = client(140), audio: String? = null, subs: String? = null, audioOnly: Boolean = true, phone: Boolean = false, title: String = "Song") =
         buildJsonObject {
-            put("videoId", id); put("title", "Song"); put("uploader", "U"); put("thumbnailUrl", ""); put("quality", "128kbps")
+            put("videoId", id); put("title", title); put("uploader", "U"); put("thumbnailUrl", ""); put("quality", "128kbps")
             put("streamUrl", stream); audio?.let { put("audioStreamUrl", it) }; subs?.let { put("subtitleUrl", it); put("subtitleLanguage", "en") }
             put("isAudioOnly", audioOnly); put("forPhone", phone)
         }.toString()
@@ -474,6 +498,41 @@ class DownloadSecurityTest {
             assertEquals("FAILED", finish(dl), prefix)
             assertFalse(file(dl).exists(), "$prefix: no output left behind")
             assertTrue(file(dl).parentFile.listFiles { f -> f.name.startsWith("newpipe-") }.isNullOrEmpty(), "$prefix: no temp pieces left")
+        }
+    }
+
+    @Test
+    fun `visionOS links are fetched with a plain GET and a browser user agent, like the media proxy`() = withDownloads { env ->
+        val (me, _) = ownerAndKid()
+        env.prefix = "/getonly"
+        env.query = "&c=VISIONOS"
+        val dl = startedId(me, body(stream = client(137), audio = client(140), audioOnly = false, phone = true))
+        assertEquals("COMPLETED", finish(dl))
+        assertContentEquals(content(137) + content(140), file(dl).readBytes())
+        assertEquals(setOf("GET"), methods.toSet())
+        assertTrue(agents.isNotEmpty() && agents.all { it.startsWith("Mozilla/5.0") }, agents.toString())
+        assertFalse(usesPostRequest("VISIONOS"))
+        assertTrue(usesPostRequest("ANDROID") && usesPostRequest("IOS"))
+    }
+
+    @Test
+    fun `a link YouTube refuses gets one fresh lookup, and a second refusal fails the download`() = withDownloads { env ->
+        val (me, _) = ownerAndKid()
+        env.prefix = "/once403"
+        val ok = startedId(me, body(stream = client(137), audio = client(140), audioOnly = false, phone = true))
+        assertEquals("COMPLETED", finish(ok))
+        assertContentEquals(content(137) + content(140), file(ok).readBytes())
+        assertEquals(2, env.extractions.get(), "one lookup, then one fresh lookup after the 403")
+
+        env.prefix = "/e403"
+        env.extractions.set(0)
+        // Titles of their own: tests share one downloads folder, so another test's "Song" file may already be there
+        for (json in listOf(body(title = "Refused single"), body(stream = client(137), audio = client(140), audioOnly = false, title = "Refused muxed"))) {
+            env.extractions.set(0)
+            val dl = startedId(me, json)
+            assertEquals("FAILED", finish(dl))
+            assertEquals(2, env.extractions.get(), "never more than one retry")
+            assertFalse(file(dl).exists())
         }
     }
 
