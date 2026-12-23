@@ -357,9 +357,9 @@ class DownloadSecurityTest {
 
     private suspend fun start(me: HttpClient, json: String): HttpResponse = me.postJson("/downloads", json)
 
-    private fun body(stream: String = client(140), audio: String? = null, subs: String? = null, audioOnly: Boolean = true, phone: Boolean = false) =
+    private fun body(stream: String = client(140), audio: String? = null, subs: String? = null, audioOnly: Boolean = true, phone: Boolean = false, title: String = "Song") =
         buildJsonObject {
-            put("videoId", id); put("title", "Song"); put("uploader", "U"); put("thumbnailUrl", ""); put("quality", "128kbps")
+            put("videoId", id); put("title", title); put("uploader", "U"); put("thumbnailUrl", ""); put("quality", "128kbps")
             put("streamUrl", stream); audio?.let { put("audioStreamUrl", it) }; subs?.let { put("subtitleUrl", it); put("subtitleLanguage", "en") }
             put("isAudioOnly", audioOnly); put("forPhone", phone)
         }.toString()
@@ -526,7 +526,8 @@ class DownloadSecurityTest {
 
         env.prefix = "/e403"
         env.extractions.set(0)
-        for (json in listOf(body(), body(stream = client(137), audio = client(140), audioOnly = false))) {
+        // Titles of their own: tests share one downloads folder, so another test's "Song" file may already be there
+        for (json in listOf(body(title = "Refused single"), body(stream = client(137), audio = client(140), audioOnly = false, title = "Refused muxed"))) {
             env.extractions.set(0)
             val dl = startedId(me, json)
             assertEquals("FAILED", finish(dl))
