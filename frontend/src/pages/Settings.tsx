@@ -12,7 +12,7 @@
  */
 
 import MusicDiagnostics from '../music/MusicDiagnostics'
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 // import { useNavigate } from 'react-router-dom' // Commented out to fix TS6133
 import { Trash2, SkipForward, Info, X, Download, Upload } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
@@ -30,6 +30,11 @@ import { versionLabel } from '../version'
 import ConnectSettings from '../connect/ConnectSettings'
 import HiddenChannelsSettings from '../popular/HiddenChannelsSettings'
 import ToggleSwitch from '../components/ui/ToggleSwitch'
+import SettingsCard from '../components/settings/ui/SettingsCard'
+import SettingRow from '../components/settings/ui/SettingRow'
+import ToggleRow from '../components/settings/ui/ToggleRow'
+import SelectRow from '../components/settings/ui/SelectRow'
+import ScopeLabel from '../components/settings/ui/ScopeLabel'
 
 /** All available SponsorBlock categories in display order */
 const ALL_CATEGORIES: SponsorCategory[] = [
@@ -45,6 +50,16 @@ const ALL_CATEGORIES: SponsorCategory[] = [
 
 /** Available playback speeds */
 const PLAYBACK_SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2]
+
+const COUNTRY_OPTIONS = [
+  { value: 'US', label: 'United States' },
+  { value: 'GB', label: 'United Kingdom' },
+  { value: 'CA', label: 'Canada' },
+  { value: 'DE', label: 'Germany' },
+  { value: 'FR', label: 'France' },
+  { value: 'JP', label: 'Japan' },
+  { value: 'AU', label: 'Australia' },
+]
 
 /** Common quality options */
 const QUALITY_OPTIONS = ['auto', '2160p', '1440p', '1080p', '720p', '480p', '360p', '240p', '144p']
@@ -111,10 +126,6 @@ export default function Settings() {
   const { data: storageSettings } = useStorageSettings(user.isAdmin)
   const updateSettings = useUpdateStorageSettings()
   const trendingCountry = storageSettings?.trendingCountry ?? 'US'
-  const handleCountryChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const newCountry = e.target.value
-    updateSettings.mutate({ trendingCountry: newCountry })
-  }
 
   // Pull all relevant state from the store
   const {
@@ -166,319 +177,244 @@ export default function Settings() {
       <AccountSection />
 
       {/* ── Appearance ──────────────────────────────────── */}
-      <section>
-        <h2 className="text-lg font-semibold mb-4 text-neutral-200">Appearance</h2>
-        <div className="bg-neutral-900 rounded-xl p-4 space-y-4">
-
-          {/* Theme toggle */}
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium">Theme</p>
-              <p className="text-xs text-neutral-400 mt-0.5">Choose between dark and light mode</p>
-            </div>
-            <button onClick={toggleTheme} className="btn-secondary text-sm">
-              {theme === 'dark' ? '☀️ Light mode' : '🌙 Dark mode'}
-            </button>
-          </div>
-        </div>
-      </section>
+      <SettingsCard title="Appearance">
+        <SettingRow label="Theme" description="Choose between dark and light mode" scope="device">
+          <button onClick={toggleTheme} className="btn-secondary text-sm">
+            {theme === 'dark' ? '☀️ Light mode' : '🌙 Dark mode'}
+          </button>
+        </SettingRow>
+      </SettingsCard>
 
       {/* ── Content ──────────────────────────────────────── */}
-      <section>
-        <h2 className="text-lg font-semibold mb-4 text-neutral-200">Content</h2>
-        <div className="bg-neutral-900 rounded-xl p-4 space-y-5">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium">Hide YouTube Shorts</p>
-              <p className="text-xs text-neutral-400 mt-0.5">
-                Remove Shorts from trending, search, channels, your feed and related videos
-              </p>
-            </div>
-            <ToggleSwitch
-              checked={hideShorts}
-              onChange={() => setHideShorts(!hideShorts)}
-            />
-          </div>
-          <HiddenChannelsSettings />
-        </div>
-      </section>
+      <SettingsCard title="Content" spacing="space-y-5">
+        <ToggleRow
+          label="Hide YouTube Shorts"
+          description="Remove Shorts from trending, search, channels, your feed and related videos"
+          scope="device"
+          checked={hideShorts}
+          onChange={() => setHideShorts(!hideShorts)}
+        />
+        <HiddenChannelsSettings />
+      </SettingsCard>
 
       {/* ── Player defaults ──────────────────────────────── */}
-      <section>
-        <h2 className="text-lg font-semibold mb-4 text-neutral-200">Player</h2>
-        <div className="bg-neutral-900 rounded-xl p-4 space-y-5">
+      <SettingsCard title="Player" spacing="space-y-5">
+        <ToggleRow
+          label="Autoplay"
+          description="When a video ends and your queue is empty, play a related video you haven't watched. In Music, similar songs keep playing after your queue."
+          scope="device"
+          checked={autoplay}
+          onChange={() => setAutoplay(!autoplay)}
+        />
 
-          {/* Autoplay */}
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium">Autoplay</p>
-              <p className="text-xs text-neutral-400 mt-0.5">
-                When a video ends and your queue is empty, play a related video you haven't watched.
-                In Music, similar songs keep playing after your queue.
-              </p>
-            </div>
-            <ToggleSwitch checked={autoplay} onChange={() => setAutoplay(!autoplay)} />
-          </div>
+        <ToggleRow
+          label="Music: skip talking parts"
+          description="In the Music tab, skip intros, outros and other non-music parts of music videos (SponsorBlock)"
+          scope="device"
+          checked={musicSkipNonMusic}
+          onChange={() => setMusicSkipNonMusic(!musicSkipNonMusic)}
+        />
 
-          {/* Music: skip non-music parts */}
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium">Music: skip talking parts</p>
-              <p className="text-xs text-neutral-400 mt-0.5">
-                In the Music tab, skip intros, outros and other non-music parts of music videos (SponsorBlock)
-              </p>
-            </div>
-            <ToggleSwitch checked={musicSkipNonMusic} onChange={() => setMusicSkipNonMusic(!musicSkipNonMusic)} />
-          </div>
+        <MusicDiagnostics />
 
-          <MusicDiagnostics />
+        <SelectRow
+          label="Preferred quality"
+          description="Applied automatically when opening a video"
+          scope="device"
+          value={normalizedPreferredQuality}
+          onChange={setPreferredQuality}
+          options={QUALITY_OPTIONS.map(q => ({ value: q, label: q === 'auto' ? 'Auto' : q }))}
+        />
 
-          {/* Preferred quality */}
-          <div className="flex items-center justify-between gap-4">
-            <div>
-              <p className="text-sm font-medium">Preferred quality</p>
-              <p className="text-xs text-neutral-400 mt-0.5">
-                Applied automatically when opening a video
-              </p>
-            </div>
-            <select
-              value={normalizedPreferredQuality}
-              onChange={e => setPreferredQuality(e.target.value)}
-              className="bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-1.5
-                         text-sm text-primary outline-none focus:border-red-500"
-            >
-              {QUALITY_OPTIONS.map(q => (
-                <option key={q} value={q}>{q === 'auto' ? 'Auto' : q}</option>
-              ))}
-            </select>
-          </div>
+        <SelectRow
+          label="Default playback speed"
+          description="Videos will start at this speed"
+          scope="device"
+          value={String(playbackRate)}
+          onChange={v => setPlaybackRate(Number(v))}
+          options={PLAYBACK_SPEEDS.map(s => ({ value: String(s), label: `${s}x` }))}
+        />
 
-          {/* Playback speed */}
-          <div className="flex items-center justify-between gap-4">
-            <div>
-              <p className="text-sm font-medium">Default playback speed</p>
-              <p className="text-xs text-neutral-400 mt-0.5">Videos will start at this speed</p>
-            </div>
-            <select
-              value={playbackRate}
-              onChange={e => setPlaybackRate(Number(e.target.value))}
-              className="bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-1.5
-                         text-sm text-primary outline-none focus:border-red-500"
-            >
-              {PLAYBACK_SPEEDS.map(s => (
-                <option key={s} value={s}>{s}x</option>
-              ))}
-            </select>
-          </div>
+        <ToggleRow
+          label="Show subtitles by default"
+          description="Automatically enable CC when subtitles are available"
+          scope="device"
+          checked={subtitlesEnabled}
+          onChange={() => setSubtitlesEnabled(!subtitlesEnabled)}
+        />
 
-          {/* Subtitles */}
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium">Show subtitles by default</p>
-              <p className="text-xs text-neutral-400 mt-0.5">
-                Automatically enable CC when subtitles are available
-              </p>
-            </div>
-            <ToggleSwitch
-              checked={subtitlesEnabled}
-              onChange={() => setSubtitlesEnabled(!subtitlesEnabled)}
-            />
-          </div>
-
-          {/* Subtitle languages */}
-          <div>
-            <p className="text-sm font-medium">Subtitle languages</p>
-            <p className="text-xs text-neutral-400 mt-0.5 mb-2">
-              Used when subtitles are on. The first available one is chosen; real captions are picked over auto-generated ones.
-            </p>
-            <LanguageListEditor
-              label="Add a subtitle language"
-              value={subtitleLanguages}
-              onChange={setSubtitleLanguages}
-            />
-          </div>
-
-          {/* Audio languages */}
-          <div>
-            <p className="text-sm font-medium">Audio languages</p>
-            <p className="text-xs text-neutral-400 mt-0.5 mb-2">
-              For videos with dubbed audio tracks. If none of these is available, the original audio plays.
-            </p>
-            <LanguageListEditor
-              label="Add an audio language"
-              value={audioLanguages}
-              onChange={setAudioLanguages}
-              allowOriginal
-            />
-          </div>
+        {/* Subtitle languages */}
+        <div>
+          <p className="text-sm font-medium">Subtitle languages <span className="ml-2 align-middle"><ScopeLabel scope="device" /></span></p>
+          <p className="text-xs text-neutral-400 mt-0.5 mb-2">
+            Used when subtitles are on. The first available one is chosen; real captions are picked over auto-generated ones.
+          </p>
+          <LanguageListEditor
+            label="Add a subtitle language"
+            value={subtitleLanguages}
+            onChange={setSubtitleLanguages}
+          />
         </div>
-      </section>
+
+        {/* Audio languages */}
+        <div>
+          <p className="text-sm font-medium">Audio languages <span className="ml-2 align-middle"><ScopeLabel scope="device" /></span></p>
+          <p className="text-xs text-neutral-400 mt-0.5 mb-2">
+            For videos with dubbed audio tracks. If none of these is available, the original audio plays.
+          </p>
+          <LanguageListEditor
+            label="Add an audio language"
+            value={audioLanguages}
+            onChange={setAudioLanguages}
+            allowOriginal
+          />
+        </div>
+      </SettingsCard>
 
       {/* ── Remote playback ──────────────────────────────── */}
       <ConnectSettings Toggle={ToggleSwitch} />
 
       {/* ── SponsorBlock ─────────────────────────────────── */}
-      <section>
-        <h2 className="text-lg font-semibold mb-1 text-neutral-200 flex items-center gap-2">
-          <SkipForward size={18} className="text-yellow-400" />
-          SponsorBlock
-        </h2>
-        <p className="text-xs text-neutral-400 mb-4">
-          SponsorBlock is a community-driven database that lets you automatically skip
-          sponsored segments, intros, outros, and more. Your viewing data is{' '}
-          <span className="text-neutral-200">never sent</span> to SponsorBlock — only
-          the video ID is used to fetch segment timestamps.{' '}
-          <a
-            href="https://sponsor.ajay.app"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-red-400 hover:underline"
-          >
-            Learn more ↗
-          </a>
-        </p>
-
-        <div className="bg-neutral-900 rounded-xl p-4 space-y-5">
-
-          {/* Master enable/disable toggle */}
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium">Enable SponsorBlock</p>
-              <p className="text-xs text-neutral-400 mt-0.5">
-                Automatically skip selected segment types while watching
-              </p>
-            </div>
-            <ToggleSwitch
-              checked={sponsorBlockEnabled}
-              onChange={() => setSponsorBlockEnabled(!sponsorBlockEnabled)}
-            />
-          </div>
-
-          {/* Category checkboxes — only shown when SponsorBlock is enabled */}
-          {sponsorBlockEnabled && (
-            <div>
-              <p className="text-xs text-neutral-400 mb-3 uppercase tracking-wide font-medium">
-                Segment categories to skip
-              </p>
-              <div className="space-y-2">
-                {ALL_CATEGORIES.map(cat => (
-                  <label
-                    key={cat}
-                    className="flex items-center gap-3 cursor-pointer group"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={sponsorBlockCategories.includes(cat)}
-                      onChange={() => toggleCategory(cat)}
-                      className="w-4 h-4 accent-red-600 rounded cursor-pointer"
-                    />
-                    <span className="text-sm text-neutral-200 group-hover:text-primary transition-colors">
-                      {SPONSOR_CATEGORY_LABELS[cat]}
-                    </span>
-                  </label>
-                ))}
-              </div>
-
-              {/* Info note */}
-              <div className="mt-4 flex gap-2 text-xs text-neutral-400 bg-neutral-800 rounded-lg p-3">
-                <Info size={14} className="shrink-0 mt-0.5 text-blue-400" />
-                <span>
-                  Segments are fetched from{' '}
-                  <span className="text-neutral-200">sponsor.ajay.app</span>{' '}
-                  using only the video ID. No watch history or personal data is shared.
-                </span>
-              </div>
-            </div>
-          )}
-        </div>
-      </section>
-
-      {/* ── Privacy / Data ───────────────────────────────── */}
-      <section>
-        <h2 className="text-lg font-semibold mb-4 text-neutral-200">Privacy & Data</h2>
-        <div className="bg-neutral-900 rounded-xl p-4 space-y-4">
-
-          {/* Clear watch history */}
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium">Watch history</p>
-              <p className="text-xs text-neutral-400 mt-0.5">
-                Stored locally in the app database, never sent anywhere
-              </p>
-            </div>
-            <button
-              onClick={() => {
-                if (confirm('Clear all watch history?')) clearHistory.mutate()
-              }}
-              className="btn-secondary text-sm flex items-center gap-1.5"
+      <SettingsCard
+        title="SponsorBlock"
+        icon={<SkipForward size={18} className="text-yellow-400" />}
+        description={
+          <>
+            SponsorBlock is a community-driven database that lets you automatically skip
+            sponsored segments, intros, outros, and more. Your viewing data is{' '}
+            <span className="text-neutral-200">never sent</span> to SponsorBlock — only
+            the video ID is used to fetch segment timestamps.{' '}
+            <a
+              href="https://sponsor.ajay.app"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-red-400 hover:underline"
             >
-              <Trash2 size={13} /> Clear history
-            </button>
-          </div>
+              Learn more ↗
+            </a>
+          </>
+        }
+        spacing="space-y-5"
+      >
+        <ToggleRow
+          label="Enable SponsorBlock"
+          description="Automatically skip selected segment types while watching"
+          scope="device"
+          checked={sponsorBlockEnabled}
+          onChange={() => setSponsorBlockEnabled(!sponsorBlockEnabled)}
+        />
 
-          {/* Clear recent searches */}
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium">Recent searches</p>
-              <p className="text-xs text-neutral-400 mt-0.5">
-                {recentSearches.length} saved search{recentSearches.length !== 1 ? 'es' : ''}
-              </p>
-            </div>
-            <button
-              onClick={clearRecentSearches}
-              className="btn-secondary text-sm flex items-center gap-1.5"
-              disabled={recentSearches.length === 0}
-            >
-              <Trash2 size={13} /> Clear searches
-            </button>
-          </div>
-          {recentSearches.length > 0 && (
-            <div className="border-t border-neutral-800 pt-3 space-y-1">
-              {recentSearches.map(search => (
-                <div key={search} className="flex items-center justify-between gap-3 text-sm">
-                  <span className="truncate text-neutral-300">{search}</span>
-                  <button
-                    type="button"
-                    onClick={() => removeRecentSearch(search)}
-                    className="p-1 text-neutral-500 hover:text-primary rounded"
-                    aria-label={`Remove ${search} from recent searches`}
-                    title="Remove search"
-                  >
-                    <X size={14} />
-                  </button>
-                </div>
+        {/* Category checkboxes — only shown when SponsorBlock is enabled */}
+        {sponsorBlockEnabled && (
+          <div>
+            <p className="text-xs text-neutral-400 mb-3 uppercase tracking-wide font-medium">
+              Segment categories to skip
+            </p>
+            <div className="space-y-2">
+              {ALL_CATEGORIES.map(cat => (
+                <label
+                  key={cat}
+                  className="flex items-center gap-3 cursor-pointer group"
+                >
+                  <input
+                    type="checkbox"
+                    checked={sponsorBlockCategories.includes(cat)}
+                    onChange={() => toggleCategory(cat)}
+                    className="w-4 h-4 accent-red-600 rounded cursor-pointer"
+                  />
+                  <span className="text-sm text-neutral-200 group-hover:text-primary transition-colors">
+                    {SPONSOR_CATEGORY_LABELS[cat]}
+                  </span>
+                </label>
               ))}
             </div>
-          )}
-        </div>
-      </section>
+
+            {/* Info note */}
+            <div className="mt-4 flex gap-2 text-xs text-neutral-400 bg-neutral-800 rounded-lg p-3">
+              <Info size={14} className="shrink-0 mt-0.5 text-blue-400" />
+              <span>
+                Segments are fetched from{' '}
+                <span className="text-neutral-200">sponsor.ajay.app</span>{' '}
+                using only the video ID. No watch history or personal data is shared.
+              </span>
+            </div>
+          </div>
+        )}
+      </SettingsCard>
+
+      {/* ── Privacy / Data ───────────────────────────────── */}
+      <SettingsCard title="Privacy & Data">
+        <SettingRow
+          label="Watch history"
+          description="Saved on the server for your profile only. Never shared."
+          scope="profile"
+        >
+          <button
+            onClick={() => {
+              if (confirm('Clear all watch history?')) clearHistory.mutate()
+            }}
+            className="btn-secondary text-sm flex items-center gap-1.5"
+          >
+            <Trash2 size={13} /> Clear history
+          </button>
+        </SettingRow>
+
+        <SettingRow
+          label="Recent searches"
+          description={`${recentSearches.length} saved search${recentSearches.length !== 1 ? 'es' : ''}`}
+          scope="device"
+        >
+          <button
+            onClick={clearRecentSearches}
+            className="btn-secondary text-sm flex items-center gap-1.5"
+            disabled={recentSearches.length === 0}
+          >
+            <Trash2 size={13} /> Clear searches
+          </button>
+        </SettingRow>
+        {recentSearches.length > 0 && (
+          <div className="border-t border-neutral-800 pt-3 space-y-1">
+            {recentSearches.map(search => (
+              <div key={search} className="flex items-center justify-between gap-3 text-sm">
+                <span className="truncate text-neutral-300">{search}</span>
+                <button
+                  type="button"
+                  onClick={() => removeRecentSearch(search)}
+                  className="p-1 text-neutral-500 hover:text-primary rounded"
+                  aria-label={`Remove ${search} from recent searches`}
+                  title="Remove search"
+                >
+                  <X size={14} />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </SettingsCard>
 
       {/* ── Data backup ─────────────────────────────────── */}
-      <section>
-        <h2 className="text-lg font-semibold mb-4 text-neutral-200">Data Backup</h2>
-        <div className="bg-neutral-900 rounded-xl p-4 space-y-4">
-          <div className="flex items-center justify-between gap-4">
-            <div>
-              <p className="text-sm font-medium">Export all local data</p>
-              <p className="text-xs text-neutral-400 mt-0.5">Channels, playlists, history, and Watch later.</p>
-            </div>
-            <button onClick={handleExportAll} className="btn-secondary text-sm flex items-center gap-1.5">
-              <Download size={13} /> Export all
-            </button>
-          </div>
+      <SettingsCard title="Data Backup">
+        <SettingRow
+          label="Export all local data"
+          description="Channels, playlists, history, and Watch later."
+          scope="profile"
+        >
+          <button onClick={handleExportAll} className="btn-secondary text-sm flex items-center gap-1.5">
+            <Download size={13} /> Export all
+          </button>
+        </SettingRow>
 
-          <div className="flex items-center justify-between gap-4">
-            <div>
-              <p className="text-sm font-medium">Import all local data</p>
-              <p className="text-xs text-neutral-400 mt-0.5">Restore a previously exported backup file.</p>
-            </div>
-            <button onClick={() => fileInputRef.current?.click()} className="btn-secondary text-sm flex items-center gap-1.5">
-              <Upload size={13} /> Import all
-            </button>
-            <input ref={fileInputRef} type="file" accept="application/json" className="hidden" onChange={handleImportAll} />
-          </div>
-        </div>
-      </section>
+        <SettingRow
+          label="Import all local data"
+          description="Restore a previously exported backup file."
+          scope="profile"
+        >
+          <button onClick={() => fileInputRef.current?.click()} className="btn-secondary text-sm flex items-center gap-1.5">
+            <Upload size={13} /> Import all
+          </button>
+          <input ref={fileInputRef} type="file" accept="application/json" className="hidden" onChange={handleImportAll} />
+        </SettingRow>
+      </SettingsCard>
 
       {/* ════════════ Server settings: admins only ════════════ */}
       {user.isAdmin && (
@@ -490,53 +426,36 @@ export default function Settings() {
 
           <ProfilesSection />
 
-          <section>
-            <h2 className="text-lg font-semibold mb-4 text-neutral-200">Region</h2>
-            <div className="bg-neutral-900 rounded-xl p-4 space-y-4">
-          {/* Trending country selector */}
-          <div className="flex items-center justify-between gap-4">
-            <div>
-              <p className="text-sm font-medium">Trending country</p>
-              <p className="text-xs text-neutral-400 mt-0.5">Which country's trending videos the Popular page shows.</p>
-            </div>
-            <select
+          <SettingsCard title="Region">
+            <SelectRow
+              label="Trending country"
+              description="Which country's trending videos the Popular page shows."
+              scope="server"
               value={trendingCountry}
-              onChange={handleCountryChange}
-              className="bg-neutral-800 border border-neutral-700 rounded-lg px-3 py-1.5 text-sm text-primary outline-none focus:border-red-500"
-            >
-              {/* Add more country codes as needed */}
-              <option value="US">United States</option>
-              <option value="GB">United Kingdom</option>
-              <option value="CA">Canada</option>
-              <option value="DE">Germany</option>
-              <option value="FR">France</option>
-              <option value="JP">Japan</option>
-              <option value="AU">Australia</option>
-            </select>
-          </div>
+              onChange={code => updateSettings.mutate({ trendingCountry: code })}
+              options={COUNTRY_OPTIONS}
+            />
+          </SettingsCard>
 
-            </div>
-          </section>
-
-          <section>
-            <h2 className="text-lg font-semibold mb-1 text-neutral-200">Storage</h2>
-            <p className="text-xs text-neutral-400 mb-4">
-              Set with the DATA_DIR and DOWNLOADS_DIR environment variables (see docker-compose.yml).
-            </p>
-            <div className="bg-neutral-900 rounded-xl p-4 space-y-3 text-sm">
+          <SettingsCard
+            title="Storage"
+            description="Set with the DATA_DIR and DOWNLOADS_DIR environment variables (see docker-compose.yml)."
+            spacing="space-y-3"
+          >
+            <div className="text-sm space-y-3">
               <div>
-                <p className="font-medium">Database and app data</p>
+                <p className="font-medium">Database and app data <ScopeLabel scope="server" /></p>
                 <p className="text-xs text-neutral-400 font-mono break-all mt-0.5">{storageSettings?.dataDir ?? '…'}</p>
               </div>
               <div>
-                <p className="font-medium">Video downloads</p>
+                <p className="font-medium">Video downloads <ScopeLabel scope="server" /></p>
                 <p className="text-xs text-neutral-400 font-mono break-all mt-0.5">
                   {storageSettings?.downloadsDir ?? '…'}
                 </p>
                 <p className="text-xs text-neutral-500 mt-0.5">Each profile's files go in its own user-N folder here.</p>
               </div>
             </div>
-          </section>
+          </SettingsCard>
         </>
       )}
 

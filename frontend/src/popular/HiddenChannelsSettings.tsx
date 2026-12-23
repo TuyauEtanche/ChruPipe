@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react'
 import { useLocation } from 'react-router-dom'
 import type { HiddenChannel } from '../api/client'
 import { useHiddenChannels, useUnhideChannel } from './hidden'
+import ScopeLabel from '../components/settings/ui/ScopeLabel'
 
 export function HiddenChannelsList({ channels, onShow }: { channels: HiddenChannel[]; onShow: (url: string) => void }) {
   if (channels.length === 0) {
@@ -40,7 +41,7 @@ export default function HiddenChannelsSettings() {
 
   return (
     <div id="hidden-channels" ref={ref} className="border-t border-neutral-800 pt-4">
-      <p className="text-sm font-medium">Hidden from Popular</p>
+      <p className="text-sm font-medium">Hidden from Popular <span className="ml-2 align-middle"><ScopeLabel scope="profile" /></span></p>
       <p className="text-xs text-neutral-400 mt-0.5 mb-3">
         Channels you chose not to see in the Popular tab
       </p>

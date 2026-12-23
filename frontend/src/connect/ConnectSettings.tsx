@@ -3,6 +3,7 @@ import { useState, type ReactElement } from 'react'
 import { MonitorSpeaker } from 'lucide-react'
 import { useConnectStore } from './useConnectStore'
 import PairDevice from './PairDevice'
+import ScopeLabel from '../components/settings/ui/ScopeLabel'
 
 export default function ConnectSettings({ Toggle }: { Toggle: (p: { checked: boolean; onChange: () => void }) => ReactElement }) {
   const enabled = useConnectStore(s => s.enabled)
@@ -16,7 +17,7 @@ export default function ConnectSettings({ Toggle }: { Toggle: (p: { checked: boo
     <section>
       <h2 className="text-lg font-semibold mb-1 text-neutral-200 flex items-center gap-2">
         <MonitorSpeaker size={18} className="text-red-400" />
-        Remote playback
+        Remote playback <ScopeLabel scope="device" />
       </h2>
       <p className="text-xs text-neutral-400 mb-4">
         Like Spotify: control what plays on your other devices, or move a video between them.
