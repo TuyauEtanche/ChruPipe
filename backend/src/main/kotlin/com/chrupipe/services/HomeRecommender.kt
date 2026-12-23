@@ -8,10 +8,10 @@ import com.chrupipe.models.VideoModel
 import com.chrupipe.util.Watched
 import java.util.PriorityQueue
 import kotlin.math.ln
-import kotlin.math.pow
+import kotlin.math.log2
 
 /**
- * Picks videos for the Home page: recent uploads from your subscriptions that
+ * Picks videos for the Home page: uploads from your subscriptions that
  * you haven't watched yet. Videos you're partway through (under 80%, see
  * [Watched]) stay on Home so you can finish them.
  *
@@ -28,14 +28,12 @@ import kotlin.math.pow
 object HomeRecommender {
 
     private const val FRESHNESS_HALF_LIFE_HOURS = 72.0
-    private const val MAX_AGE_DAYS = 30L
     private const val AFFINITY_WEIGHT = 0.6
-    private const val SAME_CHANNEL_PENALTY = 0.5
-    private const val CANDIDATE_POOL = 1000
+    private const val CANDIDATE_POOL = 5000
 
     /**
      * One page of the ranking. The whole order is worked out each time (it's
-     * cheap: at most a few hundred videos, all from the database), then
+     * cheap: at most [CANDIDATE_POOL] videos, all from the database), then
      * [offset] picks are skipped, so pages line up.
      */
     fun recommend(userId: Int, limit: Int = 60, offset: Int = 0): List<VideoModel> {
@@ -55,19 +53,19 @@ object HomeRecommender {
         val watchesByChannel = history.groupingBy { it.uploader.trim().lowercase() }.eachCount()
 
         val now = System.currentTimeMillis()
-        val oldest = now - MAX_AGE_DAYS * 24 * 3600 * 1000
 
         val candidates = FeedRepository.getFeed(channelUrls, CANDIDATE_POOL)
             .asSequence()
             .filterNot(::watched)
-            .filter { (it.uploadDateTimestamp ?: 0L) >= oldest }
+            .filter { it.uploadDateTimestamp != null }
             .distinctBy { it.id }
             .map { video ->
                 val ageHours = (now - video.uploadDateTimestamp!!).coerceAtLeast(0) / 3_600_000.0
-                val freshness = 0.5.pow(ageHours / FRESHNESS_HALF_LIFE_HOURS)
+                // Scores are kept as powers of two: years-old videos would otherwise all round to zero
+                val freshness = -ageHours / FRESHNESS_HALF_LIFE_HOURS
                 val watches = watchesByChannel[video.uploader.trim().lowercase()] ?: 0
                 val affinity = 1.0 + AFFINITY_WEIGHT * ln(1.0 + watches)
-                video to freshness * affinity
+                video to freshness + log2(affinity)
             }
             .sortedByDescending { it.second }
             .toList()
@@ -77,7 +75,7 @@ object HomeRecommender {
         // another pick since it was queued, it goes back in with the lower score.
         val picked = mutableListOf<VideoModel>()
         val pickedPerChannel = HashMap<String, Int>()
-        val queue = PriorityQueue(compareByDescending<Ranked> { it.score })
+        val queue = PriorityQueue(compareByDescending<Ranked> { it.score }.thenBy { it.video.id })
         candidates.forEach { (video, score) -> queue += Ranked(video, score, score, 0) }
 
         while (picked.size < wanted && queue.isNotEmpty()) {
@@ -85,7 +83,8 @@ object HomeRecommender {
             val channel = entry.video.uploaderUrl.ifBlank { entry.video.uploader }
             val alreadyPicked = pickedPerChannel[channel] ?: 0
             if (entry.penaltyLevel < alreadyPicked) {
-                val score = entry.baseScore * SAME_CHANNEL_PENALTY.pow(alreadyPicked)
+                // Each earlier pick from this channel halves the score
+                val score = entry.baseScore - alreadyPicked
                 queue += entry.copy(score = score, penaltyLevel = alreadyPicked)
                 continue
             }

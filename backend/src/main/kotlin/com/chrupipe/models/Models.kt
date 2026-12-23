@@ -670,3 +670,7 @@ data class ArchivePlayModel(
     /** Set for a stitched entry: plays only as HLS; [url] is the first file's MP4 */
     val chain: List<ArchiveChainPartModel>? = null
 )
+
+/** One page of the Popular tab; [nextCursor] is null when there are no more videos */
+@Serializable
+data class PopularPage(val videos: List<VideoModel>, val nextCursor: String?)

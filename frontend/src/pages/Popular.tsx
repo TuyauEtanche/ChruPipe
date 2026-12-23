@@ -6,18 +6,20 @@
  * Only services that support trending are shown.
  *
  * Each visit shows a different mix of popular videos ("Show other videos"
- * picks a new one), and each card has a "Don't show this channel" button.
+ * picks a new one). More of the same mix loads while scrolling, until the
+ * popular videos run out. Each card has a "Don't show this channel" button.
  * Hidden channels can be shown again in Settings → Content.
  */
 
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { Shuffle } from 'lucide-react'
 import { extractorApi, servicesApi } from '../api/client'
-import VideoGrid, { VideoGridSkeleton } from '../components/video/VideoGrid'
+import VideoGrid, { useWithoutShorts, VideoGridSkeleton } from '../components/video/VideoGrid'
 import { ErrorMessage } from '../components/common'
-import { useHideChannel, usePopularSeed, useUnhideChannel } from '../popular/hidden'
+import { joinPages, useHideChannel, usePopularSeed, useUnhideChannel } from '../popular/hidden'
+import { useLoadMoreOnScroll } from '../hooks/useLoadMoreOnScroll'
 import type { VideoModel } from '../types'
 
 export default function Popular() {
@@ -35,12 +37,27 @@ export default function Popular() {
     staleTime: Infinity,
   })
 
-  // Fetch trending for the active service; the seed picks which popular videos
-  const { data, isLoading, isFetching, isError, refetch } = useQuery({
+  // Popular videos for the active service, a page at a time; the seed picks the mix
+  const {
+    data, isLoading, isFetching, isError, refetch,
+    fetchNextPage, hasNextPage, isFetchingNextPage, isFetchNextPageError,
+  } = useInfiniteQuery({
     queryKey: ['trending', activeService, seed],
-    queryFn: () => extractorApi.getTrending(activeService, seed),
+    queryFn: ({ pageParam }) => extractorApi.getPopular(activeService, seed, pageParam),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: lastPage => lastPage.nextCursor ?? undefined,
     staleTime: 1000 * 60 * 15, // same mix when coming back within 15 minutes
+    gcTime: 1000 * 60 * 30, // keep the loaded pages while a video plays
   })
+  const videos = useMemo(() => joinPages(data?.pages ?? []), [data])
+  const visible = useWithoutShorts(videos)
+  const canLoadMore = !!hasNextPage && !isFetchNextPageError
+  const sentinel = useLoadMoreOnScroll(canLoadMore, isFetching, fetchNextPage, visible.length)
+
+  // If Hide Shorts or hiding a channel emptied the list, fetch more right away
+  useEffect(() => {
+    if (visible.length === 0 && data && canLoadMore && !isFetching) void fetchNextPage()
+  }, [visible.length, data, canLoadMore, isFetching, fetchNextPage])
 
   // Only show services that have a trending/featured feed
   const trendingServices = services?.filter(s => s.supportsTrending) ?? []
@@ -103,11 +120,30 @@ export default function Popular() {
 
       {/* Content */}
       {isLoading && <VideoGridSkeleton label={`Loading ${activeService} trending`} />}
-      {isError   && <ErrorMessage message="Could not load trending content." onRetry={refetch} />}
-      {!isLoading && !isError && data && data.length === 0 && (
+      {isError && !data && <ErrorMessage message="Could not load trending content." onRetry={refetch} />}
+      {data && videos.length === 0 && !hasNextPage && (
         <ErrorMessage message="No trending content available for this service." onRetry={refetch} />
       )}
-      {data && data.length > 0 && <VideoGrid videos={data} onHideChannel={hideChannel} />}
+      {visible.length > 0 && <VideoGrid videos={visible} onHideChannel={hideChannel} />}
+
+      {data && videos.length > 0 && (
+        <div ref={sentinel} className="flex justify-center pt-8 pb-4">
+          {isFetchNextPageError ? (
+            <ErrorMessage message="Could not load more videos." onRetry={() => void fetchNextPage()} />
+          ) : hasNextPage ? (
+            <button
+              type="button"
+              onClick={() => void fetchNextPage()}
+              disabled={isFetchingNextPage}
+              className="btn-secondary disabled:opacity-60"
+            >
+              {isFetchingNextPage ? 'Loading…' : 'Load more'}
+            </button>
+          ) : (
+            <p className="text-sm text-neutral-500 text-center">That's all the popular videos for now.</p>
+          )}
+        </div>
+      )}
     </div>
   )
 }

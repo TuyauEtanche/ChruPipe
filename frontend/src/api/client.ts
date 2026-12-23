@@ -12,7 +12,7 @@
 
 import axios from 'axios'
 import type {
-  SearchModel, VideoModel, StreamModel, ChannelModel, ChannelVideosPage, ChannelPlaylistsPage, YoutubePlaylistPage,
+  SearchModel, PopularPage, VideoModel, StreamModel, ChannelModel, ChannelVideosPage, ChannelPlaylistsPage, YoutubePlaylistPage,
   CommentsModel, HistoryModel, WatchlistModel, PlaylistModel,
   PlaylistWithVideos, SubscriptionModel, DownloadModel, ServiceInfo,
   UserModel, AuthStatus, DownloadUsage,
@@ -175,11 +175,11 @@ export const extractorApi = {
     api.get<ChannelModel>(`/channel/${id}`).then(r => r.data),
 
   /**
-   * Get trending/featured content for a service.
+   * A page of the Popular feed; pass the previous page's nextCursor as [after].
    * @param service Service ID (default: "youtube")
    */
-  getTrending: (service = 'youtube', seed?: number) =>
-    api.get<VideoModel[]>('/trending', { params: seed == null ? { service } : { service, seed } }).then(r => r.data),
+  getPopular: (service: string, seed: number, after?: string) =>
+    api.get<PopularPage>('/popular/feed', { params: { service, seed, after } }).then(r => r.data),
 
   /**
    * Get comments for a video by full URL (YouTube only).

@@ -6,6 +6,14 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.43.0 — 2026-12-23
+
+- Popular keeps loading more videos as you scroll, in the same mix, until they
+  run out (#14). If a page fails to load, what is already there stays and you can
+  retry.
+- Home no longer stops at 30 days: scrolling reaches older videos you haven't
+  watched.
+
 ## 2.41.0 — 2026-12-23
 
 - Saved songs, podcast episodes and videos now keep their SponsorBlock segments
