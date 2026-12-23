@@ -28,6 +28,7 @@ GitHub is the source of truth (`decisions/0001`), so the state of a task is on i
 
 ## Model use (decision 0009, issue #6)
 Guidance for choosing the Claude tier. It authorizes nothing: no new model, no hosted or paid fallback (decision 0003), no Claude session started by an agent (rule 3). Token conservation and ETS stay the floor (`AUTONOMY_DIRECTION.md` section 5); tests and review are never traded away.
+- **Versions:** new sessions use Sonnet 5.6 and Opus 5.6 (decision 0013).
 - **Haiku:** mechanical read-only work: repo search, listing files, summarizing logs and CI output, checking issue/PR status, routine progress comments (still with the footer, see above), simple docs edits (typos, links, `STATUS.md` lines).
 - **Sonnet (default):** implementing a milestone whose scope is already approved, tests and fixes, small refactors, docs PRs, version-bump and release steps, following a written runbook or a prompt drafted by Opus.
 - **Opus:** scope proposals, architecture and milestone planning, security reviews (SSRF, proxy, auth), G-gate code reviews, debugging when the cause is unknown, and the final review of a Sonnet PR before merge.
