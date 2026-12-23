@@ -34,9 +34,11 @@ object PlaylistContextStore {
         !MusicService.isListId(context.id) -> "Invalid playlist id"
         context.videos.isEmpty() || context.videos.size > MAX_VIDEOS -> "A playlist needs 1 to $MAX_VIDEOS videos"
         context.title.length > MAX_TEXT || context.uploader.length > MAX_TEXT -> "Title too long"
+        // YouTube videos only: an 11-character id, no link of their own, and a plain https (or no) thumbnail
         context.videos.any {
-            it.videoId.isBlank() || it.videoId.length > MAX_TEXT || it.url.length > 2000 ||
-                it.title.length > MAX_TEXT || it.uploader.length > MAX_TEXT || it.thumbnailUrl.length > 2000
+            !MusicService.isVideoId(it.videoId) || it.url.isNotEmpty() ||
+                it.title.length > MAX_TEXT || it.uploader.length > MAX_TEXT ||
+                (it.thumbnailUrl.isNotEmpty() && !(it.thumbnailUrl.startsWith("https://") && it.thumbnailUrl.length <= 2000))
         } -> "Invalid video"
         else -> null
     }

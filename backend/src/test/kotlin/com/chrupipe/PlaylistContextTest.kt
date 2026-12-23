@@ -15,7 +15,7 @@ class PlaylistContextTest {
     @AfterTest fun tearDown() { PlaylistContextStore.reset(); PlaybackHub.reset() }
 
     private fun ctx(id: String = "PLabcdefghij", count: Int = 3) =
-        PlaylistContextDto(id, "Best of", "Rick", (1..count).map { ConnectVideo("vid$it", title = "T$it") })
+        PlaylistContextDto(id, "Best of", "Rick", (1..count).map { ConnectVideo("vid%08d".format(it), title = "T$it") })
 
     private fun body(c: PlaylistContextDto) = Json.encodeToString(PlaylistContextDto.serializer(), c)
 
@@ -49,6 +49,11 @@ class PlaylistContextTest {
         assertNotNull(PlaylistContextStore.problem(ctx(count = PlaylistContextStore.MAX_VIDEOS + 1)))
         assertNotNull(PlaylistContextStore.problem(ctx("bad id!")))
         assertNotNull(PlaylistContextStore.problem(ctx().copy(videos = listOf(ConnectVideo("")))))
+        val ok = ConnectVideo("vid00000001")
+        assertNotNull(PlaylistContextStore.problem(ctx().copy(videos = listOf(ok.copy(videoId = "short")))))
+        assertNotNull(PlaylistContextStore.problem(ctx().copy(videos = listOf(ok.copy(url = "https://evil.example/x")))))
+        assertNotNull(PlaylistContextStore.problem(ctx().copy(videos = listOf(ok.copy(thumbnailUrl = "javascript:alert(1)")))))
+        assertNull(PlaylistContextStore.problem(ctx().copy(videos = listOf(ok.copy(thumbnailUrl = "https://i.ytimg.com/vi/x/hq.jpg")))))
         assertNotNull(PlaylistContextStore.problem(ctx().copy(title = "x".repeat(501))))
     }
 

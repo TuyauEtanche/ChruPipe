@@ -45,6 +45,11 @@ export function saveContext(ctx: PlaylistContext, store: Store = sessionStorage)
   try { store.setItem(storageKey(ctx.id), JSON.stringify(ctx)) } catch { /* storage full or blocked: Play all just won't continue */ }
 }
 
+/** Drops this browser's copy, so the next [fetchContext] takes the server's (the newest order) */
+export function forgetContext(id: string, store: Pick<Storage, 'removeItem'> = sessionStorage) {
+  try { store.removeItem(storageKey(id)) } catch { /* nothing to forget */ }
+}
+
 export function loadContext(id: string, store: Store = sessionStorage): PlaylistContext | null {
   try {
     const raw = store.getItem(storageKey(id))
