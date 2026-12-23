@@ -6,6 +6,13 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.42.1 — 2026-12-23
+
+- Settings show whether each choice is saved on this device, follows your profile,
+  or applies to everyone on the server. Settings are now built from shared blocks;
+  the layout is unchanged. The watch history note now says it is saved on the
+  server for your profile only (Refs #92).
+
 ## 2.42.0 — 2026-12-23
 
 - Podcasts: an episode that was downloaded automatically is removed from the phone as
