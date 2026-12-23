@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { channelKey, usePopularSeed, withoutChannel } from './hidden'
+import { channelKey, joinPages, pagesWithoutChannel, usePopularSeed, withoutChannel } from './hidden'
 import { HiddenChannelsList } from './HiddenChannelsSettings'
 import VideoCard from '../components/video/VideoCard'
 import type { VideoModel } from '../types'
@@ -31,6 +31,27 @@ describe('withoutChannel', () => {
   })
 })
 
+describe('Popular pages', () => {
+  const data = {
+    pages: [
+      { videos: [video('a', `https://www.youtube.com/channel/${ID}`), video('b', '')], nextCursor: 'x' },
+      { videos: [video('b', ''), video('c', `https://m.youtube.com/channel/${ID}`)], nextCursor: null },
+    ],
+    pageParams: [undefined, 'x'],
+  }
+
+  it('joins pages without repeating a video', () => {
+    expect(joinPages(data.pages).map(v => v.id)).toEqual(['a', 'b', 'c'])
+    expect(joinPages([])).toEqual([])
+  })
+
+  it('removes a hidden channel from every loaded page', () => {
+    const after = pagesWithoutChannel(data, `https://youtube.com/channel/${ID}`)
+    expect(joinPages(after.pages).map(v => v.id)).toEqual(['b'])
+    expect(after.pageParams).toEqual(data.pageParams)
+  })
+})
+
 describe('Popular mix', () => {
   it('"Show other videos" always picks a new seed', () => {
     const before = usePopularSeed.getState().seed
@@ -40,7 +61,7 @@ describe('Popular mix', () => {
 
   it('asks the server with the seed and keeps it in the cache key', () => {
     expect(popularPage).toContain("queryKey: ['trending', activeService, seed]")
-    expect(popularPage).toContain('getTrending(activeService, seed)')
+    expect(popularPage).toContain('getPopular(activeService, seed, pageParam)')
     expect(popularPage).toContain('onHideChannel={hideChannel}')
     expect(popularPage).toContain('Undo')
     expect(popularPage).toContain('to="/settings/content#hidden-channels"')

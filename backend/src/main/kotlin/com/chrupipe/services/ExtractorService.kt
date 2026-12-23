@@ -511,6 +511,17 @@ object ExtractorService {
     fun getPopular(serviceName: String, seed: Long, hiddenChannelKeys: Set<String>): List<VideoModel> =
         Popular.pick(getTrendingPool(serviceName), hiddenChannelKeys, seed, TRENDING_LIMIT)
 
+    /**
+     * The next page of [getPopular] after the cursor [after]. Null when no
+     * popular videos could be fetched for a later page, which is a failure and
+     * not the end of the list.
+     */
+    fun getPopularPage(serviceName: String, seed: Long, after: String?, hiddenChannelKeys: Set<String>): PopularPage? {
+        val pool = getTrendingPool(serviceName)
+        if (after != null && pool.isEmpty()) return null
+        return Popular.page(pool, hiddenChannelKeys, seed, after, TRENDING_LIMIT)
+    }
+
     /** Every popular video gathered for a service, reused for [TRENDING_POOL_TTL_MS] */
     private fun getTrendingPool(serviceName: String): List<VideoModel> {
         val normalizedService = serviceName.lowercase()

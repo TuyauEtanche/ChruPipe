@@ -531,3 +531,9 @@ export interface PodcastEpisodePage {
   episodes: PodcastEpisode[]
   nextCursor?: string | null
 }
+
+/** One page of the Popular tab; nextCursor is null when there are no more videos */
+export interface PopularPage {
+  videos: VideoModel[]
+  nextCursor: string | null
+}

@@ -35,7 +35,7 @@ await page.route('**/api/**', route => {
   const p = new URL(route.request().url()).pathname
   if (!p.startsWith('/api/')) return route.continue() // Vite serves src/api/*.ts modules under /src/api/
   const key = p.replace(/^\/api/, '')
-  const body = answers[key] ?? (key.startsWith('/trending') || key.startsWith('/popular') ? VIDS : [])
+  const body = answers[key] ?? (key === '/popular/feed' ? { videos: VIDS, nextCursor: null } : [])
   route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
 })
 for (const r of routes.length ? routes : ['/']) {
