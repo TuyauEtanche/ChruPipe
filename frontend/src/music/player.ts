@@ -19,13 +19,14 @@
 import { ALL_SESSION_ACTIONS, plannedActions, plannedMetadata, type SessionAction } from './mediaSessionPlan'
 import { extractorApi, musicApi } from '../api/client'
 import { fetchSponsorSegments } from '../api/sponsorblock'
+import { skipCategories, sponsorSkips } from './skipRules'
 import { useAppStore } from '../store/useAppStore'
 import { pickAudioStream, proxyMediaUrl } from '../utils/playback'
 import type { MusicTrack } from '../types'
 import { selectCurrentTrack, useMusicStore, type SidePanel } from './useMusicStore'
 import { clampVolume, nextPanel } from './desktop'
 import { musicLog } from './diagnostics'
-import { savedSongFile } from '../offline/files'
+import { savedSegments, savedSongFile } from '../offline/files'
 import {
   clampRate, effectiveRate, FORWARD_S, kindOf, nextRate, REWIND_S, skipTarget, type PlaybackKind,
 } from './playbackKind'
@@ -686,7 +687,7 @@ async function load(track: MusicTrack, play: boolean, startAt = 0) {
     if (play) setTimeout(() => { if (loadToken === token) void next(true) }, 2500)
     return
   }
-  void loadSkipSegments(track.id, token)
+  void loadSkipSegments(track, token)
   void prefetchNext()
   void extendWithRadioIfLast()
 }
@@ -701,12 +702,19 @@ async function tryPlay() {
   }
 }
 
-async function loadSkipSegments(id: string, token: number) {
+async function loadSkipSegments(track: MusicTrack, token: number) {
   const prefs = useAppStore.getState()
-  if (!prefs.musicSkipNonMusic) return
-  const segments = await fetchSponsorSegments(id, ['music_offtopic'])
+  const kind = kindOf(track) === 'podcast' ? 'podcast' : 'song'
+  const wanted = skipCategories(kind, prefs)
+  if (wanted.length === 0) return
+  // Saved on this phone: use what was kept with it (works with no connection)
+  const kept = await savedSegments('song', track.id).catch(() => undefined)
   if (token !== loadToken) return
-  skipSegments = segments.map(s => ({ start: s.startTime, end: s.endTime }))
+  if (kept) { skipSegments = sponsorSkips(kind, prefs, kept); return }
+  if (navigator.onLine === false) return
+  const found = await fetchSponsorSegments(track.id, wanted)
+  if (token !== loadToken) return
+  skipSegments = sponsorSkips(kind, prefs, found.map(s => ({ start: s.startTime, end: s.endTime, category: s.category })))
 }
 
 /** Fetches the next song's link ahead of time, so it starts right away */

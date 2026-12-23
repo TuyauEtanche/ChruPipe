@@ -52,3 +52,4 @@ Naming caution: in `docs/agents/`, `M1`-`M5.5` are **agent-coordination mileston
 | [0010](decisions/0010-podcast-feature-authorized.md) | The whole podcast feature is authorized, including M5.2a; O4 = follow-only | Approved 2026-12-21 |
 | [0011](decisions/0011-chatgpt-suspended.md) | ChatGPT is suspended from the process until the owner says otherwise | Approved 2026-12-21 (issue #4) |
 | [0012](decisions/0012-native-issue-auto-close.md) | PRs use `Closes #N`; merging into `main` closes the issue (`Refs #N` for partial work) | Approved 2026-12-21 (issue #4) |
+| [0013](decisions/0013-sonnet-opus-5-6.md) | New sessions use Sonnet 5.6 and Opus 5.6; roles unchanged | Approved 2026-12-23 |

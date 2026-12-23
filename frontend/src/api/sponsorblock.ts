@@ -49,33 +49,49 @@ export async function fetchSponsorSegments(
   videoId: string,
   categories: SponsorCategory[]
 ): Promise<SponsorSegment[]> {
-  if (!videoId || categories.length === 0) return []
-
   try {
-    // Build category query param — SponsorBlock expects JSON array format
-    const categoryParam = JSON.stringify(categories)
-    const url = `${SPONSORBLOCK_API}/skipSegments?videoID=${videoId}&categories=${encodeURIComponent(categoryParam)}`
-
-    const response = await fetch(url)
-
-    // 404 means no segments exist for this video — not an error
-    if (response.status === 404) return []
-    if (!response.ok) throw new Error(`SponsorBlock API error: ${response.status}`)
-
-    // The API returns times as `segment: [start, end]`; map to our shape
-    const data: ApiSegment[] = await response.json()
-    return data
-      .filter(s => Array.isArray(s.segment) && s.segment.length === 2)
-      .map(s => ({
-        startTime:  s.segment[0],
-        endTime:    s.segment[1],
-        category:   s.category,
-        actionType: s.actionType,
-        UUID:       s.UUID,
-      }))
+    return await fetchSponsorSegmentsOrThrow(videoId, categories)
   } catch (err) {
     // Silently fail — SponsorBlock being down should never break video playback
     console.warn('[SponsorBlock] Failed to fetch segments:', err)
     return []
   }
+}
+
+/** Every category the app knows, for segments saved with a download (a later settings change still works offline) */
+export const ALL_SPONSOR_CATEGORIES: SponsorCategory[] = [
+  'sponsor', 'selfpromo', 'interaction', 'intro', 'outro', 'preview', 'music_offtopic', 'filler',
+]
+
+/**
+ * Same as fetchSponsorSegments, but a failed request throws, so the caller can
+ * tell "none exist" ([]) from "couldn't ask" (used when saving for offline).
+ */
+export async function fetchSponsorSegmentsOrThrow(
+  videoId: string,
+  categories: SponsorCategory[]
+): Promise<SponsorSegment[]> {
+  if (!videoId || categories.length === 0) return []
+
+  // Build category query param — SponsorBlock expects JSON array format
+  const categoryParam = JSON.stringify(categories)
+  const url = `${SPONSORBLOCK_API}/skipSegments?videoID=${videoId}&categories=${encodeURIComponent(categoryParam)}`
+
+  const response = await fetch(url)
+
+  // 404 means no segments exist for this video — not an error
+  if (response.status === 404) return []
+  if (!response.ok) throw new Error(`SponsorBlock API error: ${response.status}`)
+
+  // The API returns times as `segment: [start, end]`; map to our shape
+  const data: ApiSegment[] = await response.json()
+  return data
+    .filter(s => Array.isArray(s.segment) && s.segment.length === 2)
+    .map(s => ({
+      startTime:  s.segment[0],
+      endTime:    s.segment[1],
+      category:   s.category,
+      actionType: s.actionType,
+      UUID:       s.UUID,
+    }))
 }
