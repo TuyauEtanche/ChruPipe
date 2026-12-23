@@ -6,12 +6,21 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
-## 2.39.3 — 2026-12-23
+## 2.40.1 — 2026-12-23
 
 - Fixed saving videos to the iPhone on Dev: the server's download failed at once
   (YouTube answered 403) because it fetched visionOS links with a POST. It now
   fetches them with a plain GET like the media proxy does, and if YouTube still
   refuses a link it looks the video up once more before giving up (Closes #115).
+
+## 2.39.3 — 2026-12-23
+
+- Security: video, channel and comment links (and stored subscriptions) are now
+  checked by their address before anything is fetched. Only YouTube and the
+  legacy services' own sites are followed; any other address is refused with an
+  error, so a crafted link can no longer make the server contact a machine on
+  the local network. Links from other PeerTube instances than the default one
+  no longer open (#97).
 
 ## 2.39.2 — 2026-12-23
 
@@ -27,6 +36,15 @@ menu. When releasing, bump `version` in `frontend/package.json` and
 - Clicking a video card's channel name opens the channel instead of the video (#34).
 - Desktop fullscreen: when a video ends, the player no longer stays fullscreen-sized
   after the browser has left fullscreen (#36).
+
+## 2.40.0 — 2026-12-23
+
+- Channels: the Shorts tab is hidden while Shorts are turned off in Settings
+  (an address with `?tab=shorts` opens Videos instead).
+- Playlists: Play all started on one device and playing on another (for example
+  from the phone to the PC) now shows the playlist there too, with its Up next,
+  heading and position. The order is kept on the server for 12 hours, per
+  profile, apart from the shared queue, which is still never used (Refs #95).
 
 ## 2.39.0 — 2026-12-21
 

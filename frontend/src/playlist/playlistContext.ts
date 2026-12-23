@@ -6,6 +6,7 @@ import { toConnectVideo } from '../connect/queue'
 import type { ConnectVideo } from '../connect/types'
 import type { VideoModel } from '../types'
 import { watchPath } from '../utils/playback'
+import { playlistContextApi } from '../api/client'
 
 /** Most videos taken from one playlist for Play all */
 export const MAX_PLAYLIST_VIDEOS = 300
@@ -44,12 +45,36 @@ export function saveContext(ctx: PlaylistContext, store: Store = sessionStorage)
   try { store.setItem(storageKey(ctx.id), JSON.stringify(ctx)) } catch { /* storage full or blocked: Play all just won't continue */ }
 }
 
+/** Drops this browser's copy, so the next [fetchContext] takes the server's (the newest order) */
+export function forgetContext(id: string, store: Pick<Storage, 'removeItem'> = sessionStorage) {
+  try { store.removeItem(storageKey(id)) } catch { /* nothing to forget */ }
+}
+
 export function loadContext(id: string, store: Store = sessionStorage): PlaylistContext | null {
   try {
     const raw = store.getItem(storageKey(id))
     if (!raw) return null
     const ctx = JSON.parse(raw) as PlaylistContext
     return ctx?.id === id && Array.isArray(ctx.videos) ? ctx : null
+  } catch { return null }
+}
+
+/** Also keeps the order on the server (best effort), so a device this playlist is handed to can fetch it */
+export function shareContext(ctx: PlaylistContext) {
+  void playlistContextApi.save(ctx).catch(() => { /* the other device then plays on without the playlist */ })
+}
+
+/** The order for [id]: this browser's copy, else the server's (cached here from then on). Null when there is none. */
+export async function fetchContext(
+  id: string, store: Store = sessionStorage, get: (id: string) => Promise<PlaylistContext> = playlistContextApi.get,
+): Promise<PlaylistContext | null> {
+  const here = loadContext(id, store)
+  if (here) return here
+  try {
+    const ctx = await get(id)
+    if (ctx?.id !== id || !Array.isArray(ctx.videos)) return null
+    saveContext(ctx, store)
+    return ctx
   } catch { return null }
 }
 

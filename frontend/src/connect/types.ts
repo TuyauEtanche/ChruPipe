@@ -42,8 +42,15 @@ export interface ConnectSnapshot {
   queue?: QueueItem[]
 }
 
+/** A YouTube playlist being played with Play all (see playlist/playlistContext.ts) */
+export interface PlaylistRef {
+  id: string
+  index: number
+  resume?: boolean
+}
+
 export type ConnectCommand =
-  | { type: 'load'; video: ConnectVideo; position?: number; play?: boolean }
+  | { type: 'load'; video: ConnectVideo; position?: number; play?: boolean; playlist?: PlaylistRef }
   | { type: 'play' | 'pause' | 'stop' }
   | { type: 'seek'; position: number }
   | { type: 'skip'; delta: number }
