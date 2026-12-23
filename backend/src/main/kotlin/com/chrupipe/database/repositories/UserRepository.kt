@@ -160,6 +160,7 @@ object UserRepository {
         HistoryTable.deleteWhere { HistoryTable.userId eq userId }
         WatchlistTable.deleteWhere { WatchlistTable.userId eq userId }
         QueueTable.deleteWhere { QueueTable.userId eq userId }
+        com.chrupipe.services.PlaylistContextStore.forget(userId) // in-memory Play all order
         val playlistIds = PlaylistsTable.select(PlaylistsTable.id)
             .where { PlaylistsTable.userId eq userId }
             .map { it[PlaylistsTable.id] }

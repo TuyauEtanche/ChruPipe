@@ -5,7 +5,7 @@ import { Play, Shuffle } from 'lucide-react'
 import { useEndlessScroll, useRestartPlaylist, useYoutubePlaylist } from '../hooks/useChannelPaging'
 import VideoGrid, { VideoGridSkeleton } from '../components/video/VideoGrid'
 import { ErrorMessage, EmptyState } from '../components/common'
-import { MAX_PLAYLIST_VIDEOS, buildContext, playlistWatchPath, saveContext } from '../playlist/playlistContext'
+import { MAX_PLAYLIST_VIDEOS, buildContext, playlistWatchPath, saveContext, shareContext } from '../playlist/playlistContext'
 
 export default function YoutubePlaylist() {
   const { id = '' } = useParams<{ id: string }>()
@@ -32,6 +32,7 @@ export default function YoutubePlaylist() {
       const context = buildContext(id, header.title, header.uploader, all, shuffle)
       if (!context.videos.length) { setStartFailed(true); return }
       saveContext(context)
+      shareContext(context)
       navigate(playlistWatchPath(context.videos[0], id, 0))
     } catch {
       setStartFailed(true)

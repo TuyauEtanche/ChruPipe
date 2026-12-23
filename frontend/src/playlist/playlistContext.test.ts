@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { buildContext, loadContext, playlistHeading, playlistNext, playlistPosition, playlistWatchPath, saveContext, shuffled, MAX_PLAYLIST_VIDEOS } from './playlistContext'
+import { buildContext, fetchContext, forgetContext, loadContext, playlistHeading, playlistNext, playlistPosition, playlistWatchPath, saveContext, shuffled, MAX_PLAYLIST_VIDEOS } from './playlistContext'
 import type { VideoModel } from '../types'
 
 const v = (id: string, over: Partial<VideoModel> = {}) => ({
   id, title: `T ${id}`, uploader: 'U', uploaderUrl: '', duration: 100, viewCount: 0, uploadDate: '',
   thumbnailUrl: '', url: `https://www.youtube.com/watch?v=${id}`, service: 'youtube', ...over,
 }) as VideoModel
-const memory = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, x: string) => void m.set(k, x) } }
+const memory = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, x: string) => void m.set(k, x), removeItem: (k: string) => void m.delete(k) } }
 const ids = (c: ReturnType<typeof buildContext>) => c.videos.map(x => x.videoId)
 
 describe('play order', () => {
@@ -73,5 +73,31 @@ describe('playlist heading and resume', () => {
   })
   it('marks a resume address', () => {
     expect(playlistWatchPath({ videoId: 'q' }, 'PL1', 1, true)).toBe('/watch/q?list=PL1&index=1&resume=1')
+  })
+})
+
+describe('a playlist handed to another device', () => {
+  const ctx = buildContext('PL1', 'Mix', 'Rick', ['a', 'b'].map(id => v(id)), false)
+  it('uses this browser\'s copy without asking the server', async () => {
+    const store = memory()
+    saveContext(ctx, store)
+    let asked = 0
+    expect(await fetchContext('PL1', store, async () => { asked++; return ctx })).toMatchObject({ id: 'PL1' })
+    expect(asked).toBe(0)
+  })
+  it('fetches the server\'s copy when there is none here, and keeps it for next time', async () => {
+    const store = memory()
+    expect(ids(await fetchContext('PL1', store, async () => ctx) as typeof ctx)).toEqual(['a', 'b'])
+    expect(loadContext('PL1', store)).not.toBeNull()
+  })
+  it('a forgotten local copy lets the newer server order win', async () => {
+    const store = memory()
+    saveContext(buildContext('PL1', 'Mix', 'Rick', ['old1', 'old2'].map(id => v(id)), false), store)
+    forgetContext('PL1', store)
+    expect(ids(await fetchContext('PL1', store, async () => ctx) as typeof ctx)).toEqual(['a', 'b'])
+  })
+  it('gives null when the server has none or sends something else', async () => {
+    expect(await fetchContext('PL1', memory(), async () => { throw new Error('404') })).toBeNull()
+    expect(await fetchContext('PL1', memory(), async () => ({ ...ctx, id: 'PLother' }))).toBeNull()
   })
 })

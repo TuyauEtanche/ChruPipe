@@ -1,10 +1,15 @@
 import { CHANNEL_TABS, type ChannelTab } from '../../hooks/useChannelPaging'
 
-/** Videos | Shorts | Live | Playlists, always all four (as on YouTube), whatever the channel has */
-export default function ChannelTabs({ tab, onChange }: { tab: ChannelTab; onChange: (tab: ChannelTab) => void }) {
+/** Videos | Shorts | Live | Playlists, all four whatever the channel has (as on YouTube), except Shorts when Shorts are turned off */
+export default function ChannelTabs({ tab, onChange, hideShorts = false }: {
+  tab: ChannelTab
+  onChange: (tab: ChannelTab) => void
+  /** The "Hide Shorts" setting is on: no Shorts tab */
+  hideShorts?: boolean
+}) {
   return (
     <div role="tablist" className="flex gap-2 px-6 pt-3 border-b border-neutral-800 overflow-x-auto">
-      {CHANNEL_TABS.map(item => (
+      {CHANNEL_TABS.filter(item => !(hideShorts && item.id === 'shorts')).map(item => (
         <button
           key={item.id}
           role="tab"

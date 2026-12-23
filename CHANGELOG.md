@@ -14,6 +14,13 @@ menu. When releasing, bump `version` in `frontend/package.json` and
   fetched after the save finishes (never delaying it) and renewed weekly when the
   app opens online. No server change.
 
+## 2.39.2 — 2026-12-23
+
+- Desktop fullscreen stays on when a video ends or the next one starts (Up next,
+  autoplay, playlist). The player used to be torn down while the next video loaded,
+  which made the browser leave fullscreen. It now stays in place with a spinner
+  (Refs #36).
+
 ## 2.39.1 — 2026-12-21
 
 - Only one banner at the bottom: the music mini player no longer shows next to
@@ -21,6 +28,15 @@ menu. When releasing, bump `version` in `frontend/package.json` and
 - Clicking a video card's channel name opens the channel instead of the video (#34).
 - Desktop fullscreen: when a video ends, the player no longer stays fullscreen-sized
   after the browser has left fullscreen (#36).
+
+## 2.40.0 — 2026-12-23
+
+- Channels: the Shorts tab is hidden while Shorts are turned off in Settings
+  (an address with `?tab=shorts` opens Videos instead).
+- Playlists: Play all started on one device and playing on another (for example
+  from the phone to the PC) now shows the playlist there too, with its Up next,
+  heading and position. The order is kept on the server for 12 hours, per
+  profile, apart from the shared queue, which is still never used (Refs #95).
 
 ## 2.39.0 — 2026-12-21
 
