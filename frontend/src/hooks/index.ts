@@ -75,14 +75,6 @@ export function useChannel(id: string) {
   return useQuery(channelQueryOptions(id))
 }
 
-export function useTrending() {
-  return useQuery({
-    queryKey: ['trending'],
-    queryFn: () => extractorApi.getTrending(),
-    staleTime: 1000 * 60 * 15,
-  })
-}
-
 export function useComments(videoId: string) {
   return useQuery({
     queryKey: ['comments', videoId],

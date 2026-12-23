@@ -1,16 +1,17 @@
 /**
  * Home.tsx
  *
- * The landing page: new videos from your subscriptions that you haven't
+ * The landing page: videos from your subscriptions that you haven't
  * watched yet, ranked by the backend's HomeRecommender (newest first, a boost
  * for channels you watch often, and a mix of channels rather than one).
  *
  * Trending content now lives on the Popular page.
  */
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useFeedStatus, useHomeFeed, useSubscriptions } from '../hooks'
+import { useLoadMoreOnScroll } from '../hooks/useLoadMoreOnScroll'
 import VideoGrid, { useWithoutShorts, VideoGridSkeleton } from '../components/video/VideoGrid'
 import { filterByRecency, RECENCY_LABELS, RECENCY_ORDER, type Recency } from './homeRecency'
 import { LoadingSpinner, EmptyState, ErrorMessage } from '../components/common'
@@ -20,6 +21,7 @@ export default function Home() {
   const { data: subscriptions, isLoading: loadingSubs } = useSubscriptions()
   const {
     data, isLoading, isError, refetch, fetchNextPage, hasNextPage, isFetchingNextPage,
+    isFetchNextPageError,
   } = useHomeFeed()
   const { data: status } = useFeedStatus()
   // Pages joined into one list (deduplicated: the ranking can shift a little
@@ -34,23 +36,16 @@ export default function Home() {
   const shown = useMemo(() => filterByRecency(visible, recency, Date.now()), [visible, recency])
 
   // Load the next page automatically when the bottom of the list scrolls into
-  // view (the "Load more" button does the same by hand)
-  const sentinel = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    const element = sentinel.current
-    // With a recency chip on, more pages load only when asked ('Load more')
-    if (!element || !hasNextPage || recency !== 'all') return
-    const observer = new IntersectionObserver(entries => {
-      if (entries.some(e => e.isIntersecting) && !isFetchingNextPage) void fetchNextPage()
-    }, { rootMargin: '400px' })
-    observer.observe(element)
-    return () => observer.disconnect()
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage, visible.length, recency])
+  // view (the "Load more" button does the same by hand). With a recency chip on,
+  // more pages load only when asked.
+  const sentinel = useLoadMoreOnScroll(
+    !!hasNextPage && recency === 'all' && !isFetchNextPageError, isFetchingNextPage, fetchNextPage, visible.length,
+  )
 
   // If Hide Shorts filtered out a whole page, fetch more right away
   useEffect(() => {
-    if (!isLoading && visible.length === 0 && hasNextPage && !isFetchingNextPage) void fetchNextPage()
-  }, [isLoading, visible.length, hasNextPage, isFetchingNextPage, fetchNextPage])
+    if (!isLoading && visible.length === 0 && hasNextPage && !isFetchingNextPage && !isFetchNextPageError) void fetchNextPage()
+  }, [isLoading, visible.length, hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage])
 
   if (loadingSubs || isLoading) return <div className="p-6"><VideoGridSkeleton label="Loading your videos" /></div>
 
@@ -64,7 +59,7 @@ export default function Home() {
     </div>
   )
 
-  if (isError) return <ErrorMessage message="Could not load your recommendations." onRetry={refetch} />
+  if (isError && (!data || !visible.length)) return <ErrorMessage message="Could not load your recommendations." onRetry={refetch} />
 
   if (!visible.length && (hasNextPage || isFetchingNextPage)) return <div className="p-6"><VideoGridSkeleton label="Loading your videos" /></div>
 
@@ -76,7 +71,7 @@ export default function Home() {
     return (
       <div className="p-6">
         <EmptyState icon="✅" title="You're all caught up"
-          subtitle="You've watched everything new from your subscriptions in the last 30 days." />
+          subtitle="No recent videos from your subscriptions are left to watch. Open a channel for its older ones." />
         <div className="flex justify-center gap-3 mt-4">
           <button onClick={() => navigate('/feed')} className="btn-primary">Open Subscriptions</button>
           <button onClick={() => navigate('/popular')} className="btn-secondary">Browse popular</button>
@@ -114,7 +109,9 @@ export default function Home() {
         )}
 
       <div ref={sentinel} className="flex justify-center pt-8 pb-4">
-        {hasNextPage ? (
+        {isFetchNextPageError ? (
+          <ErrorMessage message="Could not load more videos." onRetry={() => void fetchNextPage()} />
+        ) : hasNextPage ? (
           <button
             onClick={() => void fetchNextPage()}
             disabled={isFetchingNextPage}
@@ -124,9 +121,7 @@ export default function Home() {
           </button>
         ) : (
           <p className="text-sm text-neutral-500 text-center">
-            That's everything new from the last 30 days.{' '}
-            <button onClick={() => navigate('/feed')} className="text-red-400 hover:underline">Open Subscriptions</button>
-            {' '}for older videos.
+            No more recent videos from your subscriptions. Open a channel for its older ones.
           </p>
         )}
       </div>

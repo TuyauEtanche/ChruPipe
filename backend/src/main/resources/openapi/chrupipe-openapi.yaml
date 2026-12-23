@@ -161,6 +161,44 @@ paths:
                 items:
                   $ref: '#/components/schemas/VideoModel'
 
+  /popular/feed:
+    get:
+      tags: [Media]
+      summary: Popular videos a page at a time
+      description: The same list as /trending, 30 per page. Keep the seed and pass the previous page's nextCursor as after.
+      parameters:
+        - in: query
+          name: service
+          required: false
+          schema:
+            type: string
+            default: youtube
+        - in: query
+          name: seed
+          required: true
+          schema:
+            type: integer
+            format: int64
+        - in: query
+          name: after
+          required: false
+          schema: { type: string }
+      responses:
+        '200':
+          description: One page; nextCursor is null when there are no more videos
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  videos:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/VideoModel'
+                  nextCursor: { type: string, nullable: true }
+        '400': { description: Missing seed }
+        '502': { description: Popular videos could not be fetched for a later page }
+
   /popular/hidden:
     get:
       tags: [Local Data]
