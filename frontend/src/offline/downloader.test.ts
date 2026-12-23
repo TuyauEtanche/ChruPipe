@@ -19,8 +19,14 @@ vi.mock('../api/client', () => ({
   },
 }))
 
+const sb = vi.hoisted(() => ({ fetch: vi.fn() }))
+vi.mock('../api/sponsorblock', () => ({
+  ALL_SPONSOR_CATEGORIES: ['sponsor', 'intro'],
+  fetchSponsorSegmentsOrThrow: sb.fetch,
+}))
+
 import {
-  pickNext, removeList, removeSaved, retrySaved, saveList, saveSongs, saveVideo, songsOnlyIn, testing,
+  needsSegments, pickNext, removeList, removeSaved, retrySaved, saveList, saveSongs, saveVideo, songsOnlyIn, testing,
 } from './downloader'
 import { getItem, listLists, readFile, resetDatabaseForTests } from './db'
 import { setSongQuality, useOfflineStore } from './useOfflineStore'
@@ -65,6 +71,7 @@ beforeEach(async () => {
     videoStreams: [{ url: 'https://rr.googlevideo.com/v720', quality: '720p', format: 'MPEG_4', isVideoOnly: true, codec: 'avc1.4d401f' }],
   })
   api.remove.mockResolvedValue({})
+  sb.fetch.mockResolvedValue([])
 })
 
 afterEach(async () => {
@@ -395,5 +402,63 @@ describe('podcast episodes saved as songs', () => {
     const saved = await getItem(songKey)
     expect(saved?.source).toBeUndefined()
     expect(saved?.auto).toBeUndefined()
+  })
+})
+
+
+describe('SponsorBlock segments kept with a saved item', () => {
+  const ID = 'dQw4w9WgXcQ'
+  const yt: MusicTrack = { ...song, id: ID }
+  const key = offlineKey(OWNER, 'song', ID)
+  const fileFetch = () => vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) =>
+    url.includes('hqdefault') ? new Response('', { status: 404 }) : rangeResponse(url, init)))
+
+  it('stores the segments once the item is done', async () => {
+    fileFetch()
+    sb.fetch.mockResolvedValue([{ startTime: 5, endTime: 30, category: 'sponsor', actionType: 'skip', UUID: 'u' }])
+    await saveSongs([yt])
+    await settle()
+    await vi.waitFor(async () => { expect((await getItem(key))?.segments).toBeDefined() })
+    const saved = await getItem(key)
+    expect(saved?.status).toBe('done')
+    expect(saved?.segments).toEqual([{ start: 5, end: 30, category: 'sponsor' }])
+    expect(saved?.segmentsAt).toBeGreaterThan(0)
+    expect(sb.fetch).toHaveBeenCalledWith(ID, ['sponsor', 'intro'])
+  })
+
+  it('a failed request leaves the item done, without segments', async () => {
+    fileFetch()
+    sb.fetch.mockRejectedValue(new Error('down'))
+    await saveSongs([yt])
+    await settle()
+    await vi.waitFor(() => { expect(sb.fetch).toHaveBeenCalled() })
+    const saved = await getItem(key)
+    expect(saved?.status).toBe('done')
+    expect(saved?.segments).toBeUndefined()
+    expect(saved?.segmentsAt).toBeUndefined()
+  })
+
+  it('needsSegments: missing or older than 7 days, done items with a YouTube id only', () => {
+    const now = 10 * 24 * 3600_000
+    const base = { id: ID, status: 'done' } as OfflineItem
+    expect(needsSegments(base, now)).toBe(true)
+    expect(needsSegments({ ...base, segments: [], segmentsAt: now - 1000 }, now)).toBe(false)
+    expect(needsSegments({ ...base, segments: [], segmentsAt: now - 8 * 24 * 3600_000 }, now)).toBe(true)
+    expect(needsSegments({ ...base, status: 'downloading' }, now)).toBe(false)
+    expect(needsSegments({ ...base, id: 'not-youtube-id-at-all' }, now)).toBe(false)
+  })
+
+  it('the start-up pass fills in at most 20 items, one after another', async () => {
+    const { putItem } = await import('./db')
+    for (let i = 0; i < 25; i++) {
+      const id = `abcdefghi${String(i).padStart(2, '0')}`
+      await putItem({ key: offlineKey(OWNER, 'song', id), kind: 'song', id, owner: OWNER, title: id, artist: '', duration: 1, thumbnailUrl: '',
+        status: 'done', bytes: 1, total: 1, pieces: 1, mimeType: 'audio/mp4', addedAt: i, attempts: 0 })
+    }
+    let running = 0, overlap = false
+    sb.fetch.mockImplementation(async () => { running++; if (running > 1) overlap = true; await Promise.resolve(); running--; return [] })
+    await testing.refreshSegments()
+    expect(sb.fetch).toHaveBeenCalledTimes(20)
+    expect(overlap).toBe(false)
   })
 })
