@@ -6,7 +6,7 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
-## 2.40.0 — 2026-12-23
+## 2.41.0 — 2026-12-23
 
 - Saved songs, podcast episodes and videos now keep their SponsorBlock segments
   on the phone, so sponsor reads and the other categories you chose are skipped
