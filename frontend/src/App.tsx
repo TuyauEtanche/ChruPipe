@@ -49,6 +49,7 @@ import MusicPodcastShow from './pages/MusicPodcastShow'
 import PlaylistPicker from './music/PlaylistPicker'
 import MusicSubpage  from './music/BackButton'
 import MiniPlayer    from './music/MiniPlayer'
+import { BannerTracker } from './connect/bottomBanner'
 import MusicTabBar   from './music/MusicTabBar'
 import PlayerBar     from './music/desktop/PlayerBar'
 import SidePanel     from './music/desktop/SidePanel'
@@ -83,6 +84,7 @@ export default function App() {
     <BrowserRouter>
       <ConnectProvider />
       <ModeSync />
+      <BannerTracker />
       <LibraryRecents />
       <PodcastAutoDownload />
       <div className="flex flex-col h-app bg-surface text-primary overflow-hidden pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">

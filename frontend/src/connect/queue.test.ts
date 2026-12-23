@@ -23,6 +23,17 @@ describe('what plays next', () => {
     expect(pickUpNext([], [v('short', { isShort: true })], { ...base, hideShorts: false })?.video.videoId).toBe('short')
   })
 
+  it('plays the next playlist item after the queue and before autoplay, even with autoplay off', () => {
+    const playlistNext = { video: toConnectVideo(v('p2')), index: 1 }
+    expect(pickUpNext([], [v('r')], { ...base, playlistNext })).toMatchObject({ fromQueue: false, playlistIndex: 1, video: { videoId: 'p2' } })
+    expect(pickUpNext([], [v('r')], { ...base, autoplay: false, playlistNext })?.video.videoId).toBe('p2')
+    expect(pickUpNext(q('a'), [], { ...base, playlistNext })?.video.videoId).toBe('a')
+  })
+
+  it('falls back to normal autoplay at the end of the playlist', () => {
+    expect(pickUpNext([], [v('r')], { ...base, playlistNext: null })?.video.videoId).toBe('r')
+  })
+
   it('stops after the queue when autoplay is off', () => {
     expect(pickUpNext([], [v('r')], { ...base, autoplay: false })).toBeNull()
     expect(pickUpNext(q('a'), [v('r')], { ...base, autoplay: false })?.video.videoId).toBe('a')
