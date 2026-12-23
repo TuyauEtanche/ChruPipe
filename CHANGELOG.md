@@ -14,6 +14,21 @@ menu. When releasing, bump `version` in `frontend/package.json` and
   visible; the Home Screen app is edge to edge. Tablets and computers are
   unchanged.
 
+## 2.43.0 — 2026-12-23
+
+- Popular keeps loading more videos as you scroll, in the same mix, until they
+  run out (#14). If a page fails to load, what is already there stays and you can
+  retry.
+- Home no longer stops at 30 days: scrolling reaches older recent uploads you
+  haven't watched (the latest 15 of each channel).
+
+## 2.42.2 — 2026-12-23
+
+- Fixed saving videos to the iPhone on Dev: the server's download failed at once
+  (YouTube answered 403) because it fetched visionOS links with a POST. It now
+  fetches them with a plain GET like the media proxy does, and if YouTube still
+  refuses a link it looks the video up once more before giving up (Closes #115).
+
 ## 2.42.1 — 2026-12-23
 
 - Settings show whether each choice is saved on this device, follows your profile,

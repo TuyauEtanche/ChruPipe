@@ -6,9 +6,9 @@
  * and "Show other videos" or reopening the app picks a new one.
  */
 import { create } from 'zustand'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query'
 import { popularApi, type HiddenChannel } from '../api/client'
-import type { VideoModel } from '../types'
+import type { PopularPage, VideoModel } from '../types'
 
 export const HIDDEN_KEY = ['popular-hidden'] as const
 
@@ -41,6 +41,17 @@ export function withoutChannel(videos: VideoModel[], channelUrl: string): VideoM
   return videos.filter(v => !v.uploaderUrl || channelKey(v.uploaderUrl) !== key)
 }
 
+/** The same for every loaded page of Popular */
+export function pagesWithoutChannel(data: InfiniteData<PopularPage>, channelUrl: string): InfiniteData<PopularPage> {
+  return { ...data, pages: data.pages.map(page => ({ ...page, videos: withoutChannel(page.videos, channelUrl) })) }
+}
+
+/** Loaded pages as one list; a video can come twice if the server refreshed its list in between */
+export function joinPages(pages: PopularPage[]): VideoModel[] {
+  const seen = new Set<string>()
+  return pages.flatMap(p => p.videos).filter(v => !seen.has(v.id) && !!seen.add(v.id))
+}
+
 export function useHiddenChannels() {
   return useQuery({ queryKey: HIDDEN_KEY, queryFn: popularApi.hidden, staleTime: 60_000 })
 }
@@ -52,7 +63,7 @@ export function useHideChannel() {
     mutationFn: ({ channelUrl, channelName }: { channelUrl: string; channelName: string }) =>
       popularApi.hide(channelUrl, channelName),
     onMutate: ({ channelUrl, channelName }) => {
-      qc.setQueriesData<VideoModel[]>({ queryKey: ['trending'] }, old => old && withoutChannel(old, channelUrl))
+      qc.setQueriesData<InfiniteData<PopularPage>>({ queryKey: ['trending'] }, old => old && pagesWithoutChannel(old, channelUrl))
       qc.setQueryData<HiddenChannel[]>(HIDDEN_KEY, old =>
         old && [{ channelUrl, channelName, hiddenAt: Date.now() }, ...old])
     },

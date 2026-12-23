@@ -50,6 +50,57 @@ class PopularTest {
         assertEquals(1, page.count { it.id == "v1" })
     }
 
+    private fun allPages(source: List<VideoModel>, hidden: Set<String>, seed: Long, size: Int): List<List<String>> {
+        val pages = mutableListOf<List<String>>()
+        var after: String? = null
+        do {
+            val page = Popular.page(source, hidden, seed, after, size)
+            pages += page.videos.map { it.id }
+            after = page.nextCursor
+        } while (after != null)
+        return pages
+    }
+
+    @Test
+    fun `pages cover the whole pool once, in one order, then stop`() {
+        val pages = allPages(pool, emptySet(), seed = 4, size = 30)
+        assertEquals(listOf(30, 30, 30, 10), pages.map { it.size })
+        assertEquals(Popular.pick(pool, emptySet(), seed = 4, limit = 100).map { it.id }, pages.flatten())
+        assertEquals(100, pages.flatten().toSet().size)
+        assertEquals(listOf(50, 50), allPages(pool, emptySet(), seed = 4, size = 50).map { it.size })
+        assertNull(Popular.page(emptyList(), emptySet(), 4, null).nextCursor)
+    }
+
+    @Test
+    fun `a refreshed pool or a newly hidden channel doesn't repeat or shift videos`() {
+        val first = Popular.page(pool, emptySet(), seed = 5, after = null)
+        val expected = Popular.page(pool, emptySet(), seed = 5, after = first.nextCursor).videos.map { it.id }
+
+        val refreshed = pool.reversed() + video("new", channelId(500))
+        val next = Popular.page(refreshed, emptySet(), 5, first.nextCursor).videos.map { it.id }
+        assertTrue(next.none { id -> first.videos.any { it.id == id } })
+        assertEquals(expected.take(29), next.filter { it != "new" }.take(29))
+
+        val hidden = setOf(Popular.channelKey(first.videos.first().uploaderUrl))
+        assertEquals(expected, Popular.page(pool, hidden, 5, first.nextCursor).videos.map { it.id })
+    }
+
+    @Test
+    fun `hidden channels stay out of every page and the two-per-channel limit spans pages`() {
+        val hidden = (1..40).map { channelId(it) }.toSet()
+        val busy = (1..10).map { video("b$it", "UCbusy00000000000000000a") }
+        val ids = allPages(pool + busy, hidden, seed = 6, size = 7).flatten()
+        assertEquals(62, ids.size)
+        assertEquals(2, ids.count { it.startsWith("b") })
+        assertTrue((1..40).none { "v$it" in ids })
+    }
+
+    @Test
+    fun `the paged feed needs a seed`() = withApi {
+        val (parent, _) = ownerAndKid()
+        assertEquals(HttpStatusCode.BadRequest, parent.get("/popular/feed").status)
+    }
+
     @Test
     fun `a channel matches whatever form its link takes`() {
         val id = channelId(7)

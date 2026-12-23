@@ -187,6 +187,9 @@ private suspend fun ApplicationCall.respondChannelFailure(e: Throwable) {
  *                                       new seed shows other popular videos
  * Channels the profile hid from Popular are left out.
  *
+ *   GET    /popular/feed?service=&seed=&after=   the same list a page at a time
+ *                                            ({videos, nextCursor}), for endless scrolling
+ *
  *   GET    /popular/hidden                   channels hidden from Popular
  *   POST   /popular/hidden  {channelUrl, channelName}   "Don't show this"
  *   DELETE /popular/hidden?url=              show that channel again
@@ -198,6 +201,17 @@ fun Route.trendingRoutes() {
         val hidden = PopularHiddenRepository.keys(call.userId)
         val trending = withContext(Dispatchers.IO) { ExtractorService.getPopular(service, seed, hidden) }
         call.respond(trending)
+    }
+
+    get("/popular/feed") {
+        val service = call.parameters["service"] ?: "youtube"
+        val seed = call.parameters["seed"]?.toLongOrNull()
+            ?: return@get call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Missing seed"))
+        val after = call.parameters["after"]
+        val hidden = PopularHiddenRepository.keys(call.userId)
+        val page = withContext(Dispatchers.IO) { ExtractorService.getPopularPage(service, seed, after, hidden) }
+            ?: return@get call.respond(HttpStatusCode.BadGateway, mapOf("error" to "Could not load more popular videos"))
+        call.respond(page)
     }
 
     route("/popular/hidden") {
