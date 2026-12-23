@@ -32,3 +32,54 @@ export function watchRotation(onRotate: (landscape: boolean) => void, win: Windo
   target.addEventListener(event, check)
   return () => target.removeEventListener(event, check)
 }
+
+/** Real fullscreen where the browser has it, otherwise the player fills the window */
+export function enterFullscreen(shell: HTMLElement, onChange: (fullscreen: boolean) => void) {
+  // Marked on the element, which outlives the controls while the next video loads
+  const fill = () => { shell.dataset.fill = 'true'; onChange(true) }
+  if (shell.requestFullscreen && document.fullscreenEnabled) {
+    delete shell.dataset.fill
+    shell.requestFullscreen().catch(fill)
+  } else {
+    fill() // iPhone
+  }
+}
+
+export function exitFullscreen(onChange: (fullscreen: boolean) => void) {
+  if (document.fullscreenElement) void document.exitFullscreen()
+  else onChange(false) // leaving the iPhone-style fallback
+}
+
+export type RotationPlayer = {
+  video: () => (HTMLVideoElement & { webkitPresentationMode?: string }) | null
+  shell: () => HTMLElement | null
+  fullscreen: () => boolean
+  doc: () => { fullscreenElement: Element | null; pictureInPictureElement?: Element | null; activeElement: Element | null }
+  enter: (shell: HTMLElement) => void
+  exit: () => void
+}
+
+/**
+ * What a turn does to the player. A turn to landscape with no video yet (still
+ * loading) is kept, and applied by [apply] once the player is there.
+ */
+export function rotationHandler(player: RotationPlayer) {
+  let pending = false
+  const apply = () => {
+    const video = player.video()
+    const shell = player.shell()
+    if (!pending || !video || !shell) return
+    pending = false
+    const doc = player.doc()
+    // The video is floating (PiP) or in Apple's own player: leave it there
+    if ((video.webkitPresentationMode ?? 'inline') !== 'inline' || doc.pictureInPictureElement) return
+    const typing = ['INPUT', 'TEXTAREA'].includes(doc.activeElement?.tagName ?? '')
+    if (!typing && !player.fullscreen() && !doc.fullscreenElement) player.enter(shell)
+  }
+  const rotate = (landscape: boolean) => {
+    pending = landscape
+    if (landscape) apply()
+    else if (player.fullscreen() || player.doc().fullscreenElement) player.exit()
+  }
+  return { rotate, apply }
+}

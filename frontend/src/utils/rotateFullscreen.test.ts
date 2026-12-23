@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { isPhone, watchRotation } from './rotateFullscreen'
+import { isPhone, rotationHandler, watchRotation, type RotationPlayer } from './rotateFullscreen'
 
 const phone = (width: number, height: number, coarse = true) =>
   ({ matchMedia: () => ({ matches: coarse }), screen: { width, height } }) as unknown as Window
@@ -36,5 +36,65 @@ describe('watchRotation', () => {
     win.orientation = -90
     win.dispatchEvent(new Event('orientationchange'))
     expect(onRotate.mock.calls).toEqual([[true]])
+  })
+})
+
+describe('rotationHandler', () => {
+  const setup = () => {
+    const state = {
+      video: {} as object | null,
+      fullscreen: false,
+      doc: { fullscreenElement: null, pictureInPictureElement: null as object | null, activeElement: null },
+    }
+    const enter = vi.fn(() => { state.fullscreen = true })
+    const exit = vi.fn(() => { state.fullscreen = false })
+    const handler = rotationHandler({
+      video: () => state.video,
+      shell: () => (state.video ? {} : null),
+      fullscreen: () => state.fullscreen,
+      doc: () => state.doc,
+      enter, exit,
+    } as unknown as RotationPlayer)
+    return { state, enter, exit, handler }
+  }
+
+  it('applies a turn made while loading once the video is there, once only', () => {
+    const { state, enter, handler } = setup()
+    state.video = null
+    handler.rotate(true)
+    expect(enter).not.toHaveBeenCalled()
+    state.video = {}
+    handler.apply()
+    expect(enter).toHaveBeenCalledTimes(1)
+    state.fullscreen = false // left by hand
+    handler.apply()
+    expect(enter).toHaveBeenCalledTimes(1)
+  })
+
+  it('forgets that turn when the phone is turned back, and exits while loading', () => {
+    const { state, enter, exit, handler } = setup()
+    state.video = null
+    handler.rotate(true)
+    handler.rotate(false)
+    state.video = {}
+    handler.apply()
+    expect(enter).not.toHaveBeenCalled()
+    state.video = null
+    state.fullscreen = true
+    handler.rotate(false)
+    expect(exit).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not enter during PiP, but still leaves', () => {
+    const { state, enter, exit, handler } = setup()
+    state.doc.pictureInPictureElement = {}
+    handler.rotate(true)
+    state.video = { webkitPresentationMode: 'picture-in-picture' }
+    state.doc.pictureInPictureElement = null
+    handler.rotate(true)
+    expect(enter).not.toHaveBeenCalled()
+    state.fullscreen = true
+    handler.rotate(false)
+    expect(exit).toHaveBeenCalledTimes(1)
   })
 })

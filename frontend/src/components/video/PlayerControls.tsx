@@ -33,7 +33,7 @@ import type { SponsorSegment } from '../../api/sponsorblock'
 import type { Chapter } from '../../types'
 import { chapterAt } from '../../utils/chapters'
 import { SPONSOR_COLORS } from './SponsorBlockTrack'
-import { isPhone, watchRotation } from '../../utils/rotateFullscreen'
+import { enterFullscreen, exitFullscreen } from '../../utils/rotateFullscreen'
 
 type WebKitVideo = HTMLVideoElement & {
   webkitShowPlaybackTargetPicker?: () => void
@@ -180,44 +180,12 @@ export default function PlayerControls({
     if (!video.muted && video.volume === 0) video.volume = 0.5
   }, [videoRef])
 
-  const enterFullscreen = useCallback(() => {
+  const toggleFullscreen = useCallback(() => {
     const shell = shellRef.current
     if (!shell) return
-    // Marked on the element, which outlives these controls while the next video loads
-    const fill = () => { shell.dataset.fill = 'true'; onFullscreenChange(true) }
-    if (shell.requestFullscreen && document.fullscreenEnabled) {
-      delete shell.dataset.fill
-      shell.requestFullscreen().catch(fill)
-    } else {
-      fill() // iPhone: fill the window instead
-    }
-  }, [shellRef, onFullscreenChange])
-
-  const exitFullscreen = useCallback(() => {
-    if (document.fullscreenElement) void document.exitFullscreen()
-    else onFullscreenChange(false) // leaving the iPhone-style fallback
-  }, [onFullscreenChange])
-
-  const toggleFullscreen = useCallback(() => {
-    if (document.fullscreenElement || fullscreen) exitFullscreen()
-    else enterFullscreen()
-  }, [fullscreen, enterFullscreen, exitFullscreen])
-
-  // Phones: turning sideways fills the screen, turning back restores the page
-  const rotateRef = useRef<(landscape: boolean) => void>(() => {})
-  rotateRef.current = landscape => {
-    const video = videoRef.current as WebKitVideo | null
-    // The video is floating (PiP) or in Apple's own player: leave it there
-    if (!video || (video.webkitPresentationMode ?? 'inline') !== 'inline') return
-    if (!landscape) {
-      if (fullscreen || document.fullscreenElement) exitFullscreen()
-      return
-    }
-    const focused = document.activeElement?.tagName
-    if (fullscreen || document.fullscreenElement || focused === 'INPUT' || focused === 'TEXTAREA') return
-    enterFullscreen()
-  }
-  useEffect(() => (isPhone() ? watchRotation(landscape => rotateRef.current(landscape)) : undefined), [])
+    if (document.fullscreenElement || fullscreen) exitFullscreen(onFullscreenChange)
+    else enterFullscreen(shell, onFullscreenChange)
+  }, [shellRef, fullscreen, onFullscreenChange])
 
   // Track real fullscreen (Esc, browser UI)
   useEffect(() => {

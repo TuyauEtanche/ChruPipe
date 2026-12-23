@@ -34,6 +34,7 @@ import { useAuth } from '../components/auth/AuthGate'
 import { connectApi } from '../api/client'
 import { usePlayerBridge } from '../connect/usePlayerBridge'
 import { useWatchProgress } from '../hooks/useWatchProgress'
+import { useRotateFullscreen } from '../hooks/useRotateFullscreen'
 import { startSecondsParam } from '../music/podcast'
 import { selectRemoteActive, useConnectStore } from '../connect/useConnectStore'
 import RemotePlayerCard from '../connect/RemotePlayerCard'
@@ -122,6 +123,7 @@ export default function Watch() {
   const trackRef = useRef<HTMLTrackElement>(null)
   const hlsRef = useRef<Hls | null>(null)
   const pendingPlaybackPositionRef = useRef<number | null>(null)
+  useRotateFullscreen(videoRef, playerShellRef, playerFullscreen, setPlayerFullscreen)
 
   const [selectedStream, setSelectedStream] = useState<StreamUrl | null>(null)
   const [useHls, setUseHls] = useState(false)
