@@ -6,6 +6,13 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.39.3 — 2026-12-23
+
+- Fixed saving videos to the iPhone on Dev: the server's download failed at once
+  (YouTube answered 403) because it fetched visionOS links with a POST. It now
+  fetches them with a plain GET like the media proxy does, and if YouTube still
+  refuses a link it looks the video up once more before giving up (Closes #115).
+
 ## 2.39.2 — 2026-12-23
 
 - Desktop fullscreen stays on when a video ends or the next one starts (Up next,
