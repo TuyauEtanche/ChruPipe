@@ -395,6 +395,19 @@ describe('podcast episodes saved as songs', () => {
     expect(kept?.alone).toBe(true)
   })
 
+  it('the rule retrying a failed hand save leaves it saved by hand', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 500 })))
+    await saveSongs([episode])
+    await settle()
+    expect((await getItem(epKey))?.status).toBe('failed')
+    stub()
+    expect(await saveSongs([episode], { alone: false, auto: true })).toBe(1)
+    await settle()
+    const saved = await getItem(epKey)
+    expect(saved?.auto).toBe(false)
+    expect(saved?.alone).toBe(true)
+  })
+
   it('a plain song has no podcast mark', async () => {
     stub()
     await saveSongs([song])

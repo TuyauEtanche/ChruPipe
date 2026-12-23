@@ -11,6 +11,8 @@
  */
 import { useCallback, useEffect, useRef, type MutableRefObject, type RefObject } from 'react'
 import { useAddToHistory, useHistory } from './index'
+import { isFinished } from '../music/episodeProgress'
+import { markPodcastEpisodeWatched } from '../music/autoCleanup'
 import { hasPendingPosition } from '../connect/usePlayerBridge'
 import type { HistoryModel } from '../types'
 
@@ -123,6 +125,8 @@ export function useWatchProgress(
     if (!current || seconds < 1 || restoredHistoryForRef.current !== current.key) return
     const payload = progressPayload(current, seconds)
     lastSavedSecondRef.current = payload.watchedSeconds
+    // A saved podcast episode watched to the end counts as played (its auto-download is then removed)
+    if (current.duration > 0 && isFinished(seconds, current.duration)) markPodcastEpisodeWatched(current.key)
     if (viaBeacon) {
       // The page is going away: a keepalive request still completes
       void fetch('/api/history', {
