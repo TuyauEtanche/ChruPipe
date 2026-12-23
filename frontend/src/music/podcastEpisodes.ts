@@ -184,3 +184,48 @@ export function episodeDownloadState(item: Pick<OfflineItem, 'status' | 'bytes' 
   if (isActive(item.status)) return { state: 'working', progress: progressOf(item as OfflineItem) }
   return { state: 'none' }
 }
+
+// ── Descriptions that open with ads ─────────────────────────
+
+const PROMO = [
+  /use code/i, /promo code/i, /code [A-Z0-9]{3,}/i, /\d+% off/i, /sponsor/i, /#ad\b/i, /ad ?choices/i, /free trial/i,
+  /sign up/i, /go to \S+\.(com|co|io|fm)/i, /visit \S+\./i, /download .* app/i, /patreon/i, /merch/i,
+  /join this channel/i, /subscribe/i,
+]
+const WORD_NOISE = /^(https?:\/\/|www\.|@|#)/i
+const TIMESTAMP = /^\s*\d{1,2}:\d{2}/
+
+/** Sponsor reads, discount codes, "subscribe" lines */
+function isPromoText(text: string): boolean { return PROMO.some(p => p.test(text)) }
+
+/** A paragraph that is mostly links, @handles and hashtags, or a list of timestamps */
+function isNoiseParagraph(paragraph: string): boolean {
+  const lines = paragraph.split('\n').filter(l => l.trim())
+  if (lines.length > 0 && lines.every(l => TIMESTAMP.test(l))) return true
+  const words = paragraph.split(/\s+/).filter(Boolean)
+  return words.length > 0 && words.filter(w => WORD_NOISE.test(w)).length * 2 > words.length
+}
+
+/** Drops the sentences that read as an ad (a sentence naming an @handle counts too) */
+function withoutPromoSentences(paragraph: string): string {
+  const kept = paragraph.split(/(?<=[.!?])\s+/).filter(s => !isPromoText(s) && !/@\w/.test(s))
+  return kept.join(' ').trim()
+}
+
+/**
+ * What an episode card shows of a long description: the first real paragraph (not an ad, a link list or timestamps,
+ * and with ad sentences left out), at least 40 characters. When nothing qualifies the first paragraph is shown as is.
+ * `full` is the whole text, for when the card is opened.
+ */
+export function episodeSummary(description: string | null | undefined): { summary: string; full: string } {
+  const full = (description ?? '').trim()
+  if (!full) return { summary: '', full }
+  let paragraphs = full.split(/\n\s*\n/).map(p => p.trim()).filter(Boolean)
+  if (paragraphs.length === 1) paragraphs = full.split('\n').map(p => p.trim()).filter(Boolean)
+  for (const p of paragraphs) {
+    if (isNoiseParagraph(p)) continue
+    const cleaned = withoutPromoSentences(p)
+    if (cleaned.length >= 40) return { summary: cleaned === p.replace(/\s+/g, ' ') ? p : cleaned, full }
+  }
+  return { summary: paragraphs[0] ?? full, full }
+}

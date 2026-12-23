@@ -5,7 +5,7 @@
  * Tapping an episode plays it in the Music player; "Watch video" opens it in
  * the video player instead.
  */
-import { useEffect, useRef, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { useParams } from 'react-router-dom'
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Loader2, WifiOff } from 'lucide-react'
@@ -29,6 +29,7 @@ import {
 import { setAutoDownload, useAutoDownload, useEpisodeView } from '../music/podcastPrefs'
 import { runAutoDownloadPass } from '../music/autoDownload'
 import { episodeProgress } from '../music/episodeProgress'
+import { ShowSettingsButton, ShowSettingsSheet } from '../music/ShowSettingsSheet'
 import { removeSaved, saveSongs } from '../offline/downloader'
 import { isAppleMobile, isHomeScreenApp } from '../offline/helpers'
 import { offlineKey, type OfflineItem } from '../offline/types'
@@ -49,7 +50,7 @@ export default function MusicPodcastShow() {
 
   return (
     <div className="mx-auto max-w-4xl p-4 md:p-6">
-      <PodcastShowHeader show={show.data} sub={sub} />
+      <PodcastShowHeader show={show.data} sub={sub} settings={sub ? <ShowSettings show={show.data} sub={sub} /> : null} />
       <div className="mt-6">
         {sub === undefined ? <LoadingSpinner /> : sub === null ? (
           <p data-testid="follow-to-see" className="py-6 text-center text-sm text-neutral-400">Follow this show to see its episodes.</p>
@@ -61,7 +62,7 @@ export default function MusicPodcastShow() {
   )
 }
 
-export function PodcastShowHeader({ show, sub }: { show: PodcastShow; sub: PodcastSubscription | null | undefined }) {
+export function PodcastShowHeader({ show, sub, settings }: { show: PodcastShow; sub: PodcastSubscription | null | undefined; settings?: ReactNode }) {
   const follow = useFollowPodcast()
   const unfollow = useUnfollowPodcast()
   const busy = follow.isPending || unfollow.isPending
@@ -74,12 +75,13 @@ export function PodcastShowHeader({ show, sub }: { show: PodcastShow; sub: Podca
       error={error ? apiErrorMessage(error, "Couldn't change the follow. Try again.") : null}
       onFollow={() => follow.mutate({ showId: show.id })}
       onUnfollow={() => unfollow.mutate(show.id)}
+      settings={settings}
     />
   )
 }
 
 /** The header without data hooks (render-tested) */
-export function PodcastShowHeaderView({ show, followed, busy, error, onFollow, onUnfollow }: {
+export function PodcastShowHeaderView({ show, followed, busy, error, onFollow, onUnfollow, settings }: {
   show: PodcastShow
   /** null while unknown */
   followed: boolean | null
@@ -87,6 +89,8 @@ export function PodcastShowHeaderView({ show, followed, busy, error, onFollow, o
   error: string | null
   onFollow: () => void
   onUnfollow: () => void
+  /** The settings button, shown next to Following (followed shows only) */
+  settings?: ReactNode
 }) {
   return (
     <div className="flex flex-col items-center gap-4 text-center sm:flex-row sm:items-end sm:text-left">
@@ -104,12 +108,58 @@ export function PodcastShowHeaderView({ show, followed, busy, error, onFollow, o
               {followed ? 'Following' : 'Follow'}
             </button>
           )}
+          {followed === true && settings}
         </div>
         {error && <p role="alert" className="mt-2 text-xs text-amber-400">{error}</p>}
         {show.description && <p className="mt-4 line-clamp-3 whitespace-pre-line text-sm text-neutral-300">{show.description}</p>}
       </div>
     </div>
   )
+}
+
+/** The settings button and pop-up of a followed show (auto-download, mark all as played) */
+function ShowSettings({ show, sub }: { show: PodcastShow; sub: PodcastSubscription }) {
+  const [open, setOpen] = useState(false)
+  const button = useRef<HTMLSpanElement>(null)
+  const auto = useAutoDownload(show.id)
+  const qc = useQueryClient()
+  const close = useCallback(() => setOpen(false), [])
+  const loaded = () => qc.getQueriesData<{ pages: { episodes: PodcastEpisode[] }[] }>({ queryKey: ['podcast-episodes', show.id] })
+    .flatMap(([, data]) => data?.pages.flatMap(p => p.episodes) ?? [])
+  const markAll = () => {
+    const seen = new Set<string>()
+    for (const e of loaded()) {
+      if (seen.has(e.videoId)) continue
+      seen.add(e.videoId)
+      markEpisodePlayed(e)
+    }
+    setOpen(false)
+  }
+  return (
+    <span ref={button} className="contents">
+      <ShowSettingsButton onClick={() => setOpen(true)} />
+      <ShowSettingsSheet open={open} returnTo={returnToButton(button)} onClose={close}
+        autoOn={auto} showHint={isAppleMobile() && !isHomeScreenApp()}
+        onAutoChange={on => {
+          setAutoDownload(show.id, on)
+          if (on) void runAutoDownloadPass(sub, { force: true })
+        }}
+        onMarkAllPlayed={loaded().length > 0 ? markAll : undefined} />
+    </span>
+  )
+}
+
+/** The element focus returns to: the settings button inside the wrapper */
+function returnToButton(wrapper: React.RefObject<HTMLSpanElement | null>): React.RefObject<HTMLElement | null> {
+  return { get current() { return wrapper.current?.querySelector<HTMLElement>('button[aria-label="Show settings"]') ?? null } }
+}
+
+/** Marks an episode played (the "…" menu and "Mark all as played" share this) */
+function markEpisodePlayed(e: PodcastEpisode) {
+  const known = episodeProgress.get(e.videoId)
+  const duration = known?.duration || e.durationSeconds || 0
+  if (!known) episodeProgress.record(e.videoId, duration, duration)
+  episodeProgress.markDone(e.videoId)
 }
 
 /** Re-renders when saved progress changes (a played episode, a mark as played) */
@@ -203,14 +253,6 @@ function Episodes({ show, sub, coming }: { show: PodcastShow; sub: PodcastSubscr
       view={view}
       onView={setView}
       filteredOut={episodes.length > 0 && shown.length === 0}
-      autoDownload={{
-        on: auto,
-        showHint: isAppleMobile() && !isHomeScreenApp(),
-        toggle: on => {
-          setAutoDownload(show.id, on)
-          if (on) void runAutoDownloadPass({ showId: show.id, show }, { episodes: first, force: true })
-        },
-      }}
       rowInfo={e => ({
         isNew: isNewEpisode(e, sub.subscribedAt, episodeProgress.get(e.videoId), Date.now()),
         dateText: publishedLabel(e.publishedAt, e.publishedPrecision, new Date()),
@@ -219,12 +261,7 @@ function Episodes({ show, sub, coming }: { show: PodcastShow; sub: PodcastSubscr
         // A failed copy is replaced by a fresh save
         onDownload: () => { void saveSongs([episodeTrack(e, show)], { alone: true }) },
         onRemoveDownload: () => { if (owner != null) void removeSaved(keyOf(e)) },
-        onMarkPlayed: () => {
-          const known = episodeProgress.get(e.videoId)
-          const duration = known?.duration || e.durationSeconds || 0
-          if (!known) episodeProgress.record(e.videoId, duration, duration)
-          episodeProgress.markDone(e.videoId)
-        },
+        onMarkPlayed: () => markEpisodePlayed(e),
         onMarkUnplayed: () => episodeProgress.reset(e.videoId),
       })}
       more={list.hasNextPage ? { loading: list.isFetchingNextPage, load: () => { void list.fetchNextPage() } } : null}
@@ -237,7 +274,7 @@ type RowInfo = Partial<Pick<EpisodeRowProps, 'isNew' | 'dateText' | 'download' |
 /** The episode list without data hooks (render-tested) */
 export function EpisodeList({
   episodes, showTitle = '', currentId, playing, coming, gettingEpisodes = coming, failed, onPlay, onWatch, more,
-  view, onView, filteredOut = false, autoDownload, rowInfo,
+  view, onView, filteredOut = false, rowInfo,
 }: {
   episodes: PodcastEpisode[]
   showTitle?: string
@@ -254,7 +291,6 @@ export function EpisodeList({
   onView?: (v: EpisodeView) => void
   /** Episodes are loaded but the filter hides them all */
   filteredOut?: boolean
-  autoDownload?: { on: boolean; showHint: boolean; toggle: (on: boolean) => void }
   rowInfo?: (e: PodcastEpisode) => RowInfo
 }) {
   return (
@@ -271,18 +307,6 @@ export function EpisodeList({
             {EPISODE_SORTS.map(f => <option key={f.id} value={f.id}>{f.label}</option>)}
           </select>
         </div>
-      )}
-      {autoDownload && (
-        <label className="mb-3 flex items-center gap-2 text-sm text-neutral-200">
-          <input type="checkbox" checked={autoDownload.on} onChange={e => autoDownload.toggle(e.target.checked)} className="h-4 w-4 accent-red-600" />
-          Download new episodes automatically
-          <span className="text-xs text-neutral-400">(keeps the newest 5 unplayed on this device)</span>
-        </label>
-      )}
-      {autoDownload?.on && autoDownload.showHint && (
-        <p className="mb-3 rounded-lg bg-neutral-900 px-3 py-2 text-xs text-neutral-300">
-          Tip: open ChruPipe from your Home Screen. Safari may clear downloads it saved after a few weeks without use, and downloads only happen while the app is open.
-        </p>
       )}
       {episodes.length === 0 && (
         <p className="py-6 text-center text-sm text-neutral-400">

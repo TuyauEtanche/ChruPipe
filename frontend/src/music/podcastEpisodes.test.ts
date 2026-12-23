@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   DEFAULT_VIEW, EPISODE_FILTERS, EPISODE_SORTS, autoDownloadPlan, episodeDownloadState, episodeMetaLine, isNewEpisode, matchesFilter, parseView, publishedLabel, shouldLoadMore,
-  spotifyDuration, viewEpisodes,
+  episodeSummary, spotifyDuration, viewEpisodes,
 } from './podcastEpisodes'
 
 const NOW = new Date(2026, 11, 21, 12, 0).getTime()
@@ -147,5 +147,37 @@ describe('episodeDownloadState', () => {
     expect(episodeDownloadState({ status: 'failed', bytes: 0, total: 0 })).toEqual({ state: 'failed' })
     expect(episodeDownloadState({ status: 'downloading', bytes: 25, total: 100 })).toEqual({ state: 'working', progress: 0.25 })
     expect(episodeDownloadState({ status: 'queued', bytes: 0, total: 0 })).toEqual({ state: 'working', progress: 0 })
+  })
+})
+
+describe('episodeSummary', () => {
+  const story = 'A man moves into a house at the end of a long road and finds the cellar door open every morning.'
+  it('skips a sponsor read at the top and shows the story', () => {
+    const d = `This episode is sponsored by Acme. Use code CREEP for 20% off at acme.com.\n\n${story}\n\nFollow us on Patreon.`
+    expect(episodeSummary(d).summary).toBe(story)
+    expect(episodeSummary(d).full).toBe(d)
+  })
+  it('keeps the first paragraph when everything is promo', () => {
+    const d = 'Subscribe and hit the bell for more of everything.\n\nVisit shop.example.com for merch and more.'
+    expect(episodeSummary(d).summary).toBe('Subscribe and hit the bell for more of everything.')
+  })
+  it('leaves a plain story as it is', () => {
+    expect(episodeSummary(story)).toEqual({ summary: story, full: story })
+  })
+  it('skips timestamp lists and link lists', () => {
+    const d = `0:00 Intro\n3:15 The house\n41:02 Outro\n\nhttps://a.example/x https://b.example/y @host #podcast\n\n${story}`
+    expect(episodeSummary(d).summary).toBe(story)
+  })
+  it('works line by line when there are no blank lines', () => {
+    expect(episodeSummary(`Use code CREEP at checkout today.\n${story}`).summary).toBe(story)
+  })
+  it('drops the ad sentences inside the story paragraph (CreepCast)', () => {
+    const d = 'Lurking beneath the ball pit are the horrors of being the third wheel and deciding to start a podcast. ' +
+      "Don't sleep on @ultrapouches. New customers get 15% Off with code CREEPCAST at takeultra.com! #UltraPouches #ad"
+    expect(episodeSummary(d).summary).toBe('Lurking beneath the ball pit are the horrors of being the third wheel and deciding to start a podcast.')
+  })
+  it('is empty for no description', () => {
+    expect(episodeSummary(null)).toEqual({ summary: '', full: '' })
+    expect(episodeSummary('  ')).toEqual({ summary: '', full: '' })
   })
 })
