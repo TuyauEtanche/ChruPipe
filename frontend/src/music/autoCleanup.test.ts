@@ -11,12 +11,13 @@ vi.mock('../offline/downloader', () => ({ removeSaved: (k: string) => removeSave
 vi.mock('./autoDownload', () => ({ runAutoDownloadPass: (...a: unknown[]) => runAutoDownloadPass(...a) }))
 vi.mock('./podcastPrefs', () => ({ isAutoDownload: (id: number, o?: number | null) => isAutoDownload(id, o) }))
 vi.mock('./episodeProgress', () => ({
+  DONE_REMAINING_S: 20,
   episodeProgress: {
     get: (id: string) => progress.get(id), record: (...a: unknown[]) => record(...a), markDone: (id: string) => markDone(id),
-    onChange: () => () => {},
+    onChange: () => () => {}, flush: () => {},
   },
 }))
-const music = { queue: [] as unknown[], index: -1, playing: false }
+const music = { queue: [] as unknown[], index: -1, playing: false, resumeAt: 0 }
 vi.mock('./useMusicStore', () => ({
   useMusicStore: Object.assign(() => null, { getState: () => music, subscribe: () => () => {} }),
   selectCurrentTrack: (s: typeof music) => (s.index >= 0 ? s.queue[s.index] : null),
@@ -35,26 +36,34 @@ const item = (id: string, over: Record<string, unknown> = {}) => ({
 const sub = { showId: 7, show: { id: 7, title: 'S' } }
 
 describe('shouldRemoveNow', () => {
-  const base = { id: 'e1', source: 'podcast' as const, auto: true, status: 'done' as const }
+  const base = { id: 'e1', source: 'podcast' as const, auto: true, status: 'done' as const, duration: 10800 }
+  const player = (currentId: string | null = null, playing = false, resumeAt = 0) => ({ currentId, playing, resumeAt })
+  const done = { done: true, position: 0, duration: 10800 }
   it('removes a finished auto episode', () => {
-    expect(shouldRemoveNow(base, { done: true }, null, false)).toBe(true)
+    expect(shouldRemoveNow(base, done, player())).toBe(true)
   })
   it('keeps one that is not finished', () => {
-    expect(shouldRemoveNow(base, { done: false }, null, false)).toBe(false)
-    expect(shouldRemoveNow(base, undefined, null, false)).toBe(false)
+    expect(shouldRemoveNow(base, { done: false }, player())).toBe(false)
+    expect(shouldRemoveNow(base, undefined, player())).toBe(false)
   })
   it('never removes a hand-saved episode', () => {
-    expect(shouldRemoveNow({ ...base, auto: undefined }, { done: true }, null, false)).toBe(false)
-    expect(shouldRemoveNow({ ...base, auto: false }, { done: true }, null, false)).toBe(false)
+    expect(shouldRemoveNow({ ...base, auto: undefined }, done, player())).toBe(false)
+    expect(shouldRemoveNow({ ...base, auto: false }, done, player())).toBe(false)
   })
   it('keeps an episode that is still downloading or is not a podcast', () => {
-    expect(shouldRemoveNow({ ...base, status: 'downloading' as never }, { done: true }, null, false)).toBe(false)
-    expect(shouldRemoveNow({ ...base, source: undefined }, { done: true }, null, false)).toBe(false)
+    expect(shouldRemoveNow({ ...base, status: 'downloading' as never }, done, player())).toBe(false)
+    expect(shouldRemoveNow({ ...base, source: undefined }, done, player())).toBe(false)
   })
-  it('waits while it is the track playing, goes once paused or another track plays', () => {
-    expect(shouldRemoveNow(base, { done: true }, 'e1', true)).toBe(false)
-    expect(shouldRemoveNow(base, { done: true }, 'e1', false)).toBe(true)
-    expect(shouldRemoveNow(base, { done: true }, 'e2', true)).toBe(true)
+  it('goes once another track is current', () => {
+    expect(shouldRemoveNow(base, done, player('e2', true))).toBe(true)
+  })
+  it('stays while current: playing, or paused with minutes left (3 hours at 97%)', () => {
+    expect(shouldRemoveNow(base, done, player('e1', true, 10795))).toBe(false)
+    expect(shouldRemoveNow(base, { ...done, position: 10500 }, player('e1', false, 10500))).toBe(false)
+  })
+  it('goes while current once at the very end, also after the queue ran out', () => {
+    expect(shouldRemoveNow(base, { ...done, position: 10790 }, player('e1', false, 10790))).toBe(true)
+    expect(shouldRemoveNow(base, { ...done, position: 10800 }, player('e1', false, 0))).toBe(true)
   })
 })
 
@@ -62,7 +71,7 @@ describe('sweepFinishedAuto', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     progress.clear()
-    music.queue = []; music.index = -1; music.playing = false
+    music.queue = []; music.index = -1; music.playing = false; music.resumeAt = 0
     offline.owner = 1; offline.loaded = true; offline.items = {}
     isAutoDownload.mockReturnValue(true)
   })
@@ -86,7 +95,7 @@ describe('sweepFinishedAuto', () => {
     music.queue = [{ id: 'e1' }]; music.index = 0; music.playing = true
     await sweepFinishedAuto(() => [sub as never])
     expect(removeSaved).not.toHaveBeenCalled()
-    music.playing = false
+    music.playing = false; music.resumeAt = 600
     await sweepFinishedAuto(() => [sub as never])
     expect(removeSaved).toHaveBeenCalledWith('1:song:e1')
   })
@@ -97,6 +106,13 @@ describe('sweepFinishedAuto', () => {
     await sweepFinishedAuto(() => [sub as never])
     expect(removeSaved).toHaveBeenCalled()
     expect(runAutoDownloadPass).not.toHaveBeenCalled()
+  })
+  it('keeps an episode saved by hand while another was being removed', async () => {
+    offline.items = { '1:song:a': item('a'), '1:song:b': item('b') }
+    progress.set('a', { done: true }); progress.set('b', { done: true })
+    removeSaved.mockImplementationOnce(async () => { offline.items['1:song:b'] = item('b', { auto: false }) })
+    await sweepFinishedAuto(() => [sub as never])
+    expect(removeSaved.mock.calls).toEqual([['1:song:a']])
   })
   it('does nothing signed out', async () => {
     offline.owner = null

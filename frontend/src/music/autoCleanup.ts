@@ -7,24 +7,25 @@ import type { PodcastSubscription } from '../types'
 import { removeSaved } from '../offline/downloader'
 import { offlineKey, type OfflineItem } from '../offline/types'
 import { useOfflineStore } from '../offline/useOfflineStore'
-import { episodeProgress, type EpisodeProgress } from './episodeProgress'
+import { episodeProgress } from './episodeProgress'
 import { runAutoDownloadPass } from './autoDownload'
 import { isAutoDownload } from './podcastPrefs'
+import { mayRemoveAuto, type PlayerNow } from './autoRemoveRule'
 import { selectCurrentTrack, useMusicStore } from './useMusicStore'
 
-/**
- * Remove this saved episode now? Only a finished episode the rule saved itself, and not while it is still the
- * track the Music player is playing (it goes once the player moves on or stops).
- */
+/** The sweep's rule: a complete auto-downloaded copy that mayRemoveAuto lets go */
 export function shouldRemoveNow(
-  item: Pick<OfflineItem, 'id' | 'source' | 'auto' | 'status'>,
-  progress: Pick<EpisodeProgress, 'done'> | undefined,
-  playingId: string | null,
-  playing: boolean,
+  item: Pick<OfflineItem, 'id' | 'source' | 'auto' | 'status' | 'duration'>,
+  progress: Parameters<typeof mayRemoveAuto>[1],
+  player: PlayerNow,
 ): boolean {
-  if (item.source !== 'podcast' || item.auto !== true || item.status !== 'done') return false
-  if (progress?.done !== true) return false
-  return !(playingId === item.id && playing)
+  return item.status === 'done' && mayRemoveAuto(item, progress, player)
+}
+
+/** The Music player as it is now */
+export function playerNow(): PlayerNow {
+  const music = useMusicStore.getState()
+  return { currentId: selectCurrentTrack(music)?.id ?? null, playing: music.playing, resumeAt: music.resumeAt }
 }
 
 const busy = new Set<string>()
@@ -33,11 +34,11 @@ const busy = new Set<string>()
 export async function sweepFinishedAuto(getSubs: () => PodcastSubscription[] | undefined): Promise<void> {
   const { owner, loaded, items } = useOfflineStore.getState()
   if (owner == null || !loaded) return
-  const music = useMusicStore.getState()
-  const playingId = selectCurrentTrack(music)?.id ?? null
   const shows = new Set<number>()
-  for (const item of Object.values(items)) {
-    if (item.owner !== owner || !shouldRemoveNow(item, episodeProgress.get(item.id), playingId, music.playing)) continue
+  for (const key of Object.keys(items)) {
+    // Read again each time: something may have changed while the last one was being removed
+    const item = useOfflineStore.getState().items[key]
+    if (!item || item.owner !== owner || !shouldRemoveNow(item, episodeProgress.get(item.id), playerNow())) continue
     if (busy.has(item.key)) continue
     busy.add(item.key)
     try { await removeSaved(item.key) } finally { busy.delete(item.key) }
@@ -56,7 +57,7 @@ export function startAutoCleanup(getSubs: () => PodcastSubscription[] | undefine
     episodeProgress.onChange(run),
     useOfflineStore.subscribe((s, prev) => { if (s.items !== prev.items || s.owner !== prev.owner || s.loaded !== prev.loaded) run() }),
     // The player ticks every second: only a change of track or play/pause matters
-    useMusicStore.subscribe((s, prev) => { if (s.playing !== prev.playing || s.index !== prev.index || s.queue !== prev.queue) run() }),
+    useMusicStore.subscribe((s, prev) => { if (s.playing !== prev.playing || (!s.playing && s.resumeAt !== prev.resumeAt) || s.index !== prev.index || s.queue !== prev.queue) run() }),
   ]
   run()
   return () => stops.forEach(stop => stop())
@@ -71,9 +72,20 @@ export function markPodcastEpisodeWatched(videoId: string): void {
   if (owner == null) return
   const item = items[offlineKey(owner, 'song', videoId)]
   if (item?.source !== 'podcast') return
-  const known = episodeProgress.get(videoId)
-  if (known?.done) return
-  const duration = known?.duration || item.duration || 0
-  if (!known) episodeProgress.record(videoId, duration, duration)
-  episodeProgress.markDone(videoId)
+  if (episodeProgress.get(videoId)?.done) return
+  markEpisodesPlayed([{ videoId, durationSeconds: item.duration }])
+}
+
+/**
+ * Marks episodes played and writes it at once: the store only tells its listeners (the cleanup) when it writes,
+ * and an unwritten mark is lost if the app closes.
+ */
+export function markEpisodesPlayed(episodes: { videoId: string; durationSeconds?: number | null }[]): void {
+  for (const { videoId, durationSeconds } of episodes) {
+    const known = episodeProgress.get(videoId)
+    const duration = known?.duration || durationSeconds || 0
+    if (!known) episodeProgress.record(videoId, duration, duration)
+    episodeProgress.markDone(videoId)
+  }
+  episodeProgress.flush()
 }

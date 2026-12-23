@@ -28,6 +28,7 @@ import {
 } from '../music/podcastEpisodes'
 import { setAutoDownload, useAutoDownload, useEpisodeView } from '../music/podcastPrefs'
 import { runAutoDownloadPass } from '../music/autoDownload'
+import { markEpisodesPlayed } from '../music/autoCleanup'
 import { episodeProgress } from '../music/episodeProgress'
 import { ShowSettingsButton, ShowSettingsSheet } from '../music/ShowSettingsSheet'
 import { removeSaved, saveSongs } from '../offline/downloader'
@@ -129,12 +130,7 @@ function ShowSettings({ show, sub }: { show: PodcastShow; sub: PodcastSubscripti
   const loaded = () => qc.getQueriesData<{ pages: { episodes: PodcastEpisode[] }[] }>({ queryKey: ['podcast-episodes', show.id] })
     .flatMap(([, data]) => data?.pages.flatMap(p => p.episodes) ?? [])
   const markAll = () => {
-    const seen = new Set<string>()
-    for (const e of loaded()) {
-      if (seen.has(e.videoId)) continue
-      seen.add(e.videoId)
-      markEpisodePlayed(e)
-    }
+    markEpisodesPlayed(loaded())
     setOpen(false)
   }
   return (
@@ -154,14 +150,6 @@ function ShowSettings({ show, sub }: { show: PodcastShow; sub: PodcastSubscripti
 /** The element focus returns to: the settings button inside the wrapper */
 function returnToButton(wrapper: React.RefObject<HTMLSpanElement | null>): React.RefObject<HTMLElement | null> {
   return { get current() { return wrapper.current?.querySelector<HTMLElement>('button[aria-label="Show settings"]') ?? null } }
-}
-
-/** Marks an episode played (the "…" menu and "Mark all as played" share this) */
-function markEpisodePlayed(e: PodcastEpisode) {
-  const known = episodeProgress.get(e.videoId)
-  const duration = known?.duration || e.durationSeconds || 0
-  if (!known) episodeProgress.record(e.videoId, duration, duration)
-  episodeProgress.markDone(e.videoId)
 }
 
 /** Re-renders when saved progress changes (a played episode, a mark as played) */
@@ -263,7 +251,7 @@ function Episodes({ show, sub, coming }: { show: PodcastShow; sub: PodcastSubscr
         // A failed copy is replaced by a fresh save
         onDownload: () => { void saveSongs([episodeTrack(e, show)], { alone: true }) },
         onRemoveDownload: () => { if (owner != null) void removeSaved(keyOf(e)) },
-        onMarkPlayed: () => markEpisodePlayed(e),
+        onMarkPlayed: () => markEpisodesPlayed([e]),
         onMarkUnplayed: () => episodeProgress.reset(e.videoId),
       })}
       more={list.hasNextPage ? { loading: list.isFetchingNextPage, load: () => { void list.fetchNextPage() } } : null}

@@ -13,6 +13,7 @@ import { episodeProgress } from './episodeProgress'
 import { episodeTrack } from './podcast'
 import { autoDownloadPlan } from './podcastEpisodes'
 import { autoDownloadShows } from './podcastPrefs'
+import { mayRemoveAuto } from './autoRemoveRule'
 import { selectCurrentTrack, useMusicStore } from './useMusicStore'
 
 export const PASS_EVERY_MS = 10 * 60_000
@@ -49,11 +50,14 @@ export async function runAutoDownloadPass(
   const byId = new Map(list.map(e => [e.videoId, e]))
   const tracks = plan.save.flatMap(id => { const e = byId.get(id); return e ? [episodeTrack(e, sub.show)] : [] })
   if (tracks.length > 0) await saveSongs(tracks, { alone: false, auto: true })
-  // Never the one being played: the cleanup (autoCleanup.ts) removes it once the player moves on or stops
-  const music = useMusicStore.getState()
-  const playingId = music.playing ? selectCurrentTrack(music)?.id : null
+  // Checked again right before each removal: the person may have saved it by hand, or started it, meanwhile.
+  // One held by the player is removed by the cleanup (autoCleanup.ts) once the player lets go.
   for (const id of plan.remove) {
-    if (id !== playingId) await removeSaved(offlineKey(owner, 'song', id))
+    const key = offlineKey(owner, 'song', id)
+    const item = useOfflineStore.getState().items[key]
+    const music = useMusicStore.getState()
+    const player = { currentId: selectCurrentTrack(music)?.id ?? null, playing: music.playing, resumeAt: music.resumeAt }
+    if (item && mayRemoveAuto(item, episodeProgress.get(id), player)) await removeSaved(key)
   }
   return true
 }
