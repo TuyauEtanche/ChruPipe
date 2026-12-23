@@ -31,7 +31,6 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.schabi.newpipe.extractor.services.youtube.YoutubeParsingHelper
 import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FileOutputStream
@@ -79,7 +78,10 @@ private const val MAX_REDIRECTS = 5
 private val CANT_RESTART = mapOf("error" to "This download can't be restarted safely. Start it again from the video.")
 
 /** A download that can't go on, with a reason safe to log (no signed links) */
-internal class DownloadFailure(message: String) : Exception(message)
+internal open class DownloadFailure(message: String) : Exception(message)
+
+/** YouTube refused the link itself (403/410): it may be stale, so one fresh extraction is worth a try */
+internal class LinkRefused(message: String, val url: String) : DownloadFailure(message)
 
 internal typealias DownloadPlan = DownloadSafety.Plan
 
@@ -166,32 +168,19 @@ private fun Application.launchDownload(
     forPhone: Boolean = false
 ): Job = launch(Dispatchers.IO, start = CoroutineStart.LAZY) {
     try {
-        // Fresh links from our own extraction of the video; the selectors only say which ones
-        val stream = try {
-            downloadStreamSource(videoId)
-        } catch (e: Exception) {
-            if (e is kotlinx.coroutines.CancellationException) throw e
-            throw DownloadFailure("Couldn't read the video's formats (${e.javaClass.simpleName})")
+        // Fresh links from our own extraction of the video; the selectors only say which ones.
+        // A link YouTube refuses (403/410) may come from a stale cached lookup: drop it and extract once more.
+        var attempt = 1
+        while (true) {
+            try {
+                runDownload(downloadId, videoId, plan, subtitleLanguage, filePath, resume, forPhone)
+                break
+            } catch (e: LinkRefused) {
+                if (attempt++ >= 2) throw e
+                ExtractorService.streamCache.dropByStreamUrl(e.url)
+                println("Download $downloadId: YouTube refused a link, trying once more with a fresh lookup")
+            }
         }
-        val video = DownloadSafety.pickStream(stream.videoStreams + stream.audioStreams, plan.video)
-            ?: throw DownloadFailure("The chosen format is no longer offered for this video")
-        val audio = plan.audio?.let {
-            DownloadSafety.pickStream(stream.audioStreams, it)
-                ?: throw DownloadFailure("The chosen audio track is no longer offered for this video")
-        }
-        val subtitle = plan.subtitle?.let {
-            DownloadSafety.pickSubtitle(stream.subtitles, it)
-                ?: throw DownloadFailure("The chosen captions are no longer offered for this video")
-        }
-
-        val outputFile = File(filePath)
-        if (audio != null || subtitle != null) {
-            muxDownload(downloadId, video.url, audio?.url, subtitle?.url, subtitleLanguage, outputFile, forPhone)
-            DownloadRepository.markCompleted(downloadId, outputFile.length())
-            return@launch
-        }
-        val size = singleFileDownload(downloadId, video.url, outputFile, resume)
-        DownloadRepository.markCompleted(downloadId, size)
     } catch (e: DownloadNotAllowedException) {
         // Over the limit (or downloads turned off): drop the partial file
         println("Download $downloadId stopped: ${e.message}")
@@ -206,6 +195,43 @@ private fun Application.launchDownload(
         downloadJobs.remove(downloadId)
         DownloadQuota.finished(downloadId)
     }
+}
+
+/** One try at a download: extract, pick the planned streams, fetch and (if needed) mux them */
+private suspend fun runDownload(
+    downloadId: Int,
+    videoId: String,
+    plan: DownloadPlan,
+    subtitleLanguage: String?,
+    filePath: String,
+    resume: Boolean,
+    forPhone: Boolean,
+) {
+    val stream = try {
+        downloadStreamSource(videoId)
+    } catch (e: Exception) {
+        if (e is kotlinx.coroutines.CancellationException) throw e
+        throw DownloadFailure("Couldn't read the video's formats (${e.javaClass.simpleName})")
+    }
+    val video = DownloadSafety.pickStream(stream.videoStreams + stream.audioStreams, plan.video)
+        ?: throw DownloadFailure("The chosen format is no longer offered for this video")
+    val audio = plan.audio?.let {
+        DownloadSafety.pickStream(stream.audioStreams, it)
+            ?: throw DownloadFailure("The chosen audio track is no longer offered for this video")
+    }
+    val subtitle = plan.subtitle?.let {
+        DownloadSafety.pickSubtitle(stream.subtitles, it)
+            ?: throw DownloadFailure("The chosen captions are no longer offered for this video")
+    }
+
+    val outputFile = File(filePath)
+    if (audio != null || subtitle != null) {
+        muxDownload(downloadId, video.url, audio?.url, subtitle?.url, subtitleLanguage, outputFile, forPhone)
+        DownloadRepository.markCompleted(downloadId, outputFile.length())
+        return
+    }
+    val size = singleFileDownload(downloadId, video.url, outputFile, resume)
+    DownloadRepository.markCompleted(downloadId, size)
 }
 
 /**
@@ -228,6 +254,8 @@ private suspend fun singleFileDownload(downloadId: Int, url: String, outputFile:
                 }
                 true
             }
+            HttpStatusCode.Forbidden, HttpStatusCode.Gone ->
+                throw LinkRefused("Media host answered HTTP ${response.status.value}", url)
             else -> throw DownloadFailure("Media host answered HTTP ${response.status.value}")
         }
         val startingBytes = if (appendToFile) existingBytes else 0L
@@ -329,9 +357,8 @@ private suspend fun downloadMuxInput(
     downloadId: Int,
     priorBytes: Long
 ): Long {
-    val client = streamClient(url)
-    val userAgent = userAgentForStream(client)
-    val post = client in setOf("ANDROID", "IOS", "VISIONOS")
+    val post = usesPostRequest(streamClient(url))
+    val userAgent = userAgentForStream(streamClient(url))
     val ranged = target == DownloadSafety.Target.MEDIA
     val chunkBytes = muxChunkBytes
     var position = 0L
@@ -344,14 +371,14 @@ private suspend fun downloadMuxInput(
             val chunkEnd = from + chunkBytes - 1
             val chunk = fetchChecked(url, target, post = post, headers = {
                 append(HttpHeaders.UserAgent, userAgent)
-                if (!post) {
-                    append(HttpHeaders.Referrer, "https://www.youtube.com/")
-                    append(HttpHeaders.Origin, "https://www.youtube.com")
-                    append(HttpHeaders.Accept, "*/*")
-                }
+                // Bytes exactly as sent, so Content-Range and the length checks stay exact
+                append(HttpHeaders.AcceptEncoding, "identity")
                 if (ranged) append(HttpHeaders.Range, "bytes=$from-$chunkEnd")
             }) { response ->
                 val expected: Long
+                if (response.status == HttpStatusCode.Forbidden || response.status == HttpStatusCode.Gone) {
+                    throw LinkRefused("YouTube answered HTTP ${response.status.value} to ${if (ranged) "a range request" else "a caption request"}", url)
+                }
                 if (ranged) {
                     if (response.status != HttpStatusCode.PartialContent) {
                         throw DownloadFailure("YouTube answered HTTP ${response.status.value} to a range request (expected 206)")
@@ -413,7 +440,8 @@ private fun streamClient(url: String): String? = URI(url).rawQuery
  * NewPipeExtractor 0.27 dropped the ANDROID and IOS player clients and with them getAndroidUserAgent/getIosUserAgent.
  * The extractor no longer produces `c=ANDROID` / `c=IOS` stream URLs; these are the exact strings 0.26.4 returned
  * (null localization = en-GB), kept so such a URL, if one ever arrives, is fetched with the user agent it was issued for.
- * VISIONOS is still supplied by the extractor.
+ * Every other client, VISIONOS included, is fetched like the media proxy fetches it (a plain GET with a browser
+ * user agent, Range honoured). A POST with the visionOS user agent was refused with 403 on Dev (2.39.x).
  */
 private const val LEGACY_ANDROID_USER_AGENT = "com.google.android.youtube/21.03.36 (Linux; U; Android 15; GB) gzip"
 private const val LEGACY_IOS_USER_AGENT = "com.google.ios.youtube/21.03.2(iPhone16,2; U; CPU iOS 18_7_2 like Mac OS X; GB)"
@@ -422,10 +450,12 @@ internal fun userAgentForStream(client: String?): String {
     return when (client) {
         "ANDROID" -> LEGACY_ANDROID_USER_AGENT
         "IOS" -> LEGACY_IOS_USER_AGENT
-        "VISIONOS" -> YoutubeParsingHelper.getVisionOsUserAgent(null)
         else -> defaultStreamUserAgent()
     }
 }
+
+/** Only the legacy ANDROID and IOS stream links had to be fetched with a POST */
+internal fun usesPostRequest(client: String?): Boolean = client == "ANDROID" || client == "IOS"
 
 private fun defaultStreamUserAgent(): String =
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"

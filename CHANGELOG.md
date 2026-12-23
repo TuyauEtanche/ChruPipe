@@ -14,6 +14,20 @@ menu. When releasing, bump `version` in `frontend/package.json` and
 - Home no longer stops at 30 days: scrolling reaches older recent uploads you
   haven't watched (the latest 15 of each channel).
 
+## 2.42.2 — 2026-12-23
+
+- Fixed saving videos to the iPhone on Dev: the server's download failed at once
+  (YouTube answered 403) because it fetched visionOS links with a POST. It now
+  fetches them with a plain GET like the media proxy does, and if YouTube still
+  refuses a link it looks the video up once more before giving up (Closes #115).
+
+## 2.42.1 — 2026-12-23
+
+- Settings show whether each choice is saved on this device, follows your profile,
+  or applies to everyone on the server. Settings are now built from shared blocks;
+  the layout is unchanged. The watch history note now says it is saved on the
+  server for your profile only (Refs #92).
+
 ## 2.42.0 — 2026-12-23
 
 - Podcasts: an episode that was downloaded automatically is removed from the phone as
