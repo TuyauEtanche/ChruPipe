@@ -16,7 +16,7 @@ import { SLEEP_MINUTES, formatRemaining, remainingMs } from './sleepTimer'
 import { selectCurrentTrack, useMusicStore } from './useMusicStore'
 import { episodeProgress } from './episodeProgress'
 import { episodeState, formatMinutes, podcastShowPath, watchEpisodePath, type EpisodeState } from './podcast'
-import { episodeMetaLine, type EpisodeDownload } from './podcastEpisodes'
+import { episodeMetaLine, episodeSummary, type EpisodeDownload } from './podcastEpisodes'
 
 /** A show in a list: cover, title, publisher */
 export function ShowRow({ id, title, publisher, thumbnail, trailing }: {
@@ -76,7 +76,9 @@ export function EpisodeRow({
   onPlay, onWatch, onDownload, onRemoveDownload, onMarkPlayed, onMarkUnplayed,
 }: EpisodeRowProps) {
   const meta = episodeMetaLine(dateText, state, episode.durationSeconds)
-  const description = episode.description?.trim()
+  const { summary, full } = episodeSummary(episode.description)
+  const [expanded, setExpanded] = useState(false)
+  const canExpand = full.length > summary.length
   return (
     <div data-testid="episode-row" className={clsx('rounded-xl p-3', current ? 'bg-neutral-800' : 'bg-neutral-900/60 hover:bg-neutral-800/70')}>
       <div className="flex gap-3">
@@ -90,7 +92,14 @@ export function EpisodeRow({
             <span className="line-clamp-2">{episode.title}</span>
           </p>
           <p className="mt-0.5 truncate text-xs text-neutral-400">{showTitle}</p>
-          {description && <p data-testid="episode-description" className="mt-1 line-clamp-3 whitespace-pre-line text-xs text-neutral-300 md:line-clamp-2">{description}</p>}
+          {summary && (
+            <p data-testid="episode-description" onClick={canExpand ? () => setExpanded(v => !v) : undefined}
+              role={canExpand ? 'button' : undefined} tabIndex={canExpand ? 0 : undefined} aria-expanded={canExpand ? expanded : undefined}
+              onKeyDown={canExpand ? e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setExpanded(v => !v) } } : undefined}
+              className={clsx('mt-1 whitespace-pre-line text-xs text-neutral-300', !expanded && 'line-clamp-3 md:line-clamp-2', canExpand && 'cursor-pointer')}>
+              {expanded ? full : summary}
+            </p>
+          )}
         </div>
       </div>
       <div className="mt-2 flex items-center gap-1">

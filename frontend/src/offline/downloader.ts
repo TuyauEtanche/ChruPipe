@@ -136,10 +136,12 @@ export async function saveSongs(tracks: MusicTrack[], { alone = true, auto = fal
       }
       continue
     }
+    // Restarting a failed copy that was saved by hand: it stays the person's, never the rule's to remove
+    const byHand = !!existing && existing.auto !== true
     const item = newItem({
       kind: 'song', id: track.id, title: track.title, artist: track.artist,
-      duration: track.duration, thumbnailUrl: track.thumbnailUrl, track, alone, songQuality,
-      ...(track.kind === 'podcast' ? { source: 'podcast' as const, auto } : {}),
+      duration: track.duration, thumbnailUrl: track.thumbnailUrl, track, alone: alone || (byHand && !!existing.alone), songQuality,
+      ...(track.kind === 'podcast' ? { source: 'podcast' as const, auto: auto && !byHand } : {}),
       addedAt: at++, // keeps the list's order
     }, owner)
     await resetItem(item)

@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
 import type { ReactElement } from 'react'
 import { EpisodeRow, episodeLine } from './PodcastParts'
+import { ShowSettingsButton, ShowSettingsContent, trapTab } from './ShowSettingsSheet'
 import { LinkResultView } from './PodcastSearch'
 import { EpisodeList, OfflineShowView, PodcastShowHeaderView, savedEpisodesOf } from '../pages/MusicPodcastShow'
 import type { OfflineItem } from '../offline/types'
@@ -109,15 +110,15 @@ describe('EpisodeList', () => {
   it('says nothing matches when a filter hides everything', () => {
     expect(list({ filteredOut: true })).toContain('No episodes match')
   })
-  it('has filter and sort menus and the auto-download switch', () => {
-    const h = list({ view: { filter: 'all', sort: 'newest' }, onView: noop, autoDownload: { on: false, showHint: false, toggle: noop } })
+  it('has filter and sort menus, and no inline auto-download control (it is in the show settings)', () => {
+    const h = list({ view: { filter: 'all', sort: 'newest' }, onView: noop })
     expect(h).toContain('All Episodes')
     expect(h).toContain('Unplayed')
     expect(h).toContain('In Progress')
     expect(h).not.toContain('>Played<')
     expect(h).toContain('Newest first')
     expect(h).toContain('Oldest first')
-    expect(h).toContain('Download new episodes automatically')
+    expect(h).not.toContain('Download new episodes automatically')
   })
   it('says there are none', () => {
     expect(list()).toContain('No episodes yet.')
@@ -216,5 +217,69 @@ describe('offline show page (#89)', () => {
     expect(h).toContain('On this device')
     expect(h.match(/data-testid="episode-row"/g)).toHaveLength(2)
     expect(h).toContain('Play Saved e1')
+  })
+})
+
+describe('PodcastShowHeaderView settings button', () => {
+  const head = (followed: boolean | null) => html(
+    <PodcastShowHeaderView show={show} followed={followed} busy={false} error={null} onFollow={noop} onUnfollow={noop}
+      settings={<ShowSettingsButton onClick={noop} />} />)
+  it('is shown for a followed show only', () => {
+    expect(head(true)).toContain('aria-label="Show settings"')
+    expect(head(false)).not.toContain('Show settings')
+    expect(head(null)).not.toContain('Show settings')
+  })
+})
+
+describe('ShowSettingsContent', () => {
+  const sheet = (autoOn: boolean, extra: Partial<Parameters<typeof ShowSettingsContent>[0]> = {}) => html(
+    <ShowSettingsContent autoOn={autoOn} onAutoChange={noop} onClose={noop} {...extra} />)
+  it('is a dialog with the auto-download pill switch', () => {
+    const h = sheet(false)
+    expect(h).toContain('role="dialog"')
+    expect(h).toContain('Auto-download episodes')
+    expect(h).toContain('Saved on this device only.')
+    expect(h).toMatch(/role="switch"[^>]*aria-checked="false"/)
+    expect(h).toContain('aria-label="Close"')
+  })
+  it('the switch is green when on', () => {
+    const h = sheet(true)
+    expect(h).toMatch(/aria-checked="true"/)
+    expect(h).toContain('bg-green-500')
+  })
+  it('shows the Home Screen tip only when on, on an iPhone outside the app', () => {
+    expect(sheet(true, { showHint: true })).toContain('open ChruPipe from your Home Screen')
+    expect(sheet(false, { showHint: true })).not.toContain('Home Screen')
+    expect(sheet(true)).not.toContain('Home Screen')
+  })
+  it('offers Mark all as played only when there is something to mark', () => {
+    expect(sheet(false)).not.toContain('Mark all as played')
+    expect(sheet(false, { onMarkAllPlayed: noop })).toContain('Mark all as played')
+  })
+})
+
+describe('trapTab', () => {
+  it('wraps at both ends and otherwise lets the browser move', () => {
+    expect(trapTab(false, 2, 3)).toBe(0)
+    expect(trapTab(true, 0, 3)).toBe(2)
+    expect(trapTab(false, 1, 3)).toBeNull()
+    expect(trapTab(false, -1, 3)).toBe(0)
+    expect(trapTab(true, -1, 3)).toBe(2)
+    expect(trapTab(false, 0, 0)).toBeNull()
+  })
+})
+
+describe('EpisodeRow description', () => {
+  it('shows the story, not the ad, and can be opened to the full text', () => {
+    const d = 'Use code CREEP for 20% off at acme.com today.\n\nA man moves into a house at the end of a long road and finds the cellar open.'
+    const h = html(<EpisodeRow episode={{ ...ep, description: d }} showTitle="S" state={{ state: 'new' }} current={false} playing={false} onPlay={noop} onWatch={noop} />)
+    expect(h).toContain('A man moves into a house')
+    expect(h).not.toContain('Use code CREEP')
+    expect(h).toContain('role="button"')
+    expect(h).toContain('aria-expanded="false"')
+  })
+  it('a plain description is not a button', () => {
+    const h = html(<EpisodeRow episode={{ ...ep, description: 'Just a normal description of the episode itself.' }} showTitle="S" state={{ state: 'new' }} current={false} playing={false} onPlay={noop} onWatch={noop} />)
+    expect(h).not.toContain('role="button"')
   })
 })

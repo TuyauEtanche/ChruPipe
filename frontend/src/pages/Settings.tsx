@@ -29,6 +29,7 @@ import { useAuth } from '../components/auth/AuthGate'
 import { versionLabel } from '../version'
 import ConnectSettings from '../connect/ConnectSettings'
 import HiddenChannelsSettings from '../popular/HiddenChannelsSettings'
+import ToggleSwitch from '../components/ui/ToggleSwitch'
 
 /** All available SponsorBlock categories in display order */
 const ALL_CATEGORIES: SponsorCategory[] = [
@@ -582,24 +583,5 @@ function GroupHeading({ title, description }: { title: string; description: stri
       <h2 className="text-xl font-bold">{title}</h2>
       <p className="text-sm text-neutral-400 mt-1">{description}</p>
     </div>
-  )
-}
-
-// ─── Reusable toggle switch component ──────────────────────
-function ToggleSwitch({ checked, onChange }: { checked: boolean; onChange: () => void }) {
-  return (
-    <button
-      role="switch"
-      aria-checked={checked}
-      onClick={onChange}
-      className={`relative w-11 h-6 rounded-full transition-colors duration-200 shrink-0
-        ${checked ? 'bg-red-600' : 'bg-neutral-600'}`}
-    >
-      <span
-        className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow
-                    transition-transform duration-200
-                    ${checked ? 'translate-x-5' : 'translate-x-0'}`}
-      />
-    </button>
   )
 }
