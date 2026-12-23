@@ -6,6 +6,15 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.39.3 — 2026-12-23
+
+- Security: video, channel and comment links (and stored subscriptions) are now
+  checked by their address before anything is fetched. Only YouTube and the
+  legacy services' own sites are followed; any other address is refused with an
+  error, so a crafted link can no longer make the server contact a machine on
+  the local network. Links from other PeerTube instances than the default one
+  no longer open (#97).
+
 ## 2.39.2 — 2026-12-23
 
 - Desktop fullscreen stays on when a video ends or the next one starts (Up next,
