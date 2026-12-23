@@ -6,12 +6,23 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
-## 2.41.1 — 2026-12-23
+## 2.42.1 — 2026-12-23
 
 - Fixed saving videos to the iPhone on Dev: the server's download failed at once
   (YouTube answered 403) because it fetched visionOS links with a POST. It now
   fetches them with a plain GET like the media proxy does, and if YouTube still
   refuses a link it looks the video up once more before giving up (Closes #115).
+
+## 2.42.0 — 2026-12-23
+
+- Podcasts: an episode that was downloaded automatically is removed from the phone as
+  soon as you finish it (in Music, or by watching it to the end as a video), and the next
+  unplayed episode is fetched to keep 5. Episodes you saved by hand are never removed (#86).
+- Podcasts: a gear button next to Following opens the show's Settings (a bottom sheet on a
+  phone, a dialog on a computer) with the Auto-download pill switch and "Mark all as played".
+  It replaces the checkbox in the episode list (#87).
+- Podcasts: episode cards skip sponsor reads and link or timestamp lists at the top of a
+  YouTube description and show the episode's own text. Tap the description to read it all (#87).
 
 ## 2.41.0 — 2026-12-23
 
