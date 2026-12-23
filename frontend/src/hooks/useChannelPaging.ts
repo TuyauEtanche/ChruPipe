@@ -13,9 +13,10 @@ export const CHANNEL_TABS = [
 ] as const
 export type ChannelTab = typeof CHANNEL_TABS[number]['id']
 
-/** Which tab the address (`?tab=`) asks for; anything else is Videos */
-export function channelTabFor(param: string | null): ChannelTab {
-  return CHANNEL_TABS.find(t => t.id === param)?.id ?? 'videos'
+/** Which tab the address (`?tab=`) asks for; anything else is Videos, and so is Shorts while Shorts are turned off */
+export function channelTabFor(param: string | null, hideShorts = false): ChannelTab {
+  const tab = CHANNEL_TABS.find(t => t.id === param)?.id ?? 'videos'
+  return hideShorts && tab === 'shorts' ? 'videos' : tab
 }
 
 /** The backend's name for a Shorts / Live tab */

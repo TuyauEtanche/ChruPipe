@@ -7,6 +7,7 @@ import ChannelTabs from '../components/video/ChannelTabs'
 import ChannelPlaylistGrid from '../components/video/ChannelPlaylistGrid'
 import { LoadingSpinner, ErrorMessage, EmptyState } from '../components/common'
 import { Bell, BellOff } from 'lucide-react'
+import { useAppStore } from '../store/useAppStore'
 import { formatSubscribers } from '../utils/format'
 
 /** The Videos tab: the channel's first page, then more as you scroll */
@@ -87,13 +88,14 @@ export default function Channel() {
   const { data: subscriptions } = useSubscriptions()
   const subscribe = useSubscribe()
   const unsubscribe = useUnsubscribe()
+  const hideShorts = useAppStore(s => s.hideShorts)
 
   if (isLoading) return <LoadingSpinner text="Loading channel..." />
   if (isError || !channel) return <ErrorMessage message="Could not load channel." onRetry={refetch} />
 
   // Only YouTube channels have these tabs; a legacy service's channel shows just its videos
   const isYouTube = channel.service === 'youtube'
-  const tab = isYouTube ? channelTabFor(searchParams.get('tab')) : 'videos'
+  const tab = isYouTube ? channelTabFor(searchParams.get('tab'), hideShorts) : 'videos'
 
   const sub = subscriptions?.find(s =>
     s.channelId === id || s.channelUrl === channel?.url || s.channelUrl === channelUrl
@@ -144,6 +146,7 @@ export default function Channel() {
 
       {isYouTube && <ChannelTabs
         tab={tab}
+        hideShorts={hideShorts}
         onChange={next => setSearchParams(prev => {
           const params = new URLSearchParams(prev)
           if (next === 'videos') params.delete('tab'); else params.set('tab', next)

@@ -24,4 +24,9 @@ describe('ChannelTabs', () => {
     for (const name of ['Videos', 'Shorts', 'Live']) expect(html).toMatch(new RegExp(`aria-selected="false"[^>]*>${name}<`))
     expect(html.match(/role="tab"/g)).toHaveLength(4)
   })
+  it('drops the Shorts tab when Shorts are turned off', () => {
+    const html = renderToStaticMarkup(<ChannelTabs tab="videos" hideShorts onChange={() => {}} />)
+    expect(html).not.toContain('Shorts')
+    expect(html.match(/role="tab"/g)).toHaveLength(3)
+  })
 })
