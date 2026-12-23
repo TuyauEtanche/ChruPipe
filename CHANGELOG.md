@@ -6,7 +6,7 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
-## 2.41.0 — 2026-12-23
+## 2.42.0 — 2026-12-23
 
 - Podcasts: an episode that was downloaded automatically is removed from the phone as
   soon as you finish it (in Music, or by watching it to the end as a video), and the next
@@ -16,6 +16,15 @@ menu. When releasing, bump `version` in `frontend/package.json` and
   It replaces the checkbox in the episode list (#87).
 - Podcasts: episode cards skip sponsor reads and link or timestamp lists at the top of a
   YouTube description and show the episode's own text. Tap the description to read it all (#87).
+
+## 2.39.3 — 2026-12-23
+
+- Security: video, channel and comment links (and stored subscriptions) are now
+  checked by their address before anything is fetched. Only YouTube and the
+  legacy services' own sites are followed; any other address is refused with an
+  error, so a crafted link can no longer make the server contact a machine on
+  the local network. Links from other PeerTube instances than the default one
+  no longer open (#97).
 
 ## 2.39.2 — 2026-12-23
 
