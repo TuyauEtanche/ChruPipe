@@ -1,19 +1,21 @@
 name: PR size label
 
-# Uses only GitHub-owned actions: the third-party labeler failed at startup
-# (no job created), which is what an Actions allow-list produces.
+# Not pull_request_target: GitHub blocks that event by default in public
+# repositories since December 2, 2026, and every run failed at startup (#120).
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, synchronize, reopened]
 
 jobs:
   label:
+    # A pull request from a fork only gets a read-only token: skip, don't fail.
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     permissions:
       pull-requests: write
       issues: write
     steps:
-      - uses: actions/github-script@v7
+      - uses: actions/github-script@v9
         with:
           script: |
             const pr = context.payload.pull_request;

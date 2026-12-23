@@ -19,6 +19,7 @@
  * the last piece when the app comes back or the connection returns.
  */
 import { downloadApi, extractorApi } from '../api/client'
+import { ALL_SPONSOR_CATEGORIES, fetchSponsorSegmentsOrThrow } from '../api/sponsorblock'
 import type { MusicTrack } from '../types'
 import { proxyMediaUrl } from '../utils/playback'
 import { deleteItem, deleteList, getItem, listItems, putItem, putList, resetItem, savePiece } from './db'
@@ -73,7 +74,7 @@ export function setOfflineProfile(user: { id: number; canDownload: boolean } | n
   }
   if (!user) return
   listen()
-  void refreshOffline().then(kick)
+  void refreshOffline().then(() => { kick(); void refreshSegments() })
 }
 
 function listen() {
@@ -135,10 +136,12 @@ export async function saveSongs(tracks: MusicTrack[], { alone = true, auto = fal
       }
       continue
     }
+    // Restarting a failed copy that was saved by hand: it stays the person's, never the rule's to remove
+    const byHand = !!existing && existing.auto !== true
     const item = newItem({
       kind: 'song', id: track.id, title: track.title, artist: track.artist,
-      duration: track.duration, thumbnailUrl: track.thumbnailUrl, track, alone, songQuality,
-      ...(track.kind === 'podcast' ? { source: 'podcast' as const, auto } : {}),
+      duration: track.duration, thumbnailUrl: track.thumbnailUrl, track, alone: alone || (byHand && !!existing.alone), songQuality,
+      ...(track.kind === 'podcast' ? { source: 'podcast' as const, auto: auto && !byHand } : {}),
       addedAt: at++, // keeps the list's order
     }, owner)
     await resetItem(item)
@@ -289,6 +292,60 @@ async function workLoop() {
   }
 }
 
+// ── SponsorBlock segments ───────────────────────────────────
+
+const isOffline = () => (navigator as { onLine?: boolean }).onLine === false
+
+/** Segments older than this are fetched again when the app starts online */
+const SEGMENTS_MAX_AGE_MS = 7 * 24 * 60 * 60_000
+/** Items looked at per app start, so a big library doesn't hammer the SponsorBlock API */
+const SEGMENTS_PER_START = 20
+const YOUTUBE_ID = /^[\w-]{11}$/
+
+/** Needs segments (never fetched, or too old); ids that aren't YouTube's have none */
+export function needsSegments(item: OfflineItem, now = Date.now()): boolean {
+  if (item.status !== 'done' || !YOUTUBE_ID.test(item.id)) return false
+  return item.segments === undefined || item.segmentsAt === undefined || now - item.segmentsAt > SEGMENTS_MAX_AGE_MS
+}
+
+/**
+ * Keeps this item's SponsorBlock segments (all categories) with it. Never
+ * throws and never holds the download up: a failure leaves the item as it was.
+ */
+async function saveSegments(item: OfflineItem): Promise<boolean> {
+  try {
+    if (!YOUTUBE_ID.test(item.id) || isOffline()) return false
+    const found = await fetchSponsorSegmentsOrThrow(item.id, ALL_SPONSOR_CATEGORIES)
+    // Re-read: it may have been removed while asking, and must not come back
+    const latest = await getItem(item.key)
+    if (!latest || latest.status !== 'done') return false
+    const saved: OfflineItem = {
+      ...latest,
+      segments: found.map(s => ({ start: s.startTime, end: s.endTime, category: s.category })),
+      segmentsAt: Date.now(),
+    }
+    await putItem(saved)
+    showItem(saved)
+    return true
+  } catch (e) {
+    console.warn(`Couldn't keep SponsorBlock segments for ${item.key}:`, e)
+    return false
+  }
+}
+
+/** On app start (online): fills in or renews segments, one item at a time, a few per start */
+async function refreshSegments(): Promise<void> {
+  try {
+    const owner = useOfflineStore.getState().owner
+    if (owner == null || isOffline()) return
+    const todo = (await listItems(owner)).filter(i => needsSegments(i)).slice(0, SEGMENTS_PER_START)
+    for (const item of todo) {
+      if (useOfflineStore.getState().owner !== owner || isOffline()) return
+      if (!(await saveSegments(item))) return // SponsorBlock unreachable: stop, try at the next start
+    }
+  } catch { /* try again at the next start */ }
+}
+
 /** Saves one item; false means stop for now (no connection) */
 async function work(start: OfflineItem, abort: AbortController, list: OfflineItem[]): Promise<boolean> {
   let item = start
@@ -303,6 +360,7 @@ async function work(start: OfflineItem, abort: AbortController, list: OfflineIte
     const done: OfflineItem = { ...item, status: 'done', error: undefined, attempts: 0, finishedAt: Date.now() }
     await putItem(done)
     showItem(done)
+    void saveSegments(done)
     if (done.serverDownloadId) void downloadApi.delete(done.serverDownloadId).catch(() => {})
     return true
   } catch (e) {
@@ -538,6 +596,7 @@ async function letScreenSleep() {
 /** Tests only */
 export const testing = {
   run,
+  refreshSegments,
   isConnectionProblem,
   busy: () => workers > 0,
   stop: () => {

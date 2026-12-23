@@ -13,6 +13,25 @@ menu. When releasing, bump `version` in `frontend/package.json` and
   the layout is unchanged. The watch history note now says it is saved on the
   server for your profile only (Refs #92).
 
+## 2.42.0 — 2026-12-23
+
+- Podcasts: an episode that was downloaded automatically is removed from the phone as
+  soon as you finish it (in Music, or by watching it to the end as a video), and the next
+  unplayed episode is fetched to keep 5. Episodes you saved by hand are never removed (#86).
+- Podcasts: a gear button next to Following opens the show's Settings (a bottom sheet on a
+  phone, a dialog on a computer) with the Auto-download pill switch and "Mark all as played".
+  It replaces the checkbox in the episode list (#87).
+- Podcasts: episode cards skip sponsor reads and link or timestamp lists at the top of a
+  YouTube description and show the episode's own text. Tap the description to read it all (#87).
+
+## 2.41.0 — 2026-12-23
+
+- Saved songs, podcast episodes and videos now keep their SponsorBlock segments
+  on the phone, so sponsor reads and the other categories you chose are skipped
+  with no connection (#91). Streamed podcast episodes skip them too. Segments are
+  fetched after the save finishes (never delaying it) and renewed weekly when the
+  app opens online. No server change.
+
 ## 2.39.3 — 2026-12-23
 
 - Security: video, channel and comment links (and stored subscriptions) are now
