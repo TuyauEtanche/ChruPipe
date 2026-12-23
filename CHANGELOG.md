@@ -6,6 +6,14 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.43.0 — 2026-12-23
+
+- Turning a phone sideways while watching a video fills the screen with it, and
+  turning it back restores the page (#35). Leaving fullscreen by hand is kept
+  until the next turn. In an iPhone Safari tab, Safari's own bars may stay
+  visible; the Home Screen app is edge to edge. Tablets and computers are
+  unchanged.
+
 ## 2.41.0 — 2026-12-23
 
 - Saved songs, podcast episodes and videos now keep their SponsorBlock segments

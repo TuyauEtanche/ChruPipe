@@ -10,7 +10,9 @@
  *    bare <video>, which brings back Apple's own controls). So on iPhone the
  *    fullscreen button fills the screen with the player instead, keeping these
  *    controls and the SponsorBlock colours. Added to the Home Screen, that's
- *    edge to edge; rotate the phone for landscape.
+ *    edge to edge.
+ *  - Turning a phone sideways fills the screen with the player, and turning it
+ *    back restores the page (in a Safari tab, Safari's own bars may remain).
  *  - iOS doesn't let pages change the volume, so only the mute button shows.
  *  - AirPlay and picture-in-picture buttons appear when the device supports them.
  *  - Tap the video to show/hide the controls; double-tap the left or right
@@ -31,6 +33,7 @@ import type { SponsorSegment } from '../../api/sponsorblock'
 import type { Chapter } from '../../types'
 import { chapterAt } from '../../utils/chapters'
 import { SPONSOR_COLORS } from './SponsorBlockTrack'
+import { isPhone, watchRotation } from '../../utils/rotateFullscreen'
 
 type WebKitVideo = HTMLVideoElement & {
   webkitShowPlaybackTargetPicker?: () => void
@@ -177,23 +180,44 @@ export default function PlayerControls({
     if (!video.muted && video.volume === 0) video.volume = 0.5
   }, [videoRef])
 
-  const toggleFullscreen = useCallback(() => {
+  const enterFullscreen = useCallback(() => {
     const shell = shellRef.current
     if (!shell) return
-    if (document.fullscreenElement) {
-      void document.exitFullscreen()
-      return
-    }
-    if (fullscreen) {
-      onFullscreenChange(false) // leaving the iPhone-style fallback
-      return
-    }
+    // Marked on the element, which outlives these controls while the next video loads
+    const fill = () => { shell.dataset.fill = 'true'; onFullscreenChange(true) }
     if (shell.requestFullscreen && document.fullscreenEnabled) {
-      shell.requestFullscreen().catch(() => onFullscreenChange(true))
+      delete shell.dataset.fill
+      shell.requestFullscreen().catch(fill)
     } else {
-      onFullscreenChange(true) // iPhone: fill the window instead
+      fill() // iPhone: fill the window instead
     }
-  }, [shellRef, fullscreen, onFullscreenChange])
+  }, [shellRef, onFullscreenChange])
+
+  const exitFullscreen = useCallback(() => {
+    if (document.fullscreenElement) void document.exitFullscreen()
+    else onFullscreenChange(false) // leaving the iPhone-style fallback
+  }, [onFullscreenChange])
+
+  const toggleFullscreen = useCallback(() => {
+    if (document.fullscreenElement || fullscreen) exitFullscreen()
+    else enterFullscreen()
+  }, [fullscreen, enterFullscreen, exitFullscreen])
+
+  // Phones: turning sideways fills the screen, turning back restores the page
+  const rotateRef = useRef<(landscape: boolean) => void>(() => {})
+  rotateRef.current = landscape => {
+    const video = videoRef.current as WebKitVideo | null
+    // The video is floating (PiP) or in Apple's own player: leave it there
+    if (!video || (video.webkitPresentationMode ?? 'inline') !== 'inline') return
+    if (!landscape) {
+      if (fullscreen || document.fullscreenElement) exitFullscreen()
+      return
+    }
+    const focused = document.activeElement?.tagName
+    if (fullscreen || document.fullscreenElement || focused === 'INPUT' || focused === 'TEXTAREA') return
+    enterFullscreen()
+  }
+  useEffect(() => (isPhone() ? watchRotation(landscape => rotateRef.current(landscape)) : undefined), [])
 
   // Track real fullscreen (Esc, browser UI)
   useEffect(() => {
@@ -209,7 +233,9 @@ export default function PlayerControls({
     const video = videoRef.current
     const sync = () => {
       const real = Boolean(shellRef.current?.requestFullscreen && document.fullscreenEnabled)
-      if (fullscreen && real && document.fullscreenElement !== shellRef.current) onFullscreenChange(false)
+      if (fullscreen && real && !shellRef.current?.dataset.fill && document.fullscreenElement !== shellRef.current) {
+        onFullscreenChange(false)
+      }
     }
     sync()
     video?.addEventListener('ended', sync)
@@ -383,7 +409,7 @@ export default function PlayerControls({
       <div
         className={clsx(
           'absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent',
-          'px-3 pt-8 pb-[max(0.25rem,env(safe-area-inset-bottom))] transition-opacity duration-200',
+          'pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] pt-8 pb-[max(0.25rem,env(safe-area-inset-bottom))] transition-opacity duration-200',
           visible ? 'opacity-100' : 'pointer-events-none opacity-0',
         )}
       >
