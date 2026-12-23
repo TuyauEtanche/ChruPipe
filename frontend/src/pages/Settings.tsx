@@ -6,7 +6,7 @@
  * category is in ./settings/.
  */
 import { useEffect, useRef, useState, type ReactElement } from 'react'
-import { Link, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
+import { Link, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import clsx from 'clsx'
 import { useAuth } from '../components/auth/AuthGate'
@@ -70,7 +70,8 @@ function SettingsView({ showToast }: { showToast: ShowToast }) {
   const params = useParams()
   // Anything deeper than /settings/:category is unknown too
   const slug = params['*'] ? `${params.category}/${params['*']}` : params.category ?? ''
-  const { hash } = useLocation()
+  const { hash, state } = useLocation()
+  const navigate = useNavigate()
   const { user } = useAuth()
   const wide = useMediaQuery('(min-width: 768px)')
   const top = useRef<HTMLDivElement>(null)
@@ -94,7 +95,10 @@ function SettingsView({ showToast }: { showToast: ShowToast }) {
         {category && Page && (
           <div className="min-w-0 max-w-3xl space-y-6">
             {!wide && (
-              <Link to="/settings" className="-ml-1 inline-flex items-center gap-1 py-1 text-sm text-neutral-400 hover:text-primary">
+              <Link to="/settings"
+                // Came from the list: go back to it, so the browser's back button doesn't return here
+                onClick={e => { if (state?.fromList) { e.preventDefault(); navigate(-1) } }}
+                className="-ml-1 inline-flex items-center gap-1 py-1 text-sm text-neutral-400 hover:text-primary">
                 <ChevronLeft size={18} /> Settings
               </Link>
             )}
@@ -113,8 +117,9 @@ function SettingsView({ showToast }: { showToast: ShowToast }) {
 function CategoryList({ selected, wide }: { selected?: CategoryId; wide: boolean }) {
   const { user } = useAuth()
   const summaries = useSummaries()
+  // The list scrolls by itself on short screens (a phone on its side), so every category stays in reach
   return (
-    <nav aria-label="Settings categories" className={clsx(wide && 'sticky top-6')}>
+    <nav aria-label="Settings categories" className={clsx(wide && 'sticky top-6 max-h-[calc(100dvh-12rem)] overflow-y-auto overscroll-y-contain')}>
       <ul className={clsx(wide ? 'space-y-1' : 'overflow-hidden rounded-xl bg-neutral-900 divide-y divide-neutral-800')}>
         {visibleCategories(user.isAdmin).map(({ id, name, icon: Icon }) => (
           <li key={id}>
@@ -122,6 +127,7 @@ function CategoryList({ selected, wide }: { selected?: CategoryId; wide: boolean
               to={categoryPath(id)}
               // Side by side, switching category is not a new step to go "back" through
               replace={wide}
+              state={wide ? undefined : { fromList: true }}
               aria-current={id === selected ? 'page' : undefined}
               className={clsx('flex items-center gap-3 px-3 py-3', wide && 'rounded-lg hover:bg-neutral-800', id === selected && 'bg-neutral-800')}
             >

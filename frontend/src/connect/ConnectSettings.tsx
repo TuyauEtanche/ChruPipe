@@ -40,7 +40,7 @@ export default function ConnectSettings({ Toggle, heading = true }: {
           <Toggle checked={enabled} onChange={() => setEnabled(!enabled)} />
         </div>
         {enabled && (
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2 lg:gap-4">
             <div>
               <label htmlFor="device-name" className="text-sm font-medium">This device's name</label>
               <p className="text-xs text-neutral-400 mt-0.5">
@@ -54,7 +54,7 @@ export default function ConnectSettings({ Toggle, heading = true }: {
               onChange={e => setDraft(e.target.value)}
               onBlur={() => { setDeviceName(draft); setDraft(useConnectStore.getState().deviceName) }}
               onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }}
-              className="w-full sm:w-52 rounded-lg bg-neutral-800 border border-neutral-700 px-3 py-1.5 text-sm text-neutral-100 outline-none focus:border-red-500"
+              className="w-full lg:w-52 rounded-lg bg-neutral-800 border border-neutral-700 px-3 py-1.5 text-sm text-neutral-100 outline-none focus:border-red-500"
             />
           </div>
         )}
