@@ -96,7 +96,7 @@ function QueueView() {
         {recent.length > 0 && (
           <>
             <p className="px-2 pb-1 pt-4 text-sm font-bold">Recently played</p>
-            {recent.map((t, i) => <TrackRow key={`r${t.id}`} track={t} onPlay={() => playTracks(recent, i)} />)}
+            {recent.map((t, i) => <TrackRow key={`r${t.id}`} track={t} onPlay={() => playTracks(recent, i, { title: 'Recently played' })} />)}
           </>
         )}
       </div>

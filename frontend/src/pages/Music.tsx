@@ -61,7 +61,7 @@ function MusicHome() {
         <Shelf title="Recently played" testId="shelf-recent">
           {songs.map((t, i) => (
             <Card key={t.id} title={t.title} subtitle={t.artist} cover={t.thumbnailUrl}
-              label={`Play ${t.title}`} onClick={() => playTracks(songs, i)} />
+              label={`Play ${t.title}`} onClick={() => playTracks(songs, i, { title: 'Recently played' })} />
           ))}
         </Shelf>
       )}

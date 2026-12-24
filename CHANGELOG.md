@@ -6,6 +6,12 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.66.0 — 2026-12-24
+
+- On the phone, the player's background now takes its colour from the cover, and the header
+  says which list a song is playing from, such as **Liked songs**; tap the name to open it (#153).
+- The artist name, the seek bar and a song row's **⋮** in the player are easier to tap.
+
 ## 2.65.0 — 2026-12-24
 
 - Skipped parts are now shown. The player's bar marks where they are and how long they take,

@@ -110,7 +110,8 @@ export default function TrackRow({ track, onPlay, number, trailing, menuExtra, c
             setMenuUp(menuOpensUp(e.currentTarget.getBoundingClientRect(), visibleBox(e.currentTarget)))
             setMenuOpen(o => !o)
           }}
-          className="rounded-full p-2 text-neutral-400 hover:bg-neutral-700 hover:text-primary"
+          // The ::after makes the 34px button 44px to the touch
+          className="relative rounded-full p-2 text-neutral-400 after:absolute after:-inset-[5px] hover:bg-neutral-700 hover:text-primary"
         >
           <MoreVertical size={18} />
         </button>

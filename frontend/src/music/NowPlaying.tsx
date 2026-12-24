@@ -29,6 +29,9 @@ import { ownerPath } from './podcast'
 import { DownloadButton } from './PodcastParts'
 import { useTrackDownload } from './useTrackDownload'
 import EpisodeVideo from './EpisodeVideo'
+import CoverTint from './CoverTint'
+import PlayingFromTitle from './PlayingFromTitle'
+import { shownFrom } from './playingFrom'
 import PlayerCards from './PlayerCards'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import type { MusicTrack } from '../types'
@@ -50,6 +53,7 @@ export default function NowPlaying() {
   const needsTap = useMusicStore(s => s.needsTap)
   const videoOn = useMusicStore(s => s.episodeVideo)
   const skips = useMusicStore(s => s.skips)
+  const playingFrom = useMusicStore(s => s.playingFrom)
   // One sheet at a time (the sleep timer also opens over the queue, from inside it)
   const [sheet, setSheet] = useState<'queue' | 'speed' | 'sleep' | null>(null)
   // The ⋯ menu acts on the episode it was opened for, and closes if another one takes its place
@@ -108,16 +112,16 @@ export default function NowPlaying() {
       aria-label="Now playing"
       data-testid="now-playing"
     >
+      <CoverTint src={thumbnailUrl(track.thumbnailUrl)} />
       <div className="flex items-center justify-between px-4 py-3">
         <button type="button" onClick={() => setNowPlayingOpen(false)} aria-label="Close the player"
-          className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-white/10">
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-white/10">
           <ChevronDown size={26} />
         </button>
-        <span className="text-xs font-semibold uppercase tracking-widest text-neutral-400">
-          Now playing
-        </span>
+        <PlayingFromTitle from={shownFrom(playingFrom, track)}
+          onOpen={to => { setNowPlayingOpen(false); navigate(to) }} />
         <button type="button" onClick={() => setMenuFor(track)} aria-label="More options" aria-haspopup="dialog"
-          className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-white/10">
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-white/10">
           <MoreHorizontal size={26} />
         </button>
       </div>
@@ -147,7 +151,8 @@ export default function NowPlaying() {
               <h2 className={clsx('text-xl font-bold', episode ? 'line-clamp-2' : 'truncate')}>{track.title}</h2>
               <button type="button"
                 onClick={() => { setNowPlayingOpen(false); navigate(ownerPath(track)) }}
-                className="max-w-full truncate text-left text-sm text-neutral-400 hover:text-primary hover:underline">
+                // The padding makes it 44px to the touch without moving anything
+                className="relative -mb-2 -mt-4 block max-w-full truncate pb-2 pt-4 text-left text-sm text-neutral-400 hover:text-primary hover:underline">
                 {track.artist}
               </button>
               {isPublisherAudio(track) && (
@@ -187,7 +192,8 @@ export default function NowPlaying() {
               onKeyUp={() => { if (scrub != null) { seek(scrub); setScrub(null) } }}
               onBlur={() => { if (scrub != null) { seek(scrub); setScrub(null) } }}
               aria-label="Seek"
-              className="music-seek w-full"
+              // 44px to the touch; the bar looks and sits as before
+              className="music-seek relative -my-3 block !h-11 w-full"
               style={{ ['--progress' as string]: `${total > 0 ? (shownPosition / total) * 100 : 0}%`, ['--marks' as string]: marks }}
             />
             <div className="mt-1 flex justify-between text-xs tabular-nums text-neutral-400">
