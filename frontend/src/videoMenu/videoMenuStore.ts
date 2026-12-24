@@ -8,6 +8,8 @@ export interface MenuTarget {
   onHideChannel?: (video: VideoModel) => void
   /** The card is on a screen that suggests videos, where a hidden one disappears */
   suggestion?: boolean
+  /** A row of the user's own lists: nothing to hide there */
+  noHide?: boolean
   /** The ⋮ that opened the menu; focus goes back to it */
   opener?: HTMLElement | null
 }

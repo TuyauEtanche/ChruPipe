@@ -5,13 +5,17 @@ import { LoadingSpinner, ErrorMessage, EmptyState } from '../components/common'
 import { thumbnailUrl } from '../utils/playback'
 import { Play, Trash2 } from 'lucide-react'
 import { watchPath } from '../utils/playback'
-import WatchedButton from '../components/video/WatchedButton'
+import VideoMenuButton from '../videoMenu/VideoMenuButton'
+import { rowVideo } from '../videoMenu/rowVideo'
+import { useRowFocus } from '../videoMenu/useRowFocus'
 
 export default function PlaylistView() {
   const { id } = useParams<{ id: string }>()
   const { data, isLoading, isError } = usePlaylist(Number(id))
   const navigate = useNavigate()
   const removeVideo = useRemoveVideoFromPlaylist()
+
+  const rows = useRowFocus(data?.videos.length ?? 0)
 
   if (isLoading) return <LoadingSpinner />
   if (isError || !data) return <ErrorMessage message="Could not load playlist." />
@@ -23,7 +27,7 @@ export default function PlaylistView() {
       {data.description && <p className="text-neutral-400 text-sm mb-4">{data.description}</p>}
       <p className="text-neutral-500 text-sm mb-6">{data.videos.length} videos</p>
 
-      <div className="space-y-2">
+      <div className="space-y-2" {...rows}>
         {data.videos.map((item, index) => (
           <div key={item.id}
             className="flex items-center gap-3 p-3 bg-neutral-900 rounded-xl hover:bg-neutral-800 transition-colors cursor-pointer"
@@ -39,14 +43,11 @@ export default function PlaylistView() {
               onError={(e) => { (e.target as HTMLImageElement).style.display = 'none' }}
             />
             <div className="flex-1 min-w-0">
-              <p className="font-medium text-sm line-clamp-2">{item.title}</p>
+              <p className="font-medium text-sm line-clamp-2 [overflow-wrap:anywhere]">{item.title}</p>
               <p className="text-xs text-neutral-400 mt-1">{item.uploader}</p>
             </div>
             <Play size={16} className="text-neutral-500 shrink-0" />
-            <WatchedButton
-              video={{ id: item.videoId, title: item.title, uploader: item.uploader, thumbnailUrl: item.thumbnailUrl, duration: item.duration, url: item.url, service: item.service }}
-              className="shrink-0"
-            />
+            <VideoMenuButton video={rowVideo(item)} noHide />
             <button
               type="button"
               onClick={event => {

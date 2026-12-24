@@ -1,24 +1,12 @@
 /**
  * WatchedButton.tsx
  *
- * The eye button on list rows (video cards have it in their ⋮ menu): marks a video as watched
- * (saves it to History as fully watched) or, if it's watched (80% or more,
- * see utils/watched.ts), marks it unwatched again (removes it from History,
- * including any saved resume position). Watched videos drop off the Home
- * page; partly watched ones stay, and the button can still mark them.
- *
- * Also exports WatchProgressBar, the red YouTube-style bar along the bottom
- * of a thumbnail showing how much of a video you've watched.
+ * What cards and menus need to show "watched": the History entry of a video, and WatchProgressBar, the red
+ * YouTube-style bar along the bottom of a thumbnail. (The eye button that lived here is now in the ⋮ menu.)
  */
 
-import type { MouseEvent } from 'react'
-import { Eye, EyeOff } from 'lucide-react'
-import clsx from 'clsx'
-import { useAddToHistory, useDeleteHistory, useHistory } from '../../hooks'
+import { useHistory } from '../../hooks'
 import type { HistoryModel } from '../../types'
-import { historyPayload, isWatched, type WatchableVideo } from '../../utils/watched'
-
-export type { WatchableVideo }
 
 // One lookup table per History response, shared by every card on the page
 const lookupCache = new WeakMap<HistoryModel[], Map<string, HistoryModel>>()
@@ -37,44 +25,6 @@ function lookup(history: HistoryModel[] | undefined): Map<string, HistoryModel> 
 export function useWatchedEntry(videoId: string): HistoryModel | undefined {
   const { data } = useHistory()
   return lookup(data)?.get(videoId)
-}
-
-export default function WatchedButton({ video, className }: { video: WatchableVideo; className?: string }) {
-  const entry = useWatchedEntry(video.id)
-  const add = useAddToHistory()
-  const remove = useDeleteHistory()
-  const busy = add.isPending || remove.isPending
-  const watched = isWatched(entry, video.duration)
-
-  const toggle = (event: MouseEvent) => {
-    event.stopPropagation() // don't open the video
-    event.preventDefault()
-    if (busy) return
-    if (entry && watched) {
-      remove.mutate(entry.id)
-    } else {
-      add.mutate(historyPayload(video, entry))
-    }
-  }
-
-  const label = watched ? 'Mark as unwatched' : 'Mark as watched'
-  return (
-    <button
-      type="button"
-      onClick={toggle}
-      title={label}
-      aria-label={`${label}: ${video.title}`}
-      aria-pressed={watched}
-      className={clsx(
-        'p-1.5 rounded-lg transition-colors hover:bg-neutral-700',
-        watched ? 'text-red-400' : 'text-neutral-500 hover:text-primary',
-        busy && 'opacity-50',
-        className,
-      )}
-    >
-      {watched ? <EyeOff size={16} /> : <Eye size={16} />}
-    </button>
-  )
 }
 
 /** Red bar along the bottom of a thumbnail showing watch progress */

@@ -18,6 +18,11 @@ menu. When releasing, bump `version` in `frontend/package.json` and
 - A player waiting to recover a broken stream no longer starts again after the
   sleep timer or Mark as played stopped it.
 
+## 2.60.0 — 2026-12-24
+
+- Rows in **Watch later**, **History** and your playlists have the **⋮** menu too. It
+  replaces the eye button; the bin stays (#150).
+
 ## 2.59.0 — 2026-12-24
 
 - Podcast search shows each show once, with its publisher, from the public list;

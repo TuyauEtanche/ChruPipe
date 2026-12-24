@@ -35,7 +35,7 @@ export default function VideoMenu() {
 const entryClass = 'block min-h-11 w-full rounded-lg px-3 py-2.5 text-left text-sm hover:bg-neutral-800'
 
 function MenuSheet({ target }: { target: MenuTarget }) {
-  const { video, onHideChannel, suggestion, opener } = target
+  const { video, onHideChannel, suggestion, noHide, opener } = target
   const [page, setPage] = useState<'main' | 'playlist' | 'quality'>('main')
   const panel = useRef<HTMLDivElement>(null)
   const navigate = useNavigate()
@@ -68,6 +68,7 @@ function MenuSheet({ target }: { target: MenuTarget }) {
     canHideChannel: !!onHideChannel,
     hidden: hiddenIds.has(video.id),
     suggestion,
+    noHide,
   })
 
   // Focus moves into the menu (and to the new page), and back to the ⋮ afterwards
