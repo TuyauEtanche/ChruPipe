@@ -159,47 +159,89 @@ object FeedRefresher {
         }
     }
 
+    /** The first page of a channel's Videos tab, and of its Live tab; tests replace them */
+    internal var fetchChannelVideos: (String) -> List<VideoModel> = { ExtractorService.getChannel(it).videos }
+    internal var fetchLiveVideos: (String) -> List<VideoModel> = ChannelBrowse::liveVideos
+
+    /** A "members first" video becomes public later, so a flagged one is looked at again this often */
+    private const val MEMBERS_RECHECK_MS = 6 * 60 * 60_000L
+    private val membersCheckedAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+    /** A lookup that couldn't settle some videos (a tab unreadable or empty): when, and which ones */
+    private class Unsettled(val at: Long, val ids: Set<String>)
+    private val unsettled = java.util.concurrent.ConcurrentHashMap<String, Unsettled>()
+    private const val UNSETTLED_RETRY_MS = 6 * 60 * 60_000L
+
     /**
-     * Channel RSS feeds don't include video length. Durations are filled in
-     * here, in the background, so the Feed and Home pages never wait for them:
+     * Channel RSS feeds don't include video length, or say which videos are
+     * members-only. Both are filled in here, in the background, so the Feed and
+     * Home pages never wait for them:
      *
-     *  1. Videos we already know keep their duration from the previous refresh.
+     *  1. Videos we already know keep both from the previous refresh.
      *  2. Only if a channel has new, not-yet-checked videos do we load its
-     *     Videos tab once (one extra request pair, and only when it uploads).
+     *     Videos tab once (one extra request pair, and only when it uploads),
+     *     plus its Live tab if some of them aren't in there (past streams).
      *
      * duration -1 = not checked yet, 0 = checked but unknown (Shorts, upcoming
-     * premieres, older videos outside the tab). The UI hides the badge for both.
+     * premieres, older videos outside the tabs). The UI hides the badge for both.
      */
-    private fun withDurations(channelUrl: String, fresh: List<VideoModel>): List<VideoModel> {
+    internal fun withDurations(channelUrl: String, fresh: List<VideoModel>): List<VideoModel> {
         val known = FeedRepository.getChannelVideos(channelUrl).associateBy { it.id }
-        var videos = fresh.map { video ->
-            val previous = known[video.id]
-            if (video.duration < 0 && previous != null && previous.duration >= 0) {
-                video.copy(duration = previous.duration, isLive = video.isLive || previous.isLive)
-            } else video
+        val videos = fresh.map { video ->
+            val previous = known[video.id] ?: return@map video
+            val carried = video.copy(isMembersOnly = video.isMembersOnly ?: previous.isMembersOnly)
+            if (video.duration < 0 && previous.duration >= 0) {
+                carried.copy(duration = previous.duration, isLive = video.isLive || previous.isLive)
+            } else carried
         }
 
-        if (videos.none { it.duration < 0 && !it.isShort }) {
-            // Nothing new to look up; just mark Shorts as checked
-            return videos.map { if (it.duration < 0) it.copy(duration = 0) else it }
-        }
+        fun unchecked(video: VideoModel) = !video.isShort && (video.duration < 0 || video.isMembersOnly == null)
+        // Shorts are never looked up; their length is marked as checked
+        fun shortsDone(list: List<VideoModel>) = list.map { if (it.isShort && it.duration < 0) it.copy(duration = 0) else it }
+
+        val now = System.currentTimeMillis()
+        val recheck = videos.any { it.isMembersOnly == true } &&
+            now - (membersCheckedAt[channelUrl] ?: 0L) >= MEMBERS_RECHECK_MS
+        // Videos an earlier lookup couldn't settle wait a while; a new upload is looked up right away
+        val waiting = unsettled[channelUrl]?.takeIf { now - it.at < UNSETTLED_RETRY_MS }?.ids.orEmpty()
+        if (videos.none { unchecked(it) && it.id !in waiting } && !recheck) return shortsDone(videos)
 
         val fromTab = try {
-            ExtractorService.getChannel(channelUrl).videos.associateBy { it.id }
+            fetchChannelVideos(channelUrl).associateBy { it.id }
         } catch (e: Exception) {
             log.debug("Couldn't load durations for $channelUrl: ${e.message}")
             return videos // leave as -1 so the next refresh tries again
         }
-        videos = videos.map { video ->
-            if (video.duration >= 0) return@map video
-            val match = fromTab[video.id]
-            when {
-                match == null -> video.copy(duration = 0)
-                match.isLive -> video.copy(duration = 0, isLive = true)
-                else -> video.copy(duration = match.duration.coerceAtLeast(0), isShort = video.isShort || match.isShort)
-            }
+        membersCheckedAt[channelUrl] = now
+
+        var liveFailed = false
+        // A flagged past stream is only in the Live tab, so a recheck needs that one too
+        val needsLive = videos.any { (unchecked(it) || it.isMembersOnly == true) && !it.isShort && it.id !in fromTab }
+        val fromLive = if (!needsLive) emptyMap() else try {
+            fetchLiveVideos(channelUrl).associateBy { it.id }
+        } catch (e: Exception) {
+            log.debug("Couldn't load past streams of $channelUrl: ${e.message}")
+            liveFailed = true
+            emptyMap()
         }
-        return videos
+
+        val result = shortsDone(videos.map { video ->
+            val match = fromTab[video.id] ?: fromLive[video.id]
+            if (match == null) {
+                // Not listed: checked, unless a tab couldn't be read
+                if (!unchecked(video) || liveFailed || fromTab.isEmpty()) return@map video
+                return@map video.copy(duration = video.duration.coerceAtLeast(0), isMembersOnly = video.isMembersOnly ?: false)
+            }
+            val checked = video.copy(isMembersOnly = match.isMembersOnly ?: false)
+            when {
+                video.duration >= 0 -> checked
+                match.isLive -> checked.copy(duration = 0, isLive = true)
+                else -> checked.copy(duration = match.duration.coerceAtLeast(0), isShort = video.isShort || match.isShort)
+            }
+        })
+        val left = result.filter(::unchecked).map { it.id }.toSet()
+        if (left.isEmpty()) unsettled.remove(channelUrl) else unsettled[channelUrl] = Unsettled(now, left)
+        return result
     }
 
     /**

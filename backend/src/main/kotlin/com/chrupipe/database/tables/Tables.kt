@@ -117,6 +117,7 @@ object FeedVideosTable : Table("feed_videos") {
     val isLive = bool("is_live").default(false)
     val isShort = bool("is_short").default(false)
     val service = text("service")
+    val isMembersOnly = bool("is_members_only").nullable() // null = not checked yet
     override val primaryKey = PrimaryKey(id)
 }
 

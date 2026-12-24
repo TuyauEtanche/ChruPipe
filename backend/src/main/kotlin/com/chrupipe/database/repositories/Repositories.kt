@@ -740,6 +740,7 @@ object FeedRepository {
         thumbnailUrl = row[FeedVideosTable.thumbnailUrl],
         isLive = row[FeedVideosTable.isLive],
         isShort = row[FeedVideosTable.isShort],
+        isMembersOnly = row[FeedVideosTable.isMembersOnly],
         url = row[FeedVideosTable.url],
         service = row[FeedVideosTable.service]
     )
@@ -768,6 +769,7 @@ object FeedRepository {
             this[FeedVideosTable.thumbnailUrl] = v.thumbnailUrl
             this[FeedVideosTable.isLive] = v.isLive
             this[FeedVideosTable.isShort] = v.isShort
+            this[FeedVideosTable.isMembersOnly] = v.isMembersOnly
             this[FeedVideosTable.service] = v.service
         }
         FeedChannelStateTable.upsert {
