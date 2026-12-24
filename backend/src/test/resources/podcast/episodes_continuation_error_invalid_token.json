@@ -1,0 +1,15 @@
+{
+ "_fixture": "live capture 2026-12-09, unauthenticated InnerTube WEB client, no cookies. POST browse {continuation:'not-a-token'} -> HTTP 400 with this exact body. Identical body for an empty, a truncated and a garbled-base64 token, and identical to the body for a nonexistent playlist id (error_invalid_argument.json).",
+ "error": {
+  "code": 400,
+  "message": "Request contains an invalid argument.",
+  "errors": [
+   {
+    "message": "Request contains an invalid argument.",
+    "domain": "global",
+    "reason": "badRequest"
+   }
+  ],
+  "status": "INVALID_ARGUMENT"
+ }
+}

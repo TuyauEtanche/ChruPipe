@@ -76,7 +76,9 @@ data class StreamModel(
     val service: String = "youtube",
     val thumbnailUrl: String = "",
     /** Named sections of the video (YouTube chapters), in order */
-    val chapters: List<Chapter> = emptyList()
+    val chapters: List<Chapter> = emptyList(),
+    /** A live stream right now, so the player says "Live" instead of showing a length */
+    val isLive: Boolean = false
 )
 
 @Serializable
@@ -126,7 +128,40 @@ data class ChannelModel(
     val avatarUrl: String,
     val bannerUrl: String,
     val videos: List<VideoModel>,
-    val service: String = "youtube"
+    val service: String = "youtube",
+    val tabs: List<String> = emptyList(),  // ids of the channel's tabs: videos, shorts, livestreams, playlists
+    val nextPage: String? = null           // opaque token for GET /channel/videos?page=; null at the end
+)
+
+/** One page of a channel's Videos tab (GET /channel/videos) */
+@Serializable
+data class ChannelVideosPageModel(val videos: List<VideoModel>, val nextPage: String? = null)
+
+/** A creator-made playlist from a channel's Playlists tab */
+@Serializable
+data class ChannelPlaylistItem(
+    val id: String,
+    val title: String,
+    val thumbnailUrl: String,
+    val videoCount: Long,         // -1 when YouTube does not say
+    val uploader: String
+)
+
+/** One page of a channel's Playlists tab (GET /channel/playlists) */
+@Serializable
+data class ChannelPlaylistsPageModel(val items: List<ChannelPlaylistItem>, val nextPage: String? = null)
+
+/** A YouTube playlist with one page of its videos (GET /youtube/playlist) */
+@Serializable
+data class YoutubePlaylistModel(
+    val id: String,
+    val title: String,
+    val uploader: String,
+    val uploaderUrl: String,
+    val thumbnailUrl: String,
+    val videoCount: Long,
+    val videos: List<VideoModel>,
+    val nextPage: String? = null
 )
 
 // ─────────────────────────────────────────────
@@ -277,7 +312,9 @@ data class CombinedExportEnvelope(
     val subscriptions: List<SubscriptionModel> = emptyList(),
     val playlists: List<PlaylistWithVideos> = emptyList(),
     val history: List<HistoryModel> = emptyList(),
-    val watchlist: List<WatchlistModel> = emptyList()
+    val watchlist: List<WatchlistModel> = emptyList(),
+    /** Schema 2 (M5.1c). Absent in older exports, which still import. */
+    val podcasts: PodcastStateExport? = null
 )
 
 @Serializable
@@ -285,7 +322,8 @@ data class CombinedImportSummary(
     val subscriptions: SubscriptionImportSummary = SubscriptionImportSummary(0, 0),
     val playlists: CategoryImportSummary = CategoryImportSummary(),
     val history: CategoryImportSummary = CategoryImportSummary(),
-    val watchlist: CategoryImportSummary = CategoryImportSummary()
+    val watchlist: CategoryImportSummary = CategoryImportSummary(),
+    val podcasts: PodcastImportSummary? = null
 )
 
 // ─────────────────────────────────────────────
@@ -299,7 +337,8 @@ data class DownloadModel(
     val title: String,
     val uploader: String,
     val thumbnailUrl: String,
-    val filePath: String,
+    /** Server-side only: never sent to clients */
+    @kotlinx.serialization.Transient val filePath: String = "",
     val fileSize: Long,
     val downloadedBytes: Long,
     val status: String,            // PENDING | DOWNLOADING | PAUSED | COMPLETED | FAILED
@@ -307,12 +346,18 @@ data class DownloadModel(
     val isAudioOnly: Boolean,
     val createdAt: String,
     val service: String = "youtube",
-    val streamUrl: String? = null,  // stored for retry; null on legacy records
-    val audioStreamUrl: String? = null,
-    val subtitleUrl: String? = null,
+    // Server-side only: the stored choice of format/captions (selectors; signed links on old
+    // records). Never sent to clients, which get [canRetry] and [hasSubtitles] instead.
+    @kotlinx.serialization.Transient val streamUrl: String? = null,
+    @kotlinx.serialization.Transient val audioStreamUrl: String? = null,
+    @kotlinx.serialization.Transient val subtitleUrl: String? = null,
     val subtitleLanguage: String? = null,
     // Prepared only so a phone can save it (see DownloadRoutes); not listed on the Downloads page
-    val forPhone: Boolean = false
+    val forPhone: Boolean = false,
+    /** It can be restarted (retried or resumed) from what is stored */
+    val canRetry: Boolean = false,
+    /** It was made with captions */
+    val hasSubtitles: Boolean = false
 )
 
 // ─────────────────────────────────────────────
@@ -582,3 +627,52 @@ data class HiddenChannel(
 
 @Serializable
 data class HideChannelRequest(val channelUrl: String, val channelName: String = "")
+
+// ─────────────────────────────────────────────
+// Streamer VOD archives
+// ─────────────────────────────────────────────
+
+@Serializable
+data class ArchiveSourceModel(
+    val id: String,
+    val displayName: String,
+    val avatarUrl: String,
+    val vodCount: Int,
+    val latestDate: String? = null,
+    /** Uploads dated but without an archive file (shown with a "Not on archive" tag); non-zero = catalogue or matching needs attention */
+    val notOnArchive: Int = 0
+)
+
+/** A VOD as a normal video card plus the archive-only details */
+@Serializable
+data class ArchiveVodModel(
+    val video: VideoModel,
+    val key: String = "",
+    val originalTitle: String? = null,
+    val platform: String? = null,
+    val sizeBytes: Long = 0,
+    val youtubeUrl: String? = null,
+    /** True only for a YouTube upload with no archive file: the card opens YouTube. Everything else opens the archive file. */
+    val notOnArchive: Boolean = false,
+    /** Files stitched into this entry (1 = a normal file) */
+    val parts: Int = 1
+)
+
+/** One file of a stitched entry: where it starts on the combined timeline and its permanent link */
+@Serializable
+data class ArchiveChainPartModel(val key: String, val offsetSec: Double, val durationSec: Double, val publicUrl: String? = null)
+
+@Serializable
+data class ArchivePlayModel(
+    val url: String,
+    val expiresAt: Long,
+    val vod: ArchiveVodModel,
+    val hlsUrl: String? = null,
+    val publicUrl: String? = null,
+    /** Set for a stitched entry: plays only as HLS; [url] is the first file's MP4 */
+    val chain: List<ArchiveChainPartModel>? = null
+)
+
+/** One page of the Popular tab; [nextCursor] is null when there are no more videos */
+@Serializable
+data class PopularPage(val videos: List<VideoModel>, val nextCursor: String?)

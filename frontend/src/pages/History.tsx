@@ -96,10 +96,10 @@ export function History() {
               <img
                 src={thumbnailUrl(item.thumbnailUrl)} alt={item.title}
                 className="w-28 aspect-video object-cover rounded-lg bg-neutral-800 shrink-0 cursor-pointer"
-                onClick={() => navigate(watchPath({ id: item.videoId, url: item.url }))}
+                onClick={() => navigate(watchPath({ id: item.videoId, url: item.url, service: item.service }))}
                 onError={(e) => { (e.target as HTMLImageElement).style.display = 'none' }}
               />
-              <div className="flex-1 min-w-0 cursor-pointer" onClick={() => navigate(watchPath({ id: item.videoId, url: item.url }))}>
+              <div className="flex-1 min-w-0 cursor-pointer" onClick={() => navigate(watchPath({ id: item.videoId, url: item.url, service: item.service }))}>
                 <p className="font-medium text-sm line-clamp-2">{item.title}</p>
                 <p className="text-xs text-neutral-400 mt-1">{item.uploader}</p>
                 <p className="text-xs text-neutral-500 mt-0.5">{new Date(item.watchedAt).toLocaleString()}</p>

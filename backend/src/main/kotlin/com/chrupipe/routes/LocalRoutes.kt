@@ -1,5 +1,6 @@
 package com.chrupipe.routes
 
+import com.chrupipe.services.podcast.rethrowGateRefusal
 import com.chrupipe.database.repositories.*
 import com.chrupipe.models.*
 import com.chrupipe.services.ExtractorService
@@ -12,6 +13,7 @@ import io.ktor.server.request.*
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -210,13 +212,15 @@ fun Route.subscriptionRoutes() {
                                     avatarUrl = channel.avatarUrl,
                                     service = channel.service
                                 )
-                            } catch (_: Exception) {
+                            } catch (e: Exception) {
+                                e.rethrowGateRefusal()
                                 null
                             }
                         }
                     else -> return@post call.respond(HttpStatusCode.BadRequest, "Unsupported import format: $format")
                 }
             } catch (e: Exception) {
+                e.rethrowGateRefusal()
                 return@post call.respond(HttpStatusCode.BadRequest, "Invalid import payload: ${e.message}")
             }
 
@@ -293,16 +297,22 @@ fun Route.healthRoutes() {
     }
 }
 
+private val podcastImportJson = Json { ignoreUnknownKeys = true }
+private val VALID_ID = Regex("^[A-Za-z0-9_-]{1,32}$")
+/** Per list. The reverse proxy caps a request body at 1 MiB, which is the tighter limit in practice. */
+private const val MAX_PODCAST_IMPORT_ITEMS = 10_000
+
 fun Route.dataRoutes() {
     route("/") {
         get("/export") {
             call.respond(
                 CombinedExportEnvelope(
-                    schemaVersion = 1,
+                    schemaVersion = 2,
                     subscriptions = SubscriptionRepository.getAll(call.userId),
                     playlists = PlaylistRepository.getAllWithVideos(call.userId),
                     history = HistoryRepository.getAll(call.userId),
-                    watchlist = WatchlistRepository.getAll(call.userId)
+                    watchlist = WatchlistRepository.getAll(call.userId),
+                    podcasts = PodcastUserStateRepository.export(call.userId)
                 )
             )
         }
@@ -310,6 +320,36 @@ fun Route.dataRoutes() {
         post("/import") {
             val raw = call.receiveText()
             val root = Json.parseToJsonElement(raw).jsonObject
+
+            // Podcast state first and on its own: it is checked and applied as one unit, before anything else is
+            // written, so a refusal leaves the profile exactly as it was (older exports have no such section)
+            var podcastSummary: PodcastImportSummary? = null
+            val podcastSection = root["podcasts"]?.takeIf { it !is kotlinx.serialization.json.JsonNull }
+            if (podcastSection != null) {
+                val section = runCatching { podcastImportJson.decodeFromJsonElement<PodcastStateExport>(podcastSection) }.getOrNull()
+                    ?: return@post call.respond(HttpStatusCode.BadRequest, PodcastApiError("Invalid podcasts section", "invalid_request"))
+                val tooMany = listOf(section.progress.size, section.resets.size, section.saved.size, section.history.size).any { it > MAX_PODCAST_IMPORT_ITEMS }
+                if (tooMany || !section.progress.all(::validProgress) ||
+                    section.progress.any { it.resetToken != null && it.resetToken.length > 64 } ||
+                    section.resets.any { it.token.isEmpty() || it.token.length > 64 || !VALID_ID.matches(it.videoId) } ||
+                    section.saved.any { !VALID_ID.matches(it.videoId) } || section.history.any { !VALID_ID.matches(it.videoId) || it.at <= 0 }
+                ) {
+                    return@post call.respond(
+                        HttpStatusCode.PayloadTooLarge.takeIf { tooMany } ?: HttpStatusCode.BadRequest,
+                        PodcastApiError(
+                            if (tooMany) "The podcasts section has more than $MAX_PODCAST_IMPORT_ITEMS items in a list" else "Invalid podcasts section",
+                            if (tooMany) "import_too_large" else "invalid_request", limit = if (tooMany) MAX_PODCAST_IMPORT_ITEMS else null,
+                        ),
+                    )
+                }
+                podcastSummary = when (val r = PodcastUserStateRepository.import(call.userId, section)) {
+                    is PodcastUserStateRepository.ImportOutcome.Ok -> r.summary
+                    is PodcastUserStateRepository.ImportOutcome.LimitReached -> return@post call.respond(
+                        HttpStatusCode.Conflict,
+                        PodcastApiError("The import would pass the limit for ${r.what}. Nothing was imported.", "${r.what}_limit".replace("tombstones", "tombstone"), limit = r.limit),
+                    )
+                }
+            }
 
             val importedSubscriptions = Json.decodeFromString<List<SubscriptionModel>>(
                 root["subscriptions"]?.toString() ?: "[]"
@@ -336,7 +376,8 @@ fun Route.dataRoutes() {
                 watchlist = WatchlistRepository.import(
                     call.userId,
                     Json.decodeFromString<List<WatchlistModel>>(root["watchlist"]?.toString() ?: "[]")
-                )
+                ),
+                podcasts = podcastSummary
             )
             call.respond(summary)
         }

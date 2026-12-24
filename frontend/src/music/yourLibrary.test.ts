@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   downloadingLine, emptyLibraryHint, libraryItems, libraryPageOf, rememberOpened, searchLibrary, sortLibrary,
 } from './yourLibrary'
-import type { FollowedArtist, MusicCollection, MusicPlaylistSummary } from '../types'
+import type { FollowedArtist, MusicCollection, MusicPlaylistSummary, PodcastSubscription } from '../types'
 
 const playlist: MusicPlaylistSummary = { id: 4, name: 'Road trip', trackCount: 12, covers: ['a.jpg'], updatedAt: 300 }
 const artist: FollowedArtist = { channelId: 'UCabcdefghijklmnopqrstuv', name: 'Neon Coast', url: 'https://www.youtube.com/channel/UCabcdefghijklmnopqrstuv', thumbnailUrl: 'n.jpg', followedAt: 100 }
@@ -91,5 +91,36 @@ describe('Your Library: search, recents and the downloading bar', () => {
     expect(emptyLibraryHint('artists', false)).toMatch(/Follow/)
     expect(emptyLibraryHint('downloaded', false)).toMatch(/download/)
     expect(emptyLibraryHint('all', true)).toMatch(/Nothing/)
+  })
+})
+
+describe('Your Library: podcasts', () => {
+  const sub = (showId: number, publisher: string, subscribedAt: string): PodcastSubscription => ({
+    showId, addedVia: 'search', subscribedAt,
+    show: { id: showId, sourceType: 'youtube_playlist', sourceId: 'PL' + showId, title: `Show ${showId}`, publisher, publisherId: '', description: '', thumbnailUrl: `s${showId}.jpg`, flaggedPodcast: true },
+    refresh: { status: 'ok', refreshing: false, queued: false },
+  })
+  const withPods = { ...src, podcasts: [sub(3, 'Acme Radio', '2026-01-02T00:00:00Z'), sub(5, '', '2026-02-01T00:00:00Z')] }
+  it('lists followed shows as podcasts', () => {
+    const pods = libraryItems(withPods, 'all').filter(i => i.kind === 'podcast')
+    expect(pods).toHaveLength(2)
+    expect(pods[0]).toMatchObject({
+      title: 'Show 3', subtitle: 'Podcast · Acme Radio', to: '/music/podcast/3', covers: ['s3.jpg'],
+      addedAt: Date.parse('2026-01-02T00:00:00Z'),
+    })
+    expect(pods[1].subtitle).toBe('Podcast')
+  })
+  it('the Podcasts filter keeps only them', () => {
+    expect(titles(libraryItems(withPods, 'podcasts'))).toEqual(['Show 3', 'Show 5'])
+    expect(libraryItems(src, 'podcasts')).toEqual([])
+  })
+  it('the Playlists filter leaves them out', () => {
+    expect(titles(libraryItems(withPods, 'playlists'))).toEqual(['Liked songs', 'Road trip', 'chill mix'])
+  })
+  it('opening a show page counts as opening something in the library', () => {
+    expect(libraryPageOf('/music/podcast/3', '')).toBe('/music/podcast/3')
+  })
+  it('hints at Follow when there are none', () => {
+    expect(emptyLibraryHint('podcasts', false)).toBe('Search for a podcast and tap Follow.')
   })
 })

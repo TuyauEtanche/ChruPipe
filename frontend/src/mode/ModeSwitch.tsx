@@ -1,20 +1,21 @@
 /**
- * The "Videos | Music" switch in the top bar, next to the logo, on both
+ * The "Videos | Music | Archive" switch in the top bar, next to the logo, on both
  * sides and every screen size. Switching goes to the last page you had open
  * on that side (or its home). Music that is playing keeps playing.
  */
 import { useEffect, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { MonitorPlay, Music } from 'lucide-react'
+import { Archive, MonitorPlay, Music } from 'lucide-react'
 import clsx from 'clsx'
 import { useAuth } from '../components/auth/AuthGate'
 import { openingRedirect, switchTarget, useModeStore, type AppMode } from './appMode'
 
-export const MODE_LABELS: Record<AppMode, string> = { videos: 'Videos', music: 'Music' }
+export const MODE_LABELS: Record<AppMode, string> = { videos: 'Videos', music: 'Music', archive: 'Archive' }
 
 const OPTIONS: { mode: AppMode; icon: typeof Music }[] = [
   { mode: 'videos', icon: MonitorPlay },
   { mode: 'music', icon: Music },
+  { mode: 'archive', icon: Archive },
 ]
 
 export default function ModeSwitch() {
@@ -29,18 +30,20 @@ export default function ModeSwitch() {
   }
 
   return (
-    <div role="group" aria-label="Videos or music"
+    <div role="group" aria-label="Videos, music or archive"
       className="flex shrink-0 items-center rounded-full bg-neutral-800 p-0.5">
       {OPTIONS.map(({ mode, icon: Icon }) => {
         const active = mode === current
         return (
-          <button key={mode} type="button" onClick={() => choose(mode)} aria-pressed={active}
+          // Phones: the pill you are on keeps its label, the others are just an icon (40 px square to tap),
+          // so three modes fit next to the profile circle. md and up: every pill has its label.
+          <button key={mode} type="button" onClick={() => choose(mode)} aria-pressed={active} aria-label={MODE_LABELS[mode]}
             className={clsx(
-              'flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold transition-colors',
-              active ? 'bg-red-600 text-white' : 'text-neutral-400 hover:text-primary',
+              'flex min-h-10 items-center justify-center gap-1.5 rounded-full text-sm font-semibold transition-colors md:min-h-0 md:min-w-0 md:px-3 md:py-1.5',
+              active ? 'bg-red-600 px-3 text-white' : 'min-w-10 text-neutral-400 hover:text-primary',
             )}>
             <Icon size={16} aria-hidden="true" />
-            {MODE_LABELS[mode]}
+            {active ? MODE_LABELS[mode] : <span className="sr-only md:not-sr-only">{MODE_LABELS[mode]}</span>}
           </button>
         )
       })}

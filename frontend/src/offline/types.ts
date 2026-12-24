@@ -3,6 +3,7 @@
  * See ./downloader.ts for how they get here and ./db.ts for where they're kept.
  */
 import type { MusicTrack } from '../types'
+import type { SponsorCategory } from '../store/useAppStore'
 
 export type OfflineKind = 'song' | 'video'
 
@@ -20,6 +21,13 @@ export type VideoQuality = '720p' | '480p'
  * minute); saver its smallest AAC (about 48 kbps) when it has one
  */
 export type SongQuality = 'normal' | 'saver'
+
+/** A SponsorBlock segment kept with a saved item, in seconds */
+export interface StoredSegment {
+  start: number
+  end: number
+  category: SponsorCategory
+}
 
 export interface OfflineItem {
   /** `${owner}:${kind}:${id}`, see offlineKey() */
@@ -59,10 +67,23 @@ export interface OfflineItem {
   preparedBytes?: number
   /** Failed tries in a row */
   attempts: number
-  /** Cover picture, so it shows with no connection */
+  /** Its cover picture is on the phone too (readCover() in db.ts), so it shows with no connection */
+  hasCover?: boolean
+  /**
+   * Before 2.44.2 the cover was kept here. Only db.ts reads it, to move it
+   * out: never put a Blob in an item (see "Covers" in db.ts)
+   */
   cover?: Blob
   /** Songs: saved on its own (from its menu), not only as part of a list */
   alone?: boolean
+  /** Songs: where it came from. 'podcast' = an episode (shown under Podcasts, not Songs) */
+  source?: 'podcast'
+  /** Episodes: saved by the "download new episodes" rule, not by hand. Only these are removed automatically. */
+  auto?: boolean
+  /** SponsorBlock segments (every category), so they can be skipped with no connection. Unset: not fetched yet */
+  segments?: StoredSegment[]
+  /** When `segments` were fetched (ms) */
+  segmentsAt?: number
 }
 
 /** An album or playlist saved on the phone: its songs are OfflineItems */

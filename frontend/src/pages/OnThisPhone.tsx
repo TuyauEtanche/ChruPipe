@@ -7,11 +7,13 @@ import { Link } from 'react-router-dom'
 import {
   AlertCircle, ChevronDown, ChevronRight, Info, Loader, Play, PlayCircle, RotateCw, Shuffle, MonitorSmartphone, Trash2, X,
 } from 'lucide-react'
+import CoverImage from '../components/common/CoverImage'
 import TrackRow from '../music/TrackRow'
 import { playTracks } from '../music/player'
 import { playShuffled } from '../music/ListHeader'
 import type { MusicTrack } from '../types'
 import { setSongQuality, useOfflineStore } from '../offline/useOfflineStore'
+import { readCover } from '../offline/db'
 import { removeSaved, retrySaved } from '../offline/downloader'
 import {
   batchProgress, bytesUsed, formatBytes, isAppleMobile, isHomeScreenApp, listProgress, progressOf, savedSongsOf, sections,
@@ -19,20 +21,26 @@ import {
 } from '../offline/helpers'
 import type { OfflineItem, OfflineList, SongQuality } from '../offline/types'
 import { formatTrackTime } from '../music/queue'
+import { podcastShowPath } from '../music/podcast'
 import { useAuth } from '../components/auth/AuthGate'
 import { useDownloads } from '../hooks'
 
-/** A blob: link for a saved cover, freed when no longer shown */
-export function useCoverUrl(item: Pick<OfflineItem, 'cover' | 'thumbnailUrl'>): string {
-  const [url, setUrl] = useState('')
-  useEffect(() => {
-    if (!item.cover) { setUrl(''); return }
-    const link = URL.createObjectURL(item.cover)
-    setUrl(link)
-    return () => URL.revokeObjectURL(link)
-  }, [item.cover])
+/** A blob: link for a saved cover, freed when no longer shown; '' while it's being read */
+export function useCoverUrl({ key, hasCover, thumbnailUrl }: Pick<OfflineItem, 'key' | 'hasCover' | 'thumbnailUrl'>): string {
   // The online picture while the saved one is missing (only shows with a connection)
-  return url || item.thumbnailUrl
+  const [url, setUrl] = useState(hasCover ? '' : thumbnailUrl)
+  useEffect(() => {
+    if (!hasCover) { setUrl(thumbnailUrl); return }
+    let gone = false
+    let link = ''
+    readCover(key).catch(() => undefined).then(cover => {
+      if (gone) return
+      if (cover) link = URL.createObjectURL(cover)
+      setUrl(link || thumbnailUrl)
+    })
+    return () => { gone = true; if (link) URL.revokeObjectURL(link) }
+  }, [key, hasCover, thumbnailUrl])
+  return url
 }
 
 export function trackOf(item: OfflineItem): MusicTrack {
@@ -42,7 +50,7 @@ export function trackOf(item: OfflineItem): MusicTrack {
 export default function OnThisPhone() {
   const items = useOfflineStore(s => s.items)
   const loaded = useOfflineStore(s => s.loaded)
-  const { songs, videos, inProgress } = useMemo(() => sections(Object.values(items)), [items])
+  const { songs, podcasts, videos, inProgress } = useMemo(() => sections(Object.values(items)), [items])
   const lists = useOfflineStore(s => s.lists)
   const savedLists = useMemo(() => Object.values(lists).sort((a, b) => a.addedAt - b.addedAt), [lists])
   const tracks = useMemo(() => songs.map(trackOf), [songs])
@@ -59,7 +67,7 @@ export default function OnThisPhone() {
 
       {!loaded ? (
         <p className="py-10 text-center text-sm text-neutral-400">Loading…</p>
-      ) : songs.length + videos.length + inProgress.length === 0 ? (
+      ) : songs.length + podcasts.length + videos.length + inProgress.length === 0 ? (
         <div className="rounded-xl bg-neutral-900 p-5 text-sm text-neutral-300">
           <p className="font-medium text-primary">Nothing saved yet</p>
           <p className="mt-2">
@@ -101,6 +109,8 @@ export default function OnThisPhone() {
         </section>
       )}
 
+      {podcasts.length > 0 && <PodcastsSection items={podcasts} />}
+
       {videos.length > 0 && (
         <section aria-label="Videos">
           <h2 className="mb-2 text-lg font-semibold text-neutral-200">Videos · {videos.length}</h2>
@@ -111,6 +121,37 @@ export default function OnThisPhone() {
       )}
       <ServerDownloadsLink />
     </div>
+  )
+}
+
+/** Saved podcast episodes, under their show */
+function PodcastsSection({ items }: { items: OfflineItem[] }) {
+  const groups = useMemo(() => {
+    const byShow = new Map<string, OfflineItem[]>()
+    for (const i of items) {
+      const key = String(i.track?.showId ?? i.artist)
+      byShow.set(key, [...(byShow.get(key) ?? []), i])
+    }
+    return [...byShow.values()]
+  }, [items])
+  return (
+    <section className="mb-6" aria-label="Podcasts">
+      <h2 className="mb-2 text-lg font-semibold text-neutral-200">Podcasts · {items.length}</h2>
+      {groups.map(group => {
+        const tracks = group.map(trackOf)
+        const showId = group[0].track?.showId
+        return (
+          <div key={group[0].key} className="mb-3" data-testid="saved-podcast-show">
+            <p className="mb-1 text-sm font-medium text-neutral-300">
+              {showId != null ? <Link to={podcastShowPath(showId)} className="hover:underline">{group[0].artist}</Link> : group[0].artist}
+            </p>
+            <div className="-mx-2">
+              {group.map((item, i) => <SongRow key={item.key} item={item} onPlay={() => playTracks(tracks, i)} />)}
+            </div>
+          </div>
+        )
+      })}
+    </section>
   )
 }
 
@@ -175,7 +216,7 @@ export function SavedCovers({ items, className }: { items: OfflineItem[]; classN
 
 function Cover({ item }: { item: OfflineItem }) {
   const url = useCoverUrl(item)
-  return <img src={url} alt="" className="h-full w-full object-cover" />
+  return <CoverImage src={url} className="h-full w-full object-cover" />
 }
 
 function SongRow({ item, onPlay }: { item: OfflineItem; onPlay: () => void }) {
@@ -188,7 +229,7 @@ function VideoRow({ item }: { item: OfflineItem }) {
   return (
     <div className="flex items-center gap-3 rounded-xl bg-neutral-900 p-2 pr-3" data-testid="saved-video">
       <Link to={`/offline/video/${encodeURIComponent(item.id)}`} className="relative shrink-0" aria-label={`Play ${item.title}`}>
-        <img src={cover} alt="" className="aspect-video w-28 rounded-lg bg-neutral-800 object-cover" />
+        <CoverImage src={cover} className="aspect-video w-28 rounded-lg bg-neutral-800 object-cover" />
         <PlayCircle size={28} className="absolute inset-0 m-auto text-white opacity-90 drop-shadow" />
       </Link>
       <Link to={`/offline/video/${encodeURIComponent(item.id)}`} className="min-w-0 flex-1">
@@ -210,8 +251,10 @@ function VideoRow({ item }: { item: OfflineItem }) {
 function ProgressRow({ item }: { item: OfflineItem }) {
   const cover = useCoverUrl(item)
   const failed = item.status === 'failed'
+  const waiting = useOfflineStore(s => !!s.waiting[item.key])
   const status = failed
     ? item.error ?? "Couldn't download"
+    : waiting ? "Can't reach ChruPipe. Trying again…"
     : item.status === 'queued'
       ? 'Waiting'
       : item.status === 'preparing'
@@ -221,7 +264,7 @@ function ProgressRow({ item }: { item: OfflineItem }) {
           : formatBytes(item.bytes)
   return (
     <div className="flex items-center gap-3 rounded-xl bg-neutral-900 p-2 pr-3" data-testid="saving">
-      <img src={cover} alt="" className={`${item.kind === 'video' ? 'aspect-video w-20' : 'h-11 w-11'} shrink-0 rounded bg-neutral-800 object-cover`} />
+      <CoverImage src={cover} className={`${item.kind === 'video' ? 'aspect-video w-20' : 'h-11 w-11'} shrink-0 rounded bg-neutral-800 object-cover`} />
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm">{item.title}</p>
         <p className={`mt-0.5 flex items-start gap-1 text-xs ${failed ? 'text-red-400' : 'text-neutral-400'}`}>

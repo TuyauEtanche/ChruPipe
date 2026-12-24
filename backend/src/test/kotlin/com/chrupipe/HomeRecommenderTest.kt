@@ -32,13 +32,27 @@ class HomeRecommenderTest {
     }
 
     @Test
-    fun `skips watched and old videos`() {
+    fun `skips watched videos and keeps old ones`() {
         val user = setUp()
         HistoryRepository.add(user, AddToHistoryRequest("a1", "a1", "A", "", 60, 60))
         val ids = HomeRecommender.recommend(user).map { it.id }
         assertFalse("a1" in ids, "watched video should be hidden")
-        assertFalse("b-old" in ids, "videos older than 30 days should be hidden")
+        assertTrue("b-old" in ids, "videos older than 30 days should still be listed")
         assertTrue("a2" in ids)
+    }
+
+    @Test
+    fun `very old videos stay newest first and page cleanly`() {
+        val user = setUp()
+        val year = 24L * 365
+        FeedRepository.replaceChannel(
+            "https://yt/B", listOf(video("b12", "B", 12 * year), video("b10", "B", 10 * year), video("b11", "B", 11 * year)),
+            System.currentTimeMillis(),
+        )
+        val all = HomeRecommender.recommend(user, limit = 100).map { it.id }
+        assertEquals(listOf("b10", "b11", "b12"), all.filter { it.startsWith("b") })
+        val paged = (0 until all.size).flatMap { HomeRecommender.recommend(user, limit = 1, offset = it) }.map { it.id }
+        assertEquals(all, paged)
     }
 
     @Test

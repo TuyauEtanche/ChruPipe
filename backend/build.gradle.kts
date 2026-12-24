@@ -6,7 +6,7 @@ plugins {
 }
 
 group = "com.chrupipe"
-version = "2.24.0" // keep in step with frontend/package.json
+version = "2.44.7" // keep in step with frontend/package.json
 
 application {
     mainClass = "com.chrupipe.ApplicationKt"
@@ -46,13 +46,15 @@ dependencies {
     // Ktor client (for download streaming)
     implementation("io.ktor:ktor-client-core:$ktorVersion")
     implementation("io.ktor:ktor-client-cio:$ktorVersion")
+    // Proxy engine: lets /proxy pin the connect address (DNS rebinding) and check the peer; CIO stays for downloads and archive
+    implementation("io.ktor:ktor-client-okhttp:$ktorVersion")
 
     // Serialization
     implementation("io.ktor:ktor-serialization-kotlinx-json:$ktorVersion")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.6.3")
 
     // NewPipeExtractor — the core library
-    implementation("com.github.TeamNewPipe:NewPipeExtractor:v0.26.4")
+    implementation("com.github.TeamNewPipe:NewPipeExtractor:v0.27.1")
 
     // Database — Exposed ORM + SQLite
     implementation("org.jetbrains.exposed:exposed-core:$exposedVersion")
@@ -81,4 +83,6 @@ kotlin {
 tasks.test {
     environment("DOWNLOADS_DIR", layout.buildDirectory.dir("test-downloads").get().asFile.absolutePath)
     environment("DATA_DIR", layout.buildDirectory.dir("test-data").get().asFile.absolutePath)
+    // CI shows only a file and line otherwise: print the message and stack trace of a failed test
+    testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
 }

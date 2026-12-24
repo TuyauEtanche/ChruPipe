@@ -1,5 +1,5 @@
 import { useQuery, useQueries, useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { storageSettingsApi, extractorApi, youtubeApi, historyApi, watchlistApi, playlistApi, subscriptionApi, feedApi, downloadApi } from '../api/client';
+import { storageSettingsApi, extractorApi, youtubeApi, historyApi, watchlistApi, playlistApi, subscriptionApi, feedApi, downloadApi, archiveApi } from '../api/client';
 
 /** Server-wide settings; only admins can read or change them */
 export function useStorageSettings(enabled = true) {
@@ -53,22 +53,26 @@ export function useStream(id: string) {
   })
 }
 
-export function useChannel(id: string) {
-  return useQuery({
-    queryKey: ['channel', id],
+/**
+ * A channel stays fresh for 20 minutes: coming back to it keeps the same first page and next-page token, so the
+ * endless Videos list is not reset (page tokens last 30 minutes on the server)
+ */
+export const CHANNEL_STALE_MS = 20 * 60_000
+
+export function channelQueryOptions(id: string) {
+  return {
+    queryKey: ['channel', id] as const,
     queryFn: () => id.startsWith('http')
       ? extractorApi.getChannel(id)
       : extractorApi.getChannelById(id),
     enabled: !!id,
-  })
+    staleTime: CHANNEL_STALE_MS,
+    gcTime: CHANNEL_STALE_MS,
+  }
 }
 
-export function useTrending() {
-  return useQuery({
-    queryKey: ['trending'],
-    queryFn: () => extractorApi.getTrending(),
-    staleTime: 1000 * 60 * 15,
-  })
+export function useChannel(id: string) {
+  return useQuery(channelQueryOptions(id))
 }
 
 export function useComments(videoId: string) {
@@ -379,5 +383,26 @@ export function useResumeDownload() {
   return useMutation({
     mutationFn: (id: number) => downloadApi.resume(id),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['downloads'] }),
+  })
+}
+
+// ─────────────────────────────────────────────
+// Streamer VOD archives
+// ─────────────────────────────────────────────
+
+export function useArchiveSources() {
+  return useQuery({
+    queryKey: ['archive', 'sources'],
+    queryFn: archiveApi.sources,
+    staleTime: 1000 * 60 * 5,
+  })
+}
+
+/** All of a streamer's VODs (filtering by year and text happens on the page: one request) */
+export function useArchiveVods(source: string) {
+  return useQuery({
+    queryKey: ['archive', 'vods', source],
+    queryFn: () => archiveApi.vods(source),
+    staleTime: 1000 * 60 * 5,
   })
 }

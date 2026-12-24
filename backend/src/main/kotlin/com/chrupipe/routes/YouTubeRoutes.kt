@@ -14,11 +14,16 @@
 
 package com.chrupipe.routes
 
+import com.chrupipe.services.podcast.rethrowGateRefusal
 import com.chrupipe.database.repositories.PopularHiddenRepository
 import com.chrupipe.models.HideChannelRequest
 import com.chrupipe.models.ServiceInfoModel
+import com.chrupipe.services.ChannelBrowse
 import com.chrupipe.services.ExtractorService
+import com.chrupipe.services.MusicService
+import com.chrupipe.services.PageTokenGoneException
 import com.chrupipe.services.StreamExtractionErrorClassifier
+import com.chrupipe.services.VideoUnavailableException
 import io.ktor.http.*
 import io.ktor.server.application.*
 import io.ktor.server.request.*
@@ -56,6 +61,17 @@ fun Route.searchRoutes() {
         val results = ExtractorService.search(query, service)
         call.respond(results)
     }
+
+    // Autocomplete for the search box: GET /search/suggestions?q=lo&service=youtube
+    // Returns a JSON array of strings; a failing source answers 502 (the app then just shows no suggestions).
+    get("/search/suggestions") {
+        val query = call.parameters["q"] ?: ""
+        val service = call.parameters["service"] ?: "youtube"
+        runCatching { ExtractorService.suggestions(query, service) }.fold(
+            onSuccess = { call.respond(it) },
+            onFailure = { it.rethrowGateRefusal(); call.respond(HttpStatusCode.BadGateway, mapOf("error" to "Suggestions are unavailable right now.")) },
+        )
+    }
 }
 
 /**
@@ -70,7 +86,11 @@ fun Route.streamRoutes() {
         try {
             val stream = ExtractorService.getStreams(url)
             call.respond(stream)
+        } catch (e: VideoUnavailableException) {
+            println("[INFO] Stream not available: ${safeForLog(url)}: ${e.message}")
+            throw e
         } catch (e: Exception) {
+            e.rethrowGateRefusal()
             val errorMsg = StreamExtractionErrorClassifier.describe(url, e)
             println("[ERROR] Stream extraction failed: $errorMsg")
             e.printStackTrace()
@@ -85,9 +105,13 @@ fun Route.streamRoutes() {
             ?: return@get call.respond(HttpStatusCode.BadRequest, "Missing video id")
         val url = "https://www.youtube.com/watch?v=$id"
         try {
-            val stream = ExtractorService.getStreams(url)
+            val stream = ExtractorService.getStreams(url, forMusic = call.parameters["for"] == "music")
             call.respond(stream)
+        } catch (e: VideoUnavailableException) {
+            println("[INFO] Stream not available: ${safeForLog(url)}: ${e.message}")
+            throw e
         } catch (e: Exception) {
+            e.rethrowGateRefusal()
             val errorMsg = StreamExtractionErrorClassifier.describe(url, e)
             println("[ERROR] YouTube stream extraction failed: $errorMsg")
             e.printStackTrace()
@@ -105,7 +129,7 @@ fun Route.channelRoutes() {
     get("/channel") {
         val url = call.parameters["url"]
             ?: return@get call.respond(HttpStatusCode.BadRequest, "Missing 'url' parameter")
-        val channel = ExtractorService.getChannel(url)
+        val channel = ExtractorService.getChannel(url, call.userId)
         call.respond(channel)
     }
 
@@ -114,8 +138,51 @@ fun Route.channelRoutes() {
         val id = call.parameters["id"]
             ?: return@get call.respond(HttpStatusCode.BadRequest, "Missing channel id")
         val url = "https://www.youtube.com/channel/$id"
-        val channel = ExtractorService.getChannel(url)
+        val channel = ExtractorService.getChannel(url, call.userId)
         call.respond(channel)
+    }
+
+    // A page of a channel's Videos, Shorts or Live tab (`tab=videos|shorts|livestreams`, default videos); `page` is the nextPage token of the previous page
+    get("/channel/videos") {
+        val url = call.parameters["url"]
+            ?: return@get call.respond(HttpStatusCode.BadRequest, "Missing 'url' parameter")
+        val page = call.parameters["page"]?.takeIf { it.isNotEmpty() }
+        val tab = call.parameters["tab"]?.takeIf { it.isNotEmpty() } ?: "videos"
+        val result = withContext(Dispatchers.IO) { runCatching { ChannelBrowse.channelVideos(url, page, call.userId, tab) } }
+        result.fold(onSuccess = { call.respond(it) }, onFailure = { call.respondChannelFailure(it) })
+    }
+
+    // The channel's own playlists (YouTube's Playlists tab); a channel without one answers an empty list
+    get("/channel/playlists") {
+        val url = call.parameters["url"]
+            ?: return@get call.respond(HttpStatusCode.BadRequest, "Missing 'url' parameter")
+        val page = call.parameters["page"]?.takeIf { it.isNotEmpty() }
+        val result = withContext(Dispatchers.IO) { runCatching { ChannelBrowse.channelPlaylists(url, page, call.userId) } }
+        result.fold(onSuccess = { call.respond(it) }, onFailure = { call.respondChannelFailure(it) })
+    }
+}
+
+/** A YouTube playlist: GET /youtube/playlist?id=PL...&page= (the id is checked, the URL is built here) */
+fun Route.youtubePlaylistRoutes() {
+    get("/youtube/playlist") {
+        val id = call.parameters["id"]
+            ?: return@get call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Missing 'id' parameter"))
+        if (!MusicService.isListId(id)) {
+            return@get call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Invalid playlist id"))
+        }
+        val page = call.parameters["page"]?.takeIf { it.isNotEmpty() }
+        val result = withContext(Dispatchers.IO) { runCatching { ChannelBrowse.playlist(id, page, call.userId) } }
+        result.fold(onSuccess = { call.respond(it) }, onFailure = { call.respondChannelFailure(it) })
+    }
+}
+
+/** 410 for an expired page token (the client restarts from page 1), 400 for bad input, 502 for a YouTube failure */
+private suspend fun ApplicationCall.respondChannelFailure(e: Throwable) {
+    e.rethrowGateRefusal()
+    when (e) {
+        is PageTokenGoneException -> respond(HttpStatusCode.Gone, mapOf("error" to (e.message ?: "Page expired")))
+        is IllegalArgumentException -> respond(HttpStatusCode.BadRequest, mapOf("error" to (e.message ?: "Invalid request")))
+        else -> respond(HttpStatusCode.BadGateway, mapOf("error" to "YouTube could not be reached. Try again."))
     }
 }
 
@@ -126,6 +193,9 @@ fun Route.channelRoutes() {
  * GET /trending?seed=123              → the same seed gives the same page; a
  *                                       new seed shows other popular videos
  * Channels the profile hid from Popular are left out.
+ *
+ *   GET    /popular/feed?service=&seed=&after=   the same list a page at a time
+ *                                            ({videos, nextCursor}), for endless scrolling
  *
  *   GET    /popular/hidden                   channels hidden from Popular
  *   POST   /popular/hidden  {channelUrl, channelName}   "Don't show this"
@@ -138,6 +208,17 @@ fun Route.trendingRoutes() {
         val hidden = PopularHiddenRepository.keys(call.userId)
         val trending = withContext(Dispatchers.IO) { ExtractorService.getPopular(service, seed, hidden) }
         call.respond(trending)
+    }
+
+    get("/popular/feed") {
+        val service = call.parameters["service"] ?: "youtube"
+        val seed = call.parameters["seed"]?.toLongOrNull()
+            ?: return@get call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Missing seed"))
+        val after = call.parameters["after"]
+        val hidden = PopularHiddenRepository.keys(call.userId)
+        val page = withContext(Dispatchers.IO) { ExtractorService.getPopularPage(service, seed, after, hidden) }
+            ?: return@get call.respond(HttpStatusCode.BadGateway, mapOf("error" to "Could not load more popular videos"))
+        call.respond(page)
     }
 
     route("/popular/hidden") {

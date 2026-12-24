@@ -13,25 +13,46 @@
  * silence. So each song is downloaded whole into memory and played from
  * there, and the next one is downloaded while the current one plays.
  *
- * Songs saved on the phone (src/offline) play from there instead, with no
- * connection needed.
+ * Songs and episodes saved on the phone (src/offline) play from there instead,
+ * with no connection needed.
  */
+import { ALL_SESSION_ACTIONS, plannedActions, plannedMetadata, type SessionAction } from './mediaSessionPlan'
 import { extractorApi, musicApi } from '../api/client'
 import { fetchSponsorSegments } from '../api/sponsorblock'
+import { skipCategories, sponsorSkips } from './skipRules'
 import { useAppStore } from '../store/useAppStore'
 import { pickAudioStream, proxyMediaUrl } from '../utils/playback'
 import type { MusicTrack } from '../types'
 import { selectCurrentTrack, useMusicStore, type SidePanel } from './useMusicStore'
 import { clampVolume, nextPanel } from './desktop'
 import { musicLog } from './diagnostics'
-import { savedSongFile } from '../offline/files'
+import { savedSegments, savedSongFile } from '../offline/files'
+import {
+  clampRate, effectiveRate, FORWARD_S, kindOf, nextRate, REWIND_S, skipTarget, type PlaybackKind,
+} from './playbackKind'
+import {
+  idleInterruption, interruptionEnded, interruptionStarted, intentChanged, pausedBySystem, type InterruptionState,
+} from './interruption'
+import { createSleepController } from './sleepTimer'
+import { episodeProgress } from './episodeProgress'
+import {
+  freshRecovery, recordFailure, recovered, retryDelayMs, STALL_MS, type RecoveryState,
+} from './streamRecovery'
+import { audioPlaylistUrl, wantsAudioPlaylist } from './audioPlaylist'
+import { probeRangeSupport } from './rangeProbe'
+import { silentWavDataUrl } from './silentWav'
+import { fetchInPieces } from './pieces'
 import {
   addRecent, insertAfter, nextIndex, previousIndex, QUEUE_LIMIT,
   radioAdditions, removeAt, shuffleUpcoming, songsToKeep,
 } from './queue'
 
-/** 44-byte silent WAV, used to unlock the audio element on the first tap */
-const SILENT = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA='
+/**
+ * A quarter second of silence as a WAV (used to unlock the audio element on the first tap). It has real
+ * samples: the old 44-byte file with an empty data chunk was refused by Firefox ("Failed to open media",
+ * error 4) and by Safari ("Media failed to decode", error 3).
+ */
+const SILENT = silentWavDataUrl()
 /** Song links stop working after a while; fetch a fresh one after this */
 const LINK_MAX_AGE_MS = 10 * 60_000
 /** "Previous" restarts the song instead after this many seconds */
@@ -46,6 +67,8 @@ let audio: HTMLAudioElement | null = null
 let primed = false
 let loadedId: string | null = null
 let loadToken = 0
+/** The song the user just started: the first 'playing' event reports tap-to-sound time (P1) */
+let firstPlay: { token: number; song: string; at: number; from: string; wait: string } | null = null
 let retried = false
 let skipSegments: { start: number; end: number }[] = []
 let lastPositionUpdate = 0
@@ -54,10 +77,57 @@ const links = new Map<string, { url: string; at: number }>()
 /** Songs downloaded into memory: song id → blob: link */
 const downloaded = new Map<string, string>()
 const downloading = new Map<string, Promise<string>>()
+/** Songs being fetched ahead of time (not tapped), with the way to stop them */
+const prefetching = new Map<string, AbortController>()
+/**
+ * A tapped song playing from the stream while its memory copy downloads. It
+ * moves to the memory copy (same spot) only when needed: the stream stalls,
+ * a seek happens with the screen locked, or the screen locks before the
+ * stream has buffered to the end. `want` is the reason a switch is waiting
+ * for the download to finish.
+ */
+let streamMusic: { id: string; token: number; want: string | null } | null = null
+/** The element is changing over to the memory copy: its time is not the listener's position yet */
+let swapping = false
+/** How long a music stream may buffer before the memory copy takes over */
+const MUSIC_STALL_MS = 2500
 /** Each song's exact length from YouTube (seconds), see realDuration() */
 const lengths = new Map<string, number>()
 /** The song whose real end was already handled (see onTimeUpdate) */
 let endedAtRealEnd: string | null = null
+
+/**
+ * What's really inside the audio element, for saving episode progress. Unlike
+ * loadedId it only changes once the new source is attached (and, when
+ * resuming, positioned), so a leftover time from the previous song is never
+ * saved against the new one.
+ */
+let attached: { id: string; kind: PlaybackKind } | null = null
+let lastProgressRecord = 0
+
+/**
+ * Podcasts that aren't saved on the phone stream: the audio element plays the
+ * server's link directly (the browser fetches ranges as needed) instead of the whole file being
+ * downloaded into memory like songs. These track dropped-connection recovery.
+ */
+let recovery: RecoveryState = freshRecovery()
+let recoveringId: string | null = null
+let recoveryInFlight = false
+/** Episodes whose copy on the phone failed once: streamed instead while the server can be reached */
+const badSaved = new Set<string>()
+/** How long the phone's storage may take to hand over a saved episode before it is streamed instead */
+const SAVED_WAIT_MS = 4000
+/** Where the listener is in a streamed episode: browsers can reset currentTime to 0 when a seek's request fails */
+let streamPos = 0
+let stallTimer: ReturnType<typeof setTimeout> | null = null
+let streamResolver: ((track: MusicTrack) => Promise<string>) | null = null
+
+/** Audio interruptions (phone call etc.), see interruption.ts */
+let interruption: InterruptionState = idleInterruption()
+/** pause() was called on purpose and its 'pause' event hasn't arrived yet */
+let pauseOnPurpose = false
+let resuming = false
+let interruptionSession: EventTarget | null = null
 
 /** A seek happened while the page was hidden (screen locked) */
 let seekedWhileHidden = false
@@ -72,6 +142,14 @@ function state(a: HTMLAudioElement): Record<string, unknown> {
   }
 }
 
+/** Pauses because the user (or the app: sleep timer, end of queue, video) asked to; never auto-resumed after an interruption */
+function pauseDeliberately() {
+  const a = el()
+  interruption = intentChanged(interruption)
+  if (!a.paused) pauseOnPurpose = true
+  a.pause()
+}
+
 function el(): HTMLAudioElement {
   if (audio) return audio
   const a = new Audio()
@@ -81,9 +159,24 @@ function el(): HTMLAudioElement {
     'emptied', 'loadedmetadata', 'canplaythrough', 'abort'] as const) {
     a.addEventListener(name, () => musicLog(name, state(a)))
   }
+  a.addEventListener('playing', () => {
+    if (a.src === SILENT) return
+    // Sound is back: a switch that waited only for a stall before anything was heard is no longer needed.
+    // Hidden-screen and seek reasons stay; a new stall asks again.
+    if (streamMusic?.want === 'stream stalled' && streamMusic.token === loadToken) {
+      musicLog('switch to memory dropped', { song: streamMusic.id, reason: 'playing' })
+      streamMusic.want = null
+    }
+    if (!firstPlay || firstPlay.token !== loadToken) return
+    musicLog('first playing', { song: firstPlay.song, msSinceLoad: Date.now() - firstPlay.at, from: firstPlay.from, wait: firstPlay.wait })
+    firstPlay = null
+    void prefetchNext() // held back until the tapped song was audible
+  })
   a.addEventListener('error', () => musicLog('error', { code: a.error?.code ?? '?', message: a.error?.message ?? '', ...state(a) }))
   a.addEventListener('play', () => {
     if (a.src === SILENT) return
+    pauseOnPurpose = false
+    interruption = intentChanged(interruption)
     set({ playing: true, needsTap: false })
     registerLockScreenButtons()
     // One thing at a time: pause any video that's playing
@@ -92,7 +185,10 @@ function el(): HTMLAudioElement {
   })
   a.addEventListener('pause', () => {
     if (a.src === SILENT) return
+    if (pauseOnPurpose) pauseOnPurpose = false
+    else interruption = pausedBySystem(interruption, Date.now())
     set({ playing: false, resumeAt: a.currentTime })
+    saveProgress(true)
     updatePositionState()
   })
   a.addEventListener('waiting', () => set({ loading: true }))
@@ -104,8 +200,12 @@ function el(): HTMLAudioElement {
     updatePositionState()
   })
   a.addEventListener('seeked', updatePositionState)
+  a.addEventListener('ratechange', updatePositionState)
   a.addEventListener('timeupdate', onTimeUpdate)
-  a.addEventListener('ended', () => { if (a.src !== SILENT) void next(true) })
+  a.addEventListener('ended', () => { if (a.src !== SILENT) void onEnded() })
+  // A stream that buffers for too long has probably lost its connection
+  a.addEventListener('waiting', watchStall)
+  for (const name of ['playing', 'canplay', 'pause', 'emptied'] as const) a.addEventListener(name, clearStall)
   a.addEventListener('error', onError)
   a.volume = clampVolume(get().volume)
   audio = a
@@ -125,7 +225,9 @@ function prime() {
 
 function onTimeUpdate() {
   const a = el()
+  if (swapping) return
   const now = Date.now()
+  sleep.check()
   // Skip non-music parts of music videos (SponsorBlock "music_offtopic")
   const t = a.currentTime
   const real = realDuration()
@@ -152,6 +254,12 @@ function onTimeUpdate() {
     lastResumeSave = now
     set({ resumeAt: t })
   }
+  if (recovered(recovery, t)) recovery = freshRecovery()
+  if (!a.seeking && a.readyState >= 2) streamPos = t
+  if (now - lastProgressRecord > 1000) {
+    lastProgressRecord = now
+    saveProgress(false)
+  }
   if (now - lastTick > 15_000) {
     lastTick = now
     musicLog('tick', state(a))
@@ -163,6 +271,7 @@ function onError() {
   if (!a.src || a.src === SILENT || !loadedId) return
   const track = selectCurrentTrack(get())
   if (!track || track.id !== loadedId) return
+  if (kindOf(track) === 'podcast') { void recoverStream(track); return }
   // Most often an expired link: try once more with a fresh one
   if (!retried) {
     retried = true
@@ -179,10 +288,261 @@ function onError() {
   }, 2500)
 }
 
-async function songLink(id: string): Promise<string> {
+// ── Speed, episode progress and sleep timer (see their own modules) ──
+
+/** Where an episode streams from: the app's own link (or the resolver M5 plugs in) */
+function streamSource(track: MusicTrack): Promise<string> {
+  return streamResolver ? streamResolver(track) : songLink(track.id)
+}
+
+/** The episode as saved on this phone, or null when it has to be streamed */
+async function savedEpisode(id: string): Promise<string | null> {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return localCopy(id) // nothing else to play from
+  if (badSaved.has(id)) return null
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const tooSlow = new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), SAVED_WAIT_MS) })
+  try { return await Promise.race([localCopy(id), tooSlow]) } finally { clearTimeout(timer) }
+}
+
+/** Where an episode plays from: this phone, else the stream, else (server out of reach) the phone's copy after all */
+async function episodeSource(track: MusicTrack): Promise<string> {
+  const saved = await savedEpisode(track.id)
+  if (saved) return saved
+  try {
+    return await streamSource(track)
+  } catch (e) {
+    const lastResort = await localCopy(track.id)
+    if (lastResort) return lastResort
+    throw e
+  }
+}
+
+/** The copy on the phone broke while playing: prefer the stream from now on. False when it wasn't playing from the phone. */
+function dropBadSaved(id: string): boolean {
+  const url = downloaded.get(id)
+  if (!url || audio?.src !== url) return false
+  musicLog('saved copy failed', { song: id })
+  badSaved.add(id)
+  downloaded.delete(id)
+  URL.revokeObjectURL(url)
+  return true
+}
+
+/**
+ * Safari gets a streamed episode as a playlist (see audioPlaylist.ts). Every
+ * third try in a row uses the plain file instead, in case the playlist is
+ * what fails.
+ */
+function playlistFor(url: string): string | null {
+  if (recovery.attempts % 3 === 2 || !wantsAudioPlaylist(el())) return null
+  return audioPlaylistUrl(url)
+}
+
+/** For podcast sources that aren't looked up like songs (M5 sets this) */
+export function setStreamSourceResolver(resolver: ((track: MusicTrack) => Promise<string>) | null) {
+  streamResolver = resolver
+}
+
+/** Learns whether the server lets us seek (HTTP ranges); only logged and kept for the UI */
+async function probeStream(url: string, id: string, token: number) {
+  const found = await probeRangeSupport(url)
+  if (token !== loadToken || !found) return
+  musicLog('stream ranges', { song: id, ranges: found.ranges, MB: found.size ? found.size / 1e6 : '?' })
+  set({ streamRanges: found.ranges })
+  registerLockScreenButtons() // seeking is offered only when ranges work
+}
+
+function clearStall() {
+  if (stallTimer !== null) { clearTimeout(stallTimer); stallTimer = null }
+}
+
+/** True when the stream has already buffered to (nearly) the end, so nothing more is needed from the network */
+function streamFullyBuffered(a: HTMLAudioElement): boolean {
+  const end = a.buffered.length ? a.buffered.end(a.buffered.length - 1) : 0
+  const length = realDuration() || (Number.isFinite(a.duration) ? a.duration : 0)
+  return length > 0 && end >= length - 1
+}
+
+/**
+ * A tapped song that started from the stream moves to its memory copy, at the
+ * same spot. Without the copy yet, the switch waits for the download.
+ */
+function swapToMemory(reason: string) {
+  const s = streamMusic
+  if (!s || s.token !== loadToken || !audio) return
+  const url = downloaded.get(s.id)
+  if (!url) {
+    if (!s.want) musicLog('switch to memory waits for the download', { song: s.id, reason })
+    s.want = reason
+    return
+  }
+  streamMusic = null
+  clearStall()
+  const a = audio
+  const at = a.currentTime
+  const wasPlaying = !a.paused
+  const began = Date.now()
+  musicLog('switch to memory', { song: s.id, reason, at, hidden: document.hidden })
+  swapping = true
+  a.addEventListener('loadedmetadata', () => {
+    if (loadToken !== s.token) return
+    a.currentTime = at
+    swapping = false
+  }, { once: true })
+  if (wasPlaying) a.addEventListener('playing', () => musicLog('switched to memory', { song: s.id, reason, gapMs: Date.now() - began }), { once: true })
+  a.src = url
+  if (wasPlaying) void tryPlay()
+}
+
+/** Music playing from the stream: buffering for too long hands over to the memory copy */
+function watchMusicStall() {
+  const s = streamMusic
+  if (!s || s.token !== loadToken || !audio) return
+  stallTimer = setTimeout(() => {
+    stallTimer = null
+    if (!audio || audio.paused || streamMusic?.token !== s.token) return
+    swapToMemory('stream stalled')
+  }, MUSIC_STALL_MS)
+}
+
+function watchStall() {
+  clearStall()
+  if (streamMusic) { watchMusicStall(); return }
+  const track = selectCurrentTrack(get())
+  if (!audio || !track || kindOf(track) !== 'podcast' || track.id !== loadedId) return
+  const token = loadToken
+  stallTimer = setTimeout(() => {
+    stallTimer = null
+    if (token !== loadToken || !audio || audio.paused) return
+    musicLog('stream stalled', state(audio))
+    void recoverStream(track)
+  }, STALL_MS)
+}
+
+/**
+ * The stream broke (network error or a long stall): wait, then load the
+ * episode again at the same spot with a fresh link. Gives up after a few
+ * tries in a row; it does NOT skip to the next episode on its own.
+ */
+async function recoverStream(track: MusicTrack, playAfter?: boolean) {
+  if (recoveryInFlight) return
+  const a = el()
+  const token = loadToken
+  const position = streamPos
+  const wasPlaying = playAfter ?? (!a.paused || get().playing)
+  const wasSaved = dropBadSaved(track.id)
+  const result = recordFailure(recovery, position)
+  recovery = result.state
+  musicLog('stream recovery', { song: track.id, attempt: recovery.attempts, at: position, giveUp: result.giveUp })
+  if (result.giveUp) {
+    recovery = freshRecovery()
+    set({ error: "Couldn't keep playing this episode", loading: false, playing: false })
+    return
+  }
+  recoveryInFlight = true
+  try {
+    set({ loading: true, error: null })
+    links.delete(track.id)
+    await new Promise(resolve => setTimeout(resolve, retryDelayMs(recovery.attempts)))
+    // A copy on the phone needs no network to be tried again
+    if (!wasSaved && typeof window !== 'undefined' && navigator.onLine === false) {
+      await new Promise<void>(resolve => window.addEventListener('online', () => resolve(), { once: true }))
+    }
+    if (token !== loadToken || loadedId !== track.id) return
+    recoveringId = track.id
+    recoveryInFlight = false // load() may need to start another round if it fails
+    void load(track, wasPlaying, position)
+  } finally {
+    recoveryInFlight = false
+  }
+}
+
+/**
+ * The audio element says it ended. A stream cut off early can look like an
+ * ending, so an episode that stops well short of its length is reloaded once
+ * instead of moving on; the second time at the same spot it's accepted.
+ */
+async function onEnded() {
+  const track = selectCurrentTrack(get())
+  if (track && kindOf(track) === 'podcast' && track.id === loadedId && audio) {
+    const known = lengths.get(track.id) || track.duration || 0
+    const t = audio.currentTime
+    const justRetried = recovery.attempts > 0 && t - recovery.failedAt < 5
+    // A copy on the phone can't be cut off: its end is the end
+    if (!audio.src.startsWith('blob:') && known > 0 && known - t > 30 && !justRetried) { void recoverStream(track); return }
+  }
+  await next(true)
+}
+
+/** Sets the audio element's speed for `track` (podcasts: the chosen speed, music: 1x) */
+function applyRate(track: MusicTrack | null = selectCurrentTrack(get())) {
+  if (!audio) return
+  const rate = effectiveRate(kindOf(track), get().rate)
+  // A new source resets playbackRate to defaultPlaybackRate, so set both
+  audio.defaultPlaybackRate = rate
+  audio.playbackRate = rate
+}
+
+/** Remembers how far a podcast episode got; `now` also writes it to storage */
+function saveProgress(now: boolean) {
+  if (!audio || !attached || attached.kind !== 'podcast') return
+  if (attached.id !== loadedId && !now) return
+  // No metadata yet, or mid-seek: the time isn't the listener's position
+  if (audio.readyState < 1 || audio.seeking || audio.src === SILENT) return
+  const duration = attached.id === loadedId ? realDuration() : (Number.isFinite(audio.duration) ? audio.duration : 0)
+  episodeProgress.record(attached.id, audio.currentTime, duration)
+  if (now) episodeProgress.flush()
+  else episodeProgress.flushIfDue()
+}
+
+/** The episode played to its end by itself */
+function markEpisodeDone() {
+  if (attached?.kind === 'podcast') {
+    episodeProgress.markDone(attached.id)
+    episodeProgress.flush()
+  }
+}
+
+/** Sleep timer ran out, or the song it waited for ended: stay on a paused, ready next song */
+async function stopAtBoundary(n: number, index: number) {
+  const a = el()
+  pauseDeliberately()
+  if (n < 0 || n === index) {
+    a.currentTime = 0
+    set({ playing: false, resumeAt: 0, position: 0 })
+    return
+  }
+  set({ index: n, resumeAt: 0, playing: false })
+  await load(get().queue[n], false)
+}
+
+const sleep = createSleepController({
+  now: Date.now,
+  setTimer: (fn, ms) => setTimeout(fn, ms),
+  clearTimer: h => clearTimeout(h as ReturnType<typeof setTimeout>),
+  onFire: () => { musicLog('sleep timer: stop'); if (audio) pauseDeliberately() },
+  onChange: timer => set({ sleep: timer }),
+})
+
+const linkJobs = new Map<string, Promise<string>>()
+
+/** One lookup at a time per song: the stream and the download of a tapped song ask together */
+function songLink(id: string): Promise<string> {
   const cached = links.get(id)
-  if (cached && Date.now() - cached.at < LINK_MAX_AGE_MS) return cached.url
-  const stream = await extractorApi.getStreamById(id)
+  if (cached && Date.now() - cached.at < LINK_MAX_AGE_MS) return Promise.resolve(cached.url)
+  const running = linkJobs.get(id)
+  if (running) return running
+  const job = lookUpLink(id)
+  linkJobs.set(id, job)
+  const done = () => { if (linkJobs.get(id) === job) linkJobs.delete(id) }
+  job.then(done, done)
+  return job
+}
+
+async function lookUpLink(id: string): Promise<string> {
+  const linkStarted = Date.now()
+  const stream = await extractorApi.getStreamById(id, true)
+  musicLog('link', { song: id, ms: Date.now() - linkStarted })
   const audioStream = pickAudioStream(stream)
   if (!audioStream) throw new Error('No audio')
   // YouTube's links carry the exact length (dur=226.413)
@@ -193,42 +553,27 @@ async function songLink(id: string): Promise<string> {
   return url
 }
 
-/** Size of each piece a song is downloaded in */
-const PIECE_BYTES = 1024 * 1024
-
-/**
- * Downloads a file in 1 MB pieces. YouTube answers requests for a range of
- * bytes right away, but can leave a request for the whole file hanging.
- */
-async function fetchInPieces(url: string): Promise<Blob> {
-  const parts: ArrayBuffer[] = []
-  let type = ''
-  let position = 0
-  let total = Infinity
-  while (position < total) {
-    const response = await fetch(url, { headers: { Range: `bytes=${position}-${position + PIECE_BYTES - 1}` } })
-    if (!response.ok) throw new Error(`HTTP ${response.status}`)
-    const part = await response.arrayBuffer()
-    type ||= response.headers.get('content-type') ?? ''
-    const range = response.headers.get('content-range')
-    // A server that ignores ranges sends everything at once
-    total = response.status === 206 && range ? Number(range.split('/')[1]) : part.byteLength
-    if (!Number.isFinite(total) || part.byteLength === 0) {
-      if (part.byteLength > 0) parts.push(part)
-      break
-    }
-    parts.push(part)
-    position += part.byteLength
-  }
-  return new Blob(parts, type ? { type } : undefined)
+/** The song's memory copy when it is ready, or the one saved on this phone; null when it has to come from the network */
+async function localCopy(id: string): Promise<string | null> {
+  const ready = downloaded.get(id)
+  if (ready) return ready
+  const saved = await savedSongFile(id).catch(() => null)
+  if (!saved) return null
+  if (saved.duration > 0) lengths.set(id, saved.duration)
+  musicLog('from phone', { song: id })
+  downloaded.set(id, saved.url)
+  freeOldSongs()
+  return saved.url
 }
 
 /** Downloads the whole song into memory; resolves to a blob: link */
-function download(id: string): Promise<string> {
+function download(id: string, ahead = false): Promise<string> {
   const ready = downloaded.get(id)
   if (ready) return Promise.resolve(ready)
   const pending = downloading.get(id)
   if (pending) return pending
+  const controller = new AbortController()
+  if (ahead) prefetching.set(id, controller)
   const job = (async () => {
     const saved = await savedSongFile(id).catch(() => null)
     if (saved) {
@@ -243,23 +588,40 @@ function download(id: string): Promise<string> {
       try {
         if (attempt > 0) links.delete(id) // maybe an expired link
         const started = Date.now()
-        const blob = await fetchInPieces(await songLink(id))
+        const link = await songLink(id)
+        const linkMs = Date.now() - started
+        const { blob, pieces, firstPieceMs } = await fetchInPieces(link, controller.signal)
         if (blob.size < 16_000) throw new Error('Too small to be a song')
-        musicLog('downloaded', { song: id, MB: blob.size / 1e6, ms: Date.now() - started, type: blob.type })
+        musicLog('downloaded', { song: id, MB: blob.size / 1e6, ms: Date.now() - started, linkMs, pieces, firstPieceMs, type: blob.type })
         const url = URL.createObjectURL(blob)
         downloaded.set(id, url)
         freeOldSongs()
         return url
       } catch (e) {
         lastError = e
+        if (controller.signal.aborted) { musicLog('download cancelled', { song: id }); break }
         musicLog('download failed', { song: id, error: String(e) })
       }
     }
     throw lastError
   })()
   downloading.set(id, job)
-  job.then(() => downloading.delete(id), () => downloading.delete(id))
+  const finished = () => { downloading.delete(id); if (prefetching.get(id) === controller) prefetching.delete(id) }
+  job.then(finished, finished)
   return job
+}
+
+/**
+ * A song the user just started gets the whole connection: any song being
+ * fetched ahead is stopped (the right one is fetched again afterwards).
+ */
+function cancelPrefetchesExcept(id: string) {
+  for (const [other, controller] of prefetching) {
+    if (other === id) continue
+    musicLog('prefetch cancelled', { song: other, for: id })
+    controller.abort()
+    prefetching.delete(other)
+  }
 }
 
 /** Frees downloaded songs that aren't playing, next or previous */
@@ -277,48 +639,111 @@ function freeOldSongs() {
  * Where to play a song from: its download when ready (or within a few
  * seconds), otherwise straight from the server while the download goes on.
  */
-async function songSource(id: string): Promise<string> {
+async function songSource(id: string): Promise<{ url: string; wait: 'ready' | 'downloaded' | 'timeout' | 'failed' }> {
   const ready = downloaded.get(id)
-  if (ready) return ready
+  if (ready) return { url: ready, wait: 'ready' }
   const job = download(id)
-  const timeout = new Promise<null>(resolve => setTimeout(() => resolve(null), DOWNLOAD_WAIT_MS))
-  const url = await Promise.race([job.catch(() => null), timeout])
-  return url ?? songLink(id)
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const timeout = new Promise<'timeout'>(resolve => { timer = setTimeout(() => resolve('timeout'), DOWNLOAD_WAIT_MS) })
+  const result = await Promise.race([job.catch(() => null), timeout])
+  clearTimeout(timer)
+  if (result === 'timeout') return { url: await songLink(id), wait: 'timeout' }
+  if (result === null) return { url: await songLink(id), wait: 'failed' }
+  return { url: result, wait: 'downloaded' }
 }
 
 /** Loads the song into the audio element, and starts it when `play` */
 async function load(track: MusicTrack, play: boolean, startAt = 0) {
+  // The same song is already loading for play and nothing was heard yet: a second request changes nothing
+  if (play && startAt === 0 && !retried && firstPlay && firstPlay.song === track.id && firstPlay.token === loadToken
+    && loadedId === track.id && kindOf(track) !== 'podcast' && recoveringId !== track.id
+    && !get().error && !get().needsTap) {
+    musicLog('load ignored', { song: track.id, reason: 'already loading' })
+    return
+  }
   const token = ++loadToken
+  interruption = intentChanged(interruption) // a new song: nothing left to resume
+  saveProgress(true) // the song being left, before loadedId moves on
+  attached = null
+  clearStall()
+  streamMusic = null
+  swapping = false
+  if (recoveringId !== track.id) recovery = freshRecovery() // a new episode, not a reload of the same one
+  recoveringId = null
   loadedId = track.id
   endedAtRealEnd = null
   if (startAt === 0) retried = false
+  // Podcasts pick up where that episode was left (0 when new or finished)
+  if (startAt === 0 && kindOf(track) === 'podcast') startAt = episodeProgress.resumePosition(track.id)
+  sleep.trackChanged(track.id)
   skipSegments = []
-  set({ loading: true, error: null, position: startAt, duration: track.duration || 0, needsTap: false })
+  streamPos = startAt
+  set({ loading: true, error: null, streamRanges: null, position: startAt, duration: track.duration || 0, needsTap: false })
   setMetadata(track)
+  registerLockScreenButtons() // buttons differ per kind
   // Restart the lock screen's timer now; otherwise it keeps counting on from
   // the previous song until the new one has loaded
   resetPositionState(track, startAt)
-  if (play) set(s => ({ recent: addRecent(s.recent, track) }))
+  // Recent songs feed Music home and radio seeds: episodes stay out of them
+  if (play && kindOf(track) === 'music') set(s => ({ recent: addRecent(s.recent, track) }))
+  const started = Date.now()
+  firstPlay = play ? { token, song: track.id, at: started, from: 'unknown', wait: 'n/a' } : null
   musicLog('load', { song: track.id, play, startAt, hidden: document.hidden })
   try {
-    const started = Date.now()
-    const url = retried ? await songLink(track.id) : await songSource(track.id)
-    musicLog('source', { song: track.id, from: url.startsWith('blob:') ? 'memory' : 'stream', ms: Date.now() - started })
+    const streaming = kindOf(track) === 'podcast'
+    let wait = 'n/a'
+    let url: string
+    if (streaming) url = await episodeSource(track)
+    else if (retried) { url = await songLink(track.id); wait = 'retry' }
+    else if (play) {
+      // Playing now: the memory copy when there is one, otherwise the stream right away while the copy downloads
+      cancelPrefetchesExcept(track.id)
+      const local = await localCopy(track.id)
+      if (local) { url = local; wait = 'ready' }
+      else {
+        const copy = download(track.id)
+        url = await songLink(track.id)
+        wait = 'stream'
+        streamMusic = { id: track.id, token, want: null }
+        copy.then(() => { if (streamMusic?.token === token && streamMusic.want) swapToMemory(streamMusic.want) }, () => {})
+      }
+    }
+    else { cancelPrefetchesExcept(track.id); const source = await songSource(track.id); url = source.url; wait = source.wait }
+    const from = url.startsWith('blob:') ? 'memory' : 'stream'
+    // wait: ready (already downloaded), downloaded (waited for it), timeout (the DOWNLOAD_WAIT_MS wait ran out), failed
+    musicLog('source', { song: track.id, from, wait, timeoutFired: wait === 'timeout', ms: Date.now() - started })
+    if (firstPlay?.token === token) { firstPlay.from = from; firstPlay.wait = wait }
     if (token !== loadToken) return
     const a = el()
-    a.src = url
+    swapping = false
+    const playlist = streaming && from === 'stream' ? playlistFor(url) : null
+    if (playlist) musicLog('as playlist', { song: track.id })
+    a.src = playlist ?? url
+    applyRate(track)
+    if (streaming && (from === 'memory' || playlist)) {
+      set({ streamRanges: true }) // a file on the phone, or a playlist, can always seek
+      registerLockScreenButtons()
+    } else if (streaming) void probeStream(url, track.id, token)
     if (startAt > 0) {
       a.addEventListener('loadedmetadata', () => { a.currentTime = startAt }, { once: true })
+      // Only after the jump to startAt: until then the time reads 0
+      a.addEventListener('loadedmetadata', () => {
+        if (token === loadToken) attached = { id: track.id, kind: kindOf(track) }
+      }, { once: true })
+    } else {
+      attached = { id: track.id, kind: kindOf(track) }
     }
     if (play) await tryPlay()
     else set({ loading: false })
   } catch {
     if (token !== loadToken) return
+    // An episode that can't be reached is retried (offline, expired link), never skipped
+    if (kindOf(track) === 'podcast') { void recoverStream(track, play); return }
     set({ error: "Couldn't load this song", loading: false, playing: false })
     if (play) setTimeout(() => { if (loadToken === token) void next(true) }, 2500)
     return
   }
-  void loadSkipSegments(track.id, token)
+  void loadSkipSegments(track, token)
   void prefetchNext()
   void extendWithRadioIfLast()
 }
@@ -333,19 +758,33 @@ async function tryPlay() {
   }
 }
 
-async function loadSkipSegments(id: string, token: number) {
+async function loadSkipSegments(track: MusicTrack, token: number) {
   const prefs = useAppStore.getState()
-  if (!prefs.musicSkipNonMusic) return
-  const segments = await fetchSponsorSegments(id, ['music_offtopic'])
+  const kind = kindOf(track) === 'podcast' ? 'podcast' : 'song'
+  const wanted = skipCategories(kind, prefs)
+  if (wanted.length === 0) return
+  // Saved on this phone: use what was kept with it (works with no connection)
+  const kept = await savedSegments('song', track.id).catch(() => undefined)
   if (token !== loadToken) return
-  skipSegments = segments.map(s => ({ start: s.startTime, end: s.endTime }))
+  if (kept) { skipSegments = sponsorSkips(kind, prefs, kept); return }
+  if (navigator.onLine === false) return
+  const found = await fetchSponsorSegments(track.id, wanted)
+  if (token !== loadToken) return
+  skipSegments = sponsorSkips(kind, prefs, found.map(s => ({ start: s.startTime, end: s.endTime, category: s.category })))
 }
 
 /** Fetches the next song's link ahead of time, so it starts right away */
 async function prefetchNext() {
+  // The tapped song gets the whole connection until it is audible (the 'playing' handler calls this again)
+  if (firstPlay && firstPlay.token === loadToken) return
   const { queue, index, repeat } = get()
   const n = nextIndex(queue.length, index, repeat, false)
-  if (n >= 0 && n !== index) await download(queue[n].id).catch(() => {})
+  // Episodes are never downloaded whole: only their link is made ready (not even that when saved on the phone)
+  if (n >= 0 && n !== index && kindOf(queue[n]) === 'podcast') {
+    const episode = queue[n]
+    void savedEpisode(episode.id).then(saved => saved ?? streamSource(episode)).catch(() => {})
+  }
+  else if (n >= 0 && n !== index) await download(queue[n].id, true).catch(() => {})
   freeOldSongs()
 }
 
@@ -357,6 +796,7 @@ async function extendWithRadioIfLast() {
   const { queue, index, repeat, radioLoading } = get()
   if (!useAppStore.getState().autoplay || repeat !== 'off' || radioLoading) return
   if (index < 0 || index !== queue.length - 1) return
+  if (kindOf(queue[index]) !== 'music') return // an episode is not followed by similar songs
   await addRadio(queue[index].id)
 }
 
@@ -385,11 +825,7 @@ async function addRadio(seedId: string, replaceUpcoming = false): Promise<number
 function setMetadata(track: MusicTrack) {
   if (!('mediaSession' in navigator)) return
   try {
-    navigator.mediaSession.metadata = new MediaMetadata({
-      title: track.title,
-      artist: track.artist,
-      artwork: track.thumbnailUrl ? [{ src: track.thumbnailUrl, sizes: '544x544' }] : [],
-    })
+    navigator.mediaSession.metadata = new MediaMetadata(plannedMetadata(track))
   } catch { /* old browsers */ }
 }
 
@@ -397,7 +833,7 @@ function resetPositionState(track: MusicTrack, position: number) {
   if (!('mediaSession' in navigator) || !navigator.mediaSession.setPositionState) return
   try {
     if (track.duration > 0) {
-      navigator.mediaSession.setPositionState({ duration: track.duration, position: Math.min(position, track.duration), playbackRate: 1 })
+      navigator.mediaSession.setPositionState({ duration: track.duration, position: Math.min(position, track.duration), playbackRate: effectiveRate(kindOf(track), get().rate) })
     } else {
       navigator.mediaSession.setPositionState()
     }
@@ -448,6 +884,55 @@ function healAfterHiddenSeek() {
   void tryPlay()
 }
 
+/** Keeps the UI's playing flag equal to the real element */
+function syncPlaying() {
+  if (!audio || audio.src === SILENT || !audio.src) return
+  if (get().playing === audio.paused) set({ playing: !audio.paused, ...(audio.paused ? { resumeAt: audio.currentTime } : {}) })
+}
+
+/** The system took the audio session away (or gave it back). Only on browsers with navigator.audioSession. */
+function onAudioSessionChange() {
+  const session = interruptionSession as (EventTarget & { state?: string }) | null
+  const interrupted = session?.state === 'interrupted'
+  if (interrupted) {
+    const playing = !!audio && !audio.paused
+    interruption = interruptionStarted(interruption, playing, Date.now())
+    musicLog('interrupted', { willResume: interruption.resume, ...(audio ? state(audio) : {}) })
+    saveProgress(true) // the position survives whatever happens next
+    syncPlaying()
+    return
+  }
+  // "inactive" (no audio session right now) is not proof the interruption is over: keep waiting for "active"
+  if (session?.state !== 'active') { musicLog('audio session', { state: session?.state ?? '?' }); return }
+  const ended = interruptionEnded(interruption)
+  interruption = ended.state
+  if (!ended.resume) { syncPlaying(); return }
+  musicLog('interruption over: resuming')
+  void resumeAfterInterruption()
+}
+
+async function resumeAfterInterruption() {
+  if (resuming) return // one attempt at a time
+  resuming = true
+  try {
+    const a = audio
+    const track = selectCurrentTrack(get())
+    if (!a || !track || track.id !== loadedId || get().queue.length === 0) return
+    if (!a.paused) { syncPlaying(); return } // already playing again
+    if (a.error || !a.src || a.src === SILENT) {
+      await load(track, true, get().resumeAt) // the element lost its source: same spot, fresh load
+      return
+    }
+    await tryPlay()
+    if (a.paused && !get().needsTap) {
+      musicLog('interruption: could not resume')
+      set({ playing: false, loading: false })
+    }
+  } finally {
+    resuming = false
+  }
+}
+
 let initialized = false
 
 /** Sets up the lock-screen buttons and the music/video hand-off; call once */
@@ -457,16 +942,30 @@ export function initMusicPlayer() {
   musicLog('start', { ua: navigator.userAgent.slice(0, 120) })
   document.addEventListener('visibilitychange', () => {
     musicLog(document.hidden ? 'screen hidden' : 'screen visible', audio ? state(audio) : undefined)
-    if (!document.hidden) healAfterHiddenSeek()
+    if (document.hidden) {
+      saveProgress(true)
+      // The screen locked before the stream was fully buffered: it may starve in the background
+      if (streamMusic && audio && !streamFullyBuffered(audio)) swapToMemory('screen hidden before the stream was buffered')
+    } else { healAfterHiddenSeek(); sleep.check() }
   })
-  window.addEventListener('pagehide', () => musicLog('pagehide'))
-  window.addEventListener('pageshow', () => musicLog('pageshow'))
+  window.addEventListener('pagehide', () => { musicLog('pagehide'); saveProgress(true) })
+  window.addEventListener('pageshow', () => { musicLog('pageshow'); sleep.check() })
   document.addEventListener('freeze', () => musicLog('freeze'))
   document.addEventListener('resume', () => musicLog('resume'))
   // A video started playing: pause the music
   document.addEventListener('play', e => {
-    if (audio && e.target !== audio && e.target instanceof HTMLVideoElement && !audio.paused) audio.pause()
+    if (audio && e.target !== audio && e.target instanceof HTMLVideoElement && !audio.paused) pauseDeliberately()
   }, true)
+  const session = (navigator as Navigator & { audioSession?: EventTarget }).audioSession
+  // Safari has navigator.audioSession but may lack `state`/`statechange`: only listen when state is really there
+  if (session && typeof (session as { state?: unknown }).state === 'string') {
+    if (!interruptionSession) {
+      interruptionSession = session
+      session.addEventListener('statechange', onAudioSessionChange)
+    }
+  } else {
+    musicLog('interruptions: audioSession state not supported (no automatic resume)')
+  }
   registerLockScreenButtons()
 }
 
@@ -483,18 +982,19 @@ function registerLockScreenButtons() {
     buttonsLogged = true
     return
   }
-  const handlers: [MediaSessionAction, MediaSessionActionHandler | null][] = [
-    ['play', () => { void toggle(true) }],
-    ['pause', () => { el().pause() }],
-    ['nexttrack', () => { void next(false) }],
-    ['previoustrack', () => { void previous() }],
-    ['seekto', d => { if (d.seekTime != null) seek(d.seekTime) }],
-    // No ±10 s: iPhones show those instead of previous/next song when offered
-    ['seekforward', null],
-    ['seekbackward', null],
-  ]
+  const wanted = plannedActions(selectCurrentTrack(get()), get().streamRanges)
+  const handlers: Record<SessionAction, MediaSessionActionHandler> = {
+    play: () => { void toggle(true) },
+    pause: () => { pauseDeliberately() },
+    nexttrack: () => { void next(false) },
+    previoustrack: () => { void previous() },
+    seekto: d => { if (d.seekTime != null) seek(d.seekTime) },
+    seekforward: () => skip(FORWARD_S),
+    seekbackward: () => skip(-REWIND_S),
+  }
   const refused: string[] = []
-  for (const [action, handler] of handlers) {
+  for (const action of ALL_SESSION_ACTIONS) {
+    const handler = wanted.has(action) ? handlers[action] : null
     const logged: MediaSessionActionHandler | null = handler && (d => {
       musicLog(`lock screen: ${action}`, d.seekTime != null ? { to: d.seekTime, fast: d.fastSeek ?? false } : undefined)
       handler(d)
@@ -563,7 +1063,7 @@ export async function toggle(forcePlay = false) {
     set({ error: null })
     await tryPlay()
   } else {
-    a.pause()
+    pauseDeliberately()
   }
 }
 
@@ -571,15 +1071,21 @@ export async function next(auto = false) {
   const { queue, index, repeat } = get()
   let n = nextIndex(queue.length, index, repeat, auto)
   musicLog('next', { auto, from: index, to: n, length: queue.length, hidden: document.hidden })
-  if (n < 0 && auto && useAppStore.getState().autoplay && queue.length > 0) {
-    // Out of songs: add similar ones and keep going
+  if (auto) markEpisodeDone()
+  // "End of track" sleep timer: stop here, with the next song ready but paused
+  if (auto && sleep.trackEnded()) {
+    await stopAtBoundary(n, index)
+    return
+  }
+  if (n < 0 && auto && useAppStore.getState().autoplay && queue.length > 0 && kindOf(queue[queue.length - 1]) === 'music') {
+    // Out of songs: add similar ones and keep going (never songs after an episode)
     const added = await addRadio(queue[queue.length - 1].id)
     if (added > 0) n = index + 1
   }
   if (n < 0) {
     // End of the queue: stop at the start of the last song
     const a = el()
-    a.pause()
+    pauseDeliberately()
     a.currentTime = 0
     set({ playing: false, resumeAt: 0, position: 0 })
     return
@@ -631,17 +1137,33 @@ export function removeFromQueue(i: number) {
 }
 
 export function clearQueue() {
+  saveProgress(true)
+  attached = null
+  clearStall()
+  recovery = freshRecovery()
+  sleep.cancel()
   loadToken++
   loadedId = null
+  interruption = idleInterruption()
   if (audio) {
-    audio.pause()
+    pauseDeliberately()
     audio.removeAttribute('src')
     audio.load()
   }
   set({ queue: [], index: -1, playing: false, position: 0, duration: 0, resumeAt: 0, error: null, loading: false })
   for (const url of downloaded.values()) URL.revokeObjectURL(url)
   downloaded.clear()
-  if ('mediaSession' in navigator) navigator.mediaSession.metadata = null
+  clearMediaSession()
+}
+
+/** Nothing is playing any more: no metadata, no buttons, no stale position */
+function clearMediaSession() {
+  if (!('mediaSession' in navigator)) return
+  const ms = navigator.mediaSession
+  try { ms.metadata = null } catch { /* ignore */ }
+  registerLockScreenButtons() // no current track: every action is removed
+  try { ms.setPositionState?.() } catch { /* ignore */ }
+  try { ms.playbackState = 'none' } catch { /* ignore */ }
 }
 
 export function seek(seconds: number) {
@@ -651,7 +1173,52 @@ export function seek(seconds: number) {
   if (document.hidden) seekedWhileHidden = true
   musicLog('seek', { to: seconds, hidden: document.hidden })
   a.currentTime = Math.min(Math.max(0, seconds), Math.max(0, duration - 0.25))
+  streamPos = a.currentTime
   set({ position: a.currentTime })
+  // A seek on a locked screen can't be served by a stream the lock froze: use the memory copy
+  if (document.hidden && streamMusic) {
+    swapToMemory('seek while hidden')
+    if (!streamMusic) seekedWhileHidden = false
+  }
+}
+
+/** Podcast speed (music stays at 1x); remembered on this device */
+export function setRate(rate: number) {
+  set({ rate: clampRate(rate) })
+  applyRate()
+}
+
+/** Next speed in the list, wrapping around */
+export function cycleRate() {
+  setRate(nextRate(get().rate))
+}
+
+/** Moves the playing song/episode by `seconds` (negative goes back) */
+export function skip(seconds: number) {
+  if (!loadedId) return
+  seek(skipTarget(el().currentTime, seconds, realDuration() || get().duration))
+}
+
+/** Where the audio really is (seconds), for things that follow it, like the episode video */
+export function audioTime(): number {
+  return audio && Number.isFinite(audio.currentTime) ? audio.currentTime : 0
+}
+
+export const rewind = () => skip(-REWIND_S)
+export const forward = () => skip(FORWARD_S)
+
+/** Pauses after this many minutes */
+export function startSleepTimer(minutes: number) {
+  sleep.startIn(minutes)
+}
+
+/** Pauses when the playing song/episode ends, leaving the next one ready */
+export function sleepAtEndOfTrack() {
+  sleep.startAtTrackEnd(selectCurrentTrack(get())?.id ?? null)
+}
+
+export function cancelSleepTimer() {
+  sleep.cancel()
 }
 
 export function toggleShuffle() {

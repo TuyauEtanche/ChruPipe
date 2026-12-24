@@ -89,6 +89,8 @@ export interface StreamModel {
   thumbnailUrl: string
   /** Named sections of the video (YouTube chapters) */
   chapters?: Chapter[]
+  /** A live stream right now */
+  isLive?: boolean
 }
 
 export interface Chapter {
@@ -118,6 +120,44 @@ export interface ChannelModel {
   bannerUrl: string
   videos: VideoModel[]
   service: string
+  /** Ids of the channel's tabs: videos, shorts, livestreams, playlists */
+  tabs?: string[]
+  /** Opaque token for the next page of videos; absent at the end */
+  nextPage?: string | null
+}
+
+/** One page of a channel's Videos tab (GET /channel/videos) */
+export interface ChannelVideosPage {
+  videos: VideoModel[]
+  nextPage?: string | null
+}
+
+/** A creator-made YouTube playlist from a channel's Playlists tab */
+export interface ChannelPlaylistItem {
+  id: string
+  title: string
+  thumbnailUrl: string
+  /** -1 when YouTube does not say */
+  videoCount: number
+  uploader: string
+}
+
+/** A YouTube playlist with one page of its videos (GET /youtube/playlist). Later pages carry no header fields. */
+export interface YoutubePlaylistPage {
+  id: string
+  title: string
+  uploader: string
+  uploaderUrl: string
+  thumbnailUrl: string
+  /** -1 when unknown */
+  videoCount: number
+  videos: VideoModel[]
+  nextPage?: string | null
+}
+
+export interface ChannelPlaylistsPage {
+  items: ChannelPlaylistItem[]
+  nextPage?: string | null
 }
 
 // ─────────────────────────────────────────────
@@ -234,7 +274,6 @@ export interface DownloadModel {
   title: string
   uploader: string
   thumbnailUrl: string
-  filePath: string
   fileSize: number
   downloadedBytes: number
   status: DownloadStatus
@@ -242,8 +281,10 @@ export interface DownloadModel {
   isAudioOnly: boolean
   createdAt: string
   service: string
-  streamUrl?: string | null  // stored for retry; null on legacy records
-  subtitleUrl?: string | null
+  /** It can be retried (or resumed) from what the server stored */
+  canRetry?: boolean
+  /** It was made with captions */
+  hasSubtitles?: boolean
   subtitleLanguage?: string | null
   /** Made for a phone to save (see src/offline); never listed on the Downloads page */
   forPhone?: boolean
@@ -279,6 +320,9 @@ export interface AuthStatus {
 // ─────────────────────────────────────────────
 
 /** A song; plays as audio only */
+/** What the audio engine is playing: songs, or podcast episodes (speed, skip, progress) */
+export type PlaybackKind = 'music' | 'podcast'
+
 export interface MusicTrack {
   id: string
   title: string
@@ -286,6 +330,10 @@ export interface MusicTrack {
   artistUrl?: string
   duration: number        // seconds
   thumbnailUrl: string
+  /** Absent means 'music' */
+  kind?: PlaybackKind
+  /** Podcast episodes: the catalog show it belongs to (for the show page link) */
+  showId?: number
 }
 
 export interface MusicCollection {
@@ -364,4 +412,130 @@ export interface FollowedArtist {
   url: string
   thumbnailUrl: string
   followedAt: number
+}
+
+// ─────────────────────────────────────────────
+// Streamer VOD archives
+// ─────────────────────────────────────────────
+
+export interface ArchiveSourceModel {
+  id: string
+  displayName: string
+  avatarUrl: string
+  vodCount: number
+  latestDate?: string | null
+  notOnArchive?: number
+}
+
+/** A VOD as a video card plus the archive-only details */
+export interface ArchiveVodModel {
+  video: VideoModel
+  key: string
+  originalTitle?: string | null
+  platform?: string | null
+  sizeBytes: number
+  youtubeUrl?: string | null
+  /** Only a YouTube upload with no archive file: the card opens YouTube. Everything else opens the archive file. */
+  notOnArchive?: boolean
+  /** Files stitched into this entry (restarts and parts of one broadcast); 1 or missing = a normal file */
+  parts?: number
+}
+
+/** One file of a stitched entry on the combined timeline */
+export interface ArchiveChainPart {
+  key: string
+  offsetSec: number
+  durationSec: number
+  /** Permanent link to this file */
+  publicUrl?: string | null
+}
+
+export interface ArchivePlayModel {
+  url: string
+  expiresAt: number
+  vod: ArchiveVodModel
+  /** HLS playlist for Safari/iOS (token in the link); the MP4 in `url` stays the fallback */
+  hlsUrl?: string | null
+  /** Permanent unsigned archive link, the one to share (the signed `url` is for playing only) */
+  publicUrl?: string | null
+  /** Set for a stitched entry (2+ files): plays only as HLS (hls.js where the browser has no native HLS) */
+  chain?: ArchiveChainPart[] | null
+}
+
+// ── Podcasts (M5.2a). Server models: backend/.../models/PodcastModels.kt ──
+
+/** A show in the shared catalog */
+export interface PodcastShow {
+  id: number
+  sourceType: string
+  sourceId: string
+  title: string
+  publisher: string
+  publisherId: string
+  description: string
+  thumbnailUrl: string
+  episodeCount?: number | null
+  flaggedPodcast: boolean
+}
+
+/** What a pasted link points at; nothing is saved or followed */
+export interface PodcastResolved {
+  sourceType: string
+  sourceId: string
+  title: string
+  publisher: string
+  publisherId: string
+  description: string
+  thumbnailUrl: string
+  episodeCount?: number | null
+  isPodcastShowPage?: boolean | null
+  /** Set when the show is already in the catalog */
+  catalogId?: number | null
+}
+
+export interface PodcastRefreshInfo {
+  status: string
+  lastRefreshedAt?: string | null
+  lastAttemptAt?: string | null
+  nextRefreshAt?: string | null
+  error?: string | null
+  refreshing: boolean
+  queued: boolean
+}
+
+export interface PodcastSubscription {
+  showId: number
+  show: PodcastShow
+  addedVia: string
+  subscribedAt: string
+  refresh: PodcastRefreshInfo
+}
+
+export interface PodcastEpisode {
+  videoId: string
+  title: string
+  durationSeconds?: number | null
+  thumbnailUrl: string
+  position?: number | null
+  status?: string | null
+  firstSeenAt?: string | null
+  /** Approximate publish date (yyyy-MM-dd) the server worked out from YouTube's relative text */
+  publishedAt?: string | null
+  /** day | week | month | year */
+  publishedPrecision?: string | null
+  /** Plain text, filled in by the server after a refresh (never HTML) */
+  description?: string | null
+}
+
+export interface PodcastEpisodePage {
+  showId: number
+  generation: number
+  episodes: PodcastEpisode[]
+  nextCursor?: string | null
+}
+
+/** One page of the Popular tab; nextCursor is null when there are no more videos */
+export interface PopularPage {
+  videos: VideoModel[]
+  nextCursor: string | null
 }

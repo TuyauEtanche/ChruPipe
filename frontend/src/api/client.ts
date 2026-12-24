@@ -12,12 +12,14 @@
 
 import axios from 'axios'
 import type {
-  SearchModel, VideoModel, StreamModel, ChannelModel,
+  SearchModel, PopularPage, VideoModel, StreamModel, ChannelModel, ChannelVideosPage, ChannelPlaylistsPage, YoutubePlaylistPage,
   CommentsModel, HistoryModel, WatchlistModel, PlaylistModel,
   PlaylistWithVideos, SubscriptionModel, DownloadModel, ServiceInfo,
   UserModel, AuthStatus, DownloadUsage,
   MusicSearchResult, MusicSearchType, MusicCollectionDetails, MusicTrack,
+  ArchiveSourceModel, ArchiveVodModel, ArchivePlayModel,
   MusicArtistPage, MusicPlaylistSummary, MusicPlaylistDetails, FollowedArtist, MusicCollection, MusicArtist,
+  PodcastShow, PodcastResolved, PodcastSubscription, PodcastEpisodePage,
 } from '../types'
 
 const api = axios.create({
@@ -42,13 +44,34 @@ api.interceptors.response.use(
   },
 )
 
-/** The server's error message for a failed request, if it sent one */
+/** Said when ChruPipe can't be reached (no network, or the proxy in front of it answers 502/503/504) */
+export const CANT_REACH_MESSAGE = "Can't reach ChruPipe right now."
+
+/** A message longer than this is a page or a dump, not something to show a person */
+const MAX_ERROR_MESSAGE = 200
+
+/** True when the request never got an answer from ChruPipe: no connection, or the proxy in front of it is down */
+export function isUnreachable(error: unknown): boolean {
+  const e = error as { response?: { status?: number }; code?: string; message?: string } | undefined
+  if (!e || typeof e !== 'object') return false
+  const status = e.response?.status
+  if (status === 502 || status === 503 || status === 504) return true
+  return !e.response && (e.code === 'ERR_NETWORK' || e.code === 'ECONNABORTED' || e.message === 'Network Error')
+}
+
+/**
+ * The server's error message for a failed request, if it sent a short readable one. Never HTML or a long body (a proxy's
+ * error page), and a request that couldn't reach ChruPipe says so in one line instead of the caller's fallback.
+ */
 export function apiErrorMessage(error: unknown, fallback = 'Something went wrong'): string {
+  if (isUnreachable(error)) return CANT_REACH_MESSAGE
   const data = (error as { response?: { data?: unknown } })?.response?.data
-  if (data && typeof data === 'object' && 'error' in data && typeof (data as { error: unknown }).error === 'string') {
+  const usable = (text: unknown): text is string =>
+    typeof text === 'string' && text.trim() !== '' && text.length <= MAX_ERROR_MESSAGE && !/^\s*</.test(text)
+  if (data && typeof data === 'object' && 'error' in data && usable((data as { error: unknown }).error)) {
     return (data as { error: string }).error
   }
-  if (typeof data === 'string' && data) return data
+  if (usable(data)) return data
   return fallback
 }
 
@@ -109,6 +132,10 @@ export const extractorApi = {
   search: (q: string, service = 'youtube') =>
     api.get<SearchModel>('/search', { params: { q, service } }).then(r => r.data),
 
+  /** Autocomplete phrases for a half-typed search (empty list if the backend has none). */
+  suggestions: (q: string, service = 'youtube', signal?: AbortSignal) =>
+    api.get<string[]>('/search/suggestions', { params: { q, service }, signal }).then(r => r.data),
+
   /**
    * Get stream URLs for any content by its full URL.
    * Service is auto-detected from the URL on the backend.
@@ -120,14 +147,26 @@ export const extractorApi = {
   /**
    * Get stream URLs for a YouTube video by ID (legacy shorthand).
    */
-  getStreamById: (id: string) =>
-    api.get<StreamModel>(`/stream/${id}`).then(r => r.data),
+  getStreamById: (id: string, forMusic = false) =>
+    api.get<StreamModel>(`/stream/${id}`, forMusic ? { params: { for: 'music' } } : undefined).then(r => r.data),
 
   /**
    * Get channel/artist info by full URL.
    */
   getChannel: (url: string) =>
     api.get<ChannelModel>('/channel', { params: { url } }).then(r => r.data),
+
+  /** A page of a channel's Videos tab (or its Shorts / Live tab with `tab`); `page` is the previous page's nextPage token. 410 = token expired. */
+  getChannelVideos: (url: string, page?: string, tab?: 'shorts' | 'livestreams') =>
+    api.get<ChannelVideosPage>('/channel/videos', { params: { url, ...(page ? { page } : {}), ...(tab ? { tab } : {}) } }).then(r => r.data),
+
+  /** A page of the channel's own YouTube playlists (empty when it has none) */
+  getChannelPlaylists: (url: string, page?: string) =>
+    api.get<ChannelPlaylistsPage>('/channel/playlists', { params: page ? { url, page } : { url } }).then(r => r.data),
+
+  /** A YouTube playlist: the header and first videos, or `page` (a nextPage token) for later videos. 410 = token expired. */
+  getYoutubePlaylist: (id: string, page?: string) =>
+    api.get<YoutubePlaylistPage>('/youtube/playlist', { params: page ? { id, page } : { id } }).then(r => r.data),
 
   /**
    * Get YouTube channel by ID (legacy shorthand).
@@ -136,11 +175,11 @@ export const extractorApi = {
     api.get<ChannelModel>(`/channel/${id}`).then(r => r.data),
 
   /**
-   * Get trending/featured content for a service.
+   * A page of the Popular feed; pass the previous page's nextCursor as [after].
    * @param service Service ID (default: "youtube")
    */
-  getTrending: (service = 'youtube', seed?: number) =>
-    api.get<VideoModel[]>('/trending', { params: seed == null ? { service } : { service, seed } }).then(r => r.data),
+  getPopular: (service: string, seed: number, after?: string) =>
+    api.get<PopularPage>('/popular/feed', { params: { service, seed, after } }).then(r => r.data),
 
   /**
    * Get comments for a video by full URL (YouTube only).
@@ -420,6 +459,14 @@ export const connectApi = {
 // Play queue ("Up next"), shared by all of a profile's devices
 // ─────────────────────────────────────────────
 
+/** Play all's order, kept on the server so another of your devices can carry on with the playlist (not the Connect queue) */
+export const playlistContextApi = {
+  save: (context: import('../playlist/playlistContext').PlaylistContext) =>
+    api.put(`/playlist-context/${encodeURIComponent(context.id)}`, context),
+  get: (id: string) =>
+    api.get<import('../playlist/playlistContext').PlaylistContext>(`/playlist-context/${encodeURIComponent(id)}`).then(r => r.data),
+}
+
 export const queueApi = {
   list: () => api.get<import('../connect/types').QueueItem[]>('/queue').then(r => r.data),
   add: (video: import('../connect/types').ConnectVideo, next = false) =>
@@ -470,4 +517,107 @@ export const musicApi = {
   saved: () => api.get<MusicCollection[]>('/music/saved').then(r => r.data),
   save: (collection: MusicCollection) => api.post('/music/saved', collection),
   unsave: (listId: string) => api.delete(`/music/saved/${encodeURIComponent(listId)}`),
+}
+
+// ─────────────────────────────────────────────
+// Streamer VOD archives
+// ─────────────────────────────────────────────
+
+/** Path of a VOD key below /archive/<source>/play/: keeps the slashes, encodes each part */
+export const archiveKeyPath = (key: string) => key.split('/').map(encodeURIComponent).join('/')
+
+export const archiveApi = {
+  sources: () =>
+    api.get<ArchiveSourceModel[]>('/archive/sources').then(r => r.data),
+
+  vods: (source: string) =>
+    api.get<ArchiveVodModel[]>(`/archive/${encodeURIComponent(source)}/vods`).then(r => r.data),
+
+  /** The video link for a VOD (24 h); refresh = ask for a new one after it expired */
+  play: (source: string, key: string, refresh = false) =>
+    api.get<ArchivePlayModel>(`/archive/${encodeURIComponent(source)}/play/${archiveKeyPath(key)}`, {
+      params: refresh ? { refresh: 1 } : undefined,
+    }).then(r => r.data),
+}
+
+// ─────────────────────────────────────────────
+// Podcast user state (M5.1c): progress sync. Gates and error codes: docs/PODCAST_USER_STATE.md
+// ─────────────────────────────────────────────
+
+export interface PodcastProgressItem {
+  videoId: string
+  position: number
+  duration: number
+  done: boolean
+  at: number
+  resetToken?: string | null
+}
+export interface PodcastItemResult {
+  videoId: string
+  status: string
+  resetToken?: string | null
+  current?: PodcastProgressItem | null
+}
+
+export const podcastStateApi = {
+  getProgress: (cursor: string | null) =>
+    api.get<{ epoch: string; items: PodcastProgressItem[]; nextCursor?: string | null }>('/podcasts/progress', {
+      params: { limit: 500, ...(cursor ? { cursor } : {}) },
+    }).then(r => ({ epoch: r.data.epoch, items: r.data.items, nextCursor: r.data.nextCursor ?? null })),
+  putProgress: (epoch: string, items: PodcastProgressItem[]) =>
+    api.put<{ epoch: string; results: PodcastItemResult[] }>('/podcasts/progress', { epoch, items }).then(r => r.data),
+  resetProgress: (epoch: string, videoIds: string[]) =>
+    api.post<{ epoch: string; results: PodcastItemResult[] }>('/podcasts/progress/reset', { epoch, videoIds }).then(r => r.data),
+  clearProgress: (epoch: string | null) =>
+    api.post<{ epoch: string }>('/podcasts/progress/clear', epoch ? { epoch } : {}).then(r => r.data),
+}
+
+// ─────────────────────────────────────────────
+// Podcasts (M5.2a): find, follow and list episodes. Episodes are listed only
+// for shows you follow (owner decision O4); the server enforces it.
+// ─────────────────────────────────────────────
+
+export const podcastApi = {
+  search: (q: string, cursor?: string | null) =>
+    api.get<{ query: string; results: PodcastShow[]; nextCursor?: string | null }>('/podcasts/search', {
+      params: cursor ? { q, cursor } : { q },
+    }).then(r => r.data),
+  resolve: (url: string) =>
+    api.get<PodcastResolved>('/podcasts/resolve', { params: { url } }).then(r => r.data),
+  show: (id: number) => api.get<PodcastShow>(`/podcasts/shows/${id}`).then(r => r.data),
+  /** Newest first unless `order` says otherwise (the server sorts, so paging stays right) */
+  episodes: (id: number, cursor?: string | null, order: 'newest' | 'oldest' = 'newest') =>
+    api.get<PodcastEpisodePage>(`/podcasts/shows/${id}/episodes`, {
+      params: cursor ? { limit: 50, order, cursor } : { limit: 50, order },
+    }).then(r => r.data),
+  subscriptions: () =>
+    api.get<{ subscriptions: PodcastSubscription[] }>('/podcasts/subscriptions').then(r => r.data.subscriptions),
+  subscription: (showId: number) =>
+    api.get<PodcastSubscription>(`/podcasts/subscriptions/${showId}`).then(r => r.data),
+  follow: (body: { showId: number } | { url: string; override?: boolean }) =>
+    api.post<PodcastSubscription>('/podcasts/subscriptions', body).then(r => r.data),
+  unfollow: (showId: number) => api.delete(`/podcasts/subscriptions/${showId}`).then(() => undefined),
+  refresh: (showId: number) =>
+    api.post<{ status: string; notBefore?: string | null }>(`/podcasts/subscriptions/${showId}/refresh`).then(r => r.data),
+}
+
+/** Why YouTube won't give out a video (members-only, private...), in the server's words; null for any other failure */
+export function videoUnavailableReason(error: unknown): string | null {
+  const data = (error as { response?: { data?: unknown } })?.response?.data as { error?: unknown; message?: unknown } | undefined
+  return data?.error === 'video_unavailable' && typeof data.message === 'string' ? data.message : null
+}
+
+/** The server's machine-readable error code (PodcastApiError.code), if any */
+export function apiErrorCode(error: unknown): string | null {
+  const data = (error as { response?: { data?: unknown } })?.response?.data
+  if (data && typeof data === 'object' && 'code' in data && typeof (data as { code: unknown }).code === 'string') {
+    return (data as { code: string }).code
+  }
+  return null
+}
+
+/** The HTTP status of a failed request, if any */
+export function apiStatus(error: unknown): number | null {
+  const status = (error as { response?: { status?: unknown } })?.response?.status
+  return typeof status === 'number' ? status : null
 }

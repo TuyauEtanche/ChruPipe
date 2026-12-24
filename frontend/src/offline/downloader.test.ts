@@ -19,11 +19,17 @@ vi.mock('../api/client', () => ({
   },
 }))
 
+const sb = vi.hoisted(() => ({ fetch: vi.fn() }))
+vi.mock('../api/sponsorblock', () => ({
+  ALL_SPONSOR_CATEGORIES: ['sponsor', 'intro'],
+  fetchSponsorSegmentsOrThrow: sb.fetch,
+}))
+
 import {
-  pickNext, removeList, removeSaved, retrySaved, saveList, saveSongs, saveVideo, songsOnlyIn, testing,
+  needsSegments, pickNext, removeList, removeSaved, retrySaved, saveList, saveSongs, saveVideo, songsOnlyIn, testing,
 } from './downloader'
-import { getItem, listLists, readFile, resetDatabaseForTests } from './db'
-import { setSongQuality, useOfflineStore } from './useOfflineStore'
+import { getItem, listLists, putItem, putList, readCover, readFile, resetDatabaseForTests } from './db'
+import { refreshOffline, setSongQuality, useOfflineStore } from './useOfflineStore'
 import { listKey, offlineKey, type OfflineItem, type OfflineList } from './types'
 
 const OWNER = 7
@@ -59,12 +65,13 @@ async function isWholeFile(blob: Blob) {
 beforeEach(async () => {
   await resetDatabaseForTests()
   vi.stubGlobal('document', { hidden: true, addEventListener: () => {} })
-  useOfflineStore.setState({ owner: OWNER, canSaveVideos: true, items: {}, lists: {}, loaded: true, songQuality: 'normal' })
+  useOfflineStore.setState({ owner: OWNER, canSaveVideos: true, items: {}, lists: {}, waiting: {}, loaded: true, songQuality: 'normal' })
   api.getStreamById.mockResolvedValue({
     audioStreams: [{ url: 'https://rr.googlevideo.com/videoplayback?itag=140&dur=201.5', quality: '128kbps', format: 'M4A', isVideoOnly: false, codec: 'mp4a.40.2' }],
     videoStreams: [{ url: 'https://rr.googlevideo.com/v720', quality: '720p', format: 'MPEG_4', isVideoOnly: true, codec: 'avc1.4d401f' }],
   })
   api.remove.mockResolvedValue({})
+  sb.fetch.mockResolvedValue([])
 })
 
 afterEach(async () => {
@@ -358,5 +365,358 @@ describe('song quality', () => {
     const audioCalls = fetchMock.mock.calls.map(([url]) => decodeURIComponent(String(url))).filter(u => u.includes('itag='))
     expect(audioCalls.length).toBeGreaterThan(0)
     expect(audioCalls.every(u => u.includes('itag=139'))).toBe(true)
+  })
+})
+
+describe('podcast episodes saved as songs', () => {
+  const episode: MusicTrack = { id: 'ep1', title: 'Episode', artist: 'Show', duration: 3000, thumbnailUrl: '', kind: 'podcast', showId: 7 }
+  const epKey = offlineKey(OWNER, 'song', 'ep1')
+  const stub = () => vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) =>
+    String(url).includes('hqdefault') ? new Response('', { status: 404 }) : rangeResponse(url, init)))
+
+  it('is marked as a podcast, and as automatic when the rule saved it', async () => {
+    stub()
+    expect(await saveSongs([episode], { alone: false, auto: true })).toBe(1)
+    await settle()
+    const saved = await getItem(epKey)
+    expect(saved?.status).toBe('done')
+    expect(saved?.source).toBe('podcast')
+    expect(saved?.auto).toBe(true)
+    expect(saved?.alone).toBe(false)
+  })
+
+  it('a hand save of an automatic one makes it the person\'s, never removed by the rule', async () => {
+    stub()
+    await saveSongs([episode], { alone: false, auto: true })
+    await settle()
+    expect(await saveSongs([episode])).toBe(0)
+    const kept = await getItem(epKey)
+    expect(kept?.auto).toBe(false)
+    expect(kept?.alone).toBe(true)
+  })
+
+  it('the rule retrying a failed hand save leaves it saved by hand', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 500 })))
+    await saveSongs([episode])
+    await settle()
+    expect((await getItem(epKey))?.status).toBe('failed')
+    stub()
+    expect(await saveSongs([episode], { alone: false, auto: true })).toBe(1)
+    await settle()
+    const saved = await getItem(epKey)
+    expect(saved?.auto).toBe(false)
+    expect(saved?.alone).toBe(true)
+  })
+
+  it('a plain song has no podcast mark', async () => {
+    stub()
+    await saveSongs([song])
+    await settle()
+    const saved = await getItem(songKey)
+    expect(saved?.source).toBeUndefined()
+    expect(saved?.auto).toBeUndefined()
+  })
+})
+
+
+describe('SponsorBlock segments kept with a saved item', () => {
+  const ID = 'dQw4w9WgXcQ'
+  const yt: MusicTrack = { ...song, id: ID }
+  const key = offlineKey(OWNER, 'song', ID)
+  const fileFetch = () => vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) =>
+    url.includes('hqdefault') ? new Response('', { status: 404 }) : rangeResponse(url, init)))
+
+  it('stores the segments once the item is done', async () => {
+    fileFetch()
+    sb.fetch.mockResolvedValue([{ startTime: 5, endTime: 30, category: 'sponsor', actionType: 'skip', UUID: 'u' }])
+    await saveSongs([yt])
+    await settle()
+    await vi.waitFor(async () => { expect((await getItem(key))?.segments).toBeDefined() })
+    const saved = await getItem(key)
+    expect(saved?.status).toBe('done')
+    expect(saved?.segments).toEqual([{ start: 5, end: 30, category: 'sponsor' }])
+    expect(saved?.segmentsAt).toBeGreaterThan(0)
+    expect(sb.fetch).toHaveBeenCalledWith(ID, ['sponsor', 'intro'])
+  })
+
+  it('a failed request leaves the item done, without segments', async () => {
+    fileFetch()
+    sb.fetch.mockRejectedValue(new Error('down'))
+    await saveSongs([yt])
+    await settle()
+    await vi.waitFor(() => { expect(sb.fetch).toHaveBeenCalled() })
+    const saved = await getItem(key)
+    expect(saved?.status).toBe('done')
+    expect(saved?.segments).toBeUndefined()
+    expect(saved?.segmentsAt).toBeUndefined()
+  })
+
+  it('needsSegments: missing or older than 7 days, done items with a YouTube id only', () => {
+    const now = 10 * 24 * 3600_000
+    const base = { id: ID, status: 'done' } as OfflineItem
+    expect(needsSegments(base, now)).toBe(true)
+    expect(needsSegments({ ...base, segments: [], segmentsAt: now - 1000 }, now)).toBe(false)
+    expect(needsSegments({ ...base, segments: [], segmentsAt: now - 8 * 24 * 3600_000 }, now)).toBe(true)
+    expect(needsSegments({ ...base, status: 'downloading' }, now)).toBe(false)
+    expect(needsSegments({ ...base, id: 'not-youtube-id-at-all' }, now)).toBe(false)
+  })
+
+  it('the start-up pass fills in at most 20 items, one after another', async () => {
+    const { putItem } = await import('./db')
+    for (let i = 0; i < 25; i++) {
+      const id = `abcdefghi${String(i).padStart(2, '0')}`
+      await putItem({ key: offlineKey(OWNER, 'song', id), kind: 'song', id, owner: OWNER, title: id, artist: '', duration: 1, thumbnailUrl: '',
+        status: 'done', bytes: 1, total: 1, pieces: 1, mimeType: 'audio/mp4', addedAt: i, attempts: 0 })
+    }
+    let running = 0, overlap = false
+    sb.fetch.mockImplementation(async () => { running++; if (running > 1) overlap = true; await Promise.resolve(); running--; return [] })
+    await testing.refreshSegments()
+    expect(sb.fetch).toHaveBeenCalledTimes(20)
+    expect(overlap).toBe(false)
+  })
+})
+
+describe('covers', () => {
+  const thumbnailUrl = 'https://i.ytimg.com/vi/song1/hqdefault.jpg'
+  const picture = () => new Response('picture', { headers: { 'content-type': 'image/jpeg' } })
+
+  it('are kept apart from the item, so progress updates never touch them', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => (url.includes('hqdefault') ? picture() : rangeResponse(url, init))))
+    await saveSongs([{ ...song, thumbnailUrl }])
+    await settle()
+    const saved = (await getItem(songKey))!
+    expect(saved.status).toBe('done')
+    expect(saved.hasCover).toBe(true)
+    expect(Object.values(saved).some(v => v instanceof Blob)).toBe(false)
+    expect(useOfflineStore.getState().items[songKey].hasCover).toBe(true)
+    expect(await (await readCover(songKey))?.text()).toBe('picture')
+  })
+
+  it('that are missing are fetched again at app start, once', async () => {
+    const fetchMock = vi.fn(async () => picture())
+    vi.stubGlobal('fetch', fetchMock)
+    const saved: OfflineItem = {
+      key: songKey, kind: 'song', id: 'song1', owner: OWNER, title: 'Song', artist: 'Band', duration: 1, thumbnailUrl,
+      status: 'done', bytes: 1, total: 1, pieces: 1, mimeType: 'audio/mp4', addedAt: 1, attempts: 0, hasCover: false,
+    }
+    await putItem(saved)
+    await testing.repairCovers()
+    await testing.repairCovers()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(await getItem(songKey)).toEqual({ ...saved, hasCover: true })
+    expect(await (await readCover(songKey))?.text()).toBe('picture')
+  })
+
+  it('fetched at app start never undo a change made meanwhile', async () => {
+    const list: OfflineList = { key: listKey(OWNER, 'PL'), owner: OWNER, id: 'PL', label: 'Playlist', title: 'PL', trackIds: ['song1'], addedAt: 1 }
+    await putItem({
+      key: songKey, kind: 'song', id: 'song1', owner: OWNER, title: 'Song', artist: 'Band', duration: 1, thumbnailUrl,
+      status: 'done', bytes: 1, total: 1, pieces: 1, mimeType: 'audio/mp4', addedAt: 1, attempts: 0, alone: false,
+    })
+    await putList(list)
+    await refreshOffline()
+    let arrive!: (r: Response) => void
+    const fetchMock = vi.fn(() => new Promise<Response>(resolve => { arrive = resolve }))
+    vi.stubGlobal('fetch', fetchMock)
+    const repair = testing.repairCovers()
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled())
+    // Saved for itself while its cover is on the way
+    await saveSongs([song], { alone: true })
+    arrive(picture())
+    await repair
+
+    expect(useOfflineStore.getState().items[songKey]).toMatchObject({ alone: true, hasCover: true })
+    await removeList(list.key)
+    expect(await getItem(songKey)).toBeDefined()
+  })
+})
+
+describe("when this device can't store a download (#146)", () => {
+  const put = IDBObjectStore.prototype.put
+  afterEach(() => { IDBObjectStore.prototype.put = put })
+
+  /** Storage that refuses to write an item again once it's queued (pieces and other songs still work) */
+  function refuseWrites(key: string, name = 'UnknownError') {
+    let refusing = true
+    IDBObjectStore.prototype.put = function (this: IDBObjectStore, value: OfflineItem, ...rest: []) {
+      if (refusing && value.key === key && value.owner !== undefined) throw new DOMException('refused', name)
+      return put.call(this, value, ...rest)
+    }
+    return () => { refusing = false }
+  }
+  const shown = (key = songKey) => useOfflineStore.getState().items[key]
+  async function queued(...tracks: MusicTrack[]) {
+    vi.stubGlobal('navigator', { onLine: false }) // only queues them
+    await saveSongs(tracks)
+    await settle()
+    vi.stubGlobal('navigator', { onLine: true })
+  }
+  async function tries(n: number) {
+    for (let i = 0; i < n; i++) { await testing.run(); await settle() }
+  }
+
+  it('says so after 3 tries, then stops trying', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => rangeResponse(url, init)))
+    await queued(song)
+    refuseWrites(songKey)
+    await tries(2)
+    expect(shown().status).toBe('queued')
+    await tries(1)
+    expect(shown()).toMatchObject({ status: 'failed', error: expect.stringContaining("couldn't store") })
+
+    api.getStreamById.mockClear()
+    await tries(3)
+    expect(api.getStreamById).not.toHaveBeenCalled()
+    expect(shown().status).toBe('failed')
+  })
+
+  it('Try again finishes it once the storage works', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => rangeResponse(url, init)))
+    await queued(song)
+    const allow = refuseWrites(songKey)
+    await tries(3)
+    expect(shown().status).toBe('failed')
+
+    allow()
+    await retrySaved(songKey)
+    await settle()
+    expect(shown().status).toBe('done')
+    expect(await isWholeFile(await readFile((await getItem(songKey))!))).toBe(true)
+  })
+
+  it('Try again fails again, with the reason, if it still does not', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => rangeResponse(url, init)))
+    await queued(song)
+    refuseWrites(songKey)
+    await tries(3)
+    await retrySaved(songKey)
+    await settle()
+    expect(shown().status).toBe('queued')
+    await tries(2)
+    expect(shown().status).toBe('failed')
+  })
+
+  it('says when the space ran out', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => rangeResponse(url, init)))
+    await queued(song)
+    refuseWrites(songKey, 'QuotaExceededError')
+    await tries(3)
+    expect(shown().error).toContain('Not enough space')
+  })
+
+  it('does not hold up the downloads after it', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => rangeResponse(url, init)))
+    const other = { ...song, id: 'song2' }
+    await queued(song, other)
+    refuseWrites(songKey)
+    await tries(3)
+    expect(shown().status).toBe('failed')
+    expect(shown(offlineKey(OWNER, 'song', 'song2')).status).toBe('done')
+  })
+
+  /** Every transaction fails, as when the connection to the database is gone */
+  const transaction = IDBDatabase.prototype.transaction
+  afterEach(() => { IDBDatabase.prototype.transaction = transaction })
+  function cutDatabase() {
+    IDBDatabase.prototype.transaction = () => { throw new DOMException('closing', 'InvalidStateError') }
+    return () => { IDBDatabase.prototype.transaction = transaction }
+  }
+
+  it('opens the database again after its connection died', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => rangeResponse(url, init)))
+    await queued(song)
+    const dead = new Set<IDBDatabase>()
+    IDBDatabase.prototype.transaction = function (this: IDBDatabase, ...args: Parameters<typeof transaction>) {
+      if (dead.size === 0) dead.add(this)
+      if (dead.has(this)) throw new DOMException('closing', 'InvalidStateError')
+      return transaction.apply(this, args)
+    }
+    await tries(2)
+    expect(dead.size).toBe(1)
+    expect(shown().status).toBe('done')
+  })
+
+  it('says so when the database stays gone, and Try again works once it is back', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => rangeResponse(url, init)))
+    await queued(song, { ...song, id: 'song2' })
+    const restore = cutDatabase()
+    await tries(2)
+    expect(shown().status).toBe('queued')
+    await tries(1)
+    expect(shown()).toMatchObject({ status: 'failed', error: expect.stringContaining("couldn't store") })
+    expect(shown(offlineKey(OWNER, 'song', 'song2')).status).toBe('failed')
+
+    // Still gone: the tap does something, and it says so again
+    await retrySaved(songKey)
+    await settle()
+    expect(shown().status).toBe('queued')
+    await tries(2)
+    expect(shown().status).toBe('failed')
+
+    restore()
+    await retrySaved(songKey)
+    await settle()
+    expect(shown().status).toBe('done')
+    expect(await isWholeFile(await readFile((await getItem(songKey))!))).toBe(true)
+  })
+
+  it('does not add up refusals of a download that gets further in between', async () => {
+    // Before each piece a request fails; the storage is briefly out just then
+    const allowed: (() => void)[] = []
+    let calls = 0
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      if (++calls % 2 === 1) { allowed.push(refuseWrites(songKey)); return new Response('', { status: 500 }) }
+      return rangeResponse(url, init)
+    }))
+    await queued(song)
+    for (let i = 0; i < 4; i++) {
+      await tries(1)
+      if (i < 3) expect(shown().status).toBe('downloading')
+      allowed.splice(0).forEach(allow => allow())
+      IDBObjectStore.prototype.put = put
+    }
+    expect(shown().status).toBe('done')
+  })
+
+  it('does not blame the storage when the network is gone too', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Load failed') }))
+    await queued(song)
+    const get = IDBObjectStore.prototype.get
+    IDBObjectStore.prototype.get = () => { throw new DOMException('refused', 'UnknownError') }
+    try {
+      await tries(5)
+    } finally { IDBObjectStore.prototype.get = get }
+    expect(shown().status).toBe('downloading')
+    expect(useOfflineStore.getState().waiting).toEqual({ [songKey]: true })
+  })
+
+  it('a video the server finished fails with the reason too, and is not made again', async () => {
+    api.start.mockResolvedValue({ id: 5 })
+    api.getById.mockResolvedValue({ status: 'COMPLETED', downloadedBytes: 10 })
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Load failed') }))
+    await saveVideo({ id: 'vid1', title: 'V', uploader: 'U', duration: 10, thumbnailUrl: '' }, '720p')
+    await settle()
+    refuseWrites(videoKey)
+    await tries(3)
+    expect(shown(videoKey).status).toBe('failed')
+    expect(api.start).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('waiting for the connection', () => {
+  it('is marked while it lasts and cleared when the download moves on', async () => {
+    let down = true
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      if (down) throw new TypeError('Load failed')
+      return rangeResponse(url, init)
+    }))
+    await saveSongs([song])
+    await settle()
+    expect(useOfflineStore.getState().waiting).toEqual({ [songKey]: true })
+    down = false
+    await testing.run()
+    await settle()
+    expect(useOfflineStore.getState().waiting).toEqual({})
+    expect(useOfflineStore.getState().items[songKey]?.status).toBe('done')
   })
 })

@@ -1,0 +1,180 @@
+{
+ "header": {
+  "pageHeaderRenderer": {
+   "content": {
+    "pageHeaderViewModel": {
+     "title": {
+      "dynamicTextViewModel": {
+       "text": {
+        "content": "Solved Podcast Episodes"
+       },
+       "rendererContext": {}
+      }
+     },
+     "metadata": {
+      "contentMetadataViewModel": {
+       "metadataRows": [
+        {
+         "metadataParts": [
+          {
+           "avatarStack": {
+            "avatarStackViewModel": {
+             "avatars": [
+              {
+               "avatarViewModel": {
+                "image": {
+                 "sources": [
+                  {
+                   "url": "https://yt3.ggpht.com/PrLwcAUFcEp7_Y_CXqooqTmTi9HgcGH-ITcELFsYxZ6MVqG9DrHcSDZe0UCxmzHnUBvqdzlTWQ=s48-c-k-c0x00ffffff-no-rj",
+                   "width": 48,
+                   "height": 48
+                  }
+                 ],
+                 "processor": {
+                  "borderImageProcessor": {
+                   "circular": true
+                  }
+                 }
+                },
+                "avatarImageSize": "AVATAR_SIZE_XS"
+               }
+              }
+             ],
+             "text": {
+              "content": "Mark Manson",
+              "commandRuns": [
+               {
+                "startIndex": 0,
+                "length": 11,
+                "onTap": {
+                 "innertubeCommand": {
+                  "commandMetadata": {
+                   "webCommandMetadata": {
+                    "url": "/@IAmMarkManson",
+                    "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+                    "apiUrl": "/youtubei/v1/browse"
+                   }
+                  },
+                  "browseEndpoint": {
+                   "browseId": "UC0TnW9acNxqeojxXDMbohcA",
+                   "canonicalBaseUrl": "/@IAmMarkManson"
+                  }
+                 }
+                }
+               }
+              ]
+             },
+             "rendererContext": {
+              "commandContext": {
+               "onTap": {
+                "innertubeCommand": {
+                 "commandMetadata": {
+                  "webCommandMetadata": {
+                   "url": "/@IAmMarkManson",
+                   "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+                   "apiUrl": "/youtubei/v1/browse"
+                  }
+                 },
+                 "browseEndpoint": {
+                  "browseId": "UC0TnW9acNxqeojxXDMbohcA",
+                  "canonicalBaseUrl": "/@IAmMarkManson"
+                 }
+                }
+               }
+              }
+             }
+            }
+           }
+          }
+         ]
+        },
+        {
+         "metadataParts": [
+          {
+           "text": {
+            "content": "Podcast"
+           }
+          },
+          {
+           "text": {
+            "content": "61 episodes"
+           }
+          },
+          {
+           "text": {
+            "content": "Updated today"
+           }
+          }
+         ]
+        }
+       ],
+       "delimiter": "•",
+       "rendererContext": {}
+      }
+     }
+    }
+   }
+  }
+ },
+ "metadata": {
+  "playlistMetadataRenderer": {
+   "title": "Solved Podcast Episodes",
+   "description": "The last podcast you'll ever need on anxiety, dating, purpose, focus, and more."
+  }
+ },
+ "microformat": {
+  "microformatDataRenderer": {
+   "urlCanonical": "http://www.youtube.com/playlist?list=PLkkA1LPpvlkjbuctKTaViIeIiZljzbqxW",
+   "title": "Solved Podcast Episodes",
+   "thumbnail": {
+    "thumbnails": [
+     {
+      "url": "https://i.ytimg.com/pl_c/PLkkA1LPpvlkjbuctKTaViIeIiZljzbqxW/studio_square_thumbnail.jpg?sqp=CJz359gG-oaymwEICPABEPABSFqi85f_AwYIz_rP1QY=&rs=AOn4CLDIw1i7v7o5Y9UE9pxosqOq7pH6IA&days_since_epoch=20797",
+      "width": 240,
+      "height": 240
+     },
+     {
+      "url": "https://i.ytimg.com/pl_c/PLkkA1LPpvlkjbuctKTaViIeIiZljzbqxW/studio_square_thumbnail.jpg?sqp=CJz359gG-oaymwEICOADEOADSFqi85f_AwYIz_rP1QY=&rs=AOn4CLD8yY59GMEdO-5YG6uRCMyfGXGNtw&days_since_epoch=20797",
+      "width": 480,
+      "height": 480
+     },
+     {
+      "url": "https://i.ytimg.com/pl_c/PLkkA1LPpvlkjbuctKTaViIeIiZljzbqxW/studio_square_thumbnail.jpg?sqp=CJz359gG-oaymwEICNAFENAFSFqi85f_AwYIz_rP1QY=&rs=AOn4CLB2SO62Fp96ENDzDKeCdkQpeTmiNw&days_since_epoch=20797",
+      "width": 720,
+      "height": 720
+     }
+    ],
+    "sampledThumbnailColor": {
+     "red": 89,
+     "green": 78,
+     "blue": 76
+    },
+    "darkColorPalette": {
+     "section2Color": 3353899,
+     "iconInactiveColor": 9206648,
+     "iconDisabledColor": 5326918
+    },
+    "vibrantColorPalette": {
+     "iconInactiveColor": 10061699
+    }
+   }
+  }
+ },
+ "responseContext": {
+  "serviceTrackingParams": [
+   {
+    "service": "GFEEDBACK",
+    "params": [
+     {
+      "key": "browse_id",
+      "value": "VLPLkkA1LPpvlkjbuctKTaViIeIiZljzbqxW"
+     },
+     {
+      "key": "is_podcast_show_page",
+      "value": "1"
+     }
+    ]
+   }
+  ]
+ }
+}

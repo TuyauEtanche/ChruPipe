@@ -12,7 +12,7 @@ import { useConnectStore } from '../connect/useConnectStore'
 import { DeviceIcon } from '../connect/DevicePicker'
 import { canPickSpeaker, pickSpeaker, setConnectOpen } from './player'
 import { selectCurrentTrack, useMusicStore } from './useMusicStore'
-import { otherDevices, thisDeviceLabel } from './connectSheet'
+import { otherDevices, thisDeviceLabel } from './connectSheetState'
 
 export default function ConnectSheet() {
   const open = useMusicStore(s => s.connectOpen)

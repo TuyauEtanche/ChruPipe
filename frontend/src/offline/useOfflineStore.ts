@@ -24,6 +24,8 @@ interface OfflineState {
   items: Record<string, OfflineItem>
   /** Saved albums and playlists */
   lists: Record<string, OfflineList>
+  /** Downloads that lost the connection and try again by themselves. Only on screen, never stored */
+  waiting: Record<string, true>
   loaded: boolean
   /** The browser's guess at space used and available for ChruPipe on this device */
   estimate: { usage?: number; quota?: number } | null
@@ -38,6 +40,7 @@ export const useOfflineStore = create<OfflineState>(() => ({
   canSaveVideos: false,
   items: {},
   lists: {},
+  waiting: {},
   loaded: false,
   estimate: null,
   persisted: null,
@@ -82,10 +85,23 @@ export async function refreshEstimate(): Promise<void> {
 /** Shows a change made by the downloader right away */
 export function showItem(item: OfflineItem) {
   if (item.owner !== useOfflineStore.getState().owner) return
+  setWaiting(item.key, false) // it moved on
   useOfflineStore.setState(s => ({ items: { ...s.items, [item.key]: item } }))
 }
 
+/** Marks a download as waiting for the connection to come back, or not any more */
+export function setWaiting(key: string, on: boolean) {
+  if (!!useOfflineStore.getState().waiting[key] === on) return
+  useOfflineStore.setState(s => {
+    const waiting = { ...s.waiting }
+    if (on) waiting[key] = true
+    else delete waiting[key]
+    return { waiting }
+  })
+}
+
 export function hideItem(key: string) {
+  setWaiting(key, false)
   useOfflineStore.setState(s => {
     const items = { ...s.items }
     delete items[key]

@@ -1,6 +1,7 @@
 /**
  * Music's Search tab: search YouTube Music for songs, albums, artists,
- * playlists and music videos. Reads ?q= and ?type= from the URL so results
+ * playlists and music videos, and YouTube for podcasts (or look up a pasted
+ * podcast link). Reads ?q= and ?type= from the URL so results
  * survive going back.
  */
 import { useEffect, useState } from 'react'
@@ -13,28 +14,33 @@ import type { MusicSearchType } from '../types'
 import { LoadingSpinner, ErrorMessage } from '../components/common'
 import { thumbnailUrl } from '../utils/playback'
 import TrackRow from '../music/TrackRow'
+import PodcastResults from '../music/PodcastSearch'
 import CollectionGrid from '../music/CollectionGrid'
 import { artistPath } from '../music/library'
 import { playSong } from '../music/player'
 
-const TYPES: { id: MusicSearchType; label: string }[] = [
+/** Podcasts are searched on their own endpoint, not YouTube Music's */
+type SearchTab = MusicSearchType | 'podcasts'
+
+const TYPES: { id: SearchTab; label: string }[] = [
   { id: 'songs', label: 'Songs' },
   { id: 'albums', label: 'Albums' },
   { id: 'artists', label: 'Artists' },
   { id: 'playlists', label: 'Playlists' },
   { id: 'videos', label: 'Videos' },
+  { id: 'podcasts', label: 'Podcasts' },
 ]
 
 export default function MusicSearch() {
   const [params, setParams] = useSearchParams()
   const query = params.get('q')?.trim() ?? ''
-  const typeParam = params.get('type') as MusicSearchType | null
-  const type: MusicSearchType = TYPES.some(t => t.id === typeParam) ? typeParam! : 'songs'
+  const typeParam = params.get('type') as SearchTab | null
+  const type: SearchTab = TYPES.some(t => t.id === typeParam) ? typeParam! : 'songs'
   const [input, setInput] = useState(query)
 
   useEffect(() => { setInput(query) }, [query])
 
-  const search = (q: string, t: MusicSearchType = type) => {
+  const search = (q: string, t: SearchTab = type) => {
     const trimmed = q.trim()
     setParams(trimmed ? { q: trimmed, type: t } : {}, { replace: !!query })
   }
@@ -88,8 +94,8 @@ export default function MusicSearch() {
         </div>
       )}
 
-      {query ? <Results query={query} type={type} /> : (
-        <p className="py-6 text-center text-sm text-neutral-400">Find songs, albums, artists and playlists.</p>
+      {query ? (type === 'podcasts' ? <PodcastResults query={query} /> : <Results query={query} type={type} />) : (
+        <p className="py-6 text-center text-sm text-neutral-400">Find songs, albums, artists, playlists and podcasts.</p>
       )}
     </div>
   )

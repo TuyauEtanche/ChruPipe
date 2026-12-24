@@ -46,9 +46,14 @@ jobs:
           pnpm install --frozen-lockfile
           pnpm run build
 
+      # Each step after the build has its own limit, so a hung download or test
+      # ends as a failed step (tolerated) instead of the job hitting its own
+      # limit: a timed-out job is "cancelled", and the server won't deploy a
+      # commit with a cancelled check. Build + 6 + 6 minutes stays under 15.
       - name: Install Playwright
         id: install
         continue-on-error: true
+        timeout-minutes: 6
         working-directory: screenshots
         # --ignore-scripts: no install scripts from npm packages get to run
         run: |
@@ -59,6 +64,7 @@ jobs:
         id: shots
         if: steps.install.outcome == 'success'
         continue-on-error: true
+        timeout-minutes: 6
         working-directory: screenshots
         run: npx playwright test
 
@@ -110,7 +116,7 @@ jobs:
           TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           BRANCH: ${{ github.ref_name }}
-        # main (dev) goes at the top of the branch, as my-changes did; every other
+        # main (dev) goes at the top of the branch; every other
         # branch gets its own folder under branches/, so runs on different
         # branches don't replace each other's pictures.
         run: |

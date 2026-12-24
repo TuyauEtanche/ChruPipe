@@ -3,11 +3,13 @@ name: Build check
 on:
   pull_request:
     branches: [main, stable]
-  # Also check every push to main (deployed to dev) and to work branches, so
+  # Also check every push to main (deployed to dev), to stable (production:
+  # a promotion merge commit needs its own checks) and to work branches, so
   # compile errors show up on GitHub before the server's auto-update tries to
-  # build them.
+  # build them. The server only deploys a commit whose scripts, backend and
+  # frontend checks all passed: a branch missing here would never deploy.
   push:
-    branches: [main, "feature/**", "wip-*"]
+    branches: [main, stable, "feature/**", "wip-*"]
   workflow_dispatch:
 
 # Building and testing only needs to read the code

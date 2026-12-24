@@ -4,7 +4,7 @@
 
 ## Related issue
 
-Fixes #
+Closes # (if this PR completes the issue; merging into `main` closes it) or Refs # (partial work; the issue stays open). See docs/ISSUE_CONVENTIONS.md
 
 ## Checklist
 

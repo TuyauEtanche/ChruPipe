@@ -5,6 +5,8 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 import { savedVideoFile } from '../offline/files'
+import { sponsorSkips } from '../music/skipRules'
+import { useAppStore } from '../store/useAppStore'
 import { useOfflineStore } from '../offline/useOfflineStore'
 import type { OfflineItem } from '../offline/types'
 import { LoadingSpinner } from '../components/common'
@@ -49,7 +51,17 @@ export default function OfflineVideo() {
       const saved = readPosition(id)
       if (saved > 5 && saved < video.duration - 10) video.currentTime = saved
     }
+    // SponsorBlock segments kept with the video, with the Watch page's settings
+    const prefs = useAppStore.getState()
+    const skips = sponsorSkips('video', prefs, file.item.segments ?? [])
     const onTime = () => {
+      const t = video.currentTime
+      const skip = skips.find(s => t >= s.start && t < s.end - 0.5)
+      if (skip) {
+        if (skip.end >= video.duration - 1) { video.currentTime = video.duration; return }
+        video.currentTime = skip.end
+        return
+      }
       if (Math.abs(video.currentTime - lastSaved) >= 5) {
         lastSaved = video.currentTime
         savePosition(id, video.currentTime)

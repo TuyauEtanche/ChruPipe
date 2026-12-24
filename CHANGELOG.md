@@ -6,6 +6,477 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.44.7 — 2026-12-24
+
+- Podcast episodes that aren't downloaded should now start right away on an iPhone and
+  keep their sound when you skip ahead. Safari was reading a long episode's whole file
+  before playing it, and took it for twice its length. It now gets the episode as a
+  playlist of short parts, so it only fetches what it plays (#154).
+
+## 2.44.6 — 2026-12-24
+
+- Podcast episodes no longer load forever on an iPhone. The phone asks for the rest
+  of the file in one go, which YouTube can send at a trickle; the server now fetches
+  YouTube audio in 1 MB pieces and passes it on as the one answer the phone wants.
+- An episode saved on this device now plays from the device, also with no connection.
+  Until now it was streamed again each time.
+- Starting a song or an episode shows the player right away, also after a video and
+  when the sound is slow to start or fails. Before, only the row lit up.
+
+## 2.44.5 — 2026-12-24
+
+- The player no longer says "LIVE" while a video is still loading. It shows
+  "–:–– / –:––" until the length is known, and "LIVE" only for a real live
+  stream (#149).
+
+## 2.44.4 — 2026-12-24
+
+- A download this device can't store no longer starts over forever without a
+  word: after 3 tries it shows as failed, with the reason and a "Try again"
+  button. One that lost the connection says it's trying again (#146).
+- Saving a video no longer stalls on the server when its database is busy for a
+  moment: the download carries on. One that does fail, or that a server restart
+  cut off, is now reported as failed instead of "preparing" forever (#146).
+
+## 2.44.2 — 2026-12-24
+
+- Songs and videos saved on an iPhone no longer lose their cover (the blue square
+  with a question mark). Covers were kept inside each download's record, and
+  Safari deletes the picture whenever that record is updated; they are now kept
+  on their own. Covers already lost come back by themselves the next times the app
+  opens with a connection, and a picture that can't load shows a plain tile (#133).
+
+## 2.44.1 — 2026-12-23
+
+- A video YouTube won't give out (members-only, paid, private, age-restricted or
+  blocked in your country) now says so instead of "Could not load video."
+
+## 2.44.0 — 2026-12-23
+
+- Turning a phone sideways while watching a video fills the screen with it, and
+  turning it back restores the page (#35). Leaving fullscreen by hand is kept
+  until the next turn. In an iPhone Safari tab, Safari's own bars may stay
+  visible; the Home Screen app is edge to edge. Tablets and computers are
+  unchanged.
+
+## 2.43.0 — 2026-12-23
+
+- Popular keeps loading more videos as you scroll, in the same mix, until they
+  run out (#14). If a page fails to load, what is already there stays and you can
+  retry.
+- Home no longer stops at 30 days: scrolling reaches older recent uploads you
+  haven't watched (the latest 15 of each channel).
+
+## 2.42.2 — 2026-12-23
+
+- Fixed saving videos to the iPhone on Dev: the server's download failed at once
+  (YouTube answered 403) because it fetched visionOS links with a POST. It now
+  fetches them with a plain GET like the media proxy does, and if YouTube still
+  refuses a link it looks the video up once more before giving up (Closes #115).
+
+## 2.42.1 — 2026-12-23
+
+- Settings show whether each choice is saved on this device, follows your profile,
+  or applies to everyone on the server. Settings are now built from shared blocks;
+  the layout is unchanged. The watch history note now says it is saved on the
+  server for your profile only (Refs #92).
+
+## 2.42.0 — 2026-12-23
+
+- Podcasts: an episode that was downloaded automatically is removed from the phone as
+  soon as you finish it (in Music, or by watching it to the end as a video), and the next
+  unplayed episode is fetched to keep 5. Episodes you saved by hand are never removed (#86).
+- Podcasts: a gear button next to Following opens the show's Settings (a bottom sheet on a
+  phone, a dialog on a computer) with the Auto-download pill switch and "Mark all as played".
+  It replaces the checkbox in the episode list (#87).
+- Podcasts: episode cards skip sponsor reads and link or timestamp lists at the top of a
+  YouTube description and show the episode's own text. Tap the description to read it all (#87).
+
+## 2.41.0 — 2026-12-23
+
+- Saved songs, podcast episodes and videos now keep their SponsorBlock segments
+  on the phone, so sponsor reads and the other categories you chose are skipped
+  with no connection (#91). Streamed podcast episodes skip them too. Segments are
+  fetched after the save finishes (never delaying it) and renewed weekly when the
+  app opens online. No server change.
+
+## 2.39.3 — 2026-12-23
+
+- Security: video, channel and comment links (and stored subscriptions) are now
+  checked by their address before anything is fetched. Only YouTube and the
+  legacy services' own sites are followed; any other address is refused with an
+  error, so a crafted link can no longer make the server contact a machine on
+  the local network. Links from other PeerTube instances than the default one
+  no longer open (#97).
+
+## 2.39.2 — 2026-12-23
+
+- Desktop fullscreen stays on when a video ends or the next one starts (Up next,
+  autoplay, playlist). The player used to be torn down while the next video loaded,
+  which made the browser leave fullscreen. It now stays in place with a spinner
+  (Refs #36).
+
+## 2.39.1 — 2026-12-21
+
+- Only one banner at the bottom: the music mini player no longer shows next to
+  the "Playing on …" connection bar, and it hides while a video you started later is on screen (the most recently started player wins).
+- Clicking a video card's channel name opens the channel instead of the video (#34).
+- Desktop fullscreen: when a video ends, the player no longer stays fullscreen-sized
+  after the browser has left fullscreen (#36).
+
+## 2.40.0 — 2026-12-23
+
+- Channels: the Shorts tab is hidden while Shorts are turned off in Settings
+  (an address with `?tab=shorts` opens Videos instead).
+- Playlists: Play all started on one device and playing on another (for example
+  from the phone to the PC) now shows the playlist there too, with its Up next,
+  heading and position. The order is kept on the server for 12 hours, per
+  profile, apart from the shared queue, which is still never used (Refs #95).
+
+## 2.39.0 — 2026-12-21
+
+- Playlists: Play all and Shuffle on a YouTube playlist. Videos play in order on
+  the Watch page and "Up next" offers the next one when a video ends, after
+  anything you queued and before autoplay. A shuffle keeps its order for the
+  session. The shared up-next queue (visible on your other devices) is not
+  touched. A playlist panel on the Watch page, under the usual queue, is headed
+  like YouTube does it ("Playlist title · Channel · 3/25"). If a queued video
+  plays in the middle of a playlist, the playlist carries on after it. Playlists
+  longer than 300 videos play their first 300 (Closes #95).
+
+## 2.38.0 — 2026-12-21
+
+- Podcasts: episodes are now cards like Spotify's: a big picture, the title with a
+  blue dot when the episode is new for you (you follow the show, it appeared in the
+  last 7 days, and you haven't played it), the show name, a short description, the
+  release day ("Sunday", "Dec 13") with the length or the time left, a download
+  button (green check once it's on this device), a "..." menu (mark as played or
+  unplayed, download or remove, watch video) and Play. Release dates are worked out
+  by the server from YouTube's "2 days ago" text, so they are approximate; episode
+  descriptions are fetched by the server after a refresh (10 per refresh) and shown
+  as plain text.
+- Podcasts: episodes can be downloaded to the phone like songs (they play with no
+  connection and show under Podcasts in On this device). Each show has "Download new
+  episodes automatically", which keeps the newest 5 unplayed episodes on this device
+  while the app is open and removes the ones it saved once you've played them.
+- Podcasts: episodes now show newest first by default (some shows were listed oldest
+  first). The server works out each show's list direction from the release dates and
+  sorts, so paging stays correct. Filter a show's episodes (All Episodes, Unplayed,
+  In Progress) and switch to oldest first; the choice is remembered per show on this
+  device.
+- Podcasts: following a show for the first time no longer says "No episodes yet."
+  until you reload; it says "Getting the episodes..." and the list appears by itself.
+- Error messages never show a web page any more (such as the proxy's 502 page).
+  When ChruPipe can't be reached, screens say "Can't reach ChruPipe right now."
+  A podcast page opened with no connection shows that line and the episodes saved
+  on the phone.
+- Channels: the Playlists tab was missing because the app read each tab's name
+  from the wrong field (it got the channel id, not "playlists"). Fixed. A channel
+  page now always shows Videos, Shorts, Live and Playlists, in YouTube's order,
+  even when one is empty, and Shorts and Live open their own lists that load as
+  you scroll (Refs #95).
+
+
+## 2.37.0 — 2026-12-21
+
+- Playlists: a playlist from a channel's Playlists tab now opens. The page shows
+  its title, the channel (a link) and the video count, then the videos in
+  YouTube's order, loading more as you scroll. Play all and Shuffle come later
+  (Refs #95).
+
+## 2.36.0 — 2026-12-21
+
+- Channels: a channel's Videos list now keeps loading as you scroll, instead of
+  stopping at 30 videos. Channels that have playlists get a Playlists tab next to
+  Videos (the tab is in the address, `?tab=playlists`) showing the creator's own
+  YouTube playlists with a video count. If a list went out of date while the page
+  stayed open, it offers a reload. Opening a playlist comes in the next release
+  (Refs #95).
+
+## 2.35.0 — 2026-12-21
+
+- Channels (backend only, no screen change yet): a channel now lists its tabs and
+  can be read page by page, with no 30-video cap. New `GET /channel/videos`
+  (next pages of the Videos tab), `GET /channel/playlists` (the creator's own
+  YouTube playlists; empty when there is no Playlists tab) and
+  `GET /youtube/playlist?id=` (a YouTube playlist with its videos). Page tokens
+  stay on the server, last 30 minutes and belong to one profile; an expired one
+  answers 410. Playlist ids are checked and the playlist address is built
+  server-side. The new channel endpoints only accept https links on a YouTube
+  host. `GET /channel` no longer falls back to YouTube for links NewPipe does not
+  recognise (it answers 400). The screens follow in the next releases (Refs #95).
+
+## 2.34.1 — 2026-12-21
+
+- Podcasts: YouTube Shorts no longer show up in a show's episodes. A row is left
+  out when it links to /shorts/, has the Shorts page type or a reel link, carries
+  a Shorts badge, or has #shorts in its title. Left-out Shorts do not make a
+  refresh "limited", and a show that only ever returned Shorts keeps what it had
+  instead of being emptied. Shorts already listed leave the list after the
+  show's next few full refreshes (about a day).
+
+## 2.34.0 — 2026-12-21
+
+- Podcasts: "Watch video" now shows the episode's video inside Now Playing (and
+  the computer full-screen view) with no page change. The picture is muted and
+  small (up to 480p, no second copy of the sound); the Music player's audio
+  stays in charge, so locking an iPhone pauses the picture but not the sound.
+  On unlock the picture jumps to where the audio is. Speed, seeking and pausing
+  are followed. The button on an episode row and on the computer player bar
+  still opens the video page.
+
+## 2.33.1 — 2026-12-21
+
+- Fix: opening a long video that is already playing on another device and
+  tapping "Play here instead" no longer leaves the player stuck. The video
+  player is created only after the video moves here, and it did not start
+  streaming on its own. Short videos were not affected.
+
+## 2.33.0 — 2026-12-21
+
+- Podcasts in ChruPipe Music (M5.2a). Search has a Podcasts chip (or paste a
+  YouTube podcast playlist link) and you can Follow a show. A show page lists
+  its episodes once you follow it. Episodes play in the Music player, so they
+  keep going with the screen locked and use the lock-screen controls.
+  Now Playing and the computer player bar show speed, 15 s back, 30 s forward
+  and the sleep timer for episodes. Your Library has a Podcasts filter.
+  Each episode and Now Playing have a "Watch video" button: it pauses the audio
+  and opens the video page at the same spot (`/watch/<id>?t=<seconds>`).
+- Episodes are left out of Recent songs, and no similar songs are added after
+  the last episode.
+
+## 2.32.6 — 2026-12-21
+
+- Archive HLS: storage connections are dropped as soon as ffmpeg stops reading
+  (it hangs up once it has its ~6 MB segment). They used to stay open with a
+  full receive buffer until the socket timeout, one or more per segment, and
+  filled the server's TCP memory during playback (buffering, then connect
+  timeouts). Storage is also read in 4 MB pieces instead of 16 MB, and each
+  segment's ffmpeg and storage-read time is logged.
+
+## 2.32.5 — 2026-12-20
+
+- Archive: admin `POST /api/archive/{source}/rematch` clears every YouTube
+  link and matches again from scratch on what is stored, and the YouTube
+  import now does the same at its end. Matching in several batches kept
+  early links that were made before later uploads were visible to the
+  uniqueness rules (#58). nginx accepts a 50 MB body on the import path
+  only (it was refused with 413 at the 1 MB default).
+
+## 2.32.4 — 2026-12-20
+
+- Archive: links made on a length alone (no title) are stricter, tested
+  blind on the title-confirmed links with their titles hidden (#58). A
+  length-only link on a dated upload now also needs the next-best stream to
+  be at least 5 minutes further off and no other free stream that day
+  (blind test: 0 wrong of 167). An undated upload (age-restricted or
+  blocked, linked by its publish window or bracket) needs a length within
+  10 s on top of that (0 wrong of 49). Length-only links made by 2.32.3 are
+  cleared once and judged again.
+
+## 2.32.3 — 2026-12-20
+
+- Archive: a date alone no longer links an upload to a stream (#58). The
+  backfill lists the channel from its uploads playlist (falling back to the
+  Live and Videos tabs only if that fails) and stores each upload's length.
+  An upload links to a stream when the titles match and/or the lengths agree
+  within max(1 min, 0.2 %) (set from the 209 title-confirmed links whose lengths
+  agree: median difference about 25 s); "Part N" uploads link when their lengths add up to
+  the stream the same way. The link records which evidence made it. With
+  neither, the upload stays unmatched.
+- Descriptions are HTML in the extractor ("<br>Date: 10/8/2026"); they were read
+  as one line, so most uploads looked undated. Fixed, plus two-digit years
+  ("2/12/20"), a missing colon ("Date1/26/2024") and a bare date line. Dated
+  uploads: 262 → 1218 of 1580.
+- The full description text and exact publish time of every upload are now
+  stored, so parsing can change without fetching again. Admin export/import of
+  them (`GET/POST /archive/{source}/youtube-export|youtube-import`) seeds another
+  instance.
+- Undated uploads (including age-restricted ones) link when exactly one stream
+  that started before the upload was published (within 21 days of it; for
+  uploads with no exact time, bracketed by their neighbours in the playlist)
+  fits the length and no other upload does (`duration+window`,
+  `duration+bracket`).
+- One-time clean-up on first start: links made by date alone are removed and
+  the channel is listed again once to fill in lengths. The backfill also reads
+  every archive file's real length (once each).
+- The audit now lists unmatched uploads and streams (with lengths) and shows,
+  per month, how many streams have a Kick title.
+
+## 2.32.1 — 2026-12-19
+
+- Archive: YouTube titles are no longer attached to the wrong streams (#58).
+  Dates now come only from an upload's own description (never from counting
+  uploads against archive files), and an upload is linked to a stream only on
+  evidence: the same Los Angeles day plus a matching title, or the only
+  upload and the only stream of that day with titles that don't disagree.
+  Ambiguous days stay "Not on archive". Restart blips and parts count as one
+  stream.
+- One-time clean-up on first start: guessed dates and every old YouTube link
+  are removed and rebuilt. Run the archive backfill once from the admin page so
+  every upload's description is read (it resumes if stopped).
+- New admin audit page data: `GET /archive/{source}/audit` lists every link
+  with how it was made and checks for date mismatches and double links.
+
+## 2.32.0 — 2026-12-19
+
+- Archive cards have pictures. An entry matched to a YouTube upload keeps
+  YouTube's thumbnail. Every other entry gets a frame taken from the video
+  itself: nine candidate frames spread over the video (skipping the very start
+  and end) are scored for detail, contrast and exposure, and the best one is
+  kept, so black screens, fades and flat loading screens are never chosen. A
+  stitched entry uses its longest file.
+- Pictures are made in the background, one at a time, newest first (up to 48
+  per list load), then served from the server's cache. A card without one yet
+  shows its placeholder; reload the list a few minutes later.
+
+## 2.31.0 — 2026-12-19
+
+- The Archive shows a stream that was restarted, or split into parts, as one
+  card with one continuous timeline ("N parts" on the card). Files are stitched
+  when they are parts of one stream, or when a new stream starts less than 15
+  minutes after the previous file ended (up to 2 minutes of overlap is fine).
+  If the whole chain would run longer than 24 hours, nothing in it is stitched
+  (the December subathon stays separate files). Real file lengths come from the
+  MP4's own header (a few kilobytes per file, read once).
+- A stitched entry plays as one HLS stream: natively on Safari and iPhone,
+  with hls.js in other browsers. "Copy video link" offers each part; "Open in
+  VLC" opens the stream. A position saved earlier on one of the files carries
+  over to the right place in the entry.
+- Files that only the archive's directory listing knows (months its index page
+  cuts off, such as November) now play: they use the file's public link when the
+  archive has no player page for them.
+
+## 2.30.0 — 2026-12-19
+
+- The Archive now lists every VOD. The catalogue is also read from the
+  archive's directory index, so months the index page cuts off (Oct, Nov, Sep
+  and most of May) are no longer "Not on archive". The current and previous
+  month are re-read on each sync, other months once and then weekly.
+- Files are ordered newest stream first by the timestamp in the file name,
+  parts newest first, and two streams on the same day never mix. Uploads with
+  no archive file are placed by date, never between parts of one stream. If the
+  directory's Modified time disagrees with this order, a warning is logged.
+
+## 2.29.0 — 2026-12-19
+
+- The Archive always plays the archive file. Cards no longer open YouTube
+  unless they carry a "Not on archive" tag: those are YouTube uploads with no
+  matching archive file, and YouTube is the only copy. "Latest" always opens
+  an archive file. YouTube covers and titles stay as metadata, and the player
+  keeps its "Watch on YouTube" link.
+- Matching: parts of one day are also paired by the file's `_000`/`_001`
+  index when start times are missing; same start time and no index stays
+  unmatched. After every sync the server logs (and stores) how many uploads
+  are not on the archive per streamer; non-zero means the catalogue or the
+  matching needs attention.
+
+## 2.28.2 — 2026-12-19
+
+- Fixed Archive videos loading forever on iPhone: the playlist link pointed at
+  `/archive/hls/…`, which the web server answered with the app's own page
+  instead of passing it to the backend. It is now `/api/archive/hls/…`, and
+  the web server has a rule for it (long timeouts, no buffering or gzip). If
+  the playlist doesn't start within 25 seconds, the player switches to the
+  MP4 from the same second.
+
+## 2.28.1 — 2026-12-19
+
+- Archive VODs: "Copy video link" now copies the permanent archive address
+  (`archive.wubby.tv/vods/public/…`), not the signed storage link, which
+  expired after a day and failed with "InvalidArgumentAuthorization" when
+  something along the way turned its `&` into `&amp;`. Shows a "Copied"
+  message and works on iPhone when the clipboard API is refused.
+
+## 2.28.0 — 2026-12-19
+
+- Archive VODs now play on iPhone, iPad and Safari: the server turns the
+  12-hour MP4s (index at the very end, which made Safari hang) into an HLS
+  playlist on demand, copying the video without re-encoding. The first open of
+  a VOD takes a few seconds ("Preparing video…"); after that it starts at once
+  and seeks anywhere. Other browsers still play the MP4 directly, and the MP4
+  is the fallback if the HLS playback fails. See `docs/ARCHIVE_PLAYBACK.md`.
+
+## 2.27.3 — 2026-12-19
+
+- Archive VODs: added "Open in VLC" (iPhone/iPad) and "Copy video link" under
+  the player, as a way out when a 12-hour file is slow in Safari. Playback
+  itself is unchanged: a plain native video straight from the archive's
+  storage, which already honours Range requests.
+
+## 2.27.2 — 2026-12-19
+
+- Hardened the media proxy (`/proxy`, `/hls`, `/subtitles`) for long podcast
+  episodes: it now connects only to addresses it has checked (no DNS
+  rebinding), verifies the connected peer, re-checks every redirect, streams
+  instead of buffering the whole file, stops reading from the source as soon as
+  you leave, uses a 10 s connect and 60 s idle timeout (no total timeout),
+  never caches or logs signed links, and allows 8 simultaneous streams per
+  profile. NAT64, 6to4, Teredo and IPv4-compatible IPv6 addresses are refused.
+
+## 2.27.1 — 2026-12-19
+
+- Updated the YouTube extraction library (NewPipeExtractor 0.26.4 -> 0.27.1). Its
+  description type changed shape and it dropped the old Android and iOS
+  player-client helpers, so downloads now carry those clients' user-agent
+  strings themselves; behaviour for the clients YouTube still uses is the same.
+
+## 2.27.0 — 2026-12-18
+
+- Podcasts remember where you are per profile: listening progress, followed
+  shows and which new episodes you have seen are stored on the server and
+  synced when you sign in, and they are part of export and import. No new
+  screens yet; the podcast pages that use this come in a later release.
+
+## 2.26.2 — 2026-12-16
+
+- Music taps start faster and smoother: the next song is not looked up until
+  the tapped one is audible, a second tap on the song already loading is
+  ignored, and a stream that started playing no longer jumps to the memory
+  copy just because it stalled before it was heard.
+
+## 2.26.1 — 2026-12-15
+
+- Music and playback are faster: pieces of a page load in parallel, a stale
+  prefetch is cancelled when you move on, stream links are cached, the music
+  stream lookup is lighter (1.3-2.0 s -> 0.5 s live), and a tapped song starts
+  from the stream at once. The silent unlock clip now has real samples (fixes
+  Firefox error 4 and Safari error 3). On phones, inactive mode pills are
+  icon-only and the profile circle no longer shrinks.
+
+## 2.26.0 — 2026-12-15
+
+- Dev branch `test` is gone: work now goes `feature/*` -> `main` (Dev) -> `stable`
+  (production). This release merges everything that was on `test` (podcasts)
+  with the Archive side from 2.25.0; nothing is removed from either.
+
+## 2.25.0 — 2026-12-15
+
+- New "Archive" side next to Videos and Music: watch streamers' old streams
+  from outside archives. PaymoneyWubby (archive.wubby.tv) is the first one.
+  - Streamers page with a "Continue watching" row; each streamer has year
+    chips, search, a "Latest" button and 48 VODs per page.
+  - Titles come from the fan YouTube channel when it can be matched, else
+    Kick, else the archive's own name (or "Stream — 14 Dec 2026"); the
+    stream's original title shows under it. VODs missing from the archive
+    list but uploaded to YouTube show as normal YouTube videos.
+  - Plays straight from the archive's storage (never through the server),
+    resumes where you stopped, and gets a fresh link by itself if it expired.
+    Progress is saved in History like any other video.
+  - The server checks the archive once an hour (one request for the list,
+    one each for Kick and YouTube), only adds what is new, and spaces
+    requests to the same site at least 2 seconds apart.
+- Admins can run a one-time job (`POST /api/archive/wubby/backfill`, progress
+  at `GET` on the same address) that dates the fan channel's older uploads so
+  their titles reach the VODs: it lists the channel (2 s per page), lines
+  uploads up with archive files by order, and reads single descriptions
+  (one per 6 s) only where that isn't enough. It resumes after a restart and
+  never guesses a date.
+- Watch progress saving moved into one shared piece used by both players.
+- Tests: archive list parser, Kick and YouTube parsers, matching, incremental
+  sync, play route, request spacing (backend); mode, watch links, resume and
+  progress, filters (frontend).
+
 ## 2.24.0 — 2026-12-03
 
 - Subscriber counts are exact to three digits, like YouTube: 759K instead of

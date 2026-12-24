@@ -1,0 +1,504 @@
+{
+ "onResponseReceivedCommands": [
+  {
+   "appendContinuationItemsAction": {
+    "continuationItems": [
+     {
+      "itemSectionRenderer": {
+       "contents": [
+        {
+         "lockupViewModel": {
+          "contentImage": {
+           "collectionThumbnailViewModel": {
+            "primaryThumbnail": {
+             "thumbnailViewModel": {
+              "image": {
+               "sources": [
+                {
+                 "url": "https://i.ytimg.com/pl_c/PLeyJPHbRnGaYIM5wc8k8a1obvvSzAf2sT/studio_square_thumbnail.jpg?sqp=CJ_059gG-oaymwEICPABEPABSFqi85f_AwYI2rGxsAY=&rs=AOn4CLC78kXNdyCFiFN1iDrdSFXuVdIcig",
+                 "width": 240,
+                 "height": 240
+                },
+                {
+                 "url": "https://i.ytimg.com/pl_c/PLeyJPHbRnGaYIM5wc8k8a1obvvSzAf2sT/studio_square_thumbnail.jpg?sqp=CJ_059gG-oaymwEICOADEOADSFqi85f_AwYI2rGxsAY=&rs=AOn4CLDdP5t_fPI0e3PsMqh4e6GzwIUUoQ",
+                 "width": 480,
+                 "height": 480
+                },
+                {
+                 "url": "https://i.ytimg.com/pl_c/PLeyJPHbRnGaYIM5wc8k8a1obvvSzAf2sT/studio_square_thumbnail.jpg?sqp=CJ_059gG-oaymwEICNAFENAFSFqi85f_AwYI2rGxsAY=&rs=AOn4CLDnvqgAETnx6bSUi3Oo0WHHCbFjzg",
+                 "width": 720,
+                 "height": 720
+                }
+               ]
+              },
+              "overlays": [
+               {
+                "thumbnailOverlayBadgeViewModel": {
+                 "thumbnailBadges": [
+                  {
+                   "thumbnailBadgeViewModel": {
+                    "icon": {
+                     "sources": [
+                      {
+                       "clientResource": {
+                        "imageName": "BROADCAST"
+                       }
+                      }
+                     ]
+                    },
+                    "text": "678 episodes",
+                    "badgeStyle": "THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT"
+                   }
+                  }
+                 ],
+                 "position": "THUMBNAIL_OVERLAY_BADGE_POSITION_BOTTOM_END"
+                }
+               },
+               {}
+              ]
+             }
+            }
+           }
+          },
+          "metadata": {
+           "lockupMetadataViewModel": {
+            "title": {
+             "content": "The Current | Podcast"
+            },
+            "metadata": {
+             "contentMetadataViewModel": {
+              "metadataRows": [
+               {
+                "metadataParts": [
+                 {
+                  "text": {
+                   "content": "CBC News",
+                   "commandRuns": [
+                    {
+                     "startIndex": 0,
+                     "length": 8,
+                     "onTap": {
+                      "innertubeCommand": {
+                       "commandMetadata": {
+                        "webCommandMetadata": {
+                         "url": "/@CBCNews",
+                         "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+                         "apiUrl": "/youtubei/v1/browse"
+                        }
+                       },
+                       "browseEndpoint": {
+                        "browseId": "UCuFFtHWoLl5fauMMD5Ww2jA",
+                        "canonicalBaseUrl": "/@CBCNews"
+                       }
+                      }
+                     }
+                    }
+                   ]
+                  },
+                  "icon": {
+                   "name": "CHECK_CIRCLE_FILLED",
+                   "height": 14,
+                   "width": 14,
+                   "accessibilityLabel": "Verified"
+                  }
+                 }
+                ],
+                "lockupContentMetadataRowExtension": {
+                 "contentType": "METADATA_ROW_CONTENT_TYPE_BYLINE"
+                }
+               },
+               {
+                "metadataParts": [
+                 {
+                  "text": {
+                   "content": "Updated today"
+                  }
+                 }
+                ]
+               },
+               {
+                "isSpacerRow": true
+               },
+               {
+                "metadataParts": [
+                 {
+                  "text": {
+                   "content": "What Bill C-22 means for safety and privacy | The Current · 24:33",
+                   "commandRuns": [
+                    {
+                     "startIndex": 0,
+                     "length": 66,
+                     "onTap": {
+                      "innertubeCommand": {
+                       "commandMetadata": {
+                        "webCommandMetadata": {
+                         "url": "/watch?v=SUgv7PuFBr4&list=PLeyJPHbRnGaYIM5wc8k8a1obvvSzAf2sT&pp=mAUB",
+                         "webPageType": "WEB_PAGE_TYPE_WATCH"
+                        }
+                       },
+                       "watchEndpoint": {
+                        "videoId": "SUgv7PuFBr4",
+                        "playlistId": "PLeyJPHbRnGaYIM5wc8k8a1obvvSzAf2sT"
+                       }
+                      }
+                     }
+                    }
+                   ]
+                  }
+                 }
+                ]
+               },
+               {
+                "metadataParts": [
+                 {
+                  "text": {
+                   "content": "What the byelections mean for Pierre Poilievre | The Curernt · 19:16",
+                   "commandRuns": [
+                    {
+                     "startIndex": 0,
+                     "length": 69,
+                     "onTap": {
+                      "innertubeCommand": {
+                       "commandMetadata": {
+                        "webCommandMetadata": {
+                         "url": "/watch?v=nPIb476773k&list=PLeyJPHbRnGaYIM5wc8k8a1obvvSzAf2sT&pp=mAUB",
+                         "webPageType": "WEB_PAGE_TYPE_WATCH"
+                        }
+                       },
+                       "watchEndpoint": {
+                        "videoId": "nPIb476773k",
+                        "playlistId": "PLeyJPHbRnGaYIM5wc8k8a1obvvSzAf2sT"
+                       }
+                      }
+                     }
+                    }
+                   ]
+                  }
+                 }
+                ]
+               },
+               {
+                "metadataParts": [
+                 {
+                  "text": {
+                   "content": "View full podcast",
+                   "commandRuns": [
+                    {
+                     "startIndex": 0,
+                     "length": 17,
+                     "onTap": {
+                      "innertubeCommand": {
+                       "commandMetadata": {
+                        "webCommandMetadata": {
+                         "url": "/playlist?list=PLeyJPHbRnGaYIM5wc8k8a1obvvSzAf2sT",
+                         "webPageType": "WEB_PAGE_TYPE_PLAYLIST",
+                         "apiUrl": "/youtubei/v1/browse"
+                        }
+                       },
+                       "browseEndpoint": {
+                        "browseId": "VLPLeyJPHbRnGaYIM5wc8k8a1obvvSzAf2sT"
+                       }
+                      }
+                     }
+                    }
+                   ]
+                  }
+                 }
+                ]
+               },
+               {
+                "metadataParts": [
+                 {
+                  "text": {
+                   "content": "Stories to expand your worldview, delivered daily. Matt Galloway cuts through a sea of choice to bring you stories that transcend the news cycle. Conversations with big thinkers, household names, and people living the news. An antidote to algorithms that cater to what you already know — and a meeting place for diverse perspectives. In its 20 years, The Current has become a go-to place for stories that shape and entertain us. Released daily, Monday to Friday."
+                  },
+                  "maxLines": 2
+                 }
+                ],
+                "lockupContentMetadataRowExtension": {
+                 "contentType": "METADATA_ROW_CONTENT_TYPE_DESCRIPTION"
+                }
+               }
+              ],
+              "delimiter": " • "
+             }
+            }
+           }
+          },
+          "contentId": "PLeyJPHbRnGaYIM5wc8k8a1obvvSzAf2sT",
+          "contentType": "LOCKUP_CONTENT_TYPE_PODCAST",
+          "rendererContext": {
+           "commandContext": {
+            "onTap": {
+             "innertubeCommand": {
+              "commandMetadata": {
+               "webCommandMetadata": {
+                "url": "/watch?v=SUgv7PuFBr4&list=PLeyJPHbRnGaYIM5wc8k8a1obvvSzAf2sT&pp=mAUB",
+                "webPageType": "WEB_PAGE_TYPE_WATCH"
+               }
+              },
+              "watchEndpoint": {
+               "videoId": "SUgv7PuFBr4",
+               "playlistId": "PLeyJPHbRnGaYIM5wc8k8a1obvvSzAf2sT",
+               "params": "OAI%3D"
+              }
+             }
+            }
+           }
+          }
+         }
+        },
+        {
+         "lockupViewModel": {
+          "contentImage": {
+           "collectionThumbnailViewModel": {
+            "primaryThumbnail": {
+             "thumbnailViewModel": {
+              "image": {
+               "sources": [
+                {
+                 "url": "https://i.ytimg.com/vi/hDe8dQO0ELY/hq720.jpg?sqp=-oaymwEXCOgCEMoBSFryq4qpAwkIARUAAIhCGAE=&rs=AOn4CLC2x9PktjKQLtwx0TtMBGgAV9pcuQ",
+                 "width": 360,
+                 "height": 202
+                },
+                {
+                 "url": "https://i.ytimg.com/vi/hDe8dQO0ELY/hq720.jpg?sqp=-oaymwEXCNAFEJQDSFryq4qpAwkIARUAAIhCGAE=&rs=AOn4CLBUrJYoJkaxlwXLKNtBNYgE68PSVA",
+                 "width": 720,
+                 "height": 404
+                }
+               ]
+              },
+              "overlays": [
+               {
+                "thumbnailOverlayBadgeViewModel": {
+                 "thumbnailBadges": [
+                  {
+                   "thumbnailBadgeViewModel": {
+                    "icon": {
+                     "sources": [
+                      {
+                       "clientResource": {
+                        "imageName": "BROADCAST"
+                       }
+                      }
+                     ]
+                    },
+                    "text": "72 episodes",
+                    "badgeStyle": "THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT"
+                   }
+                  }
+                 ],
+                 "position": "THUMBNAIL_OVERLAY_BADGE_POSITION_BOTTOM_END"
+                }
+               },
+               {}
+              ]
+             }
+            }
+           }
+          },
+          "metadata": {
+           "lockupMetadataViewModel": {
+            "title": {
+             "content": "Canadian Army Podcast"
+            },
+            "metadata": {
+             "contentMetadataViewModel": {
+              "metadataRows": [
+               {
+                "metadataParts": [
+                 {
+                  "text": {
+                   "content": "Canadian Army",
+                   "commandRuns": [
+                    {
+                     "startIndex": 0,
+                     "length": 13,
+                     "onTap": {
+                      "innertubeCommand": {
+                       "commandMetadata": {
+                        "webCommandMetadata": {
+                         "url": "/@CanadianArmyOfficial",
+                         "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+                         "apiUrl": "/youtubei/v1/browse"
+                        }
+                       },
+                       "browseEndpoint": {
+                        "browseId": "UCuOC2Lux7ptUp-Wg9HTI13A",
+                        "canonicalBaseUrl": "/@CanadianArmyOfficial"
+                       }
+                      }
+                     }
+                    }
+                   ]
+                  },
+                  "icon": {
+                   "name": "CHECK_CIRCLE_FILLED",
+                   "height": 14,
+                   "width": 14,
+                   "accessibilityLabel": "Verified"
+                  }
+                 }
+                ],
+                "lockupContentMetadataRowExtension": {
+                 "contentType": "METADATA_ROW_CONTENT_TYPE_BYLINE"
+                }
+               },
+               {
+                "isSpacerRow": true
+               },
+               {
+                "metadataParts": [
+                 {
+                  "text": {
+                   "content": "Royal Canadian Corps of Signals (S7 E5) · 32:45",
+                   "commandRuns": [
+                    {
+                     "startIndex": 0,
+                     "length": 48,
+                     "onTap": {
+                      "innertubeCommand": {
+                       "commandMetadata": {
+                        "webCommandMetadata": {
+                         "url": "/watch?v=hDe8dQO0ELY&list=PL46tkHPQTUkPICjkl6lWxOOSj6i1nlawh&pp=mAUB",
+                         "webPageType": "WEB_PAGE_TYPE_WATCH"
+                        }
+                       },
+                       "watchEndpoint": {
+                        "videoId": "hDe8dQO0ELY",
+                        "playlistId": "PL46tkHPQTUkPICjkl6lWxOOSj6i1nlawh"
+                       }
+                      }
+                     }
+                    }
+                   ]
+                  }
+                 }
+                ]
+               },
+               {
+                "metadataParts": [
+                 {
+                  "text": {
+                   "content": "Weapons & the Law (S7 E4) · 32:11",
+                   "commandRuns": [
+                    {
+                     "startIndex": 0,
+                     "length": 34,
+                     "onTap": {
+                      "innertubeCommand": {
+                       "commandMetadata": {
+                        "webCommandMetadata": {
+                         "url": "/watch?v=_o4V-cwAsg8&list=PL46tkHPQTUkPICjkl6lWxOOSj6i1nlawh&pp=mAUB0gcJCSQF0aJEHMZM",
+                         "webPageType": "WEB_PAGE_TYPE_WATCH"
+                        }
+                       },
+                       "watchEndpoint": {
+                        "videoId": "_o4V-cwAsg8",
+                        "playlistId": "PL46tkHPQTUkPICjkl6lWxOOSj6i1nlawh"
+                       }
+                      }
+                     }
+                    }
+                   ]
+                  }
+                 }
+                ]
+               },
+               {
+                "metadataParts": [
+                 {
+                  "text": {
+                   "content": "View full podcast",
+                   "commandRuns": [
+                    {
+                     "startIndex": 0,
+                     "length": 17,
+                     "onTap": {
+                      "innertubeCommand": {
+                       "commandMetadata": {
+                        "webCommandMetadata": {
+                         "url": "/playlist?list=PL46tkHPQTUkPICjkl6lWxOOSj6i1nlawh",
+                         "webPageType": "WEB_PAGE_TYPE_PLAYLIST",
+                         "apiUrl": "/youtubei/v1/browse"
+                        }
+                       },
+                       "browseEndpoint": {
+                        "browseId": "VLPL46tkHPQTUkPICjkl6lWxOOSj6i1nlawh"
+                       }
+                      }
+                     }
+                    }
+                   ]
+                  }
+                 }
+                ]
+               },
+               {
+                "metadataParts": [
+                 {
+                  "text": {
+                   "content": "This podcast is for and about soldiers of the Canadian Army.\n \nIts primary goal is to provide them with useful information through thoughtful and open discussions that reflect their mutual interests and concerns.\n \nThough soldiers are our primary audience, the topics covered on this podcast should be relevant to anyone who supports our soldiers or who has an interest in Canadian military matters."
+                  },
+                  "maxLines": 2
+                 }
+                ],
+                "lockupContentMetadataRowExtension": {
+                 "contentType": "METADATA_ROW_CONTENT_TYPE_DESCRIPTION"
+                }
+               }
+              ],
+              "delimiter": " • "
+             }
+            }
+           }
+          },
+          "contentId": "PL46tkHPQTUkPICjkl6lWxOOSj6i1nlawh",
+          "contentType": "LOCKUP_CONTENT_TYPE_PODCAST",
+          "rendererContext": {
+           "commandContext": {
+            "onTap": {
+             "innertubeCommand": {
+              "commandMetadata": {
+               "webCommandMetadata": {
+                "url": "/watch?v=hDe8dQO0ELY&list=PL46tkHPQTUkPICjkl6lWxOOSj6i1nlawh&pp=mAUB",
+                "webPageType": "WEB_PAGE_TYPE_WATCH"
+               }
+              },
+              "watchEndpoint": {
+               "videoId": "hDe8dQO0ELY",
+               "playlistId": "PL46tkHPQTUkPICjkl6lWxOOSj6i1nlawh",
+               "params": "OAI%3D"
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       ]
+      }
+     },
+     {
+      "continuationItemRenderer": {
+       "trigger": "CONTINUATION_TRIGGER_ON_ITEM_SHOWN",
+       "continuationEndpoint": {
+        "commandMetadata": {
+         "webCommandMetadata": {
+          "sendPost": true,
+          "apiUrl": "/youtubei/v1/search"
+         }
+        },
+        "continuationCommand": {
+         "token": "FIXTURE_CONTINUATION_TOKEN",
+         "request": "CONTINUATION_REQUEST_TYPE_SEARCH"
+        }
+       },
+       "loggingDirectives": {}
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

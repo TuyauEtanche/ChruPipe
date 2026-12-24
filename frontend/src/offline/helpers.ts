@@ -134,7 +134,8 @@ export function countOf(n: number, kind: 'song' | 'video'): string {
 export function sections(items: OfflineItem[]) {
   const sorted = [...items].sort((a, b) => a.addedAt - b.addedAt)
   return {
-    songs: sorted.filter(i => i.kind === 'song' && i.status === 'done'),
+    songs: sorted.filter(i => i.kind === 'song' && i.status === 'done' && i.source !== 'podcast'),
+    podcasts: sorted.filter(i => i.kind === 'song' && i.status === 'done' && i.source === 'podcast'),
     videos: sorted.filter(i => i.kind === 'video' && i.status === 'done'),
     inProgress: sorted.filter(i => isActive(i.status) || i.status === 'failed'),
   }

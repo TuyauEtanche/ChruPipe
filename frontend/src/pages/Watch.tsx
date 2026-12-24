@@ -20,7 +20,7 @@ import { useParams, useSearchParams, useNavigate } from 'react-router-dom'
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react'
 import Hls from 'hls.js'
 import {
-  useStream, useComments, useAddToHistory,
+  useStream, useComments,
   useSubscribe, useSubscriptions, useUnsubscribe,
   useHistory, useAddToWatchlist, useWatchlist,
   useRemoveFromWatchlist,
@@ -31,8 +31,11 @@ import SponsorBlockTrack from '../components/video/SponsorBlockTrack'
 import PlayerControls from '../components/video/PlayerControls'
 import { SaveVideoButton } from '../offline/SaveButtons'
 import { useAuth } from '../components/auth/AuthGate'
-import { connectApi } from '../api/client'
-import { usePlayerBridge, hasPendingPosition } from '../connect/usePlayerBridge'
+import { connectApi, videoUnavailableReason } from '../api/client'
+import { usePlayerBridge } from '../connect/usePlayerBridge'
+import { useWatchProgress } from '../hooks/useWatchProgress'
+import { useRotateFullscreen } from '../hooks/useRotateFullscreen'
+import { startSecondsParam } from '../music/podcast'
 import { selectRemoteActive, useConnectStore } from '../connect/useConnectStore'
 import RemotePlayerCard from '../connect/RemotePlayerCard'
 import DevicePicker from '../connect/DevicePicker'
@@ -40,6 +43,8 @@ import TapForSound from '../connect/TapForSound'
 import UpNextOverlay from '../connect/UpNextOverlay'
 import QueuePanel from '../connect/QueuePanel'
 import ChapterList from '../components/video/ChapterList'
+import { fetchContext, loadContext, playlistNext, playlistPosition, playlistWatchPath } from '../playlist/playlistContext'
+import PlaylistPanel from '../playlist/PlaylistPanel'
 import { pickUpNext, useQueue, useQueueActions, type UpNext } from '../connect/queue'
 import { isWatched } from '../utils/watched'
 import { watchPath } from '../utils/playback'
@@ -83,16 +88,15 @@ export default function Watch() {
     ''
 
   // ─── Data fetching ────────────────────────────────────────
-  const { data: stream, isLoading, isError, refetch, dataUpdatedAt } = useStream(contentUrl)
+  const { data: stream, isLoading, isError, error: streamError, refetch, dataUpdatedAt } = useStream(contentUrl)
   // Bumped to rebuild the player from freshly fetched links (see reloadStream)
   const [reloadNonce, setReloadNonce] = useState(0)
   const { data: comments } = useComments(contentUrl)
-  const { data: history, isFetchedAfterMount: historyFresh } = useHistory()
+  const { data: history } = useHistory()
   const { data: watchlist } = useWatchlist()
   const { data: subscriptions } = useSubscriptions()
 
   // ─── Mutations ────────────────────────────────────────────
-  const addToHistory = useAddToHistory()
   const addToWatchlist = useAddToWatchlist()
   const removeFromWatchlist = useRemoveFromWatchlist()
   const subscribe = useSubscribe()
@@ -119,8 +123,7 @@ export default function Watch() {
   const trackRef = useRef<HTMLTrackElement>(null)
   const hlsRef = useRef<Hls | null>(null)
   const pendingPlaybackPositionRef = useRef<number | null>(null)
-  const restoredHistoryForRef = useRef<string | null>(null)
-  const lastSavedSecondRef = useRef<number | null>(null)
+  useRotateFullscreen(videoRef, playerShellRef, playerFullscreen, setPlayerFullscreen)
 
   const [selectedStream, setSelectedStream] = useState<StreamUrl | null>(null)
   const [useHls, setUseHls] = useState(false)
@@ -154,7 +157,14 @@ export default function Watch() {
   const playbackUrl = playbackSourceUrl ? proxyMediaUrl(playbackSourceUrl, stream?.title) : ''
   const effectivePlaybackUrl = directPlaybackFallback ? playbackSourceUrl : playbackUrl
   const isYoutubeHls = stream?.service === 'youtube' && Boolean(hlsSourceUrl) && useHls
-  const videoElementKey = `${useHls ? `hls-${contentKey}` : effectivePlaybackUrl}#${reloadNonce}`
+  // While this video plays on another device there is no <video> here. The effects that attach to the element
+  // (HLS, subtitles, Up next, device reporting) are keyed on videoElementKey, so the key changes when the
+  // element appears ("Play here instead") and they run again.
+  const remoteActive = useConnectStore(selectRemoteActive)
+  const pendingLoadId = useConnectStore(s => s.pendingLoad?.videoId)
+  const [remoteFor, setRemoteFor] = useState<string | null>(null)
+  const showRemote = Boolean(remoteActive && remoteFor === contentKey && pendingLoadId !== contentKey)
+  const videoElementKey = `${useHls ? `hls-${contentKey}` : effectivePlaybackUrl}#${reloadNonce}${showRemote ? '#remote' : ''}`
 
   /**
    * Fetches fresh video links and rebuilds the player at [position]. Used
@@ -187,11 +197,13 @@ export default function Watch() {
     video: connectVideo,
     captions: stream && stream.subtitles.length > 0 ? { on: subtitlesEnabled, set: setSubtitlesEnabled } : null,
   })
-  const remoteActive = useConnectStore(selectRemoteActive)
   const connectEnabled = useConnectStore(s => s.enabled)
-  const pendingLoadId = useConnectStore(s => s.pendingLoad?.videoId)
-  const [remoteFor, setRemoteFor] = useState<string | null>(null)
   const [showDevicePicker, setShowDevicePicker] = useState(false)
+  // Play all on a YouTube playlist: /watch/:id?list=&index= (Watch page only; the shared queue is not used)
+  const listId = searchParams.get('list')
+  const listIndex = Number(searchParams.get('index') ?? 0) || 0
+  // A queued video played in the middle of the playlist: the playlist carries on after it
+  const listResume = searchParams.get('resume') === '1'
   const connectDecidedRef = useRef<string | null>(null)
   // Like Spotify: while another of your devices is playing, opening a video
   // plays it there, and this page becomes its remote
@@ -203,10 +215,13 @@ export default function Watch() {
     if (!remote || connect.pendingLoad?.videoId === contentKey) return
     setRemoteFor(contentKey)
     if (connect.playback?.video?.videoId !== contentKey) {
-      connectApi.command({ type: 'load', video: connectVideo, play: true }, remote.id).catch(() => setRemoteFor(null))
+      connectApi.command({
+        type: 'load', video: connectVideo, play: true,
+        // Play all handed to the other device: it carries on with the playlist
+        ...(listId ? { playlist: { id: listId, index: listIndex, resume: listResume } } : {}),
+      }, remote.id).catch(() => setRemoteFor(null))
     }
-  }, [connectVideo, contentKey])
-  const showRemote = Boolean(remoteActive && remoteFor === contentKey && pendingLoadId !== contentKey)
+  }, [connectVideo, contentKey, listId, listIndex, listResume])
   useEffect(() => () => useConnectStore.getState().setNeedsTapForSound(false), [contentKey])
 
   // ─── Up next (queue, then autoplay) and chapters ──────────
@@ -216,17 +231,28 @@ export default function Watch() {
   const autoplay = useAppStore(s => s.autoplay)
   const [upNext, setUpNext] = useState<UpNext | null>(null)
   const [playheadSecond, setPlayheadSecond] = useState(0)
-  const upNextInputs = useRef({ queue, history, autoplay, hideShorts, stream, contentKey })
-  upNextInputs.current = { queue, history, autoplay, hideShorts, stream, contentKey }
+  // This browser's copy of the playlist order; on a device the playlist was handed to (started on the phone), the
+  // server's copy is fetched once and cached here, so Up next and the panel work the same
+  const [playlistCtx, setPlaylistCtx] = useState(() => (listId ? loadContext(listId) : null))
+  useEffect(() => {
+    if (!listId) { setPlaylistCtx(null); return }
+    let current = true
+    void fetchContext(listId).then(ctx => { if (current) setPlaylistCtx(ctx) })
+    return () => { current = false }
+  }, [listId])
+  const playlistPos = playlistPosition(playlistCtx, contentKey, listIndex, listResume)
+  const upNextInputs = useRef({ queue, history, autoplay, hideShorts, stream, contentKey, listId, listIndex, listResume })
+  upNextInputs.current = { queue, history, autoplay, hideShorts, stream, contentKey, listId, listIndex, listResume }
   useEffect(() => { setUpNext(null) }, [contentKey])
   useEffect(() => {
     const video = videoRef.current
     if (!video) return
     const onEnded = () => {
-      const { queue, history, autoplay, hideShorts, stream, contentKey } = upNextInputs.current
+      const { queue, history, autoplay, hideShorts, stream, contentKey, listId, listIndex, listResume } = upNextInputs.current
       if (!stream) return
       setUpNext(pickUpNext(queue, stream.relatedVideos, {
         currentId: contentKey, autoplay, hideShorts,
+        playlistNext: listId ? playlistNext(loadContext(listId), contentKey, listIndex, listResume) : null,
         isWatched: (id, duration) => isWatched(history?.find(h => h.videoId === id), duration),
       }))
     }
@@ -246,8 +272,13 @@ export default function Watch() {
     if (!upNext) return
     setUpNext(null)
     if (upNext.itemId != null) queueActions.remove.mutate(upNext.itemId)
-    navigate(watchPath({ id: upNext.video.videoId, url: upNext.video.url || undefined }))
-  }, [upNext, navigate, queueActions.remove])
+    navigate(upNext.playlistIndex != null && listId
+      ? playlistWatchPath(upNext.video, listId, upNext.playlistIndex)
+      // A queued video in the middle of a playlist: remember where the playlist was, so it carries on afterwards
+      : listId && upNext.fromQueue
+        ? playlistWatchPath(upNext.video, listId, playlistPosition(loadContext(listId), contentKey, listIndex, listResume), true)
+        : watchPath({ id: upNext.video.videoId, url: upNext.video.url || undefined }))
+  }, [upNext, navigate, queueActions.remove, listId, contentKey, listIndex, listResume])
   const preferredQualityRef = useRef(preferredQuality)
   preferredQualityRef.current = preferredQuality
 
@@ -446,44 +477,7 @@ export default function Watch() {
       if (hlsRef.current === hls) hlsRef.current = null
       hls.destroy()
     }
-  }, [playbackUrl, useHls, isYoutubeHls, stream?.title, fallbackFromHls, reloadNonce])
-
-  // ─────────────────────────────────────────────────────────
-  // Restore resume position after video element loads
-  // ─────────────────────────────────────────────────────────
-  useEffect(() => {
-    // Wait for History as it is now (not a cached copy from earlier, which may
-    // be behind if you watched on another device)
-    if (!videoRef.current || !contentKey || !history || !historyFresh) return
-    // Only restore once per video. History is refetched every few seconds while
-    // watching (we save progress), and re-running this on each refetch used to
-    // seek back to the last saved second over and over. Stream switches
-    // (quality, audio only) keep their position via pendingPlaybackPositionRef.
-    if (restoredHistoryForRef.current === contentKey) return
-    restoredHistoryForRef.current = contentKey
-    // Sent from another device with its position: that wins over History
-    if (hasPendingPosition(contentKey)) return
-
-    // Find the last watch position for this video from history
-    const entry = history.find(h => h.videoId === contentKey)
-    // Skip resuming if it was watched to (nearly) the end, e.g. "Mark as watched"
-    const finished = entry && stream?.duration && stream.duration > 0
-      && entry.watchedSeconds >= stream.duration - 15
-    if (entry && entry.watchedSeconds > 10 && !finished) {
-      const video = videoRef.current
-      if (video.readyState >= HTMLMediaElement.HAVE_METADATA) {
-        if (!Number.isFinite(video.duration) || video.duration > entry.watchedSeconds) {
-          video.currentTime = entry.watchedSeconds
-        }
-      } else {
-        // Not loaded yet: the <video>'s onLoadedMetadata applies it. (This
-        // used to wait with a one-off listener that was removed again as soon
-        // as History reloaded, which it does right after opening a video, so
-        // YouTube videos usually started from 0.)
-        pendingPlaybackPositionRef.current = entry.watchedSeconds
-      }
-    }
-  }, [playbackUrl, history, historyFresh, contentKey])
+  }, [playbackUrl, useHls, isYoutubeHls, stream?.title, fallbackFromHls, reloadNonce, showRemote])
 
   // ─────────────────────────────────────────────────────────
   // Sync volume and playback rate from stored preferences
@@ -492,99 +486,22 @@ export default function Watch() {
     if (!videoRef.current) return
     videoRef.current.volume = volume
     videoRef.current.playbackRate = playbackRate
-  }, [playbackUrl, volume, playbackRate])
+  }, [playbackUrl, volume, playbackRate, showRemote])
 
-  // ─────────────────────────────────────────────────────────
-  // Add to history when video first loads. -1 = "just opened": the server
-  // keeps any saved position instead of resetting it to 0 (resetting it here
-  // used to wipe your progress before it could be restored).
-  // ─────────────────────────────────────────────────────────
-  useEffect(() => {
-    if (stream && contentKey) {
-      addToHistory.mutate({
-        videoId: contentKey,
-        title: stream.title,
-        uploader: stream.uploader,
-        thumbnailUrl: stream.thumbnailUrl,
-        duration: stream.duration,
-        watchedSeconds: -1,
-        service: stream.service,
+  // Resume position, saving progress and adding to History: see hooks/useWatchProgress
+  const progressInfo = stream && contentKey
+    ? {
+        key: contentKey, title: stream.title, uploader: stream.uploader, thumbnailUrl: stream.thumbnailUrl,
+        duration: stream.duration, service: stream.service,
         url: contentUrl && contentUrl.startsWith('http') ? contentUrl : undefined,
-      })
-    }
-  }, [stream?.id])
-
-  // ─────────────────────────────────────────────────────────
-  // Save the playback position: every 5 seconds while playing, and right
-  // away when pausing, when the video ends, when leaving the page or
-  // switching apps (so stopping at 4:33 doesn't come back as 4:30 or less).
-  // ─────────────────────────────────────────────────────────
-  const progressInfo = useRef<{ key: string; title: string; uploader: string; thumbnailUrl: string; duration: number; service: string } | null>(null)
-  progressInfo.current = stream && contentKey
-    ? { key: contentKey, title: stream.title, uploader: stream.uploader, thumbnailUrl: stream.thumbnailUrl, duration: stream.duration, service: stream.service }
+      }
     : null
-
-  // mutate is stable across renders (the mutation object itself isn't)
-  const saveToHistory = addToHistory.mutate
-  const saveProgress = useCallback((seconds: number, viaBeacon = false) => {
-    const info = progressInfo.current
-    // Nothing worth saving yet, or not restored yet (don't overwrite it with 0)
-    if (!info || seconds < 1 || restoredHistoryForRef.current !== info.key) return
-    const payload = {
-      videoId: info.key,
-      title: info.title,
-      uploader: info.uploader,
-      thumbnailUrl: info.thumbnailUrl,
-      duration: info.duration,
-      watchedSeconds: Math.floor(seconds),
-      service: info.service,
-    }
-    lastSavedSecondRef.current = payload.watchedSeconds
-    if (viaBeacon) {
-      // The page is going away: a keepalive request still completes
-      void fetch('/api/history', {
-        method: 'POST',
-        keepalive: true,
-        credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'ChruPipe' },
-        body: JSON.stringify(payload),
-      }).catch(() => {})
-    } else {
-      saveToHistory(payload)
-    }
-  }, [saveToHistory])
-
-  const handleTimeUpdate = useCallback(() => {
-    const video = videoRef.current
-    if (!video) return
-    // SponsorBlock skipping is handled by <SponsorBlockTrack> below the player
-    const currentSec = Math.floor(video.currentTime)
-    if (currentSec > 0 && currentSec % 5 === 0 && lastSavedSecondRef.current !== currentSec) {
-      saveProgress(currentSec)
-    }
-  }, [saveProgress])
-
-  // Pause / end / leaving the page / switching apps / navigating elsewhere
-  useEffect(() => {
-    const video = videoRef.current
-    if (!video) return
-    const onPause = () => { if (!video.ended) saveProgress(video.currentTime) }
-    const onEnded = () => saveProgress(Number.isFinite(video.duration) ? video.duration : video.currentTime)
-    const onHide = () => { if (document.visibilityState === 'hidden') saveProgress(video.currentTime, true) }
-    const onPageHide = () => saveProgress(video.currentTime, true)
-    video.addEventListener('pause', onPause)
-    video.addEventListener('ended', onEnded)
-    document.addEventListener('visibilitychange', onHide)
-    window.addEventListener('pagehide', onPageHide)
-    return () => {
-      video.removeEventListener('pause', onPause)
-      video.removeEventListener('ended', onEnded)
-      document.removeEventListener('visibilitychange', onHide)
-      window.removeEventListener('pagehide', onPageHide)
-      // Leaving this video (another video or another page in the app)
-      if (!video.ended && video.currentTime > 0) saveProgress(video.currentTime, true)
-    }
-  }, [videoElementKey, saveProgress])
+  const { onTimeUpdate: handleTimeUpdate } = useWatchProgress(videoRef, progressInfo, {
+    pendingPositionRef: pendingPlaybackPositionRef,
+    elementKey: videoElementKey,
+    sourceKey: playbackUrl,
+    startAt: startSecondsParam(searchParams.get('t')),
+  })
 
   // ─────────────────────────────────────────────────────────
   // Volume + playback rate change handlers (persist to store)
@@ -709,8 +626,26 @@ export default function Watch() {
   if (!contentUrl) {
     return <ErrorMessage message="No video URL provided." />
   }
+  if (isLoading && playerFullscreen) {
+    // Same element tree as the player below, so the fullscreen element survives the
+    // switch to the next video (a different tree would drop us out of fullscreen)
+    return (
+      <div className="flex flex-col lg:flex-row gap-6 p-6 max-w-screen-2xl mx-auto">
+        <div className="flex-1 min-w-0">
+          <div ref={playerShellRef} className="fixed inset-0 z-[100] flex items-center justify-center bg-black">
+            <div className="relative h-full w-full bg-black">
+              <LoadingSpinner text="Loading video..." />
+            </div>
+          </div>
+        </div>
+      </div>
+    )
+  }
   if (isLoading) return <LoadingSpinner text="Loading video..." />
-  if (isError || !stream) return <ErrorMessage message="Could not load video." onRetry={refetch} />
+  if (isError || !stream) {
+    const reason = videoUnavailableReason(streamError)
+    return <ErrorMessage message={reason ?? 'Could not load video.'} onRetry={reason ? undefined : refetch} />
+  }
 
   return (
     <div className="flex flex-col lg:flex-row gap-6 p-6 max-w-screen-2xl mx-auto">
@@ -794,6 +729,7 @@ export default function Watch() {
                 ? { on: subtitlesEnabled, toggle: () => setSubtitlesEnabled(!subtitlesEnabled) }
                 : undefined}
               chapters={stream.chapters}
+              live={stream.isLive}
             />
           )}
 
@@ -1057,6 +993,7 @@ export default function Watch() {
       {/* ── Right column: related videos ──────────────────── */}
       <div className="w-full lg:w-96 shrink-0">
         <QueuePanel />
+        {playlistCtx && <PlaylistPanel ctx={playlistCtx} position={playlistPos} />}
         <h3 className="text-sm font-semibold text-neutral-400 mb-3 uppercase tracking-wide">
           {queue.length > 0 ? 'Related' : 'Up Next'}
         </h3>

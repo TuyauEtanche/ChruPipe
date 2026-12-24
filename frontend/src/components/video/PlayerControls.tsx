@@ -10,7 +10,9 @@
  *    bare <video>, which brings back Apple's own controls). So on iPhone the
  *    fullscreen button fills the screen with the player instead, keeping these
  *    controls and the SponsorBlock colours. Added to the Home Screen, that's
- *    edge to edge; rotate the phone for landscape.
+ *    edge to edge.
+ *  - Turning a phone sideways fills the screen with the player, and turning it
+ *    back restores the page (in a Safari tab, Safari's own bars may remain).
  *  - iOS doesn't let pages change the volume, so only the mute button shows.
  *  - AirPlay and picture-in-picture buttons appear when the device supports them.
  *  - Tap the video to show/hide the controls; double-tap the left or right
@@ -31,6 +33,7 @@ import type { SponsorSegment } from '../../api/sponsorblock'
 import type { Chapter } from '../../types'
 import { chapterAt } from '../../utils/chapters'
 import { SPONSOR_COLORS } from './SponsorBlockTrack'
+import { enterFullscreen, exitFullscreen } from '../../utils/rotateFullscreen'
 
 type WebKitVideo = HTMLVideoElement & {
   webkitShowPlaybackTargetPicker?: () => void
@@ -52,6 +55,8 @@ interface Props {
   captions?: { on: boolean; toggle: () => void }
   /** Chapters: marked on the progress bar, current one named next to the time */
   chapters?: Chapter[]
+  /** The server says this is a live stream */
+  live?: boolean
 }
 
 const HIDE_AFTER_MS = 3000
@@ -65,17 +70,33 @@ function formatTime(seconds: number): string {
   return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`
 }
 
+/**
+ * What the control bar shows for a video's time. `raw` is the element's own
+ * duration: NaN until it loads, Infinity for a live stream played natively.
+ * A missing length alone isn't "live".
+ */
+export function timeReadout(serverLive: boolean, raw: number, time: number) {
+  const live = serverLive || raw === Infinity
+  const length = Number.isFinite(raw) && raw > 0 ? raw : 0
+  return {
+    label: live ? 'LIVE' : length ? `${formatTime(time)} / ${formatTime(length)}` : '–:–– / –:––',
+    // A live stream keeps its bar when the browser gives it a length (hls.js), to seek back
+    seekBar: !(live && !length),
+  }
+}
+
 // iOS ignores programmatic volume changes; detect it once
 const isIOS = typeof navigator !== 'undefined' &&
   (/iPad|iPhone|iPod/.test(navigator.userAgent) ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1))
 
 export default function PlayerControls({
-  videoRef, videoKey, shellRef, fullscreen, onFullscreenChange, segments = [], captions, chapters = [],
+  videoRef, videoKey, shellRef, fullscreen, onFullscreenChange, segments = [], captions, chapters = [], live = false,
 }: Props) {
   const [paused, setPaused] = useState(true)
   const [time, setTime] = useState(0)
   const [duration, setDuration] = useState(0)
+  const [rawDuration, setRawDuration] = useState(NaN)
   const [buffered, setBuffered] = useState(0)
   const [waiting, setWaiting] = useState(false)
   const [muted, setMuted] = useState(false)
@@ -97,6 +118,7 @@ export default function PlayerControls({
       setPaused(video.paused)
       setTime(video.currentTime)
       setDuration(Number.isFinite(video.duration) ? video.duration : 0)
+      setRawDuration(video.duration)
       setMuted(video.muted)
       setVolume(video.volume)
       if (video.buffered.length) {
@@ -180,19 +202,8 @@ export default function PlayerControls({
   const toggleFullscreen = useCallback(() => {
     const shell = shellRef.current
     if (!shell) return
-    if (document.fullscreenElement) {
-      void document.exitFullscreen()
-      return
-    }
-    if (fullscreen) {
-      onFullscreenChange(false) // leaving the iPhone-style fallback
-      return
-    }
-    if (shell.requestFullscreen && document.fullscreenEnabled) {
-      shell.requestFullscreen().catch(() => onFullscreenChange(true))
-    } else {
-      onFullscreenChange(true) // iPhone: fill the window instead
-    }
+    if (document.fullscreenElement || fullscreen) exitFullscreen(onFullscreenChange)
+    else enterFullscreen(shell, onFullscreenChange)
   }, [shellRef, fullscreen, onFullscreenChange])
 
   // Track real fullscreen (Esc, browser UI)
@@ -201,6 +212,22 @@ export default function PlayerControls({
     document.addEventListener('fullscreenchange', onChange)
     return () => document.removeEventListener('fullscreenchange', onChange)
   }, [shellRef, onFullscreenChange])
+
+  // The real fullscreen is the truth: when a video ends or the next one loads the
+  // browser can leave it without telling us, so check, and drop a stale flag.
+  // (Only where real fullscreen exists; iPhone's fill-the-window fallback stays.)
+  useEffect(() => {
+    const video = videoRef.current
+    const sync = () => {
+      const real = Boolean(shellRef.current?.requestFullscreen && document.fullscreenEnabled)
+      if (fullscreen && real && !shellRef.current?.dataset.fill && document.fullscreenElement !== shellRef.current) {
+        onFullscreenChange(false)
+      }
+    }
+    sync()
+    video?.addEventListener('ended', sync)
+    return () => video?.removeEventListener('ended', sync)
+  }, [videoRef, shellRef, videoKey, fullscreen, onFullscreenChange])
 
   // While the fallback fullscreen is on, stop the page behind it scrolling
   useEffect(() => {
@@ -325,7 +352,7 @@ export default function PlayerControls({
   const shownTime = scrubTime ?? time
   const currentChapter = chapterAt(chapters, shownTime)
   const pct = (seconds: number) => (duration > 0 ? Math.min(100, Math.max(0, (seconds / duration) * 100)) : 0)
-  const isLive = duration === 0 && !paused
+  const readout = timeReadout(live, rawDuration, shownTime)
 
   const button = 'p-2 rounded-full text-white/90 hover:text-white hover:bg-white/10 transition-colors'
 
@@ -369,12 +396,12 @@ export default function PlayerControls({
       <div
         className={clsx(
           'absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent',
-          'px-3 pt-8 pb-[max(0.25rem,env(safe-area-inset-bottom))] transition-opacity duration-200',
+          'pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] pt-8 pb-[max(0.25rem,env(safe-area-inset-bottom))] transition-opacity duration-200',
           visible ? 'opacity-100' : 'pointer-events-none opacity-0',
         )}
       >
         {/* Progress bar: tall invisible hit area, thin visible track */}
-        {!isLive && (
+        {readout.seekBar && (
           <div
             ref={barRef}
             role="slider"
@@ -469,7 +496,7 @@ export default function PlayerControls({
           )}
 
           <span className="ml-2 font-mono text-xs text-white/90 tabular-nums">
-            {isLive ? 'LIVE' : `${formatTime(shownTime)} / ${formatTime(duration)}`}
+            {readout.label}
           </span>
           {currentChapter && (
             <span className="ml-2 min-w-0 truncate text-xs text-white/80" title={currentChapter.title}>

@@ -1,25 +1,35 @@
 name: PR size label
 
+# Not pull_request_target: GitHub blocks that event by default in public
+# repositories since December 2, 2026, and every run failed at startup (#120).
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, synchronize, reopened]
 
 jobs:
   label:
+    # A pull request from a fork only gets a read-only token: skip, don't fail.
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     permissions:
       pull-requests: write
+      issues: write
     steps:
-      - uses: codelytv/pr-size-labeler@v1
+      - uses: actions/github-script@v9
         with:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          xs_label: 'size/xs'
-          xs_max_size: '10'
-          s_label: 'size/s'
-          s_max_size: '100'
-          m_label: 'size/m'
-          m_max_size: '500'
-          l_label: 'size/l'
-          l_max_size: '1000'
-          xl_label: 'size/xl'
-          fail_if_xl: 'false'
+          script: |
+            const pr = context.payload.pull_request;
+            const size = pr.additions + pr.deletions;
+            const label = size <= 10 ? 'size/xs'
+              : size <= 100 ? 'size/s'
+              : size <= 500 ? 'size/m'
+              : size <= 1000 ? 'size/l' : 'size/xl';
+            const all = ['size/xs', 'size/s', 'size/m', 'size/l', 'size/xl'];
+            const { owner, repo } = context.repo;
+            const issue_number = pr.number;
+            for (const name of pr.labels.map(l => l.name)) {
+              if (all.includes(name) && name !== label) {
+                await github.rest.issues.removeLabel({ owner, repo, issue_number, name });
+              }
+            }
+            await github.rest.issues.addLabels({ owner, repo, issue_number, labels: [label] });

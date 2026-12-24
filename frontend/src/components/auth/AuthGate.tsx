@@ -16,6 +16,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { authApi, apiErrorMessage, SIGNED_OUT_EVENT } from '../../api/client'
+import { bindEpisodeProgress, startEpisodeProgressSync } from '../../music/episodeProgressSync'
 import { useAppStore } from '../../store/useAppStore'
 import type { UserModel } from '../../types'
 import PasswordChecklist from './PasswordChecklist'
@@ -104,6 +105,12 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   useEffect(() => {
     setOfflineProfile(user ? { id: user.id, canDownload: user.canDownload } : null)
   }, [user?.id, user?.canDownload])
+
+  // Podcast progress on this device belongs to the signed-in profile, and is kept in step with the server
+  useEffect(() => {
+    bindEpisodeProgress(user ? user.id : null)
+  }, [user?.id])
+  useEffect(() => startEpisodeProgressSync(), [])
 
   // Back online: check the server again
   useEffect(() => {

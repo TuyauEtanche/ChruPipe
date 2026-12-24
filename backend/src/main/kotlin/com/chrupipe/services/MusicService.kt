@@ -1,5 +1,6 @@
 package com.chrupipe.services
 
+import com.chrupipe.services.podcast.rethrowGateRefusal
 import com.chrupipe.models.MusicArtist
 import com.chrupipe.models.MusicArtistPageModel
 import com.chrupipe.models.MusicCollection
@@ -42,6 +43,7 @@ object MusicService {
     private val LIST_ID = Regex("^[A-Za-z0-9_-]{2,64}$")
 
     fun isVideoId(id: String): Boolean = VIDEO_ID.matches(id)
+    fun isListId(id: String): Boolean = LIST_ID.matches(id)
 
     // ── Search ───────────────────────────────────────────────
 
@@ -115,7 +117,7 @@ object MusicService {
         fun tab(filter: String) = info.tabs.firstOrNull { it.contentFilters.contains(filter) }
 
         val songs = async(Dispatchers.IO) {
-            runCatching { search(name, "songs").tracks }.getOrDefault(emptyList())
+            runCatching { search(name, "songs").tracks }.onFailure { it.rethrowGateRefusal() }.getOrDefault(emptyList())
         }
         val releases = async(Dispatchers.IO) {
             runCatching {
@@ -123,14 +125,14 @@ object MusicService {
                 ChannelTabInfo.getInfo(youtube, t).relatedItems.filterIsInstance<PlaylistInfoItem>()
                     .mapNotNull { toCollection(it, "albums") }
                     .map { it.copy(subtitle = it.subtitle.ifBlank { name }) }
-            }.getOrDefault(emptyList())
+            }.onFailure { it.rethrowGateRefusal() }.getOrDefault(emptyList())
         }
         val videos = async(Dispatchers.IO) {
             runCatching {
                 val t = tab(ChannelTabs.VIDEOS) ?: return@runCatching emptyList<MusicTrack>()
                 ChannelTabInfo.getInfo(youtube, t).relatedItems.filterIsInstance<StreamInfoItem>()
                     .mapNotNull(::toTrack).map { it.copy(artist = it.artist.ifBlank { name }) }.take(20)
-            }.getOrDefault(emptyList())
+            }.onFailure { it.rethrowGateRefusal() }.getOrDefault(emptyList())
         }
 
         MusicArtistPageModel(
@@ -178,6 +180,7 @@ object MusicService {
                     .distinctBy { it.id }
                 if (tracks.isNotEmpty()) return tracks
             } catch (e: Exception) {
+                e.rethrowGateRefusal()
                 lastError = e
             }
         }

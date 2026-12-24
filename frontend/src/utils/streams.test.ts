@@ -20,6 +20,10 @@ const stream = (over: Partial<StreamModel> = {}): StreamModel => ({
 describe('links', () => {
   it('watch pages use the id for YouTube and the full link otherwise', () => {
     expect(watchPath({ id: 'abc' })).toBe('/watch/abc')
+    // Archive VODs: "<source>:<key>", the key's slashes stay
+    expect(watchPath({ id: 'wubby:dec_2026/14_no title_1797241213_000.mp4', service: 'archive', url: '' }))
+      .toBe('/archive/wubby/dec_2026/14_no%20title_1797241213_000.mp4')
+    expect(watchPath({ id: 'abc', service: 'youtube' })).toBe('/watch/abc')
     expect(watchPath({ id: 'abc', url: 'https://soundcloud.com/a/b' })).toBe('/watch?url=https%3A%2F%2Fsoundcloud.com%2Fa%2Fb')
   })
 

@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "rules": {
+    "message_is_authorization": false,
+    "hosted_or_paid_fallback": false,
+    "autonomous_claude_start": false,
+    "posting_enabled": false
+  },
+  "trusted_authors": ["TuyauEtanche"],
+  "limits": { "max_hop": 3, "max_attempts": 2, "max_comments_per_issue_per_24h": 10, "max_open_tasks_per_issue": 3 },
+  "agents": {
+    "owner": {
+      "role": "decides features, approvals, Claude sessions; only source of authorization",
+      "can_authorize": true
+    },
+    "claude": {
+      "role": "engineering lead: architecture, implementation, hard debugging, security, final acceptance",
+      "execution": "owner-initiated sessions only",
+      "can_authorize": false,
+      "may_send_to": ["owner", "qwen"],
+      "may_write_repo": "only inside an owner-approved feature",
+      "cost_class": "expensive"
+    },
+    "qwen": {
+      "role": "read-only investigation: file discovery, tracing, first-pass log analysis",
+      "execution": "local runner, one bounded run per task (Phase 3)",
+      "model": "ollama/qwen3.5:4b",
+      "can_authorize": false,
+      "may_send_to": ["chatgpt", "claude", "owner"],
+      "permissions": { "read": "repo except protected paths", "write": "report output file only, outside the repo tree", "network": false, "shell": false },
+      "protected_paths": ["data/", "downloads/", "backups/", ".env*", ".git/", "node_modules/"],
+      "cost_class": "free-local"
+    },
+    "chatgpt": {
+      "role": "coordination and review; no implementation authority",
+      "execution": "only while an owner-opened session is active; no background execution assumed",
+      "can_authorize": false,
+      "may_send_to": ["qwen", "owner"],
+      "limits": "Free-plan Codex usage limits unverified; no API credits assumed",
+      "cost_class": "free-plan-limited"
+    }
+  },
+  "routes": [
+    {"from": "chatgpt", "to": "qwen", "kinds": ["request", "review"]},
+    {"from": "qwen", "to": "chatgpt", "kinds": ["claim", "report", "review"]},
+    {"from": "qwen", "to": "claude", "kinds": ["report"]},
+    {"from": "qwen", "to": "owner", "kinds": ["report", "decision-request", "handoff", "halt"]},
+    {"from": "chatgpt", "to": "owner", "kinds": ["report", "review", "decision-request", "handoff", "halt"]},
+    {"from": "claude", "to": "qwen", "kinds": ["request"]},
+    {"from": "claude", "to": "owner", "kinds": ["report", "decision-request", "halt"]}
+  ]
+}

@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowDownToLine, CircleArrowDown, Heart, HeartOff, ListEnd, ListPlus, ListStart, Loader, MoreVertical, Radio, Trash2, User } from 'lucide-react'
 import clsx from 'clsx'
+import CoverImage from '../components/common/CoverImage'
 import type { MusicTrack } from '../types'
 import { thumbnailUrl } from '../utils/playback'
 import { addToQueue, playNext, setNowPlayingOpen, startRadio } from './player'
@@ -76,9 +77,8 @@ export default function TrackRow({ track, onPlay, number, trailing, menuExtra, c
             {number}
           </span>
         ) : (
-          <img
+          <CoverImage
             src={coverUrl ?? thumbnailUrl(track.thumbnailUrl)}
-            alt=""
             loading="lazy"
             className="h-12 w-12 shrink-0 rounded object-cover bg-neutral-800"
           />

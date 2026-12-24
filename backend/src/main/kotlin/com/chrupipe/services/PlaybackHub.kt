@@ -133,6 +133,7 @@ object PlaybackHub {
         val target = targetId ?: profile.activeDeviceId ?: return Result.NO_ACTIVE_DEVICE
         if (target !in profile.devices) return Result.UNKNOWN_DEVICE
         if (command.type !in COMMANDS) return Result.BAD_COMMAND
+        if (command.playlist != null && !MusicService.isListId(command.playlist.id)) return Result.BAD_COMMAND
         if (command.type == "load") {
             // Playing a video on a device makes it the active one
             if (command.video == null) return Result.BAD_COMMAND
@@ -268,6 +269,10 @@ data class ConnectSnapshot(
  * load (video, position, play) · play · pause · seek (position) ·
  * skip (delta seconds) · volume (volume 0–1) · captions (captions) · stop
  */
+/** A YouTube playlist being played with Play all: id, position of the video in it, and whether it resumes after a queued video */
+@Serializable
+data class PlaylistRef(val id: String, val index: Int = 0, val resume: Boolean = false)
+
 @Serializable
 data class ConnectCommand(
     val type: String,
@@ -277,4 +282,6 @@ data class ConnectCommand(
     val volume: Double? = null,
     val captions: Boolean? = null,
     val play: Boolean? = null,
+    /** With a load: the playlist this video belongs to, so the device that plays it continues the playlist */
+    val playlist: PlaylistRef? = null,
 )

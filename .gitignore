@@ -116,3 +116,12 @@ backups/
 
 # Python bytecode
 __pycache__/
+
+# Local tooling output (scripts/check.mjs, scripts/review-bundle.mjs) and personal Claude notes
+logs/
+review/
+CLAUDE.local.md
+
+# Agent coordination: local halt switch
+.claude/agents.halt
+.claude/ets.local.json

@@ -20,6 +20,7 @@ import Popular       from './pages/Popular'
 import Watch         from './pages/Watch'
 import Search        from './pages/Search'
 import Channel       from './pages/Channel'
+import YoutubePlaylist from './pages/YoutubePlaylist'
 import History       from './pages/History'
 import Watchlist     from './pages/Watchlist'
 import Library       from './pages/Library'
@@ -29,6 +30,10 @@ import Feed          from './pages/Feed'
 import Downloads     from './pages/Downloads'
 import LocalPlayer   from './pages/LocalPlayer'
 import Settings      from './pages/Settings'
+import ArchivePicker from './pages/ArchivePicker'
+import ArchiveList   from './pages/ArchiveList'
+import ArchivePlayer from './pages/ArchivePlayer'
+import PodcastAutoDownload from './music/PodcastAutoDownload'
 import AuthGate      from './components/auth/AuthGate'
 import UpdateBanner  from './components/updates/UpdateBanner'
 import ConnectProvider from './connect/ConnectProvider'
@@ -40,9 +45,11 @@ import MusicLibrary  from './pages/MusicLibrary'
 import MusicLiked    from './pages/MusicLiked'
 import MusicPlaylist from './pages/MusicPlaylist'
 import MusicArtist   from './pages/MusicArtist'
+import MusicPodcastShow from './pages/MusicPodcastShow'
 import PlaylistPicker from './music/PlaylistPicker'
 import MusicSubpage  from './music/BackButton'
 import MiniPlayer    from './music/MiniPlayer'
+import { BannerTracker } from './connect/bottomBanner'
 import MusicTabBar   from './music/MusicTabBar'
 import PlayerBar     from './music/desktop/PlayerBar'
 import SidePanel     from './music/desktop/SidePanel'
@@ -77,8 +84,10 @@ export default function App() {
     <BrowserRouter>
       <ConnectProvider />
       <ModeSync />
+      <BannerTracker />
       <LibraryRecents />
-      <div className="flex flex-col h-app bg-surface text-primary overflow-hidden">
+      <PodcastAutoDownload />
+      <div className="flex flex-col h-app bg-surface text-primary overflow-hidden pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
 
           {/* Top navigation bar */}
           <Navbar onToggleSidebar={() => setSidebarOpen(open => !open)} />
@@ -104,7 +113,11 @@ export default function App() {
                   <Route path="/music/liked"    element={<MusicLiked />}    />
                   <Route path="/music/playlist/:id" element={<MusicPlaylist />} />
                   <Route path="/music/artist/:id"   element={<MusicArtist />}   />
+                  <Route path="/music/podcast/:id"  element={<MusicPodcastShow />} />
                 </Route>
+                <Route path="/archive"        element={<ArchivePicker />} />
+                <Route path="/archive/:source" element={<ArchiveList />}  />
+                <Route path="/archive/:source/*" element={<ArchivePlayer />} />
                 <Route path="/watch"          element={<Watch />}         />
                 <Route path="/watch/:id"      element={<Watch />}         />
                 <Route path="/search"         element={<Search />}        />
@@ -114,6 +127,7 @@ export default function App() {
                 <Route path="/watchlist"      element={<Watchlist />}     />
                 <Route path="/library"        element={<Library />}       />
                 <Route path="/playlist/:id"   element={<PlaylistView />}  />
+                <Route path="/youtube-playlist/:id" element={<YoutubePlaylist />} />
                 <Route path="/subscriptions"  element={<Subscriptions />} />
                 <Route path="/feed"           element={<Feed />}          />
                 <Route path="/downloads"      element={<Downloads />}     />

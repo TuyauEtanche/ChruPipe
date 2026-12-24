@@ -22,6 +22,7 @@ fun Application.configureRouting() {
         authRoutes()         // /auth/* (sign in, first-time setup) and /users (admins)
         pairingDeviceRoutes() // /auth/pair/* — a TV or console asks for a pairing code
         healthRoutes()       // GET / and /health
+        archiveHlsRoutes()   // /archive/hls — VOD playlists and segments, signed link token instead of the cookie
 
         // ── Everything else needs a signed-in profile ─────────
         authenticated {
@@ -36,9 +37,11 @@ fun Application.configureRouting() {
             streamRoutes()       // GET /stream?url= or /stream/{youtubeId}
             streamProxyRoutes()  // GET /proxy?url= — CORS-safe media playback
             channelRoutes()      // GET /channel?url= or /channel/{youtubeId}
+            youtubePlaylistRoutes() // GET /youtube/playlist?id=
             trendingRoutes()     // GET /trending?service=
             commentRoutes()      // GET /comments?url= or /comments/{youtubeId}
             musicRoutes()        // /music — YouTube Music search, albums, radio
+            podcastRoutes()      // /podcasts — search, resolve a link, catalog shows
 
             // Local database routes (each user's own data)
             historyRoutes()      // GET/POST/DELETE /history
@@ -51,6 +54,8 @@ fun Application.configureRouting() {
             storageSettingsRoutes()   // GET/POST /settings/storage
             connectRoutes()      // /connect — control playback across devices
             queueRoutes()        // /queue — each profile's Up next
+            playlistContextRoutes() // /playlist-context/{id} — Play all's order, so another device can carry on
+            archiveRoutes()      // /archive — streamer VOD archives
             pairingApproveRoutes() // POST /pair/approve — sign a TV or console in by its code
         }
     }

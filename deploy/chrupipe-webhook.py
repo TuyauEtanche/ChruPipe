@@ -7,7 +7,7 @@ of waiting for the next run of the 5-minute timer (which stays as a backup).
 
 GitHub sends a signed POST to this listener for:
   - "push" to a watched branch (e.g. stable after a promote), and
-  - "workflow_run" completed (the checks on main finished).
+  - "workflow_run" completed (the checks on main or stable finished).
 The listener checks the signature (HMAC-SHA256 with the shared secret), then
 touches /run/chrupipe-webhook/<update unit name>. A systemd .path unit watches
 that file and starts the matching chrupipe*-autoupdate.service. The listener
