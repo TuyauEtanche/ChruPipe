@@ -1,5 +1,6 @@
 package com.chrupipe.plugins
 
+import com.chrupipe.services.VideoUnavailableException
 import com.chrupipe.services.podcast.YouTubeCooldownException
 import com.chrupipe.services.podcast.YouTubeGateBusyException
 import io.ktor.http.*
@@ -27,6 +28,13 @@ fun Application.configureStatusPages() {
             call.respond(
                 HttpStatusCode.ServiceUnavailable,
                 ErrorResponse("lookup_busy", "Too many YouTube requests are waiting. Try again shortly.")
+            )
+        }
+        // The video itself is restricted (members-only, private...): the app shows this message
+        exception<VideoUnavailableException> { call, cause ->
+            call.respond(
+                HttpStatusCode.BadRequest,
+                ErrorResponse("video_unavailable", cause.message ?: "This video isn't available.")
             )
         }
         exception<IllegalArgumentException> { call, cause ->
