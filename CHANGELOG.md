@@ -6,13 +6,22 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
-## 2.49.0 — 2026-12-24
+## 2.50.0 — 2026-12-24
 
 - Every suggested video now has a **⋮** menu: Play next, Add to queue, Watch later,
   Download to this device (720p or 480p), Share, Mark as watched and, on Popular,
   Don't show this channel. It replaces the small buttons on the card. A short message
   confirms what happened, with **Undo** for watched; undoing also brings back where
   you had stopped (#150).
+
+## 2.49.0 — 2026-12-24
+
+- Podcast episode cards show the episode's story instead of ads (#87). Some shows,
+  like CreepCast, put only sponsors in their YouTube descriptions, so the server
+  now reads the text from the show's own podcast feed, the one podcast apps use.
+  It finds the feed through the Apple Podcasts link in the YouTube descriptions,
+  so for followed shows it contacts Apple's directory and the feed's host. A card
+  with nothing but ads to show has no description.
 
 ## 2.48.0 — 2026-12-24
 
