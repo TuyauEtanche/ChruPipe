@@ -18,7 +18,7 @@ describe('music diagnostics log', () => {
   it('the copied text starts with the version and the browser', () => {
     musicLog('play')
     const text = musicLogText()
-    expect(text.split('\n')[0]).toMatch(/^ChruPipe /)
+    expect(text.split('\n')[0]).toMatch(/^StaveCast /)
     expect(text).toContain('play')
   })
 })

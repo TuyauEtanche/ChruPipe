@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { StreamUrl } from '../types'
 import {
-  exactLength, fitsOnPhone, formatBytes, isAppleMobile, pickPhoneStreams, pieceRange, batchProgress, listProgress, pickSongAudio, progressOf, qualitySavings, savedSongsOf, sections, songBytes, SONG_QUALITY_INFO, spaceSummary, totalSize,
+  exactLength, fitsOnPhone, formatBytes, isAppleMobile, pickPhoneStreams, pieceRange, batchProgress, listProgress, serverProgress, pickSongAudio, progressOf, qualitySavings, savedSongsOf, sections, songBytes, SONG_QUALITY_INFO, spaceSummary, totalSize,
 } from './helpers'
 import { listKey, offlineKey, type OfflineItem } from './types'
 
@@ -95,6 +95,16 @@ describe('the "On this device" page', () => {
     expect(progressOf(item({ status: 'downloading', bytes: 25, total: 100 }))).toBe(0.25)
     expect(progressOf(item({ status: 'preparing', bytes: 0, total: 0 }))).toBe(0)
     expect(progressOf(item({ status: 'done' }))).toBe(1)
+  })
+
+  it('splits a video into the server half and the copy half', () => {
+    const preparing = item({ kind: 'video', status: 'preparing', preparedBytes: 30, preparedTotal: 60 })
+    expect(serverProgress(preparing)).toBe(0.5)
+    expect(progressOf(preparing)).toBe(0.25)
+    expect(serverProgress(item({ kind: 'video', status: 'preparing', preparedBytes: 30 }))).toBeNull()
+    const copying = { kind: 'video' as const, status: 'downloading' as const, preparedBytes: 60, preparedTotal: 60 }
+    expect(progressOf(item(copying))).toBe(0.5)
+    expect(progressOf(item({ ...copying, bytes: 50, total: 100 }))).toBe(0.75)
     expect(formatBytes(4_200_000)).toBe('4 MB')
     expect(formatBytes(1_500_000_000)).toBe('1.5 GB')
     expect(formatBytes(12_000)).toBe('12 KB')

@@ -65,6 +65,8 @@ export interface OfflineItem {
   serverDownloadId?: number
   /** Videos: how far the server got making the file */
   preparedBytes?: number
+  /** Videos: how much the server has to fetch in all; unset while unknown */
+  preparedTotal?: number
   /** Failed tries in a row */
   attempts: number
   /** Its cover picture is on the phone too (readCover() in db.ts), so it shows with no connection */

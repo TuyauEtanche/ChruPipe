@@ -15,9 +15,9 @@ import { persist } from 'zustand/middleware'
 export type AppMode = 'videos' | 'music' | 'archive'
 
 export const MODE_NAMES: Record<AppMode, string> = {
-  videos: 'ChruPipe',
-  music: 'ChruPipe Music',
-  archive: 'ChruPipe Archive',
+  videos: 'StaveCast',
+  music: 'StaveCast Music',
+  archive: 'StaveCast Archive',
 }
 
 /** Where each mode starts */

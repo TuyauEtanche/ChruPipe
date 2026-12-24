@@ -273,7 +273,7 @@ fun Route.healthRoutes() {
         get {
             call.respond(
                 mapOf(
-                    "name" to "ChruPipe Backend",
+                    "name" to "StaveCast Backend",
                     "status" to "live",
                     "message" to "Backend is running",
                     "docs" to "/docs",
@@ -285,7 +285,7 @@ fun Route.healthRoutes() {
         get("/health") {
             call.respond(
                 mapOf(
-                    "name" to "ChruPipe Backend",
+                    "name" to "StaveCast Backend",
                     "status" to "healthy",
                     "message" to "Backend is running",
                     "docs" to "/docs",
@@ -392,7 +392,7 @@ fun Route.docsRoutes() {
             <head>
                 <meta charset="UTF-8" />
                 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-                <title>ChruPipe API Docs</title>
+                <title>StaveCast API Docs</title>
                 <link rel="stylesheet" href="https://unpkg.com/swagger-ui-dist@5.17.14/swagger-ui.css" />
                 <style>
                     :root {
@@ -554,9 +554,9 @@ fun Route.docsRoutes() {
             ?: """
             openapi: 3.0.3
             info:
-              title: ChruPipe API
+              title: StaveCast API
               version: 1.0.0
-              description: Backend API documentation for ChruPipe.
+              description: Backend API documentation for StaveCast.
             servers:
               - url: http://127.0.0.1:8080
             paths:

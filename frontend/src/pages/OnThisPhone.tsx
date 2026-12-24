@@ -17,7 +17,7 @@ import { setSongQuality, useOfflineStore } from '../offline/useOfflineStore'
 import { readCover } from '../offline/db'
 import { removeSaved, retrySaved } from '../offline/downloader'
 import {
-  batchProgress, bytesUsed, formatBytes, isAppleMobile, isHomeScreenApp, listProgress, progressOf, savedSongsOf, sections,
+  batchProgress, bytesUsed, copyProgress, formatBytes, isAppleMobile, isHomeScreenApp, listProgress, savedSongsOf, sections, serverProgress,
   qualitySavings, SONG_QUALITY_INFO, spaceSummary,
 } from '../offline/helpers'
 import type { OfflineItem, OfflineList, SongQuality } from '../offline/types'
@@ -181,7 +181,7 @@ function ServerDownloadsLink() {
       className="mt-6 flex items-center gap-3 rounded-xl bg-neutral-900 p-3 text-sm text-neutral-300 hover:bg-neutral-800">
       <span className="min-w-0 flex-1">
         <span className="block font-medium">Older downloads on the server · {data.length}</span>
-        <span className="block text-xs text-neutral-400">Saved on the ChruPipe server before this page existed. They only play with a connection.</span>
+        <span className="block text-xs text-neutral-400">Saved on the StaveCast server before this page existed. They only play with a connection.</span>
       </span>
       <ChevronRight size={18} className="text-neutral-500" />
     </Link>
@@ -264,17 +264,25 @@ function VideoRow({ item }: { item: OfflineItem }) {
 function ProgressRow({ item }: { item: OfflineItem }) {
   const cover = useCoverUrl(item)
   const failed = item.status === 'failed'
+  const preparing = item.status === 'preparing'
+  const server = serverProgress(item)
+  // null: the server is working but hasn't said how big the video is
+  const bar = preparing ? server : copyProgress(item)
+  const sizes = (done: number, total: number) => `${formatBytes(done)} of ${formatBytes(total)}`
+  const toDevice = item.total > 0 ? sizes(item.bytes, item.total) : formatBytes(item.bytes)
   const waiting = useOfflineStore(s => !!s.waiting[item.key])
   const status = failed
     ? item.error ?? "Couldn't download"
-    : waiting ? "Can't reach ChruPipe. Trying again…"
+    : waiting ? "Can't reach StaveCast. Trying again…"
     : item.status === 'queued'
       ? 'Waiting'
-      : item.status === 'preparing'
-        ? `The server is preparing the video${item.preparedBytes ? ` · ${formatBytes(item.preparedBytes)}` : ''}`
-        : item.total > 0
-          ? `${formatBytes(item.bytes)} of ${formatBytes(item.total)}`
-          : formatBytes(item.bytes)
+      : preparing
+        ? server === null
+          ? `Server: getting the video${item.preparedBytes ? ` · ${formatBytes(item.preparedBytes)}` : ''}`
+          : server >= 1
+            ? 'Server: finishing the video'
+            : `Server: ${sizes(item.preparedBytes ?? 0, item.preparedTotal ?? 0)}`
+        : item.kind === 'video' ? `To this device: ${toDevice}` : toDevice
   return (
     <div className="flex items-center gap-3 rounded-xl bg-neutral-900 p-2 pr-3" data-testid="saving">
       <CoverImage src={cover} className={`${item.kind === 'video' ? 'aspect-video w-20' : 'h-11 w-11'} shrink-0 rounded bg-neutral-800 object-cover`} />
@@ -286,7 +294,8 @@ function ProgressRow({ item }: { item: OfflineItem }) {
         </p>
         {!failed && (
           <div className="mt-1.5 h-1 rounded-full bg-neutral-700">
-            <div className="h-1 rounded-full bg-red-600 transition-all" style={{ width: `${progressOf(item) * 100}%` }} />
+            <div className={`h-1 rounded-full bg-red-600 transition-all ${bar === null ? 'animate-pulse opacity-40' : ''}`}
+              style={{ width: `${(bar ?? 1) * 100}%` }} />
           </div>
         )}
       </div>
@@ -352,8 +361,8 @@ function DownloadingCard({ items, all }: { items: OfflineItem[]; all: Record<str
             {active > 0 && (
               <span className="mt-0.5 block text-xs text-neutral-500">
                 {isAppleMobile()
-                  ? 'Keep ChruPipe open: iPhones pause downloads when the app is closed or the screen locks.'
-                  : 'Keep ChruPipe open in a tab until downloads finish.'}
+                  ? 'Keep StaveCast open: iPhones pause downloads when the app is closed or the screen locks.'
+                  : 'Keep StaveCast open in a tab until downloads finish.'}
               </span>
             )}
           </span>
@@ -438,7 +447,7 @@ function SpaceLine({ used }: { used: number }) {
           className="mt-2 max-w-md space-y-2 rounded-xl bg-neutral-800 p-3 text-xs leading-relaxed text-neutral-200">
           {why && <p className="font-medium text-amber-300">{why}</p>}
           <p>
-            Your device, not ChruPipe, sets this limit: browsers let a web app use a share of the device's
+            Your device, not StaveCast, sets this limit: browsers let a web app use a share of the device's
             free space, and the limit shrinks as the device fills up with other things. On iPhone it's up to
             about 60% of the phone's storage.
           </p>
@@ -455,7 +464,7 @@ function SpaceLine({ used }: { used: number }) {
 function Tips() {
   const tips: string[] = []
   if (isAppleMobile() && !isHomeScreenApp()) {
-    tips.push('Tip: open ChruPipe from your Home Screen and download there. Safari and the Home Screen app keep separate downloads, and Safari may clear its own after a few weeks without use.')
+    tips.push('Tip: open StaveCast from your Home Screen and download there. Safari and the Home Screen app keep separate downloads, and Safari may clear its own after a few weeks without use.')
   }
   if (!window.isSecureContext) {
     tips.push('This address isn\'t secure (https), so the app can\'t open with no connection here. Downloads still play while the app is open.')

@@ -45,7 +45,7 @@ api.interceptors.response.use(
 )
 
 /** Said when ChruPipe can't be reached (no network, or the proxy in front of it answers 502/503/504) */
-export const CANT_REACH_MESSAGE = "Can't reach ChruPipe right now."
+export const CANT_REACH_MESSAGE = "Can't reach StaveCast right now."
 
 /** A message longer than this is a page or a dump, not something to show a person */
 const MAX_ERROR_MESSAGE = 200

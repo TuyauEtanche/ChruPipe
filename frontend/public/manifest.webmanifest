@@ -1,6 +1,6 @@
 {
-  "name": "ChruPipe",
-  "short_name": "ChruPipe",
+  "name": "StaveCast",
+  "short_name": "StaveCast",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#0a0a0a",
