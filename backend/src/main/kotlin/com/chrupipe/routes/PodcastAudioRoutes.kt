@@ -61,7 +61,9 @@ internal fun Route.podcastAudioRoutes() {
                 val type = upstream.headers[HttpHeaders.ContentType]?.let { runCatching { ContentType.parse(it) }.getOrNull() }
                 val audioType = when {
                     type?.contentType.equals("audio", ignoreCase = true) -> type!!.withoutParameters()
-                    type?.withoutParameters() == ContentType.Application.OctetStream -> ContentType.Audio.MPEG
+                    // What file stores call a file of no particular type (S3 says "binary")
+                    type?.contentSubtype.equals("octet-stream", ignoreCase = true) &&
+                        type?.contentType?.lowercase() in setOf("application", "binary") -> ContentType.Audio.MPEG
                     else -> null
                 }
                 if (status == 416) {

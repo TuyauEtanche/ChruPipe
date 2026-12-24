@@ -90,11 +90,12 @@ data class PodcastSubscriptionModel(
 @Serializable
 data class PodcastSubscriptionList(val subscriptions: List<PodcastSubscriptionModel>)
 
-/** Exactly one of [showId] or [url] */
+/** Exactly one of [showId], [url] or [indexId] */
 @Serializable
 data class PodcastSubscribeRequest(
     val showId: Int? = null,
     val url: String? = null,
+    /** Subscribe by link even though YouTube says the link is not a podcast show page */
     val override: Boolean = false,
     /** A show of the public podcast list, by its id there */
     val indexId: Long? = null,

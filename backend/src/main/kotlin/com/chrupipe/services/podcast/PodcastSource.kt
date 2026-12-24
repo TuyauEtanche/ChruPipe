@@ -136,6 +136,8 @@ class PodcastSourceException(
     val tooLarge: Boolean = false,
     /** The 429 behind this was already given to the shared gate (by the transport); callers must not count it again */
     val rateLimitNoted: Boolean = false,
+    /** This one video's reply couldn't be read (removed, login wall); others may well work */
+    val unreadable: Boolean = false,
 ) : Exception(message, cause)
 
 /** A feed episode's id starts with this; every YouTube route refuses it (not 11 characters) */

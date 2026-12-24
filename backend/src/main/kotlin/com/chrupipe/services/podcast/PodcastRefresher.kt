@@ -182,7 +182,21 @@ class PodcastRefresher(
         if (!PodcastEpisodeRepository.hasSubscribers(showId)) return
         // Feed-backed shows (#157) have their own steps; the rest of this is a plain YouTube list
         if (PodcastFeedShowRepository.info(showId) != null) {
-            withContext(if (interactive) RequestGate.interactive() else RequestGate.background()) { feedShows.refresh(showId) }
+            try {
+                withContext(if (interactive) RequestGate.interactive() else RequestGate.background()) { feedShows.refresh(showId) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Recorded with the usual backoff, or it would be tried again (with its YouTube requests) on every tick
+                log.warn("Refreshing podcast show $showId failed unexpectedly", e)
+                withContext(NonCancellable + Dispatchers.IO) {
+                    dbWriteLock.withLock {
+                        PodcastFeedShowRepository.recordRefresh(
+                            showId, WalkResult(RefreshKind.FAILED, RefreshReason.INTERNAL, emptyList(), null), clock(), intervalMs, random,
+                        )
+                    }
+                }
+            }
             return
         }
         val ref = ShowRef(show.sourceType, show.sourceId)

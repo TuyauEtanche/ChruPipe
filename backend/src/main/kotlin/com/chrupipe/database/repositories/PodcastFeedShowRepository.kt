@@ -130,8 +130,11 @@ object PodcastFeedShowRepository {
     private data class Member(
         val rowId: Int, val id: String, val title: String, val seconds: Long?, val date: LocalDate?, val dateExact: Boolean,
         val youtubeId: String?, val feedGuid: String?, val feedTitle: String?, val feedDate: LocalDate?, val position: Int?, val missed: Int, val hidden: Boolean,
-        val lastSeen: LocalDateTime?,
-    )
+        val lastSeen: LocalDateTime?, val precision: String?, val feedText: String?, val audioUrl: String?, val audioType: String?,
+    ) {
+        /** The date, only when it is good to the day: a rough one ("3 months ago") must not pair anything */
+        val exactDay: LocalDate? get() = date.takeIf { dateExact && precision == DatePrecision.DAY.code }
+    }
 
     private fun members(showId: Int): List<Member> {
         val p = PodcastShowEpisodesTable
@@ -141,7 +144,8 @@ object PodcastFeedShowRepository {
             .map {
                 Member(
                     it[p.id], it[p.videoId], it[e.title], it[e.durationSeconds], it[p.publishedAt], it[p.dateExact],
-                    it[e.youtubeVideoId], it[e.feedGuid], it[e.feedTitle], it[e.feedDate], it[p.position], it[p.missedRefreshes], it[p.hidden], it[p.lastSeenAt],
+                    it[e.youtubeVideoId], it[p.feedGuid], it[p.feedTitle], it[p.feedDate], it[p.position], it[p.missedRefreshes], it[p.hidden], it[p.lastSeenAt],
+                    it[p.publishedPrecision], it[p.feedDescription], it[e.audioUrl], it[e.audioType],
                 )
             }
     }
@@ -176,14 +180,16 @@ object PodcastFeedShowRepository {
         for (item in usable) {
             if (item in known) continue
             listed.firstOrNull {
-                it.id !in claimed && it.feedTitle != null && sameTitle(it.feedTitle, item.title) && it.feedDate == item.date
+                it.id !in claimed && it.feedTitle != null && it.feedDate == item.date && sameTitle(it.feedTitle, item.title)
             }?.let { claimed += it.id; known[item] = it }
         }
-        for ((item, member) in known) refreshFromFeed(showId, member.id, item, now)
+        // Only what changed is written: this runs on every refresh, over hundreds of episodes
+        for ((item, member) in known) if (differs(member, item)) refreshFromFeed(showId, member.id, item, now)
 
         // Pair what has no partner yet
-        val videos = listed.filter { !isFeedId(it.id) && it.feedGuid == null }
-            .map { PairVideo(it.id, it.title, it.date, it.seconds) } +
+        // A hidden video is gone from YouTube: it must not take the feed item of an episode the publisher still has
+        val videos = listed.filter { !isFeedId(it.id) && it.feedGuid == null && !it.hidden }
+            .map { PairVideo(it.id, it.title, it.exactDay, it.seconds) } +
             fresh.map { PairVideo(it.episode.videoId, it.episode.title, it.details.publishedOn, it.episode.durationSeconds) }
         val open = usable.filter { item ->
             val m = known[item]
@@ -229,25 +235,36 @@ object PodcastFeedShowRepository {
         }
     }
 
-    /** What the feed says about an episode: its audio and text always; title, date and length for feed episodes */
+    private fun differs(member: Member, item: FeedItem): Boolean {
+        if (member.feedGuid != item.guid || member.feedTitle != item.title.take(500) || member.feedDate != item.date ||
+            member.feedText != item.text) return true
+        if (!isFeedId(member.id)) return false
+        return member.audioUrl != item.audioUrl || member.audioType != item.audioType ||
+            (item.durationSeconds != null && member.seconds != item.durationSeconds)
+    }
+
+    /**
+     * What the feed says about an episode. The item and its text belong to this show; a feed episode (one show's only)
+     * also takes its audio, title, date and length from it.
+     */
     private fun refreshFromFeed(showId: Int, episodeId: String, item: FeedItem, now: LocalDateTime) {
         val feedOnly = isFeedId(episodeId)
-        val e = PodcastEpisodesTable
-        e.update({ e.videoId eq episodeId }) {
-            it[feedGuid] = item.guid
-            it[feedTitle] = item.title.take(500)
-            it[feedDate] = item.date
-            it[audioUrl] = item.audioUrl
-            it[audioType] = item.audioType
-            if (feedOnly) {
+        if (feedOnly) {
+            val e = PodcastEpisodesTable
+            e.update({ e.videoId eq episodeId }) {
+                it[audioUrl] = item.audioUrl
+                it[audioType] = item.audioType
                 it[title] = item.title.take(500)
                 if (item.durationSeconds != null) it[durationSeconds] = item.durationSeconds
                 it[description] = item.text
+                it[updatedAt] = now
             }
-            it[updatedAt] = now
         }
         val p = PodcastShowEpisodesTable
         p.update({ (p.showId eq showId) and (p.videoId eq episodeId) }) {
+            it[feedGuid] = item.guid
+            it[feedTitle] = item.title.take(500)
+            it[feedDate] = item.date
             it[feedDescription] = item.text
             if (feedOnly && item.date != null) {
                 it[publishedAt] = item.date; it[publishedPrecision] = DatePrecision.DAY.code; it[dateExact] = true

@@ -3,6 +3,8 @@ package com.chrupipe.podcast
 import com.chrupipe.*
 import com.chrupipe.database.DatabaseFactory
 import com.chrupipe.database.repositories.*
+import com.chrupipe.database.tables.PodcastEpisodesTable
+import com.chrupipe.database.tables.PodcastShowEpisodesTable
 import com.chrupipe.database.tables.PodcastShowsTable
 import com.chrupipe.models.PodcastDirectoryShow
 import com.chrupipe.routes.ProxyStreamLimiter
@@ -94,6 +96,7 @@ class FeedShowTest {
     /** A playlist holding the videos of the feed episodes in [videos] */
     private inner class Source(var videos: List<Int>, var listed: Boolean = true) : PodcastSource {
         var detailCalls = 0
+        var broken = emptySet<Int>()
         override suspend fun search(query: String, cursor: String?) = ParsedSearchPage(
             if (listed) listOf(ParsedLockup(LockupType.PODCAST, null, Fixtures.CRIME_JUNKIE, query, "", "", "", "", null)) else emptyList(), null,
         )
@@ -104,6 +107,7 @@ class FeedShowTest {
         )
         override suspend fun episodeDetails(videoId: String, timeoutMs: Long): EpisodeDetails {
             detailCalls++
+            if (videoId.removePrefix("ep").toInt() in broken) throw PodcastSourceException("unreadable", unreadable = true)
             return EpisodeDetails("from YouTube", day(videoId.removePrefix("ep").toInt()))
         }
     }
@@ -208,6 +212,83 @@ class FeedShowTest {
     }
 
     @Test
+    fun `an unreadable video neither stops the others nor the switch`() = runBlocking {
+        val id = PodcastCatalogRepository.upsertFlagged(ParsedLockup(LockupType.PODCAST, null, Fixtures.CRIME_JUNKIE, "Crime Junkie", "", "", "", "", null)).id
+        PodcastSubscriptionRepository.subscribeFlagged(user, id, now)
+        val source = Source((1..8).toList()).apply { broken = setOf(1) }
+        val r = refresher(source, Feeds((1..8).map { feedItem(it) }))
+        refresh(r, id)
+        transaction { PodcastShowsTable.update({ PodcastShowsTable.id eq id }) { it[feedUrl] = "https://feeds.example.com/show" } }
+        PodcastSubscriptionRepository.subscribeListed(user, PodcastDirectoryShow(77, "Crime Junkie", "A", episodeCount = 9), "https://feeds.example.com/show", now)
+        refresh(r, id)   // the unreadable video is first in line: it ends this pass
+        assertEquals("pending", PodcastFeedShowRepository.info(id)!!.mode)
+        assertEquals(8, PodcastFeedShowRepository.videosLackingDate(id).size)
+        refresh(r, id)   // now it is last: the other seven are dated, it fails a second time, and the show switches
+        assertEquals("active", PodcastFeedShowRepository.info(id)!!.mode)
+        assertEquals(listOf(Eps.id(1)), PodcastFeedShowRepository.videosLackingDate(id))
+    }
+
+    @Test
+    fun `the playlist is found although one of its videos can't be read`() = runBlocking {
+        val id = follow()
+        val source = Source((1..6).toList()).apply { broken = setOf(1) }
+        refresh(refresher(source, Feeds((1..6).map { feedItem(it) })), id)
+        assertEquals(Fixtures.CRIME_JUNKIE, PodcastFeedShowRepository.info(id)!!.playlistId)
+    }
+
+    @Test
+    fun `one video in two shows stays one entry in each`() = runBlocking {
+        val first = follow()
+        val second = assertIs<PodcastSubscriptionRepository.Result.Created>(
+            PodcastSubscriptionRepository.subscribeListed(user, PodcastDirectoryShow(78, "Network", "B", episodeCount = 9), "https://feeds.example.com/network", now),
+        ).subscription.showId
+        val source = Source((1..5).toList())
+        val a = refresher(source, Feeds((1..5).map { feedItem(it) }))
+        val b = refresher(source, Feeds((1..5).map { feedItem(it, guid = "network-$it") }))
+        repeat(2) { refresh(a, first); refresh(b, second) }
+        for (show in listOf(first, second)) assertEquals((5 downTo 1).map { Eps.id(it) }, episodes(show).map { it.videoId })
+    }
+
+    @Test
+    fun `an unchanged feed writes nothing, and a hidden video takes no feed item`() = runBlocking {
+        val id = follow()
+        val feeds = Feeds((1..6).map { feedItem(it) })
+        val r = refresher(Source((1..5).toList()), feeds)
+        refresh(r, id)
+        fun stamps() = transaction { PodcastEpisodesTable.selectAll().associate { it[PodcastEpisodesTable.videoId] to it[PodcastEpisodesTable.updatedAt] } }
+        val before = stamps()
+        refresh(r, id)
+        assertEquals(before, stamps())
+
+        transaction {
+            PodcastShowEpisodesTable.update({ PodcastShowEpisodesTable.videoId eq Eps.id(5) }) {
+                it[hidden] = true; it[feedGuid] = null; it[feedTitle] = null
+            }
+        }
+        refresh(r, id)
+        assertTrue(episodes(id).any { it.videoId == PodcastFeedShowRepository.episodeId(id, "guid-5") })
+    }
+
+    @Test
+    fun `an unexpected error is recorded and backs off`() = runBlocking {
+        val id = follow()
+        val broken = object : PodcastFeedSource {
+            override suspend fun feedUrl(appleId: Long): String? = null
+            override suspend fun items(feedUrl: String): List<FeedItem> = listOf(feedItem(1))
+        }
+        val source = object : PodcastSource by Source(emptyList()) {
+            override suspend fun search(query: String, cursor: String?): ParsedSearchPage = throw IllegalStateException("search")
+        }
+        // A failing database write stands for any unexpected error
+        transaction { exec("CREATE TRIGGER no_episodes BEFORE INSERT ON podcast_show_episodes BEGIN SELECT RAISE(ABORT, 'no'); END") }
+        refresh(refresher(source, broken), id)
+        val state = PodcastEpisodeRepository.refreshState(id)!!
+        assertEquals("failed", state.status)
+        assertEquals("internal", state.error)
+        assertTrue(state.nextRefreshAt!!.isAfter(now))
+    }
+
+    @Test
     fun `another profile's unlisted playlist is not handed out by its feed`() {
         val other = UserRepository.create("Kid", "Correct-Horse-43", isAdmin = false).id
         val private = assertIs<PodcastSubscriptionRepository.Result.Created>(
@@ -238,7 +319,7 @@ class FeedShowTest {
         val server = HttpServer.create(InetSocketAddress(InetAddress.getByName("127.0.0.1"), 0), 0)
         val bytes = ByteArray(1000) { it.toByte() }
         server.createContext("/a.mp3") { x ->
-            x.responseHeaders.add("Content-Type", "application/octet-stream")
+            x.responseHeaders.add("Content-Type", "binary/octet-stream")
             if (x.requestHeaders.getFirst("Range") == "bytes=10-19") {
                 x.responseHeaders.add("Content-Range", "bytes 10-19/1000")
                 x.sendResponseHeaders(206, 10); x.responseBody.write(bytes, 10, 10)

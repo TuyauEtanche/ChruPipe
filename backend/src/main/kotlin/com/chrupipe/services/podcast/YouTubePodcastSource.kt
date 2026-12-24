@@ -179,7 +179,7 @@ class YouTubePodcastSource(
             is InnerTubeParser.DescriptionResult.Text -> r.text
             InnerTubeParser.DescriptionResult.Empty -> null
             // A reply without this video's details is a refusal (bot check, login wall), not "no description": stop, store nothing
-            InnerTubeParser.DescriptionResult.Unreadable -> throw PodcastSourceException("YouTube's reply for this video wasn't understood")
+            InnerTubeParser.DescriptionResult.Unreadable -> throw PodcastSourceException("YouTube's reply for this video wasn't understood", unreadable = true)
         }
         return EpisodeDetails(description, InnerTubeParser.parsePublishDate(reply))
     }
