@@ -13,7 +13,7 @@
 import axios from 'axios'
 import type {
   SearchModel, PopularPage, VideoModel, StreamModel, ChannelModel, ChannelVideosPage, ChannelPlaylistsPage, YoutubePlaylistPage,
-  CommentsModel, HistoryModel, WatchlistModel, PlaylistModel,
+  CommentsModel, HistoryModel, WatchlistModel, PlaylistModel, PlaylistMembership, HiddenVideo,
   PlaylistWithVideos, SubscriptionModel, DownloadModel, ServiceInfo,
   UserModel, AuthStatus, DownloadUsage,
   MusicSearchResult, MusicSearchType, MusicCollectionDetails, MusicTrack,
@@ -207,6 +207,14 @@ export const popularApi = {
     api.delete('/popular/hidden', { params: { url: channelUrl } }).then(() => undefined),
 }
 
+/** Videos hidden from suggestions */
+export const hiddenVideoApi = {
+  list: () => api.get<HiddenVideo[]>('/videos/hidden').then(r => r.data),
+  ids: () => api.get<string[]>('/videos/hidden/ids').then(r => r.data),
+  hide: (video: Omit<HiddenVideo, 'hiddenAt'>) => api.post('/videos/hidden', video).then(() => undefined),
+  unhide: (videoId: string) => api.delete('/videos/hidden', { params: { id: videoId } }).then(() => undefined),
+}
+
 export const youtubeApi = {
   /** Get metadata for a YouTube video by ID */
   getVideo: (id: string) =>
@@ -291,6 +299,10 @@ export const playlistApi = {
 
   getById: (id: number) =>
     api.get<PlaylistWithVideos>(`/playlists/${id}`).then(r => r.data),
+
+  /** The playlists that hold this video */
+  containing: (videoId: string) =>
+    api.get<PlaylistMembership[]>('/playlists/containing', { params: { videoId } }).then(r => r.data),
 
   create: (data: { name: string; description?: string }) =>
     api.post<{ id: number }>('/playlists', data).then(r => r.data),

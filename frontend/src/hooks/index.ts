@@ -1,4 +1,4 @@
-import { useQuery, useQueries, useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { storageSettingsApi, extractorApi, youtubeApi, historyApi, watchlistApi, playlistApi, subscriptionApi, feedApi, downloadApi, archiveApi } from '../api/client';
 
 /** Server-wide settings; only admins can read or change them */
@@ -165,22 +165,13 @@ export function usePlaylists() {
   })
 }
 
-export function usePlaylistMembership(playlistIds: number[], videoId: string) {
-  const results = useQueries({
-    queries: playlistIds.map(playlistId => ({
-      queryKey: ['playlist', playlistId],
-      queryFn: () => playlistApi.getById(playlistId),
-      enabled: !!videoId,
-    })),
+/** Which playlists hold the video. Under ['playlists'], so whatever changes a playlist refreshes it too. */
+export function usePlaylistsContaining(videoId: string) {
+  return useQuery({
+    queryKey: ['playlists', 'containing', videoId],
+    queryFn: () => playlistApi.containing(videoId),
+    enabled: !!videoId,
   })
-
-  return new Set(
-    results.flatMap((result, index) =>
-      result.data?.videos.some(video => video.videoId === videoId)
-        ? [playlistIds[index]]
-        : []
-    )
-  )
 }
 
 export function usePlaylist(id: number) {
@@ -204,18 +195,6 @@ export function useDeletePlaylist() {
   return useMutation({
     mutationFn: (id: number) => playlistApi.delete(id),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['playlists'] }),
-  })
-}
-
-export function useAddVideoToPlaylist() {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: ({ playlistId, data }: {
-      playlistId: number
-      data: { videoId: string; title: string; uploader: string; thumbnailUrl: string; duration: number; url?: string }
-    }) => playlistApi.addVideo(playlistId, data),
-    onSuccess: (_data, variables) =>
-      qc.invalidateQueries({ queryKey: ['playlist', variables.playlistId] }),
   })
 }
 

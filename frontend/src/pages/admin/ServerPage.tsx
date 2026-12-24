@@ -4,7 +4,7 @@ import { useAuth } from '../../components/auth/AuthGate'
 import SettingsCard from '../../components/settings/ui/SettingsCard'
 import SelectRow from '../../components/settings/ui/SelectRow'
 import ScopeLabel from '../../components/settings/ui/ScopeLabel'
-import { COUNTRY_OPTIONS } from '../settings/options'
+import { countryOptions } from '../settings/options'
 
 export default function ServerPage() {
   // Pull persisted backend settings (admins only).
@@ -22,7 +22,7 @@ export default function ServerPage() {
           scope="server"
           value={trendingCountry}
           onChange={code => updateSettings.mutate({ trendingCountry: code })}
-          options={COUNTRY_OPTIONS}
+          options={countryOptions(trendingCountry)}
         />
       </SettingsCard>
 

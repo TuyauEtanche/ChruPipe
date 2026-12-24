@@ -7,6 +7,7 @@ import { appDataApi } from '../../api/client'
 import SettingsCard from '../../components/settings/ui/SettingsCard'
 import SettingRow from '../../components/settings/ui/SettingRow'
 import type { ShowToast } from './toast'
+import { confirmClearSearches } from './clearSearches'
 
 export default function PrivacySettings({ showToast }: { showToast: ShowToast }) {
   const clearHistory = useClearHistory()
@@ -27,7 +28,7 @@ export default function PrivacySettings({ showToast }: { showToast: ShowToast })
     try {
       const payload = await appDataApi.exportAll()
       downloadJson('stavecast-data-export.json', payload)
-      showToast('All data exported')
+      showToast('Data exported')
     } catch {
       showToast('Export failed', 'error')
     }
@@ -80,7 +81,7 @@ export default function PrivacySettings({ showToast }: { showToast: ShowToast })
           scope="device"
         >
           <button
-            onClick={clearRecentSearches}
+            onClick={() => confirmClearSearches(clearRecentSearches)}
             className="btn-secondary text-sm flex items-center gap-1.5"
             disabled={recentSearches.length === 0}
           >
@@ -110,22 +111,22 @@ export default function PrivacySettings({ showToast }: { showToast: ShowToast })
       {/* ── Data backup ─────────────────────────────────── */}
       <SettingsCard title="Data backup">
         <SettingRow
-          label="Export all local data"
-          description="Channels, playlists, history, and Watch later."
+          label="Export your data"
+          description="Channels, playlists, history, Watch later, and podcast progress and saved episodes for your profile."
           scope="profile"
         >
           <button onClick={handleExportAll} className="btn-secondary text-sm flex items-center gap-1.5">
-            <Download size={13} /> Export all
+            <Download size={13} /> Export
           </button>
         </SettingRow>
 
         <SettingRow
-          label="Import all local data"
+          label="Import your data"
           description="Restore a previously exported backup file."
           scope="profile"
         >
           <button onClick={() => fileInputRef.current?.click()} className="btn-secondary text-sm flex items-center gap-1.5">
-            <Upload size={13} /> Import all
+            <Upload size={13} /> Import
           </button>
           <input ref={fileInputRef} type="file" accept="application/json" className="hidden" onChange={handleImportAll} />
         </SettingRow>

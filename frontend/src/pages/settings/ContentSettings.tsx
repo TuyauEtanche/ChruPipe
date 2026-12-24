@@ -1,5 +1,6 @@
 import { useAppStore } from '../../store/useAppStore'
 import HiddenChannelsSettings from '../../popular/HiddenChannelsSettings'
+import HiddenVideosSettings from '../../videoMenu/HiddenVideosSettings'
 import SettingsCard from '../../components/settings/ui/SettingsCard'
 import ToggleRow from '../../components/settings/ui/ToggleRow'
 
@@ -25,6 +26,7 @@ export default function ContentSettings() {
           onChange={() => setHideMembersOnly(!hideMembersOnly)}
         />
         <HiddenChannelsSettings />
+        <HiddenVideosSettings />
       </SettingsCard>
   )
 }

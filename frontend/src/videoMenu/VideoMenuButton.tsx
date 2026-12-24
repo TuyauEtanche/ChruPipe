@@ -4,11 +4,13 @@ import { MoreVertical } from 'lucide-react'
 import type { VideoModel } from '../types'
 import { openVideoMenu } from './videoMenuStore'
 
-export default function VideoMenuButton({ video, onHideChannel }: { video: VideoModel; onHideChannel?: (video: VideoModel) => void }) {
+export default function VideoMenuButton({ video, onHideChannel, suggestion }: {
+  video: VideoModel; onHideChannel?: (video: VideoModel) => void; suggestion?: boolean
+}) {
   const open = (event: MouseEvent<HTMLButtonElement>) => {
     event.preventDefault()
     event.stopPropagation()
-    openVideoMenu(video, { onHideChannel, opener: event.currentTarget })
+    openVideoMenu(video, { onHideChannel, suggestion, opener: event.currentTarget })
   }
   return (
     <button

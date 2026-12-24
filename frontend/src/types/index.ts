@@ -228,6 +228,20 @@ export interface PlaylistModel {
   thumbnailUrl?: string
 }
 
+/** A video hidden from this profile's suggestions */
+export interface HiddenVideo {
+  videoId: string
+  title: string
+  uploader: string
+  thumbnailUrl: string
+  hiddenAt: number
+}
+
+export interface PlaylistMembership {
+  playlistId: number
+  itemIds: number[]
+}
+
 export interface PlaylistVideoModel {
   id: number
   videoId: string

@@ -45,6 +45,7 @@ fun Application.configureRouting() {
 
             // Local database routes (each user's own data)
             historyRoutes()      // GET/POST/DELETE /history
+            hiddenVideoRoutes()  // /videos/hidden — hidden from suggestions
             watchlistRoutes()    // GET/POST/DELETE /watchlist
             playlistRoutes()     // GET/POST/DELETE /playlists
             subscriptionRoutes() // GET/POST/DELETE /subscriptions
