@@ -2,12 +2,13 @@
  * "On this device": songs and videos saved to play with no connection, what's
  * still downloading, and the space they take.
  */
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import {
-  AlertCircle, ChevronDown, ChevronRight, Info, Loader, Play, PlayCircle, RotateCw, Shuffle, MonitorSmartphone, Trash2, X,
+  AlertCircle, ChevronRight, Info, Loader, Play, PlayCircle, RotateCw, Shuffle, MonitorSmartphone, Trash2, X,
 } from 'lucide-react'
 import CoverImage from '../components/common/CoverImage'
+import FoldableSection from '../components/common/FoldableSection'
 import TrackRow from '../music/TrackRow'
 import { playTracks } from '../music/player'
 import { playShuffled } from '../music/ListHeader'
@@ -82,18 +83,16 @@ export default function OnThisPhone() {
       {inProgress.length > 0 && <DownloadingCard items={inProgress} all={items} />}
 
       {savedLists.length > 0 && (
-        <section className="mb-6" aria-label="Albums and playlists">
-          <h2 className="mb-2 text-lg font-semibold text-neutral-200">Albums and playlists</h2>
+        <CategorySection id="lists" label="Albums and playlists" count={savedLists.length}>
           <div className="grid gap-2 sm:grid-cols-2">
             {savedLists.map(list => <ListCard key={list.key} list={list} />)}
           </div>
-        </section>
+        </CategorySection>
       )}
 
       {songs.length > 0 && (
-        <section className="mb-6" aria-label="Songs">
-          <div className="mb-2 flex flex-wrap items-center gap-3">
-            <h2 className="flex-1 text-lg font-semibold text-neutral-200">Songs · {songs.length}</h2>
+        <CategorySection id="songs" label="Songs" count={songs.length} actions={
+          <>
             <button type="button" onClick={() => playTracks(tracks, 0)}
               className="flex items-center gap-2 rounded-full bg-red-600 px-5 py-2 text-sm font-semibold text-white hover:bg-red-500">
               <Play size={16} fill="currentColor" /> Play
@@ -102,25 +101,41 @@ export default function OnThisPhone() {
               className="flex items-center gap-2 rounded-full bg-neutral-800 px-5 py-2 text-sm font-semibold hover:bg-neutral-700">
               <Shuffle size={16} /> Shuffle
             </button>
-          </div>
+          </>
+        }>
           <div className="-mx-2">
             {songs.map((item, i) => <SongRow key={item.key} item={item} onPlay={() => playTracks(tracks, i)} />)}
           </div>
-        </section>
+        </CategorySection>
       )}
 
       {podcasts.length > 0 && <PodcastsSection items={podcasts} />}
 
       {videos.length > 0 && (
-        <section aria-label="Videos">
-          <h2 className="mb-2 text-lg font-semibold text-neutral-200">Videos · {videos.length}</h2>
+        <CategorySection id="videos" label="Videos" count={videos.length}>
           <div className="space-y-2">
             {videos.map(item => <VideoRow key={item.key} item={item} />)}
           </div>
-        </section>
+        </CategorySection>
       )}
       <ServerDownloadsLink />
     </div>
+  )
+}
+
+/** One kind of saved thing, folded under its name and how many there are */
+function CategorySection({ id, label, count, actions, children }: {
+  id: string
+  label: string
+  count: number
+  actions?: ReactNode
+  children: ReactNode
+}) {
+  return (
+    <FoldableSection id={id} label={label} actions={actions}
+      heading={<h2 className="text-lg font-semibold text-neutral-200">{label} · {count}</h2>}>
+      {children}
+    </FoldableSection>
   )
 }
 
@@ -135,8 +150,7 @@ function PodcastsSection({ items }: { items: OfflineItem[] }) {
     return [...byShow.values()]
   }, [items])
   return (
-    <section className="mb-6" aria-label="Podcasts">
-      <h2 className="mb-2 text-lg font-semibold text-neutral-200">Podcasts · {items.length}</h2>
+    <CategorySection id="podcasts" label="Podcasts" count={items.length}>
       {groups.map(group => {
         const tracks = group.map(trackOf)
         const showId = group[0].track?.showId
@@ -151,7 +165,7 @@ function PodcastsSection({ items }: { items: OfflineItem[] }) {
           </div>
         )
       })}
-    </section>
+    </CategorySection>
   )
 }
 
@@ -313,43 +327,41 @@ export function ProgressRing({ progress, label, size = 36 }: { progress: number;
  * (so it doesn't push the saved songs down); tap to see each one
  */
 function DownloadingCard({ items, all }: { items: OfflineItem[]; all: Record<string, OfflineItem> }) {
-  const [open, setOpen] = useState(false)
   const { active, finished, progress } = useMemo(() => batchProgress(Object.values(all)), [all])
   const failed = items.filter(i => i.status === 'failed').length
   const songs = items.filter(i => i.kind === 'song' && i.status !== 'failed').length
   const videos = active - songs
   const what = [songs > 0 && songCount(songs), videos > 0 && `${videos} video${videos === 1 ? '' : 's'}`].filter(Boolean).join(' and ')
   return (
-    <section className="mb-6" aria-label="Downloading">
-      <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} data-testid="downloading-card"
-        className="flex w-full items-center gap-3 rounded-xl bg-neutral-900 p-3 text-left hover:bg-neutral-800">
-        {active > 0
-          ? <ProgressRing progress={progress} label={`Downloads ${Math.round(progress * 100)}% done`} size={44} />
-          : <AlertCircle size={28} className="mx-2 text-red-400" />}
-        <span className="min-w-0 flex-1">
-          <span className="block text-base font-semibold">
-            {active > 0 ? `Downloading ${what}` : `Couldn't download ${failed}`}
-          </span>
-          <span className="block text-xs text-neutral-400">
-            {active > 0 ? (finished > 0 ? `${finished} done so far` : 'Starting') : 'Tap to see why and try again'}
-            {active > 0 && failed > 0 && <span className="text-red-400"> · {failed} couldn't download</span>}
-          </span>
-          {active > 0 && (
-            <span className="mt-0.5 block text-xs text-neutral-500">
-              {isAppleMobile()
-                ? 'Keep ChruPipe open: iPhones pause downloads when the app is closed or the screen locks.'
-                : 'Keep ChruPipe open in a tab until downloads finish.'}
+    <FoldableSection id="downloading" label="Downloading" testId="downloading-card" className="mb-6"
+      buttonClassName="rounded-xl bg-neutral-900 p-3 hover:bg-neutral-800"
+      heading={
+        <span className="flex items-center gap-3">
+          {active > 0
+            ? <ProgressRing progress={progress} label={`Downloads ${Math.round(progress * 100)}% done`} size={44} />
+            : <AlertCircle size={28} className="mx-2 text-red-400" />}
+          <span className="min-w-0 flex-1">
+            <span className="block text-base font-semibold">
+              {active > 0 ? `Downloading ${what}` : `Couldn't download ${failed}`}
             </span>
-          )}
+            <span className="block text-xs text-neutral-400">
+              {active > 0 ? (finished > 0 ? `${finished} done so far` : 'Starting') : 'Tap to see why and try again'}
+              {active > 0 && failed > 0 && <span className="text-red-400"> · {failed} couldn't download</span>}
+            </span>
+            {active > 0 && (
+              <span className="mt-0.5 block text-xs text-neutral-500">
+                {isAppleMobile()
+                  ? 'Keep ChruPipe open: iPhones pause downloads when the app is closed or the screen locks.'
+                  : 'Keep ChruPipe open in a tab until downloads finish.'}
+              </span>
+            )}
+          </span>
         </span>
-        <ChevronDown size={18} className={`shrink-0 text-neutral-500 transition-transform ${open ? 'rotate-180' : ''}`} />
-      </button>
-      {open && (
-        <div className="mt-2 space-y-2">
-          {items.map(item => <ProgressRow key={item.key} item={item} />)}
-        </div>
-      )}
-    </section>
+      }>
+      <div className="space-y-2">
+        {items.map(item => <ProgressRow key={item.key} item={item} />)}
+      </div>
+    </FoldableSection>
   )
 }
 
