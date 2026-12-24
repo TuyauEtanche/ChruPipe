@@ -38,6 +38,7 @@ import { episodeProgress } from './episodeProgress'
 import {
   freshRecovery, recordFailure, recovered, retryDelayMs, STALL_MS, type RecoveryState,
 } from './streamRecovery'
+import { audioPlaylistUrl, wantsAudioPlaylist } from './audioPlaylist'
 import { probeRangeSupport } from './rangeProbe'
 import { silentWavDataUrl } from './silentWav'
 import { fetchInPieces } from './pieces'
@@ -325,6 +326,16 @@ function dropBadSaved(id: string): boolean {
   downloaded.delete(id)
   URL.revokeObjectURL(url)
   return true
+}
+
+/**
+ * Safari gets a streamed episode as a playlist (see audioPlaylist.ts). Every
+ * third try in a row uses the plain file instead, in case the playlist is
+ * what fails.
+ */
+function playlistFor(url: string): string | null {
+  if (recovery.attempts % 3 === 2 || !wantsAudioPlaylist(el())) return null
+  return audioPlaylistUrl(url)
 }
 
 /** For podcast sources that aren't looked up like songs (M5 sets this) */
@@ -705,10 +716,12 @@ async function load(track: MusicTrack, play: boolean, startAt = 0) {
     if (token !== loadToken) return
     const a = el()
     swapping = false
-    a.src = url
+    const playlist = streaming && from === 'stream' ? playlistFor(url) : null
+    if (playlist) musicLog('as playlist', { song: track.id })
+    a.src = playlist ?? url
     applyRate(track)
-    if (streaming && from === 'memory') {
-      set({ streamRanges: true }) // a file on the phone can always seek
+    if (streaming && (from === 'memory' || playlist)) {
+      set({ streamRanges: true }) // a file on the phone, or a playlist, can always seek
       registerLockScreenButtons()
     } else if (streaming) void probeStream(url, track.id, token)
     if (startAt > 0) {

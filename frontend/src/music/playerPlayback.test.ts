@@ -825,6 +825,54 @@ describe('streaming long episodes (M2b)', () => {
   })
 })
 
+describe('streamed episodes in Safari', () => {
+  const link = `/api/proxy?url=${encodeURIComponent('https://rr1---sn-x.googlevideo.com/videoplayback?mime=audio%2Fmp4&dur=3600')}`
+  const playlist = link.replace('/api/proxy', '/api/audio.m3u8')
+  const savedSongFile = async () => (await import('../offline/files')).savedSongFile as unknown as ReturnType<typeof vi.fn>
+  class SafariAudio extends FakeAudio { canPlayType() { return 'maybe' } }
+  beforeEach(async () => {
+    vi.stubGlobal('Audio', SafariAudio)
+    vi.stubGlobal('navigator', { vendor: 'Apple Computer, Inc.', userAgent: 'iPhone', onLine: true })
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('no probe needed') }))
+    ;(await savedSongFile()).mockImplementation(async () => null)
+    p.setStreamSourceResolver(async () => link)
+  })
+  afterEach(async () => { (await savedSongFile()).mockImplementation(async () => ({ url: 'blob:saved', duration: 3600 })) })
+
+  it('play as a playlist and can seek at once', async () => {
+    const a = await startPlaying([ep('a')])
+    expect(a.src).toBe(playlist)
+    expect(store.getState().streamRanges).toBe(true)
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('other browsers keep the plain file, also when they say they play playlists', async () => {
+    vi.stubGlobal('navigator', { vendor: 'Google Inc.', userAgent: 'Chrome', onLine: true })
+    expect((await startPlaying([ep('a')])).src).toBe(link)
+  })
+
+  it('a playlist that keeps failing is followed by a try with the plain file, at the same spot', async () => {
+    const a = await startPlaying([ep('a')])
+    a.currentTime = 500
+    a.fire('timeupdate')
+    const tried: string[] = []
+    for (let i = 0; i < 3; i++) {
+      a.fire('error')
+      await vi.advanceTimersByTimeAsync(5000)
+      await flush()
+      tried.push(a.src)
+      a.loaded(3600)
+      expect(a.currentTime).toBe(500)
+    }
+    expect(tried).toEqual([playlist, link, playlist])
+  })
+
+  it('a copy on the phone still plays from the phone', async () => {
+    (await savedSongFile()).mockImplementation(async () => ({ url: 'blob:saved', duration: 3600 }))
+    expect((await startPlaying([ep('a')])).src).toBe('blob:saved')
+  })
+})
+
 describe('episodes saved on the phone', () => {
   const lookups = async () => (await import('../api/client')).extractorApi.getStreamById as unknown as ReturnType<typeof vi.fn>
   const savedSongFile = async () => (await import('../offline/files')).savedSongFile as unknown as ReturnType<typeof vi.fn>

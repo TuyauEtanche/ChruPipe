@@ -308,6 +308,59 @@ fun Route.streamProxyRoutes() {
         }
     }
 
+    /**
+     * GET /audio.m3u8?url=https://…
+     * One of YouTube's audio files as an HLS playlist whose segments are byte
+     * ranges of that file, fetched through /proxy (see AudioPlaylist). For Safari.
+     */
+    get("/audio.m3u8") {
+        val rawUrl = call.parameters["url"]?.trim()?.takeIf { it.isNotBlank() }
+            ?: return@get call.respond(HttpStatusCode.BadRequest, "Missing 'url' parameter")
+        if (!proxyUrlGuard(rawUrl) || !proxyInPieces(rawUrl)) return@get call.respond(HttpStatusCode.Forbidden, "URL not allowed")
+        try {
+            val headHeaders: HeadersBuilder.() -> Unit = {
+                baseProxyHeaders()
+                append(HttpHeaders.Range, "bytes=0-${com.chrupipe.util.AudioPlaylist.HEAD_BYTES - 1}")
+            }
+            var status = HttpStatusCode.OK
+            val head = fetchChecked(rawUrl, headHeaders, headHeaders) { upstream ->
+                status = upstream.status
+                if (!status.isSuccess()) {
+                    // A refused link must not be handed out again from the lookup cache
+                    if (status.value == 403 || status.value == 410) ExtractorService.streamCache.dropByStreamUrl(rawUrl)
+                    ByteArray(0)
+                } else {
+                    // Never more than asked for, also from a host that ignores the range
+                    val body = upstream.bodyAsChannel()
+                    val buffer = ByteArray(com.chrupipe.util.AudioPlaylist.HEAD_BYTES)
+                    var filled = 0
+                    while (filled < buffer.size) {
+                        val read = body.readAvailable(buffer, filled, buffer.size - filled)
+                        if (read < 0) break
+                        filled += read
+                    }
+                    buffer.copyOf(filled)
+                }
+            } ?: return@get call.respond(HttpStatusCode.Forbidden, "URL not allowed")
+            if (!status.isSuccess()) {
+                proxyLog.warn("audio playlist refused host={} status={}", hostOf(rawUrl), status.value)
+                return@get call.respond(HttpStatusCode.BadGateway, "Audio unavailable (${status.value})")
+            }
+            val index = com.chrupipe.util.AudioPlaylist.readIndex(head)
+            proxyLog.info("audio playlist host={} segments={} seconds={}", hostOf(rawUrl),
+                index?.segments?.size ?: "none", index?.segments?.sumOf { it.seconds }?.toLong() ?: "?")
+            if (index == null) return@get call.respond(HttpStatusCode.UnprocessableEntity, "Not an indexed audio file")
+            call.response.headers.append("X-Content-Type-Options", "nosniff")
+            call.response.headers.append(HttpHeaders.CacheControl, "private, no-store")
+            call.respondText(com.chrupipe.util.AudioPlaylist.write(index, rawUrl), ContentType.parse("application/vnd.apple.mpegurl"))
+        } catch (e: Exception) {
+            if (e is CancellationException) currentCoroutineContext().ensureActive()
+            proxyLog.warn("audio playlist failed host={}: {}", hostOf(rawUrl), e.javaClass.simpleName)
+            call.respond(if (e.isBlockedAddress()) HttpStatusCode.Forbidden else HttpStatusCode.BadGateway,
+                if (e.isBlockedAddress()) "URL not allowed" else "Failed to fetch audio")
+        }
+    }
+
     get("/subtitles") {
         val rawUrl = call.parameters["url"]?.trim()?.takeIf { it.isNotBlank() }
             ?: return@get call.respond(HttpStatusCode.BadRequest, "Missing 'url' parameter")
