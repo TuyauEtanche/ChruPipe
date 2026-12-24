@@ -19,6 +19,12 @@ menu. When releasing, bump `version` in `frontend/package.json` and
 - Podcast episodes are no longer offered Like, radio or playlists in track menus
   and the side panel.
 
+## 2.54.1 — 2026-12-24
+
+- The trending country list on the Admin page now has every country YouTube offers.
+- Clearing all recent searches asks first. The backup buttons are now called "Export your
+  data" and "Import your data", since the data is kept on the server (#92).
+
 ## 2.54.0 — 2026-12-24
 
 - The **⋮** menu has **Add to playlist**: your playlists with a check on those that
