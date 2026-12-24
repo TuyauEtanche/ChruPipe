@@ -6,6 +6,11 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.65.1 — 2026-12-24
+
+- Archive videos under **Continue watching** show up again, and tapping one in
+  History opens it in the Archive at its saved position (#190).
+
 ## 2.64.0 — 2026-12-24
 
 - The same menu on every side (#184). On phones, tap your circle at the top left:

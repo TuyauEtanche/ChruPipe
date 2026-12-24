@@ -32,9 +32,20 @@ object HistoryRepository {
                     duration = row[HistoryTable.duration],
                     watchedAt = row[HistoryTable.watchedAt].format(formatter),
                     watchedSeconds = row[HistoryTable.watchedSeconds],
+                    service = serviceOf(row[HistoryTable.videoId]),
                     url = row[HistoryTable.url]
                 )
             }
+    }
+
+    /**
+     * History doesn't store where a video is from, so the id tells: an Archive
+     * one is "<source>:<key>". A web link (another site) is not, and everything
+     * else is a YouTube id. The same rule as the app's rowVideo.
+     */
+    private fun serviceOf(videoId: String): String {
+        val link = videoId.startsWith("http://", ignoreCase = true) || videoId.startsWith("https://", ignoreCase = true)
+        return if (!link && ':' in videoId) "archive" else "youtube"
     }
 
     /**
