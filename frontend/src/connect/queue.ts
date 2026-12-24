@@ -56,7 +56,7 @@ export function pickUpNext(
   queue: QueueItem[],
   related: VideoModel[],
   options: {
-    currentId: string; autoplay: boolean; hideShorts: boolean; hideMembersOnly?: boolean; isWatched: (id: string, duration: number) => boolean
+    currentId: string; autoplay: boolean; hideShorts: boolean; hideMembersOnly?: boolean; hidden?: ReadonlySet<string>; isWatched: (id: string, duration: number) => boolean
     /** The next item of a playlist being played with Play all: after the queue, before autoplay, whatever the autoplay setting */
     playlistNext?: { video: ConnectVideo; index: number } | null
   },
@@ -69,6 +69,7 @@ export function pickUpNext(
     v.id !== options.currentId &&
     v.duration > 0 &&
     isVisible(v, { hideShorts: options.hideShorts, hideMembersOnly: !!options.hideMembersOnly }) &&
-    !options.isWatched(v.id, v.duration))
+    !options.isWatched(v.id, v.duration) &&
+    !options.hidden?.has(v.id))
   return candidate ? { video: toConnectVideo(candidate), fromQueue: false } : null
 }

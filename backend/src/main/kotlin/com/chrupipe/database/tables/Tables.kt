@@ -252,6 +252,19 @@ object PopularHiddenChannelsTable : Table("popular_hidden_channels") {
     init { uniqueIndex("popular_hidden_user_channel_unique", userId, channelKey) }
 }
 
+/** Videos a profile has hidden from its suggestions */
+object HiddenVideosTable : Table("hidden_videos") {
+    val id = integer("id").autoIncrement()
+    val userId = integer("user_id").index()
+    val videoId = varchar("video_id", 500)
+    val title = varchar("title", 500)
+    val uploader = varchar("uploader", 500)
+    val thumbnailUrl = varchar("thumbnail_url", 2000)
+    val hiddenAt = long("hidden_at")
+    override val primaryKey = PrimaryKey(id)
+    init { uniqueIndex("hidden_videos_user_video_unique", userId, videoId) }
+}
+
 // ─────────────────────────────────────────────
 // Streamer VOD archives (external archives, e.g. archive.wubby.tv)
 // ─────────────────────────────────────────────

@@ -29,6 +29,13 @@ menu. When releasing, bump `version` in `frontend/package.json` and
   public.podcastindex.org and names itself there as StaveCast with its version.
   A refresh needs 15 GB of free disk. The list is left out of update backups.
 
+## 2.56.0 — 2026-12-24
+
+- **Hide this video** in the **⋮** menu takes a video out of Home, Subscriptions,
+  Popular, Related and autoplay, with **Undo**. Search, channel pages and playlists
+  still show it. Settings → Content lists hidden videos, each with **Show again**. The
+  list belongs to your profile (#150).
+
 ## 2.55.0 — 2026-12-24
 
 - A new podcast player on the phone: large Back 15, Play and Forward 30 buttons,

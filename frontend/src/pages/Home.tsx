@@ -14,7 +14,8 @@ import { useFeedStatus, useHomeFeed, useSubscriptions } from '../hooks'
 import { useLoadMoreOnScroll } from '../hooks/useLoadMoreOnScroll'
 import { useHomeRefresh, useKeepPlace, useSavedPlace } from '../hooks/useHomePlace'
 import { useAuth } from '../components/auth/AuthGate'
-import VideoGrid, { useVisibleVideos, VideoGridSkeleton } from '../components/video/VideoGrid'
+import VideoGrid, { VideoGridSkeleton } from '../components/video/VideoGrid'
+import { useSuggestedVideos } from '../videoMenu/hiddenVideos'
 import { filterByRecency, RECENCY_LABELS, RECENCY_ORDER, type Recency } from './homeRecency'
 import { LoadingSpinner, EmptyState, ErrorMessage } from '../components/common'
 
@@ -32,7 +33,7 @@ export default function Home() {
     const seen = new Set<string>()
     return (data?.pages ?? []).flat().filter(v => !seen.has(v.id) && seen.add(v.id))
   }, [data])
-  const visible = useVisibleVideos(videos)
+  const { videos: visible, ready } = useSuggestedVideos(videos)
   // The recency chips only filter what is already loaded: no extra requests
   const userId = useAuth().user.id
   const place = useSavedPlace(userId)
@@ -59,7 +60,7 @@ export default function Home() {
     if (!isLoading && visible.length === 0 && hasNextPage && !isFetchingNextPage && !isFetchNextPageError) void fetchNextPage()
   }, [isLoading, visible.length, hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage])
 
-  if (loadingSubs || isLoading) return <div className="p-6"><VideoGridSkeleton label="Loading your videos" /></div>
+  if (loadingSubs || isLoading || !ready) return <div className="p-6"><VideoGridSkeleton label="Loading your videos" /></div>
 
   if (!subscriptions?.length) return (
     <div className="p-6">
@@ -120,7 +121,7 @@ export default function Home() {
         ))}
       </div>
       {shown.length > 0
-        ? <VideoGrid videos={shown} />
+        ? <VideoGrid videos={shown} suggestion />
         : (
           <div role="status">
             <EmptyState icon="🕒" title={recency === 'today' ? 'Nothing from the last 24 hours' : 'Nothing from the last 7 days'}

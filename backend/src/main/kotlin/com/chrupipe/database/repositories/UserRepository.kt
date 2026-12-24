@@ -177,6 +177,7 @@ object UserRepository {
         PodcastUserStateRepository.deleteAll(userId)
         MusicLibraryRepository.deleteAll(userId)
         PopularHiddenRepository.deleteAll(userId)
+        HiddenVideosRepository.deleteAll(userId)
         SessionsTable.deleteWhere { SessionsTable.userId eq userId }
         UsersTable.deleteWhere { UsersTable.id eq userId }
     }
