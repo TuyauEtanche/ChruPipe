@@ -11,6 +11,12 @@ menu. When releasing, bump `version` in `frontend/package.json` and
 - Archive videos under **Continue watching** show up again, and tapping one in
   History opens it in the Archive at its saved position (#190).
 
+## 2.65.0 — 2026-12-24
+
+- Skipped parts are now shown. The player's bar marks where they are and how long they take,
+  a message says what was just skipped, with **Undo** to hear it, and **Back 15** right
+  after a skipped part goes to before it (#153).
+
 ## 2.64.0 — 2026-12-24
 
 - The same menu on every side (#184). On phones, tap your circle at the top left:
