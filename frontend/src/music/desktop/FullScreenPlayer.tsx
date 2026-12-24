@@ -13,6 +13,7 @@ import { selectCurrentTrack, useMusicStore } from '../useMusicStore'
 import { ArtistCard, NextInQueueCard } from './SidePanel'
 import EpisodeVideo from '../EpisodeVideo'
 import { WatchButton } from '../PodcastParts'
+import { sheetOpen } from '../../components/ui/BottomSheet'
 
 /** Opens the view, and the browser's full screen when allowed (call from a click) */
 export function enterFullScreen() {
@@ -34,7 +35,7 @@ export default function FullScreenPlayer() {
   useEffect(() => {
     if (!open) return
     const onChange = () => { if (!document.fullscreenElement) setNowPlayingOpen(false) }
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') leaveFullScreen() }
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !sheetOpen()) leaveFullScreen() }
     document.addEventListener('fullscreenchange', onChange)
     window.addEventListener('keydown', onKey)
     return () => {
