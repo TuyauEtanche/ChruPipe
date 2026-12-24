@@ -11,21 +11,19 @@
  */
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
+import { SIDES, type Side } from './sides'
 
 export type AppMode = 'videos' | 'music' | 'archive'
 
-export const MODE_NAMES: Record<AppMode, string> = {
-  videos: 'StaveCast',
-  music: 'StaveCast Music',
-  archive: 'StaveCast Archive',
-}
+const perSide = (value: (side: Side) => string) =>
+  Object.fromEntries(SIDES.map(side => [side.id, value(side)])) as Record<AppMode, string>
+
+export const MODE_LABELS = perSide(side => side.label)
+
+export const MODE_NAMES = perSide(side => side.name)
 
 /** Where each mode starts */
-export const MODE_HOME: Record<AppMode, string> = {
-  videos: '/',
-  music: '/music',
-  archive: '/archive',
-}
+export const MODE_HOME = perSide(side => side.home)
 
 /** Pages both modes use: they keep whichever mode you were in */
 const SHARED = ['/offline', '/settings', '/admin']
@@ -34,9 +32,7 @@ const SHARED = ['/offline', '/settings', '/admin']
 export function modeForPath(pathname: string): AppMode | null {
   const under = (base: string) => pathname === base || pathname.startsWith(base + '/')
   if (SHARED.some(under)) return null
-  if (under('/music')) return 'music'
-  if (under('/archive')) return 'archive'
-  return 'videos'
+  return SIDES.find(side => side.basePath !== '/' && under(side.basePath))?.id ?? 'videos'
 }
 
 interface ModeState {
@@ -44,6 +40,8 @@ interface ModeState {
   /** Last page visited in each mode, so switching back returns there */
   lastPath: Record<AppMode, string>
   setMode: (mode: AppMode) => void
+  /** The side of the current mode was switched off: back to Videos, forgetting its last page */
+  leave: (mode: AppMode) => void
   /** Called on every page change: follows the page and remembers it */
   visit: (path: string) => void
 }
@@ -57,6 +55,7 @@ export const useModeStore = create<ModeState>()(
       mode: 'videos',
       lastPath: { ...MODE_HOME },
       setMode: (mode) => set({ mode }),
+      leave: (mode) => set((s) => ({ mode: 'videos', lastPath: { ...s.lastPath, [mode]: MODE_HOME[mode] } })),
       visit: (path) => set((s) => {
         const pathname = path.split(/[?#]/)[0]
         const mode = modeForPath(pathname) ?? s.mode

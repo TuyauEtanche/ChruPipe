@@ -11,6 +11,21 @@ menu. When releasing, bump `version` in `frontend/package.json` and
 - On the phone, the player now scrolls to cards under it: chapters you can tap, the
   episode's description, about the artist and what's next in the queue (#153).
 
+## 2.62.0 — 2026-12-24
+
+- **Archive is now off until you turn it on.** After this update the Archive
+  side (recordings of past streams) disappears from the top of the app; turn it
+  back on in Settings > Content, under "Shown at the top of the app". Each
+  person has their own switch, and it follows their profile to every device.
+  Nothing is deleted: positions, watched marks and history come back with it.
+  While it's off, Archive history is hidden, and "Clear All" asks first because
+  it clears that too.
+
+## 2.61.3 — 2026-12-24
+
+- No visible change. The app code for streamer archives now lives in one folder
+  (#108).
+
 ## 2.61.2 — 2026-12-24
 
 - A pause now always holds. Music or a podcast no longer starts by itself when you pause,

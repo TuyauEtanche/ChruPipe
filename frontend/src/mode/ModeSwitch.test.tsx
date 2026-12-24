@@ -1,5 +1,5 @@
 /// <reference types="vite/client" />
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
 import ModeSwitch from './ModeSwitch'
@@ -8,13 +8,27 @@ import navbar from '../components/layout/Navbar.tsx?raw'
 import sidebar from '../components/layout/Sidebar.tsx?raw'
 import profileMenu from '../components/layout/ProfileMenu.tsx?raw'
 
+const auth = vi.hoisted(() => ({ user: { id: 1, username: 'A', isAdmin: false, enabledSides: [] as string[] } }))
+vi.mock('../components/auth/AuthGate', () => ({ useAuth: () => ({ user: auth.user, offline: false }) }))
+
 const initial = useModeStore.getState()
-beforeEach(() => useModeStore.setState(initial, true))
+beforeEach(() => {
+  useModeStore.setState(initial, true)
+  auth.user.enabledSides = ['archive']
+})
 
 const render = () => renderToStaticMarkup(<MemoryRouter><ModeSwitch /></MemoryRouter>)
 const pressed = (html: string) => [...html.matchAll(/aria-pressed="true"[^>]*>.*?<\/svg>([^<]+)</g)].map(m => m[1])
 
 describe('ModeSwitch', () => {
+  it('shows two sides while Archive is off', () => {
+    auth.user.enabledSides = []
+    const html = render()
+    expect([...html.matchAll(/<button/g)]).toHaveLength(2)
+    expect(html).not.toContain('Archive')
+    expect(html).toContain('aria-label="Videos or music"')
+  })
+
   it('shows all three sides, with Videos selected at first', () => {
     const html = render()
     expect(html).toContain('>Archive<')

@@ -3,11 +3,12 @@
  * "Continue watching" row of unfinished VODs across all of them.
  */
 import { Link } from 'react-router-dom'
-import { useArchiveSources, useHistory } from '../hooks'
-import VideoCard from '../components/video/VideoCard'
-import { isWatched } from '../utils/watched'
-import { thumbnailUrl } from '../utils/playback'
-import type { HistoryModel, VideoModel } from '../types'
+import { useHistory } from '../../hooks'
+import { useArchiveSources } from './hooks'
+import VideoCard from '../../components/video/VideoCard'
+import { isWatched } from '../../utils/watched'
+import { thumbnailUrl } from '../../utils/playback'
+import type { HistoryModel, VideoModel } from '../../types'
 
 /** Unfinished archive VODs from History (archive ids are "<source>:<key>"), most recent first */
 export function continueWatching(history: HistoryModel[] | undefined): HistoryModel[] {

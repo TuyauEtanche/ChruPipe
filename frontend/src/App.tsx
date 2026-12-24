@@ -31,9 +31,9 @@ import Downloads     from './pages/Downloads'
 import LocalPlayer   from './pages/LocalPlayer'
 import Settings      from './pages/Settings'
 import Admin         from './pages/Admin'
-import ArchivePicker from './pages/ArchivePicker'
-import ArchiveList   from './pages/ArchiveList'
-import ArchivePlayer from './pages/ArchivePlayer'
+import ArchivePicker from './features/archive/ArchivePicker'
+import ArchiveList   from './features/archive/ArchiveList'
+import ArchivePlayer from './features/archive/ArchivePlayer'
 import PodcastAutoDownload from './music/PodcastAutoDownload'
 import AuthGate      from './components/auth/AuthGate'
 import UpdateBanner  from './components/updates/UpdateBanner'
@@ -65,6 +65,7 @@ import OfflineVideo  from './pages/OfflineVideo'
 import OfflineListPage from './pages/OfflineListPage'
 import OfflineBanner from './offline/OfflineBanner'
 import { ModeSync } from './mode/ModeSwitch'
+import SideRoute     from './mode/SideRoute'
 import VideoMenu     from './videoMenu/VideoMenu'
 import Snackbar      from './components/ui/Snackbar'
 
@@ -118,9 +119,11 @@ export default function App() {
                   <Route path="/music/artist/:id"   element={<MusicArtist />}   />
                   <Route path="/music/podcast/:id"  element={<MusicPodcastShow />} />
                 </Route>
-                <Route path="/archive"        element={<ArchivePicker />} />
-                <Route path="/archive/:source" element={<ArchiveList />}  />
-                <Route path="/archive/:source/*" element={<ArchivePlayer />} />
+                <Route element={<SideRoute side="archive" />}>
+                  <Route path="/archive"        element={<ArchivePicker />} />
+                  <Route path="/archive/:source" element={<ArchiveList />}  />
+                  <Route path="/archive/:source/*" element={<ArchivePlayer />} />
+                </Route>
                 <Route path="/watch"          element={<Watch />}         />
                 <Route path="/watch/:id"      element={<Watch />}         />
                 <Route path="/search"         element={<Search />}        />

@@ -3,6 +3,7 @@ import HiddenChannelsSettings from '../../popular/HiddenChannelsSettings'
 import HiddenVideosSettings from '../../videoMenu/HiddenVideosSettings'
 import SettingsCard from '../../components/settings/ui/SettingsCard'
 import ToggleRow from '../../components/settings/ui/ToggleRow'
+import ShownSides from './ShownSides'
 
 export default function ContentSettings() {
   const {
@@ -10,6 +11,8 @@ export default function ContentSettings() {
     hideMembersOnly, setHideMembersOnly,
   } = useAppStore()
   return (
+    <div className="space-y-6">
+    <ShownSides />
     <SettingsCard spacing="space-y-5">
         <ToggleRow
           label="Hide YouTube Shorts"
@@ -28,5 +31,6 @@ export default function ContentSettings() {
         <HiddenChannelsSettings />
         <HiddenVideosSettings />
       </SettingsCard>
+    </div>
   )
 }

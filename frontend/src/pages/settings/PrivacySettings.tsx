@@ -2,7 +2,9 @@ import { useRef, type ChangeEvent } from 'react'
 import { Trash2, X, Download, Upload } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useAppStore } from '../../store/useAppStore'
-import { useClearHistory } from '../../hooks'
+import { useClearHistory, useHistory } from '../../hooks'
+import { useSides } from '../../mode/useSides'
+import { confirmClear } from '../../utils/clearHistory'
 import { appDataApi } from '../../api/client'
 import SettingsCard from '../../components/settings/ui/SettingsCard'
 import SettingRow from '../../components/settings/ui/SettingRow'
@@ -11,6 +13,8 @@ import { confirmClearSearches } from './clearSearches'
 
 export default function PrivacySettings({ showToast }: { showToast: ShowToast }) {
   const clearHistory = useClearHistory()
+  const history = useHistory()
+  const archiveOn = useSides().some(side => side.id === 'archive')
   const queryClient = useQueryClient()
   const fileInputRef = useRef<HTMLInputElement | null>(null)
 
@@ -67,8 +71,10 @@ export default function PrivacySettings({ showToast }: { showToast: ShowToast })
         >
           <button
             onClick={() => {
-              if (confirm('Clear all watch history?')) clearHistory.mutate()
+              if (confirmClear(history.data, archiveOn, 'Clear all watch history?')) clearHistory.mutate()
             }}
+            // Which warning to show depends on what's in the history
+            disabled={history.isLoading}
             className="btn-secondary text-sm flex items-center gap-1.5"
           >
             <Trash2 size={13} /> Clear history

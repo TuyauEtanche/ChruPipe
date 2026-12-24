@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -8,6 +8,9 @@ import { rowToFocus } from './useRowFocus'
 import Watchlist from '../pages/Watchlist'
 import History from '../pages/History'
 import PlaylistView from '../pages/PlaylistView'
+
+// History asks which sides the profile has
+vi.mock('../components/auth/AuthGate', () => ({ useAuth: () => ({ user: { id: 1 }, offline: false }) }))
 
 const row = (videoId: string, url = '') => ({ id: 1, videoId, url, title: 'A title', uploader: 'U', thumbnailUrl: '', duration: 60, service: 'youtube', watchedAt: '2026-01-01T00:00:00', watchedSeconds: 1, addedAt: '' })
 

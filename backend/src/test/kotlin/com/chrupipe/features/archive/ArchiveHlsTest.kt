@@ -1,5 +1,6 @@
 package com.chrupipe.features.archive
 
+import com.chrupipe.enableArchive
 import com.chrupipe.database.DatabaseFactory
 import com.chrupipe.database.repositories.UserRepository
 import com.chrupipe.plugins.configureSerialization
@@ -221,6 +222,7 @@ class ArchiveHlsTest {
         try {
             val owner = person()
             owner.postJson("/auth/setup", """{"username":"Parent","password":"$ADMIN_PASSWORD"}""")
+            owner.enableArchive()
             com.chrupipe.features.archive.sync.ArchiveSyncer.syncCatalogue(source)
             val key = "dec_2026/14_no-title_1797241213_000.mp4"
             val hlsUrl = owner.get("/archive/fake/play/$key").json().jsonObject["hlsUrl"]!!.jsonPrimitive.content
