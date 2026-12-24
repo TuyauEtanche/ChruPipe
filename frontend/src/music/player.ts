@@ -156,10 +156,19 @@ function state(a: HTMLAudioElement): Record<string, unknown> {
   }
 }
 
+/**
+ * Whether the person wants sound. A deliberate pause clears it, and anything that would start sound after a wait
+ * (a lookup, a recovery, a retry) reads it first.
+ */
+let wantPlay = false
+/** The load that is still looking for its source, or -1 */
+let loadingToken = -1
+
 /** Pauses because the user (or the app: sleep timer, end of queue, video) asked to; never auto-resumed after an interruption */
 function pauseDeliberately() {
   const a = el()
   interruption = intentChanged(interruption)
+  wantPlay = false
   if (!a.paused) pauseOnPurpose = true
   a.pause()
 }
@@ -190,19 +199,22 @@ function el(): HTMLAudioElement {
   a.addEventListener('play', () => {
     if (a.src === SILENT) return
     pauseOnPurpose = false
+    // Started from outside the app. Not when a pause has already followed: this event arrives late.
+    if (!a.paused) wantPlay = true
     finished = null
     interruption = intentChanged(interruption)
     set({ playing: true, needsTap: false })
     registerLockScreenButtons()
     // One thing at a time: pause any video that's playing
-    document.querySelectorAll('video').forEach(v => { if (!v.paused) v.pause() })
+    document.querySelectorAll('video:not([data-episode-picture])').forEach(v => { const video = v as HTMLVideoElement; if (!video.paused) video.pause() })
     updatePositionState()
   })
   a.addEventListener('pause', () => {
     if (a.src === SILENT) return
     if (pauseOnPurpose) pauseOnPurpose = false
     else interruption = pausedBySystem(interruption, Date.now())
-    set({ playing: false, resumeAt: a.currentTime })
+    // While the next track is looked up the element still holds the last one: its time is not the new one's
+    set({ playing: false, ...(attached && attached.id === selectCurrentTrack(get())?.id ? { resumeAt: a.currentTime } : {}) })
     saveProgress(true)
     updatePositionState()
   })
@@ -293,13 +305,13 @@ function onError() {
     links.delete(track.id)
     const bad = downloaded.get(track.id)
     if (bad) { URL.revokeObjectURL(bad); downloaded.delete(track.id) }
-    void load(track, true, a.currentTime || get().resumeAt)
+    void load(track, wantPlay, a.currentTime || get().resumeAt, true)
     return
   }
   set({ error: "Couldn't play this song", loading: false, playing: false })
   // Move on after a moment, like other music apps
   setTimeout(() => {
-    if (selectCurrentTrack(get())?.id === track.id && get().error) void next(true)
+    if (wantPlay && selectCurrentTrack(get())?.id === track.id && get().error) void next(true)
   }, 2500)
 }
 
@@ -453,7 +465,7 @@ async function recoverStream(track: MusicTrack, playAfter?: boolean) {
   const a = el()
   const token = loadToken
   const position = streamPos
-  const wasPlaying = playAfter ?? (!a.paused || get().playing)
+  if (!(playAfter ?? (!a.paused || get().playing))) wantPlay = false
   const wasSaved = dropBadSaved(track.id)
   const result = recordFailure(recovery, position)
   recovery = result.state
@@ -476,7 +488,7 @@ async function recoverStream(track: MusicTrack, playAfter?: boolean) {
     if (gen !== recoveryGen || token !== loadToken || loadedId !== track.id) return
     recoveringId = track.id
     recoveryInFlight = false // load() may need to start another round if it fails
-    void load(track, wasPlaying, position)
+    void load(track, wantPlay, position)
     recoveryLoad = loadToken
   } finally {
     if (gen === recoveryGen) recoveryInFlight = false
@@ -514,7 +526,7 @@ async function onEnded() {
     const t = audio.currentTime
     const justRetried = recovery.attempts > 0 && t - recovery.failedAt < 5
     // A copy on the phone can't be cut off: its end is the end
-    if (!audio.src.startsWith('blob:') && known > 0 && known - t > 30 && !justRetried) { void recoverStream(track); return }
+    if (!audio.src.startsWith('blob:') && known > 0 && known - t > 30 && !justRetried) { void recoverStream(track, wantPlay); return }
   }
   await next(true)
 }
@@ -707,15 +719,18 @@ async function songSource(id: string): Promise<{ url: string; wait: 'ready' | 'd
 }
 
 /** Loads the song into the audio element, and starts it when `play` */
-async function load(track: MusicTrack, play: boolean, startAt = 0) {
+async function load(track: MusicTrack, play: boolean, startAt = 0, isRetry = false) {
   // The same song is already loading for play and nothing was heard yet: a second request changes nothing
   if (play && startAt === 0 && !retried && firstPlay && firstPlay.song === track.id && firstPlay.token === loadToken
     && loadedId === track.id && kindOf(track) !== 'podcast' && recoveringId !== track.id
     && !get().error && !get().needsTap) {
     musicLog('load ignored', { song: track.id, reason: 'already loading' })
+    wantPlay = true
     return
   }
   const token = ++loadToken
+  loadingToken = token
+  wantPlay = play
   interruption = intentChanged(interruption) // a new song: nothing left to resume
   saveProgress(true) // the song being left, before loadedId moves on
   finished = null
@@ -727,7 +742,8 @@ async function load(track: MusicTrack, play: boolean, startAt = 0) {
   recoveringId = null
   loadedId = track.id
   endedAtRealEnd = null
-  if (startAt === 0) retried = false
+  // Not for the retry itself, or a song failing at its start would be retried for ever
+  if (startAt === 0 && !isRetry) retried = false
   // Podcasts pick up where that episode was left (0 when new or finished)
   if (startAt === 0 && kindOf(track) === 'podcast') startAt = episodeProgress.resumePosition(track.id)
   sleep.trackChanged(track.id)
@@ -788,14 +804,16 @@ async function load(track: MusicTrack, play: boolean, startAt = 0) {
     } else {
       attached = { id: track.id, kind: kindOf(track) }
     }
-    if (play) await tryPlay()
+    loadingToken = -1
+    if (wantPlay) await tryPlay()
     else set({ loading: false })
   } catch {
     if (token !== loadToken) return
+    loadingToken = -1
     // An episode that can't be reached is retried (offline, expired link), never skipped
-    if (kindOf(track) === 'podcast') { void recoverStream(track, play); return }
+    if (kindOf(track) === 'podcast') { void recoverStream(track, wantPlay); return }
     set({ error: "Couldn't load this song", loading: false, playing: false })
-    if (play) setTimeout(() => { if (loadToken === token) void next(true) }, 2500)
+    if (play) setTimeout(() => { if (wantPlay && loadToken === token) void next(true) }, 2500)
     return
   }
   void loadSkipSegments(track, token)
@@ -982,6 +1000,7 @@ async function resumeAfterInterruption() {
       await load(track, true, get().resumeAt) // the element lost its source: same spot, fresh load
       return
     }
+    wantPlay = true
     await tryPlay()
     if (a.paused && !get().needsTap) {
       musicLog('interruption: could not resume')
@@ -1013,7 +1032,11 @@ export function initMusicPlayer() {
   document.addEventListener('resume', () => musicLog('resume'))
   // A video started playing: pause the music
   document.addEventListener('play', e => {
-    if (audio && e.target !== audio && e.target instanceof HTMLVideoElement && !audio.paused) pauseDeliberately()
+    const video = e.target
+    // The episode's own muted picture is this player, not another one
+    if (!audio || video === audio || !(video instanceof HTMLVideoElement) || video.hasAttribute('data-episode-picture')) return
+    // Sound that is still on its way (a lookup, a recovery) is held back too
+    if (!audio.paused || loadingToken === loadToken || recoveryInFlight) pauseDeliberately()
   }, true)
   const session = (navigator as Navigator & { audioSession?: EventTarget }).audioSession
   // Safari has navigator.audioSession but may lack `state`/`statechange`: only listen when state is really there
@@ -1118,11 +1141,18 @@ export async function toggle(forcePlay = false) {
   if (!track) return
   prime()
   const a = el()
+  // Nothing to play or pause yet: the tap says what to do when the source arrives
+  if (loadedId === track.id && (loadingToken === loadToken || recoveryInFlight)) {
+    if (!forcePlay && wantPlay) pauseDeliberately()
+    else wantPlay = true
+    return
+  }
   if (loadedId !== track.id || !a.src || a.src === SILENT) {
     await load(track, true, get().resumeAt)
     return
   }
   if (a.paused || forcePlay) {
+    wantPlay = true
     set({ error: null })
     await tryPlay()
   } else {
@@ -1160,10 +1190,12 @@ export async function next(auto = false) {
     // Repeat one
     endedAtRealEnd = null
     el().currentTime = 0
-    await tryPlay()
+    if (!auto) wantPlay = true
+    if (wantPlay) await tryPlay()
     return
   }
-  await load(track, true)
+  // Moving on by itself must not undo a pause made while similar songs were being fetched
+  await load(track, auto ? wantPlay : true)
 }
 
 /**
