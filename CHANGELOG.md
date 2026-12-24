@@ -15,6 +15,12 @@ menu. When releasing, bump `version` in `frontend/package.json` and
 - Reloading Home, or going back to it from a video, brings you back to the video
   you were looking at.
 
+## 2.44.5 — 2026-12-24
+
+- The player no longer says "LIVE" while a video is still loading. It shows
+  "–:–– / –:––" until the length is known, and "LIVE" only for a real live
+  stream (#149).
+
 ## 2.44.4 — 2026-12-24
 
 - A download this device can't store no longer starts over forever without a
