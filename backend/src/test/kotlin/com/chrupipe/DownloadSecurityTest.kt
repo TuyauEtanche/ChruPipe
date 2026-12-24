@@ -16,6 +16,7 @@ import com.chrupipe.routes.ContentRange
 import com.chrupipe.routes.muxChunkBytes
 import com.chrupipe.routes.muxRunner
 import com.chrupipe.routes.parseContentRange
+import com.chrupipe.routes.sizeRequestTimeoutMs
 import com.chrupipe.routes.progressStore
 import com.chrupipe.routes.saveOutcome
 import com.chrupipe.routes.newDownloadHttpClient
@@ -283,9 +284,17 @@ class DownloadSecurityTest {
             if (ex.requestMethod != "GET") send(ex, 403, ByteArray(0)) else slice(ex)
         }
         handle("/e403/") { ex -> send(ex, 403, ByteArray(0)) }
-        // Refuses the first request it ever gets (a stale link), then serves normally
+        // The one-byte size request gets no usable answer (refused, no total, or too slow); pieces are served
+        fun noSize(path: String, answer: (HttpExchange) -> Unit) = handle(path) { ex ->
+            if (ex.requestHeaders.getFirst("Range") == "bytes=0-0") answer(ex) else slice(ex)
+        }
+        noSize("/nosize403/") { ex -> send(ex, 403, ByteArray(0)) }
+        noSize("/nosizestar/") { ex -> send(ex, 206, ByteArray(1), mapOf("Content-Range" to "bytes 0-0/*")) }
+        noSize("/nosizewhole/") { ex -> send(ex, 200, ByteArray(32 * 1024 * 1024)) }
+        noSize("/nosizeslow/") { ex -> Thread.sleep(2_000); ex.close() }
+        // Refuses the first piece it ever gets (a stale link), then serves normally
         val refusedOnce = java.util.concurrent.atomic.AtomicBoolean(false)
-        handle("/once403/") { ex -> if (refusedOnce.compareAndSet(false, true)) send(ex, 403, ByteArray(0)) else slice(ex) }
+        handle("/once403/") { ex -> if (ex.requestHeaders.getFirst("Range") != "bytes=0-0" && refusedOnce.compareAndSet(false, true)) send(ex, 403, ByteArray(0)) else slice(ex) }
         handle("/norange/") { ex -> send(ex, 200, content(itagOf(ex))) }
         handle("/badrange/") { ex -> send(ex, 206, content(itagOf(ex)).copyOfRange(10, size), mapOf("Content-Range" to "bytes 10-${size - 1}/$size")) }
         handle("/toprivate/") { ex -> redirect(ex, "http://169.254.169.254/latest/meta-data/?sig=REDIRECTSECRET") }
@@ -492,8 +501,78 @@ class DownloadSecurityTest {
         val dl = startedId(me, body(stream = client(137), audio = client(140), audioOnly = false))
         assertEquals("COMPLETED", finish(dl))
         assertContentEquals(content(137) + content(140), file(dl).readBytes())
-        assertEquals(2 * 4, env.up.hits.get(), "4 pieces of at most $CHUNK bytes for each of the 2 inputs")
+        assertEquals(2 * 4 + 1, env.up.hits.get(), "4 pieces of at most $CHUNK bytes for each of the 2 inputs, and the audio size request")
         assertEquals(CHUNK.toLong(), muxChunkBytes)
+    }
+
+    @Test
+    fun `a merged download reports the total of both inputs before fetching and holds it while merging`() = withDownloads { env ->
+        val (me, _) = ownerAndKid()
+        val atEachFetch = Collections.synchronizedList(mutableListOf<Pair<Long, Long>>())
+        var atMerge: Pair<Long, Long>? = null
+        var dlId = 0
+        fun progress() = DownloadRepository.getById(dlId)!!.let { it.downloadedBytes to it.fileSize }
+        val guard = downloadUrlGuard
+        val gate = java.util.concurrent.CountDownLatch(1)
+        downloadUrlGuard = { url, target -> gate.await(); atEachFetch += progress(); guard(url, target) }
+        val mux = muxRunner
+        muxRunner = { id, v, a, s, lang, out, phone -> atMerge = progress(); mux(id, v, a, s, lang, out, phone) }
+        dlId = startedId(me, body(stream = client(137), audio = client(140), audioOnly = false))
+        gate.countDown()
+        assertEquals("COMPLETED", finish(dlId))
+        val both = 2L * size
+        assertEquals(size.toLong() to both, atEachFetch[5], "once the video is in, the total covers the audio too")
+        assertEquals(both to both, atMerge)
+    }
+
+    @Test
+    fun `a whole file sent to the size request is dropped without waiting for it`() = withDownloads { env ->
+        val (me, _) = ownerAndKid()
+        env.prefix = "/nosizewhole"
+        val savedTimeout = sizeRequestTimeoutMs
+        // Far longer than finish() waits, so only dropping the answer lets the download through
+        sizeRequestTimeoutMs = 60_000
+        try {
+            val dl = startedId(me, body(stream = client(137), audio = client(140), audioOnly = false, title = "Whole answer"))
+            assertEquals("COMPLETED", finish(dl))
+            assertContentEquals(content(137) + content(140), file(dl).readBytes())
+        } finally {
+            sizeRequestTimeoutMs = savedTimeout
+        }
+    }
+
+    @Test
+    fun `an unanswered size request only leaves the total unknown until the audio starts`() = withDownloads { env ->
+        val (me, _) = ownerAndKid()
+        val atEachFetch = Collections.synchronizedList(mutableListOf<Pair<Long, Long>>())
+        var atMerge: Pair<Long, Long>? = null
+        var dlId = 0
+        var gate = java.util.concurrent.CountDownLatch(1)
+        fun progress() = DownloadRepository.getById(dlId)!!.let { it.downloadedBytes to it.fileSize }
+        val guard = downloadUrlGuard
+        downloadUrlGuard = { url, target -> gate.await(); atEachFetch += progress(); guard(url, target) }
+        val mux = muxRunner
+        muxRunner = { id, v, a, s, lang, out, phone -> atMerge = progress(); mux(id, v, a, s, lang, out, phone) }
+        val savedTimeout = sizeRequestTimeoutMs
+        sizeRequestTimeoutMs = 200
+        try {
+            for (prefix in listOf("/nosize403", "/nosizestar", "/nosizeslow")) {
+                env.prefix = prefix
+                env.extractions.set(0)
+                atEachFetch.clear()
+                atMerge = null
+                gate = java.util.concurrent.CountDownLatch(1)
+                dlId = startedId(me, body(stream = client(137), audio = client(140), audioOnly = false, title = "No size $prefix"))
+                gate.countDown()
+                assertEquals("COMPLETED", finish(dlId), prefix)
+                assertEquals(1, env.extractions.get(), prefix)
+                val both = 2L * size
+                assertEquals(size.toLong() to -1L, atEachFetch[5], "$prefix: no total while only the video is in")
+                assertEquals(both to both, atMerge, prefix)
+            }
+        } finally {
+            sizeRequestTimeoutMs = savedTimeout
+        }
     }
 
     @Test

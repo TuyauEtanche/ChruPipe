@@ -6,6 +6,12 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.46.0 — 2026-12-24
+
+- Saving a video to your device now shows two progress bars in turn: first the
+  server fetching it from YouTube, then the copy from the server to your device
+  (#132).
+
 ## 2.45.1 — 2026-12-24
 
 - ChruPipe is now called **StaveCast**, with a new logo (#160). Saved

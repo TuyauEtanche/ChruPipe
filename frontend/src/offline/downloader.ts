@@ -448,7 +448,7 @@ async function afterProblem(item: OfflineItem, e: unknown): Promise<boolean> {
   }
   // The server's copy of a video went away: make it again
   if (e instanceof HttpError && e.status === 404 && item.kind === 'video') {
-    item = { ...item, serverDownloadId: undefined, preparedBytes: 0, bytes: 0, total: 0, pieces: 0, status: 'queued' }
+    item = { ...item, serverDownloadId: undefined, preparedBytes: 0, preparedTotal: undefined, bytes: 0, total: 0, pieces: 0, status: 'queued' }
   }
   const attempts = item.attempts + 1
   if (attempts >= MAX_ATTEMPTS) {
@@ -492,6 +492,7 @@ async function fail(item: OfflineItem, error: string) {
   // Keep nothing half-saved: a retry starts over
   const failed: OfflineItem = {
     ...item, status: 'failed', error, bytes: 0, total: 0, pieces: 0, serverDownloadId: undefined, preparedBytes: 0,
+    preparedTotal: undefined,
   }
   await resetItem(failed)
   showItem(failed)
@@ -565,7 +566,7 @@ async function fetchVideo(item: OfflineItem, signal: AbortSignal): Promise<Offli
       if (status === 403) throw new GiveUp('Downloads are turned off for your profile, or its space on the server is full')
       throw e
     }
-    item = { ...item, serverDownloadId: started.id, status: 'preparing', preparedBytes: 0 }
+    item = { ...item, serverDownloadId: started.id, status: 'preparing', preparedBytes: 0, preparedTotal: undefined }
     await putItem(item)
     showItem(item)
   }
@@ -586,8 +587,11 @@ async function fetchVideo(item: OfflineItem, signal: AbortSignal): Promise<Offli
     if (status.status === 'FAILED' || status.status === 'PAUSED') {
       throw new GiveUp("The server couldn't get this video from YouTube")
     }
-    if (status.downloadedBytes !== item.preparedBytes) {
-      item = { ...item, preparedBytes: status.downloadedBytes }
+    // The server starts over if YouTube refuses a link: keep the highest count, so the bar doesn't jump back
+    const preparedBytes = Math.max(item.preparedBytes ?? 0, status.downloadedBytes)
+    const preparedTotal = status.fileSize > 0 ? status.fileSize : item.preparedTotal
+    if (preparedBytes !== item.preparedBytes || preparedTotal !== item.preparedTotal) {
+      item = { ...item, preparedBytes, preparedTotal }
       showItem(item)
     }
     await sleep(PREPARE_POLL_MS, signal)
