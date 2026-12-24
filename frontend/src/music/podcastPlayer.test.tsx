@@ -29,8 +29,8 @@ vi.mock('./library', async importOriginal => ({
   useIsLiked: () => state.liked, useToggleLike: () => ({ mutate: vi.fn() }),
   useFollowedArtists: () => ({ data: [] }), useToggleFollow: () => ({ mutate: vi.fn() }),
 }))
-vi.mock('./useEpisodeDownload', () => ({
-  useEpisodeDownload: () => ({ canDownload: true, download: { state: 'none' }, start: vi.fn(), remove: vi.fn() }),
+vi.mock('./useTrackDownload', () => ({
+  useTrackDownload: () => ({ canDownload: true, download: { state: 'none' }, start: vi.fn(), remove: vi.fn() }),
 }))
 vi.mock('./EpisodeVideo', () => ({ default: () => <p>video</p> }))
 vi.mock('../offline/useOfflineStore', () => ({ useSaved: () => undefined, useOfflineStore: () => null }))
@@ -63,11 +63,14 @@ describe('player for an episode', () => {
     for (const l of labels) expect(h).not.toContain(l)
   })
 
-  it('a song keeps its main row and has no episode menu', () => {
+  it('a song keeps its main row, with the heart alone on the title line and a menu', () => {
     set(track())
     const h = html(<NowPlaying />)
     for (const l of labels) expect(h).toContain(l)
-    expect(h).not.toContain('More options')
+    expect(h).toContain('aria-label="Like"')
+    expect(h).toContain('More options')
+    expect(h).not.toContain('Add to playlist')
+    expect(h).not.toContain('Start a radio')
     expect(h).not.toContain('Watch video')
   })
 
@@ -77,17 +80,21 @@ describe('player for an episode', () => {
   })
 
   it('marks the queue button while shuffle or repeat is on, for episodes only', () => {
-    expect(queueButtonState(true, false, true)).toEqual({ on: true, label: 'Show the queue. Repeat is on' })
-    expect(queueButtonState(true, true, false).label).toBe('Show the queue. Shuffle is on')
-    expect(queueButtonState(true, true, true).label).toBe('Show the queue. Shuffle and repeat are on')
-    expect(queueButtonState(true, false, false)).toEqual({ on: false, label: 'Show the queue' })
-    expect(queueButtonState(false, true, true)).toEqual({ on: false, label: 'Show the queue' })
+    expect(queueButtonState(true, false, true, false)).toEqual({ on: true, label: 'Show the queue. Repeat is on' })
+    expect(queueButtonState(true, true, false, false).label).toBe('Show the queue. Shuffle is on')
+    expect(queueButtonState(true, true, true, false).label).toBe('Show the queue. Shuffle and repeat are on')
+    expect(queueButtonState(true, false, false, true)).toEqual({ on: false, label: 'Show the queue' })
+  })
+
+  it('marks it for a song only while a sleep timer runs', () => {
+    expect(queueButtonState(false, true, true, false)).toEqual({ on: false, label: 'Show the queue' })
+    expect(queueButtonState(false, false, false, true)).toEqual({ on: true, label: 'Show the queue. Sleep timer is on' })
   })
 })
 
 describe('player menu entries', () => {
   const entries = (download: 'none' | 'working' | 'saved' | 'failed', more: object = {}) =>
-    playerMenuEntries({ videoOn: false, canDownload: true, download, hasShow: true, ...more }).map(e => e.label)
+    playerMenuEntries({ kind: 'podcast', videoOn: false, canDownload: true, download, hasShow: true, ...more }).map(e => e.label)
 
   it('follows the download state', () => {
     expect(entries('none')).toEqual(['Watch video', 'Open in Videos', 'Mark as played', 'Download to this device', 'Go to show'])
@@ -99,6 +106,26 @@ describe('player menu entries', () => {
   it('leaves out what does not apply', () => {
     expect(entries('none', { canDownload: false, hasShow: false, videoOn: true }))
       .toEqual(['Back to the cover', 'Open in Videos', 'Mark as played'])
+  })
+})
+
+describe('player menu entries for a song', () => {
+  const entries = (download: 'none' | 'working' | 'saved' | 'failed', more: object = {}) =>
+    playerMenuEntries({ kind: 'music', canDownload: true, download, hasArtist: true, sleep: null, ...more })
+
+  it('follows the download state', () => {
+    expect(entries('none').map(e => e.label))
+      .toEqual(['Add to playlist', 'Start radio', 'Download to this device', 'Sleep timer', 'Go to artist'])
+    expect(entries('working')[2].label).toBe('Stop downloading')
+    expect(entries('saved')[2].label).toBe('Remove download')
+    expect(entries('failed')[2].label).toBe('Try downloading again')
+    expect(entries('none')[1].detail).toBe("Replaces what's up next with similar songs")
+  })
+
+  it('leaves out what does not apply, and shows a running timer', () => {
+    const out = entries('none', { canDownload: false, hasArtist: false, sleep: 'End of song' })
+    expect(out.map(e => e.label)).toEqual(['Add to playlist', 'Start radio', 'Sleep timer'])
+    expect(out[2].detail).toBe('End of song')
   })
 })
 

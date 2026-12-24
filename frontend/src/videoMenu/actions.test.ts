@@ -20,7 +20,7 @@ const deps = {
 }
 const entry = (watchedSeconds: number) => ({ id: nextId++, videoId: 'abc', duration: 100, watchedSeconds } as HistoryModel)
 const message = () => useSnackbar.getState().message
-const undo = () => Promise.resolve(message()!.undo!() as unknown)
+const undo = () => Promise.resolve(message()!.action!.run() as unknown)
 
 beforeEach(() => {
   rows = []
@@ -61,7 +61,7 @@ describe('a failed action', () => {
     deps.add.mockRejectedValueOnce(new Error('boom'))
     await setWatched(deps, video, true)
     expect(rows.map(r => r.watchedSeconds)).toEqual([30])
-    expect(message()?.undo).toBeUndefined()
+    expect(message()?.action).toBeUndefined()
     expect(message()?.text).not.toBe('Marked as watched')
   })
 

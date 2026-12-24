@@ -21,6 +21,7 @@ export interface MenuState {
   hidden?: boolean
   /** The card is on a suggestion screen (Home, Subscriptions, Popular, Related) */
   suggestion?: boolean
+  noHide?: boolean
 }
 
 export function menuEntries(video: VideoModel, state: MenuState): MenuEntry[] {
@@ -43,7 +44,7 @@ export function menuEntries(video: VideoModel, state: MenuState): MenuEntry[] {
   }
   if (!archive) entries.push({ id: 'share', label: 'Share' })
   entries.push({ id: 'watched', label: state.watched ? 'Mark as unwatched' : 'Mark as watched' })
-  if (!archive) {
+  if (!archive && !state.noHide) {
     if (state.suggestion) { if (!state.hidden) entries.push({ id: 'hide', label: 'Hide this video' }) }
     else if (state.hidden) entries.push({ id: 'unhide', label: 'Show in suggestions again' })
     else entries.push({ id: 'hide', label: 'Hide from suggestions' })

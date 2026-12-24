@@ -1081,6 +1081,65 @@ describe('mark as played from the player (#153)', () => {
   })
 })
 
+describe('a stream recovery waiting when playback is stopped for good (#153)', () => {
+  const breakStream = async (tracks: ReturnType<typeof ep>[]) => {
+    const a = await startPlaying(tracks)
+    a.currentTime = 600
+    a.fire('timeupdate')
+    const client = await import('../api/client')
+    const lookup = vi.mocked(client.extractorApi.getStreamById)
+    a.fire('error')
+    await flush()
+    lookup.mockClear()
+    return { a, lookup }
+  }
+
+  it('marking the last episode as played cancels it; Play then loads from the start', async () => {
+    const { a, lookup } = await breakStream([ep('a')])
+    await p.finishEpisode()
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(lookup).not.toHaveBeenCalled()
+    expect(a.paused).toBe(true)
+    expect(store.getState().loading).toBe(false)
+    expect(progress.get('a')?.done).toBe(true)
+    void p.toggle()
+    await flush()
+    expect(lookup).toHaveBeenCalled()
+    a.loaded(3600)
+    expect(store.getState().position).toBe(0)
+  })
+
+  it('the sleep timer running out cancels it too, keeping the place', async () => {
+    const { a, lookup } = await breakStream([ep('a')])
+    p.startSleepTimer(0.01)
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(a.paused).toBe(true)
+    expect(store.getState().loading).toBe(false)
+    expect(progress.get('a')?.position).toBe(600)
+    void p.toggle()
+    await flush()
+    expect(lookup).toHaveBeenCalled()
+    a.loaded(3600)
+    expect(a.currentTime).toBe(600)
+  })
+})
+
+describe('start radio (#153)', () => {
+  it('an empty answer keeps what is up next', async () => {
+    await startPlaying([ep('a', 'music'), ep('b', 'music')])
+    await expect(p.startRadio(ep('a', 'music'))).resolves.toBe(0)
+    expect(store.getState().queue.map(t => t.id)).toEqual(['a', 'b'])
+  })
+
+  it('songs found replace what is next, and are counted', async () => {
+    const client = await import('../api/client')
+    vi.mocked(client.musicApi.radio).mockResolvedValueOnce([ep('r1', 'music')] as never)
+    await startPlaying([ep('a', 'music'), ep('b', 'music')])
+    await expect(p.startRadio(ep('a', 'music'))).resolves.toBe(1)
+    expect(store.getState().queue.map(t => t.id)).toEqual(['a', 'r1'])
+  })
+})
+
 describe('feed episodes', () => {
   const lookups = async () => vi.mocked((await import('../api/client')).extractorApi.getStreamById)
   const offline = async () => vi.mocked((await import('../offline/files')).savedSongFile)
@@ -1150,4 +1209,193 @@ describe('feed episodes', () => {
     await flush()
     expect(store.getState().index).toBe(0)
   })
+})
+
+describe.each(['music', 'podcast'] as const)('a pause always holds (#153): %s', kind => {
+  const lockScreen: Record<string, (() => void) | null> = {}
+  beforeEach(() => {
+    vi.stubGlobal('navigator', { onLine: true, userAgent: 'test', mediaSession: { setActionHandler: (name: string, h: (() => void) | null) => { lockScreen[name] = h && (() => (h as (d: object) => void)({})) }, setPositionState() {}, metadata: null } })
+    vi.stubGlobal('MediaMetadata', class { })
+  })
+  const list = () => [ep('a', kind), ep('b', kind)]
+  /** The next lookup of a track's source waits until the returned function is called */
+  const holdSource = async () => {
+    const files = await import('../offline/files')
+    let release!: () => void
+    vi.mocked(files.savedSongFile).mockImplementationOnce(() => new Promise(resolve => { release = () => resolve({ url: 'blob:saved', duration: 3600 } as never) }))
+    return () => release()
+  }
+  const finishLoading = async (a: FakeAudio, release: () => void) => {
+    release()
+    await flush()
+    a.loaded(3600)
+    await flush()
+  }
+  const expectSilent = (a: FakeAudio) => {
+    expect(a.paused).toBe(true)
+    expect(store.getState().playing).toBe(false)
+    expect(store.getState().loading).toBe(false)
+  }
+
+  it('the sleep timer running out while the next track is looked up: it loads and stays paused', async () => {
+    const a = await startPlaying(list())
+    p.startSleepTimer(0.01)
+    const release = await holdSource()
+    void p.next(false)
+    await flush()
+    await vi.advanceTimersByTimeAsync(2000)
+    await finishLoading(a, release)
+    expect(store.getState().index).toBe(1)
+    expectSilent(a)
+  })
+
+  it('a lock screen pause while the next track is looked up: the same', async () => {
+    const a = await startPlaying(list())
+    const release = await holdSource()
+    void p.next(false)
+    await flush()
+    lockScreen.pause!()
+    await finishLoading(a, release)
+    expectSilent(a)
+  })
+
+  it("the player's button while a track loads to play is a pause; a second tap plays", async () => {
+    const release = await holdSource()
+    p.playTracks(list())
+    await flush()
+    const a = FakeAudio.last
+    void p.toggle()
+    await finishLoading(a, release)
+    expectSilent(a)
+    void p.toggle()
+    await flush()
+    expect(a.paused).toBe(false)
+  })
+
+  it('two taps while it loads leave it playing', async () => {
+    const release = await holdSource()
+    p.playTracks(list())
+    await flush()
+    const a = FakeAudio.last
+    void p.toggle()
+    void p.toggle()
+    await finishLoading(a, release)
+    expect(a.paused).toBe(false)
+  })
+
+  it('a stream that breaks after a pause reloads without sound', async () => {
+    const a = await startPlaying(list())
+    a.currentTime = 600
+    a.fire('timeupdate')
+    lockScreen.pause!()
+    a.fire('error')
+    await flush()
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(a.paused).toBe(true)
+    expect(store.getState().playing).toBe(false)
+  })
+
+  /** The app's own listener for any video starting */
+  const videoStarts = () => {
+    class Video { constructor(readonly picture = false) {} hasAttribute() { return this.picture } }
+    vi.stubGlobal('HTMLVideoElement', Video)
+    vi.stubGlobal('window', { addEventListener() {} })
+    let listener!: (e: { target: unknown }) => void
+    vi.stubGlobal('document', { hidden: false, querySelectorAll: () => [], addEventListener: (name: string, l: typeof listener) => { if (name === 'play') listener = l } })
+    p.initMusicPlayer()
+    return (picture = false) => listener({ target: new Video(picture) })
+  }
+
+  it('a page video starting while a track loads holds it back', async () => {
+    const start = videoStarts()
+    const release = await holdSource()
+    p.playTracks(list())
+    await flush()
+    const a = FakeAudio.last
+    a.paused = true // nothing is sounding yet
+    start()
+    await finishLoading(a, release)
+    expectSilent(a)
+  })
+
+  it("the episode's own picture starting pauses nothing", async () => {
+    const start = videoStarts()
+    const a = await startPlaying(list())
+    start(true)
+    expect(a.paused).toBe(false)
+    start()
+    expect(a.paused).toBe(true)
+  })
+
+  it("a pause while the next track is looked up keeps the old track's time out of it", async () => {
+    const a = await startPlaying(list())
+    a.currentTime = 600
+    const release = await holdSource()
+    void p.next(false)
+    await flush()
+    lockScreen.pause!()
+    expect(store.getState().resumeAt).toBe(0)
+    release()
+  })
+
+  if (kind === 'podcast') {
+    it('a lock screen pause during a recovery wait: no restart, and Play goes on from the same place', async () => {
+      const a = await startPlaying(list())
+      a.currentTime = 600
+      a.fire('timeupdate')
+      a.fire('error')
+      await flush()
+      lockScreen.pause!()
+      await vi.advanceTimersByTimeAsync(60_000)
+      a.loaded(3600)
+      await flush()
+      expectSilent(a)
+      expect(a.currentTime).toBe(600)
+      void p.toggle()
+      await flush()
+      expect(a.paused).toBe(false)
+      expect(a.currentTime).toBe(600)
+    })
+
+    it('an episode cut off early is reloaded and plays on, though the element says paused', async () => {
+      const a = await startPlaying(list())
+      const files = await import('../offline/files')
+      vi.mocked(files.savedSongFile).mockResolvedValue(undefined as never)
+      a.src = 'https://x/stream'
+      a.currentTime = 600
+      a.fire('timeupdate')
+      a.paused = true // a browser already says so when 'ended' fires
+      store.setState({ playing: false })
+      a.fire('ended')
+      await flush()
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(a.paused).toBe(false)
+      vi.mocked(files.savedSongFile).mockResolvedValue({ url: 'blob:saved', duration: 3600 } as never)
+    })
+  } else {
+    it('a song that fails at its start is retried once, then skipped', async () => {
+      const a = await startPlaying(list())
+      a.fire('error')
+      await flush()
+      a.fire('error')
+      await flush()
+      expect(store.getState().error).toBeTruthy()
+      await vi.advanceTimersByTimeAsync(5000)
+      expect(store.getState().index).toBe(1)
+    })
+
+    it('a song that cannot be played, paused before it moves on: it stays', async () => {
+      const a = await startPlaying(list())
+      a.currentTime = 10 // a retry from 0 counts as a fresh start and is retried again
+      a.fire('error')
+      await flush()
+      a.fire('error')
+      await flush()
+      expect(store.getState().error).toBeTruthy()
+      lockScreen.pause!()
+      await vi.advanceTimersByTimeAsync(5000)
+      expect(store.getState().index).toBe(0)
+      expect(a.paused).toBe(true)
+    })
+  }
 })

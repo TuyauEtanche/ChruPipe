@@ -6,7 +6,7 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
-## 2.60.0 — 2026-12-24
+## 2.62.0 — 2026-12-24
 
 - **Archive is now off until you turn it on.** After this update the Archive
   side (recordings of past streams) disappears from the top of the app; turn it
@@ -15,6 +15,34 @@ menu. When releasing, bump `version` in `frontend/package.json` and
   Nothing is deleted: positions, watched marks and history come back with it.
   While it's off, Archive history is hidden, and "Clear All" asks first because
   it clears that too.
+
+## 2.61.2 — 2026-12-24
+
+- A pause now always holds. Music or a podcast no longer starts by itself when you pause,
+  or the sleep timer runs out, while the next one is loading or a broken stream is being
+  reloaded. Tapping pause during loading pauses too (#153).
+
+## 2.61.1 — 2026-12-24
+
+- No visible change. The server code for streamer archives now lives in one folder
+  (#108).
+
+## 2.61.0 — 2026-12-24
+
+- A new music player on the phone: a **⋯** menu for songs (Add to playlist,
+  Start radio, download, sleep timer, Go to artist), and only the heart beside
+  the title (#153).
+- Liking a song now shows a message with **Add to playlist**. Messages appear on
+  top of the player.
+- Songs have a sleep timer. The queue button turns red while it runs.
+- Start radio no longer empties the queue when no similar songs are found.
+- A player waiting to recover a broken stream no longer starts again after the
+  sleep timer or Mark as played stopped it.
+
+## 2.60.0 — 2026-12-24
+
+- Rows in **Watch later**, **History** and your playlists have the **⋮** menu too. It
+  replaces the eye button; the bin stays (#150).
 
 ## 2.59.0 — 2026-12-24
 
