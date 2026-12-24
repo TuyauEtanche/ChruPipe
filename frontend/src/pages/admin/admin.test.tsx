@@ -10,6 +10,7 @@ import { modeForPath } from '../../mode/appMode'
 import { adminRedirect } from './routes'
 import { AddProfile, ManageProfile, RemoveConfirm } from './ProfileSheets'
 import { gbToMb, removalConfirmed } from './profileUtils'
+import { accessSaver } from './accessSaver'
 import type { UserModel } from '../../types'
 
 const auth = vi.hoisted(() => ({ isAdmin: true }))
@@ -123,5 +124,29 @@ describe('profile sheets', () => {
     expect(gbToMb('2,5')).toBe(2560)
     expect(gbToMb('')).toBeNull()
     expect(gbToMb('lots')).toBeNull()
+  })
+})
+
+describe('saving download access', () => {
+  const start = () => accessSaver({ canDownload: true, quotaMb: 5120 })
+
+  it('never turns downloads back on when the sheet closes after turning them off', () => {
+    const saver = start()
+    expect(saver.quota('2')).toEqual({ canDownload: true, quotaMb: 2048 })
+    expect(saver.toggle()).toEqual({ canDownload: false, quotaMb: 2048 })
+    expect(saver.quota('2')).toBeNull()   // the save on close, both requests still in flight
+    expect(saver.quota('3')).toEqual({ canDownload: false, quotaMb: 3072 })
+  })
+  it('forgets a refused request', () => {
+    const saver = start()
+    saver.failed(saver.toggle())
+    expect(saver.toggle()).toEqual({ canDownload: false, quotaMb: 5120 })
+  })
+  it('keeps a later request when an earlier one is refused', () => {
+    const saver = start()
+    const first = saver.quota('2')!
+    saver.toggle()
+    saver.failed(first)
+    expect(saver.quota('3')).toEqual({ canDownload: false, quotaMb: 3072 })
   })
 })

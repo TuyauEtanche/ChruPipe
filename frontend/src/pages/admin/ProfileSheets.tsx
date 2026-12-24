@@ -15,6 +15,7 @@ import { SONGS_FOR_EVERYONE } from '../../components/settings/downloadAccess'
 import { passwordLooksOk } from '../../utils/password'
 import type { UserModel } from '../../types'
 import { gbToMb, mbToGb, removalConfirmed } from './profileUtils'
+import { accessSaver, type Access } from './accessSaver'
 
 const input = 'w-full rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-sm text-primary outline-none focus:border-red-500'
 const danger = 'rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-40'
@@ -69,25 +70,30 @@ function DownloadAccess({ user, onChanged }: { user: UserModel; onChanged: () =>
   const queryClient = useQueryClient()
   const [quotaGb, setQuotaGb] = useState(mbToGb(user.downloadQuotaMb))
   const [error, setError] = useState<string | null>(null)
+  const [saver] = useState(() => accessSaver({ canDownload: user.canDownload, quotaMb: user.downloadQuotaMb }))
   const save = useMutation({
-    mutationFn: (next: { canDownload: boolean; quotaMb: number | null }) =>
-      usersApi.setDownloadAccess(user.id, next.canDownload, next.quotaMb),
-    onSuccess: () => {
+    // One at a time and in order, so an earlier request can't land after a later one
+    scope: { id: `download-access-${user.id}` },
+    mutationFn: (next: Access) => usersApi.setDownloadAccess(user.id, next.canDownload, next.quotaMb),
+    onSuccess: (updated, next) => {
+      saver.saved(next)
       setError(null)
+      // Reopening the sheet shows the new values without waiting for the reload
+      queryClient.setQueryData<UserModel[]>(['users'], list => list?.map(u => (u.id === updated.id ? updated : u)))
       onChanged()
       // Changing your own access updates your Downloads tab right away
       if (user.id === me.id) void queryClient.invalidateQueries({ queryKey: ['auth-status'] })
     },
-    onError: e => setError(apiErrorMessage(e, "Couldn't save")),
+    onError: (e, next) => {
+      saver.failed(next)
+      setError(apiErrorMessage(e, "Couldn't save"))
+    },
   })
 
   const saveQuota = () => {
     if (quotaGb.trim() && gbToMb(quotaGb) === null) return setError('Enter a number of GB, or leave it empty for no limit')
-    const quotaMb = gbToMb(quotaGb)
-    // An untouched field is left alone (rounding to GB must not rewrite the limit)
-    if (quotaGb !== mbToGb(user.downloadQuotaMb) && quotaMb !== user.downloadQuotaMb) {
-      save.mutate({ canDownload: user.canDownload, quotaMb })
-    }
+    const next = saver.quota(quotaGb)
+    if (next) save.mutate(next)
   }
 
   // Closing the sheet with Esc or a swipe leaves the field without a blur: save then too
@@ -101,7 +107,7 @@ function DownloadAccess({ user, onChanged }: { user: UserModel; onChanged: () =>
       <div className="flex items-center justify-between gap-3 text-sm text-neutral-300">
         <span>Can download videos</span>
         <ToggleSwitch checked={user.canDownload} disabled={save.isPending} label="Can download videos"
-          onChange={() => save.mutate({ canDownload: !user.canDownload, quotaMb: user.downloadQuotaMb })} />
+          onChange={() => save.mutate(saver.toggle())} />
       </div>
       {user.canDownload && (
         <label className="flex items-center justify-between gap-3 text-sm text-neutral-300">
@@ -197,7 +203,7 @@ export function RemoveConfirm({ user, onRemoved, onCancel }: { user: UserModel; 
         </ul>
       </div>
       <label className="block space-y-1 text-sm text-neutral-300">
-        <span className="block break-words">Type <strong className="text-primary">{user.username}</strong> to confirm</span>
+        <span className="block break-words">Type <strong className="whitespace-pre-wrap text-primary">{user.username}</strong> to confirm</span>
         <input className={input} value={typed} onChange={e => setTyped(e.target.value)}
           autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} />
       </label>
