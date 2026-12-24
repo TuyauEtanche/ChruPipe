@@ -11,6 +11,7 @@ import type { RepeatMode } from './queue'
 import type { SleepTimer } from './sleepTimer'
 import type { SkipRange } from './skipRules'
 import type { LibraryFilter, LibrarySort, LibraryView } from './yourLibrary'
+import type { PlayingFrom } from './playingFrom'
 
 export type SidePanel = 'playing' | 'queue' | 'hidden'
 
@@ -23,6 +24,8 @@ export interface MusicState {
   recent: MusicTrack[]
   /** Where to continue the current song after a reload (seconds) */
   resumeAt: number
+  /** The list the queue was started from, for the player's header; kept and cleared with the queue */
+  playingFrom: PlayingFrom | null
   /** Computers: sound level, 0–1 (phones use their own buttons) */
   volume: number
   /** Computers: what the panel on the right shows */
@@ -68,6 +71,7 @@ export const useMusicStore = create<MusicState>()(
       repeat: 'off',
       recent: [],
       resumeAt: 0,
+      playingFrom: null,
       volume: 1,
       rate: 1,
       panel: 'playing',
@@ -94,6 +98,7 @@ export const useMusicStore = create<MusicState>()(
       version: 1,
       partialize: s => ({
         queue: s.queue,
+        playingFrom: s.playingFrom,
         index: s.index,
         shuffle: s.shuffle,
         repeat: s.repeat,

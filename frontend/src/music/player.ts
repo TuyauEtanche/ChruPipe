@@ -46,6 +46,7 @@ import {
   addRecent, insertAfter, nextIndex, previousIndex, QUEUE_LIMIT,
   radioAdditions, removeAt, shuffleUpcoming, songsToKeep,
 } from './queue'
+import type { PlayFrom } from './playingFrom'
 
 /**
  * A quarter second of silence as a WAV (used to unlock the audio element on the first tap). It has real
@@ -1125,14 +1126,15 @@ function registerLockScreenButtons() {
 
 // ── What the buttons call ───────────────────────────────────
 
-/** Plays these songs, starting at `start`; the queue becomes this list */
-export function playTracks(tracks: MusicTrack[], start = 0) {
+/** Plays these songs, starting at `start`; the queue becomes this list, named `from` in the player */
+export function playTracks(tracks: MusicTrack[], start = 0, from?: PlayFrom) {
   if (tracks.length === 0) return
   prime()
   const index = Math.min(Math.max(start, 0), tracks.length - 1)
   let queue = tracks.slice(0, QUEUE_LIMIT)
   if (get().shuffle) queue = shuffleUpcoming(queue, index)
-  set({ queue, index, resumeAt: 0 })
+  const playingFrom = from ? { ...from, ids: queue.map(t => t.id) } : null
+  set({ queue, index, resumeAt: 0, playingFrom })
   void load(queue[index], true)
 }
 
@@ -1305,7 +1307,7 @@ export function clearQueue() {
     audio.removeAttribute('src')
     audio.load()
   }
-  set({ queue: [], index: -1, playing: false, position: 0, duration: 0, resumeAt: 0, error: null, loading: false, skips: [] })
+  set({ queue: [], index: -1, playingFrom: null, playing: false, position: 0, duration: 0, resumeAt: 0, error: null, loading: false, skips: [] })
   for (const url of downloaded.values()) URL.revokeObjectURL(url)
   downloaded.clear()
   clearMediaSession()

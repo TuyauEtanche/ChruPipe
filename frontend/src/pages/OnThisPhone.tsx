@@ -26,6 +26,9 @@ import { podcastShowPath } from '../music/podcast'
 import { useAuth } from '../components/auth/AuthGate'
 import { useDownloads } from '../hooks'
 
+/** The saved songs, as the player names them */
+const FROM = { title: 'On this device', to: '/offline' }
+
 /** A blob: link for a saved cover, freed when no longer shown; '' while it's being read */
 export function useCoverUrl({ key, hasCover, thumbnailUrl }: Pick<OfflineItem, 'key' | 'hasCover' | 'thumbnailUrl'>): string {
   // The online picture while the saved one is missing (only shows with a connection)
@@ -93,18 +96,18 @@ export default function OnThisPhone() {
       {songs.length > 0 && (
         <CategorySection id="songs" label="Songs" count={songs.length} actions={
           <>
-            <button type="button" onClick={() => playTracks(tracks, 0)}
+            <button type="button" onClick={() => playTracks(tracks, 0, FROM)}
               className="flex items-center gap-2 rounded-full bg-red-600 px-5 py-2 text-sm font-semibold text-white hover:bg-red-500">
               <Play size={16} fill="currentColor" /> Play
             </button>
-            <button type="button" onClick={() => playShuffled(tracks)}
+            <button type="button" onClick={() => playShuffled(tracks, FROM)}
               className="flex items-center gap-2 rounded-full bg-neutral-800 px-5 py-2 text-sm font-semibold hover:bg-neutral-700">
               <Shuffle size={16} /> Shuffle
             </button>
           </>
         }>
           <div className="-mx-2">
-            {songs.map((item, i) => <SongRow key={item.key} item={item} onPlay={() => playTracks(tracks, i)} />)}
+            {songs.map((item, i) => <SongRow key={item.key} item={item} onPlay={() => playTracks(tracks, i, FROM)} />)}
           </div>
         </CategorySection>
       )}

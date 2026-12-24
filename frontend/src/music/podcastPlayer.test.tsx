@@ -146,3 +146,25 @@ describe('an episode is not offered things meant for songs', () => {
     expect(trackMenuRules(track(), false)).toEqual({ radio: true, like: 'add', playlist: true, goTo: 'Go to artist' })
   })
 })
+
+describe('cover tint and "Playing from" in the player', () => {
+  const listed = (t: MusicTrack) => ({ playingFrom: { title: 'Liked songs', to: '/music/liked', ids: [t.id] } })
+
+  it('names the list for a song from it, and never for an episode', () => {
+    set(track(), listed(track()))
+    expect(html(<NowPlaying />)).toContain('aria-label="Playing from Liked songs, open it"')
+    set(track('podcast'), listed(track('podcast')))
+    const episode = html(<NowPlaying />)
+    expect(episode).toContain('Now playing')
+    expect(episode).not.toContain('Playing from')
+  })
+
+  it('tints from the same picture as the cover, and not at all without one', () => {
+    set({ ...track(), thumbnailUrl: 'https://i.example/c.jpg' })
+    const h = html(<NowPlaying />)
+    expect(h).toContain('data-testid="cover-tint"')
+    expect(h.match(/src="https:\/\/i\.example\/c\.jpg"/g)).toHaveLength(2)
+    set(track())
+    expect(html(<NowPlaying />)).not.toContain('cover-tint')
+  })
+})

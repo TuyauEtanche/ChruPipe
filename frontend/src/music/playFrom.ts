@@ -26,12 +26,22 @@ export function sourceOf(to: string): PlaySource | null {
   return null
 }
 
-export async function tracksOf(source: PlaySource): Promise<MusicTrack[]> {
+/** A list's songs, and the name its page shows */
+export async function listOf(source: PlaySource): Promise<{ title: string; tracks: MusicTrack[] }> {
   switch (source.kind) {
-    case 'liked': return musicApi.likes()
-    case 'playlist': return (await musicApi.playlist(source.id)).entries.map(e => e.track)
-    case 'collection': return (await musicApi.collection(source.url)).tracks
-    case 'artist': return (await musicApi.artist(source.channelId)).topSongs
+    case 'liked': return { title: 'Liked songs', tracks: await musicApi.likes() }
+    case 'playlist': {
+      const playlist = await musicApi.playlist(source.id)
+      return { title: playlist.name, tracks: playlist.entries.map(e => e.track) }
+    }
+    case 'collection': {
+      const { title, tracks } = await musicApi.collection(source.url)
+      return { title, tracks }
+    }
+    case 'artist': {
+      const artist = await musicApi.artist(source.channelId)
+      return { title: artist.name, tracks: artist.topSongs }
+    }
   }
 }
 
@@ -40,9 +50,9 @@ export async function playFrom(to: string): Promise<boolean> {
   const source = sourceOf(to)
   if (!source) return false
   try {
-    const tracks = await tracksOf(source)
+    const { title, tracks } = await listOf(source)
     if (tracks.length === 0) return false
-    playTracks(tracks)
+    playTracks(tracks, 0, { title, to })
     return true
   } catch {
     return false

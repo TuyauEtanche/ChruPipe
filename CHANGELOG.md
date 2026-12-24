@@ -18,6 +18,12 @@ menu. When releasing, bump `version` in `frontend/package.json` and
   there.
 - The phone menu now holds only your account items on Videos and Music.
 
+## 2.66.0 — 2026-12-24
+
+- On the phone, the player's background now takes its colour from the cover, and the header
+  says which list a song is playing from, such as **Liked songs**; tap the name to open it (#153).
+- The artist name, the seek bar and a song row's **⋮** in the player are easier to tap.
+
 ## 2.65.1 — 2026-12-24
 
 - Archive videos under **Continue watching** show up again, and tapping one in
