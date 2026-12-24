@@ -118,6 +118,7 @@ fun Route.podcastRoutes() {
         get("/shows/{id}/episodes") { episodeList() }
 
         podcastStateRoutes()
+        podcastAudioRoutes()
 
         route("/subscriptions") {
             get {
@@ -236,14 +237,18 @@ private fun subscriptionModel(
 
 private suspend fun PipelineContext<Unit, ApplicationCall>.subscribe() {
     val request = runCatching { call.receive<PodcastSubscribeRequest>() }.getOrNull()
-        ?: return call.respond(HttpStatusCode.BadRequest, PodcastApiError("Send a showId or a url", "invalid_request"))
-    if ((request.showId == null) == (request.url == null)) {
-        return call.respond(HttpStatusCode.BadRequest, PodcastApiError("Send either a showId or a url, not both", "invalid_request"))
+        ?: return call.respond(HttpStatusCode.BadRequest, PodcastApiError("Send a showId, a url or an indexId", "invalid_request"))
+    if (listOfNotNull(request.showId, request.url, request.indexId).size != 1) {
+        return call.respond(HttpStatusCode.BadRequest, PodcastApiError("Send one of showId, url or indexId", "invalid_request"))
     }
     val userId = call.userId
     val now = LocalDateTime.now()
 
-    val result = if (request.showId != null) {
+    val result = if (request.indexId != null) {
+        val listed = withContext(Dispatchers.IO) { runCatching { PodcastDirectory.store.find(request.indexId) }.getOrNull() }
+            ?: return call.respond(HttpStatusCode.NotFound, PodcastApiError("Show not found", "not_found"))
+        withContext(Dispatchers.IO) { PodcastSubscriptionRepository.subscribeListed(userId, listed.first, listed.second, now) }
+    } else if (request.showId != null) {
         withContext(Dispatchers.IO) { PodcastSubscriptionRepository.subscribeFlagged(userId, request.showId, now) }
     } else {
         val target = PodcastUrl.parse(request.url.orEmpty())
@@ -337,6 +342,8 @@ private suspend fun PipelineContext<Unit, ApplicationCall>.episodeList() {
         "oldest" -> false
         else -> return call.respond(HttpStatusCode.BadRequest, PodcastApiError("order can only be \"newest\" or \"oldest\"", "invalid_order"))
     }
+    // Episodes that are only in a show's feed are for an app that knows how to play them
+    val withFeed = call.parameters["feed"] == "1"
     val cursor = call.parameters["cursor"]?.takeIf { it.isNotEmpty() }
     if (cursor != null && cursor.length > 200) return call.respond(HttpStatusCode.BadRequest, PodcastApiError("Invalid cursor", "invalid_cursor"))
 
@@ -345,7 +352,7 @@ private suspend fun PipelineContext<Unit, ApplicationCall>.episodeList() {
     val followed = withContext(Dispatchers.IO) { PodcastSubscriptionRepository.isSubscribed(userId, showId) }
     if (!followed) return call.respond(HttpStatusCode.NotFound, PodcastApiError("Not following this show", "not_subscribed"))
 
-    when (val page = withContext(Dispatchers.IO) { PodcastEpisodeRepository.list(showId, includeAll, limit, cursor, newestFirst) }) {
+    when (val page = withContext(Dispatchers.IO) { PodcastEpisodeRepository.list(showId, includeAll, limit, cursor, newestFirst, withFeed) }) {
         is PodcastEpisodeRepository.Page.Ok ->
             call.respond(PodcastEpisodeListResponse(showId, page.generation, page.episodes, page.nextCursor))
         is PodcastEpisodeRepository.Page.Stale ->

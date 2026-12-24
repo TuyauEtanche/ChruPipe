@@ -18,6 +18,14 @@ menu. When releasing, bump `version` in `frontend/package.json` and
 - A player waiting to recover a broken stream no longer starts again after the
   sleep timer or Mark as played stopped it.
 
+## 2.58.0 — 2026-12-24
+
+- Groundwork for complete podcast episode lists (#157); the screens come next.
+  A show followed from the public list gets its episodes from its own feed,
+  matched with its YouTube videos where they exist. An episode that isn't on
+  YouTube can be played from the publisher's audio, which the server fetches
+  for you from the publisher's host.
+
 ## 2.57.0 — 2026-12-24
 
 - Groundwork for finding each podcast once, with its publisher (#157); nothing

@@ -2,6 +2,7 @@ package com.chrupipe.services.podcast
 
 import com.chrupipe.database.repositories.PodcastCatalogRepository
 import com.chrupipe.database.repositories.PodcastEpisodeRepository
+import com.chrupipe.database.repositories.PodcastFeedShowRepository
 import com.chrupipe.models.PodcastRefreshInfo
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
@@ -62,6 +63,11 @@ class PodcastRefresher(
     private val dbWriteLock = Mutex()   // SQLite allows one writer at a time
     private val wake = Channel<Unit>(Channel.CONFLATED)
     private var job: Job? = null
+
+    private val feedShows = FeedShowRefresh(
+        source, feeds, gate, limits, intervalMs, clock, random,
+        write = { block -> withContext(NonCancellable + Dispatchers.IO) { dbWriteLock.withLock { block() } } },
+    )
 
     // ── Asking for refreshes ─────────────────────────────────
 
@@ -174,6 +180,25 @@ class PodcastRefresher(
     private suspend fun refresh(showId: Int, interactive: Boolean = false) {
         val show = PodcastCatalogRepository.findById(showId) ?: return
         if (!PodcastEpisodeRepository.hasSubscribers(showId)) return
+        // Feed-backed shows (#157) have their own steps; the rest of this is a plain YouTube list
+        if (PodcastFeedShowRepository.info(showId) != null) {
+            try {
+                withContext(if (interactive) RequestGate.interactive() else RequestGate.background()) { feedShows.refresh(showId) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Recorded with the usual backoff, or it would be tried again (with its YouTube requests) on every tick
+                log.warn("Refreshing podcast show $showId failed unexpectedly", e)
+                withContext(NonCancellable + Dispatchers.IO) {
+                    dbWriteLock.withLock {
+                        PodcastFeedShowRepository.recordRefresh(
+                            showId, WalkResult(RefreshKind.FAILED, RefreshReason.INTERNAL, emptyList(), null), clock(), intervalMs, random,
+                        )
+                    }
+                }
+            }
+            return
+        }
         val ref = ShowRef(show.sourceType, show.sourceId)
         val result = try {
             // Scheduled refreshes and first syncs are background work (a person searching goes first); one a person
