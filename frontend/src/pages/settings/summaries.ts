@@ -35,7 +35,6 @@ export function summarize(s: Prefs, other: {
     remote: other.remoteOn ? `On · ${other.deviceName}` : 'Off',
     privacy: count(s.recentSearches.length, 'recent search', 'recent searches'),
     about: versionLabel,
-    server: 'Profiles, region, storage',
   }
 }
 

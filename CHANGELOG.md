@@ -6,11 +6,16 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
-## 2.52.0 — 2026-12-24
+## 2.53.0 — 2026-12-24
 
 - The **⋮** menu has **Add to playlist**: your playlists with a check on those that
   already hold the video, and a way to make a new one. Tapping a checked playlist
   takes the video out, on the Watch page too, and a video is never added twice (#150).
+
+## 2.52.0 — 2026-12-24
+
+- Server settings and profiles moved to a new Admin area, in the profile menu for admins
+  (Refs #92). Removing a profile now asks you to type its name.
 
 ## 2.51.0 — 2026-12-24
 
