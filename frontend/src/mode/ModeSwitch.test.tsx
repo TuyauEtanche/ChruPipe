@@ -3,7 +3,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
 import ModeSwitch from './ModeSwitch'
-import { openingRedirect, useModeStore } from './appMode'
+import { FlaskConical } from 'lucide-react'
+import { SIDES, type Side } from './sides'
+import { openingRedirect, useModeStore, type AppMode } from './appMode'
 import navbar from '../components/layout/Navbar.tsx?raw'
 import sidebar from '../components/layout/Sidebar.tsx?raw'
 import profileMenu from '../components/layout/ProfileMenu.tsx?raw'
@@ -36,38 +38,57 @@ describe('ModeSwitch', () => {
     expect(html).toContain('>Music<')
     expect(pressed(html)).toEqual(['Videos'])
   })
-  it('phones: only the active pill shows its label; the others are 40 px icon buttons named by aria-label', () => {
-    const html = render()
-    const buttons = [...html.matchAll(/<button[^>]*>.*?<\/button>/g)].map(m => m[0])
-    expect(buttons).toHaveLength(3)
-    for (const b of buttons) {
-      expect(b).toMatch(/aria-label="(Videos|Music|Archive)"/)
-      expect(b).toContain('min-h-10')
+  it('up to three sides: every name shows, at equal widths, 44 px tall on phones', () => {
+    for (const sides of [[], ['archive']]) {
+      auth.user.enabledSides = sides
+      const html = render()
+      expect(html).toContain('auto-cols-fr')
+      const buttons = [...html.matchAll(/<button[^>]*>.*?<\/button>/g)].map(m => m[0])
+      expect(buttons).toHaveLength(2 + sides.length)
+      for (const b of buttons) {
+        const label = b.match(/aria-label="(\w+)"/)![1]
+        expect(b).toContain(`</svg>${label}</button>`)
+        expect(b).toContain('min-h-11')
+        // Narrow phones drop the icon, never the name
+        expect(b).toContain('hidden min-[360px]:block')
+      }
     }
-    const [videos, music, archive] = buttons
-    expect(videos).toContain('aria-pressed="true"')
-    expect(videos).not.toContain('sr-only') // active: plain label
-    for (const b of [music, archive]) {
-      expect(b).toContain('min-w-10')
-      expect(b).toMatch(/<span class="sr-only md:not-sr-only">(Music|Archive)<\/span>/)
-    }
-    // md and up: padding and height are back to the labelled pill
-    expect(music).toContain('md:px-3')
-    expect(music).toContain('md:min-h-0')
   })
 
-  it('the pills and the profile circle never shrink, so the circle stays on a 375 px screen', () => {
-    expect(render()).toContain('flex shrink-0 items-center rounded-full')
-    expect(profileMenu).toMatch(/h-8 w-8 shrink-0/)
-    expect(profileMenu).toMatch(/relative ml-1 shrink-0/)
-    expect(navbar).toMatch(/h-8 w-8 shrink-0 items-center justify-center rounded-full bg-red-600/)
+  it('four or five sides: only the side you are on keeps its name, the others are named icons', () => {
+    const extra = (n: number): Side => ({ id: `x${n}` as AppMode, label: `Extra${n}`, name: '', icon: FlaskConical, home: `/x${n}`, basePath: `/x${n}`, optional: false })
+    for (const count of [1, 2]) {
+      const added = Array.from({ length: count }, (_, i) => extra(i))
+      SIDES.push(...added)
+      try {
+        const buttons = [...render().matchAll(/<button[^>]*>.*?<\/button>/g)].map(m => m[0])
+        expect(buttons).toHaveLength(3 + count)
+        expect(buttons[0]).toContain('</svg>Videos</button>')
+        for (const b of buttons.slice(1)) {
+          expect(b).toContain('</svg></button>')
+          expect(b).toMatch(/aria-label="\w+"/)
+          expect(b).toContain('min-w-11')
+        }
+      } finally {
+        SIDES.splice(-count)
+      }
+    }
   })
 
-  it('the profile circle opens the same menu on both sides', () => {
-    expect(navbar).toMatch(/<ProfileMenu username=\{user\.username\} phone=\{mode !== 'music'\} \/>/)
-    expect(navbar).not.toContain("navigate('/settings#account')")
-    expect(profileMenu).toContain('<VersionButton />')
-    expect(profileMenu).toContain('to="/settings"')
+  it('the switch and the profile circle never shrink, so the row holds on a 375 px screen', () => {
+    expect(render()).toContain('shrink-0 items-center rounded-full')
+    expect(profileMenu).toMatch(/h-11 w-11 shrink-0/)
+    expect(profileMenu).toMatch(/relative ml-1 hidden shrink-0 md:block/)
+    expect(navbar).toMatch(/md:hidden flex h-11 w-11 shrink-0/)
+  })
+
+  it('every side has the same circle: it opens the sliding menu on phones, the dropdown on computers', () => {
+    expect(navbar).toContain('<ProfileMenu username={user.username} />')
+    expect(navbar).toContain('aria-label="Account and menu"')
+    expect(navbar).toContain('aria-expanded={menuOpen}')
+    expect(navbar).not.toContain('toggleTheme')
+    expect(profileMenu).toContain('<AccountMenuItems')
+    expect(sidebar).toContain('<AccountMenuItems')
   })
 
   it('sits in the top bar, not in the menus', () => {
@@ -100,10 +121,3 @@ describe('opening the app', () => {
   })
 })
 
-describe('menus', () => {
-  it('the videos side menu no longer has Settings and the version (they are in the profile menu)', () => {
-    // Only the phone menu on the Music side keeps them (no profile circle at the right there)
-    expect(sidebar.match(/<VersionButton \/>/g)).toHaveLength(1)
-    expect(sidebar).toMatch(/mode === 'music' && <div[^>]*>\s*<NavLink\s+to="\/settings"/)
-  })
-})

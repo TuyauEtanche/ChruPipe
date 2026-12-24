@@ -5,7 +5,7 @@
  * - App logo / home button
  * - Service selector (YouTube, SoundCloud, PeerTube, etc.)
  * - Search input
- * - Theme toggle
+ * - The account menu button (left on phones, right on computers)
  *
  * The selected service is stored in the URL as ?service= so it persists
  * across navigation and can be bookmarked.
@@ -14,7 +14,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useAuth } from '../auth/AuthGate'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { Search, Sun, Moon, Menu, Clock3, X } from 'lucide-react'
+import { Search, Clock3, X } from 'lucide-react'
 import { extractorApi } from '../../api/client'
 import { buildEntries, createSuggester, IDLE, moveActive, type SuggestState } from './searchSuggest'
 import { useAppStore } from '../../store/useAppStore'
@@ -24,18 +24,20 @@ import ModeSwitch from '../../mode/ModeSwitch'
 import { HistoryArrows, MusicSearchBox } from '../../music/desktop/TopBarParts'
 import ProfileMenu from './ProfileMenu'
 
+/** The phone menu button, which gets the focus back when the menu closes */
+export const MENU_BUTTON_ID = 'account-menu-button'
+
 interface NavbarProps {
   onToggleSidebar: () => void
+  menuOpen?: boolean
 }
 
-export default function Navbar({ onToggleSidebar }: NavbarProps) {
+export default function Navbar({ onToggleSidebar, menuOpen = false }: NavbarProps) {
   const { user } = useAuth()
   const [query, setQuery]         = useState('')
   const navigate                  = useNavigate()
   const [searchParams]            = useSearchParams()
   const {
-    theme,
-    toggleTheme,
     addRecentSearch,
     recentSearches,
     removeRecentSearch,
@@ -115,28 +117,20 @@ export default function Navbar({ onToggleSidebar }: NavbarProps) {
             search and actions sit in one row with the actions at the far right. */}
         <div className="flex items-center justify-between gap-2 md:contents">
           <div className="flex items-center gap-2 md:order-1">
-            {mode === 'music' ? (
-              // ChruPipe Music on phones: your profile circle opens the menu
-              <button
-                type="button"
-                onClick={onToggleSidebar}
-                className="md:hidden flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-red-600 text-sm font-semibold text-white"
-                aria-label="Toggle sidebar"
-                title={`Menu · signed in as ${user.username}`}
-              >
+            {/* Phones: your profile circle opens the menu, on every side */}
+            <button
+              id={MENU_BUTTON_ID}
+              type="button"
+              onClick={onToggleSidebar}
+              className="md:hidden flex h-11 w-11 shrink-0 items-center justify-center"
+              aria-label="Account and menu"
+              aria-expanded={menuOpen}
+              title={`Menu · signed in as ${user.username}`}
+            >
+              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-red-600 text-sm font-semibold text-white">
                 {user.username.trim().charAt(0).toUpperCase()}
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={onToggleSidebar}
-                className="md:hidden p-2 rounded-lg hover:bg-neutral-800 transition-colors"
-                aria-label="Toggle sidebar"
-                title="Open menu"
-              >
-                <Menu size={20} className="text-neutral-300" />
-              </button>
-            )}
+              </span>
+            </button>
 
             {/* Logo: this side's home. Computers only: on phones it's at the
                 top of the menu, to leave room for the switch */}
@@ -157,23 +151,9 @@ export default function Navbar({ onToggleSidebar }: NavbarProps) {
             {mode === 'music' && <HistoryArrows />}
           </div>
 
-          {/* Right actions */}
-          <div className="flex items-center gap-1 shrink-0 md:order-3 md:ml-auto">
-            <button
-              onClick={toggleTheme}
-              className="p-2 hover:bg-neutral-800 rounded-lg transition-colors"
-              title="Toggle theme"
-              aria-label="Toggle dark/light mode"
-            >
-              {theme === 'dark'
-                ? <Sun  size={20} className="text-neutral-400" />
-                : <Moon size={20} className="text-neutral-400" />
-              }
-            </button>
-
-            {/* Profile circle: Settings and version, the same on both sides */}
-            {/* Phones on the Music side open the menu from the profile circle at the left */}
-            <ProfileMenu username={user.username} phone={mode !== 'music'} />
+          {/* Computers: the profile circle at the far right */}
+          <div className="hidden md:order-3 md:ml-auto md:flex md:shrink-0 md:items-center">
+            <ProfileMenu username={user.username} />
           </div>
         </div>
 
