@@ -257,8 +257,10 @@ function ProgressRow({ item }: { item: OfflineItem }) {
   const bar = preparing ? server : copyProgress(item)
   const sizes = (done: number, total: number) => `${formatBytes(done)} of ${formatBytes(total)}`
   const toDevice = item.total > 0 ? sizes(item.bytes, item.total) : formatBytes(item.bytes)
+  const waiting = useOfflineStore(s => !!s.waiting[item.key])
   const status = failed
     ? item.error ?? "Couldn't download"
+    : waiting ? "Can't reach ChruPipe. Trying again…"
     : item.status === 'queued'
       ? 'Waiting'
       : preparing

@@ -76,7 +76,9 @@ data class StreamModel(
     val service: String = "youtube",
     val thumbnailUrl: String = "",
     /** Named sections of the video (YouTube chapters), in order */
-    val chapters: List<Chapter> = emptyList()
+    val chapters: List<Chapter> = emptyList(),
+    /** A live stream right now, so the player says "Live" instead of showing a length */
+    val isLive: Boolean = false
 )
 
 @Serializable

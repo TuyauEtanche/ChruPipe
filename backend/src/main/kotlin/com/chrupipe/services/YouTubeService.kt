@@ -167,7 +167,8 @@ object YouTubeService {
             audioStreams = audioStreams,
             hlsUrl = streamInfo.hlsUrl,
             subtitles = subtitles,
-            relatedVideos = related
+            relatedVideos = related,
+            isLive = streamInfo.streamType == StreamType.LIVE_STREAM || streamInfo.streamType == StreamType.AUDIO_LIVE_STREAM
         )
     }
 

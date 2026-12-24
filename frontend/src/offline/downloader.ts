@@ -24,7 +24,7 @@ import type { MusicTrack } from '../types'
 import { proxyMediaUrl } from '../utils/playback'
 import { deleteItem, deleteList, getItem, listItems, putCover, putItem, putList, resetItem, savePiece } from './db'
 import { exactLength, fitsOnPhone, pickPhoneStreams, pickSongAudio, pieceRange, totalSize } from './helpers'
-import { hideItem, hideList, refreshEstimate, refreshOffline, showItem, showList, useOfflineStore } from './useOfflineStore'
+import { hideItem, hideList, refreshEstimate, refreshOffline, setWaiting, showItem, showList, useOfflineStore } from './useOfflineStore'
 import { isActive, listKey, offlineKey, type OfflineItem, type OfflineList, type VideoQuality } from './types'
 
 /** Songs downloading at the same time (see the top of this file) */
@@ -50,6 +50,18 @@ class HttpError extends Error {
 
 /** Downloads under way: item key → its stop button */
 const working = new Map<string, AbortController>()
+/**
+ * Tries this device's storage refused to even take note of: item key → how
+ * many in a row. Counted here because the database can't: without it such a
+ * download would start over every 30 s forever and never say so (#146). At
+ * MAX_ATTEMPTS it's shown as failed and left alone until "Try again" or the
+ * next time the app opens.
+ */
+const refusals = new Map<string, number>()
+/** Times in a row the whole list of downloads couldn't be read (storage gone altogether) */
+let listRefusals = 0
+/** Workers started together that all fail count as one time */
+let listRefusedThisRun = false
 /** Worker loops running (see run()) */
 let workers = 0
 /** Song links looked up ahead of time: `${song id}:${quality}` → link */
@@ -70,7 +82,9 @@ export function setOfflineProfile(user: { id: number; canDownload: boolean } | n
   useOfflineStore.setState({ owner: user?.id ?? null, canSaveVideos: user?.canDownload ?? false })
   if (user?.id !== previous) {
     for (const abort of working.values()) abort.abort()
-    useOfflineStore.setState({ items: {}, lists: {}, loaded: false })
+    refusals.clear()
+    listRefusals = 0
+    useOfflineStore.setState({ items: {}, lists: {}, waiting: {}, loaded: false })
   }
   if (!user) return
   listen()
@@ -150,6 +164,7 @@ export async function saveSongs(tracks: MusicTrack[], { alone = true, auto = fal
       addedAt: at++, // keeps the list's order
     }, owner)
     await resetItem(item)
+    refusals.delete(item.key)
     showItem(item)
     added++
   }
@@ -213,6 +228,7 @@ export async function saveVideo(
     duration: video.duration, thumbnailUrl: video.thumbnailUrl, quality,
   }, owner)
   await resetItem(item)
+  refusals.delete(item.key)
   showItem(item)
   void askToKeep()
   kick()
@@ -224,16 +240,31 @@ export async function removeSaved(key: string): Promise<void> {
   const item = await getItem(key).catch(() => undefined)
   if (item?.serverDownloadId) void downloadApi.delete(item.serverDownloadId).catch(() => {})
   await deleteItem(key)
+  refusals.delete(key)
   hideItem(key)
   void refreshEstimate()
 }
 
 /** Tries a failed download again */
 export async function retrySaved(key: string): Promise<void> {
-  const item = await getItem(key)
-  if (!item || item.status !== 'failed') return
+  // One the storage refused (see refusals) is still unfinished in the database
+  const refused = refusals.delete(key)
+  listRefusals = 0
+  let item: OfflineItem | undefined
+  try {
+    item = await getItem(key)
+  } catch {
+    // Still can't be read: go ahead anyway, the work finds out and says so
+    const shown = useOfflineStore.getState().items[key]
+    if (!refused || !shown) return
+    showItem({ ...shown, status: 'queued', error: undefined })
+    kick()
+    return
+  }
+  if (!item || (item.status !== 'failed' && !refused)) return
   const fresh: OfflineItem = { ...item, status: 'queued', error: undefined, attempts: 0 }
-  await putItem(fresh)
+  // Refused again: go ahead anyway, the work finds out and says so
+  await putItem(fresh).catch(() => {})
   showItem(fresh)
   kick()
 }
@@ -251,6 +282,7 @@ async function run() {
   // Counted first: a loop that has nothing to do (no connection) ends before
   // it gets going, so "while workers < 2" would never stop and freeze the app
   const missing = Math.max(0, SONG_WORKERS - workers)
+  listRefusedThisRun = false
   await Promise.all(Array.from({ length: missing }, () => workLoop()))
 }
 
@@ -266,7 +298,7 @@ async function workLoop() {
     for (;;) {
       const owner = useOfflineStore.getState().owner
       if (owner == null || navigator.onLine === false) break
-      const items = await listItems(owner)
+      const items = (await readList(owner)).filter(i => (refusals.get(i.key) ?? 0) < MAX_ATTEMPTS)
       const next = pickNext(items, working)
       if (!next) break
       // Claimed before anything else can run, so no other worker takes it
@@ -287,13 +319,32 @@ async function workLoop() {
     }
   } catch {
     clearTimeout(retryTimer)
-    retryTimer = setTimeout(kick, RETRY_AFTER_MS)
+    // Said so already (see readList): wait for "Try again" or a new download
+    if (listRefusals < MAX_ATTEMPTS) retryTimer = setTimeout(kick, RETRY_AFTER_MS)
   } finally {
     workers--
     if (workers === 0) {
       void letScreenSleep()
       void refreshEstimate()
     }
+  }
+}
+
+/** The downloads in the database. When it can't be read 3 times in a row, the unfinished ones on screen say so */
+async function readList(owner: number): Promise<OfflineItem[]> {
+  try {
+    const items = await listItems(owner)
+    listRefusals = 0
+    return items
+  } catch (e) {
+    const counts = !listRefusedThisRun && useOfflineStore.getState().owner === owner
+    listRefusedThisRun = true
+    if (counts && ++listRefusals >= MAX_ATTEMPTS) {
+      for (const item of Object.values(useOfflineStore.getState().items)) {
+        if (isActive(item.status)) showRefused(item, storageProblem(e))
+      }
+    }
+    throw e
   }
 }
 
@@ -364,6 +415,7 @@ async function work(start: OfflineItem, abort: AbortController, list: OfflineIte
     }
     const done: OfflineItem = { ...item, status: 'done', error: undefined, attempts: 0, finishedAt: Date.now() }
     await putItem(done)
+    refusals.delete(done.key)
     showItem(done)
     void saveSegments(done)
     if (done.serverDownloadId) void downloadApi.delete(done.serverDownloadId).catch(() => {})
@@ -371,30 +423,68 @@ async function work(start: OfflineItem, abort: AbortController, list: OfflineIte
   } catch (e) {
     if (abort.signal.aborted) return true // removed, or the profile changed
     console.warn(`Couldn't save ${start.key} on this device:`, e)
-    // Removed while a request was on its way
-    const latest = await getItem(item.key).catch(() => undefined)
-    if (!latest) return true
-    item = latest
-    if (e instanceof GiveUp) {
-      await fail(item, e.message)
-      return true
+    try {
+      return await afterProblem(item, e)
+    } catch (storageError) {
+      return storageRefused(item, e, storageError)
     }
-    if (isConnectionProblem(e)) return false
-    // The server's copy of a video went away: make it again
-    if (e instanceof HttpError && e.status === 404 && item.kind === 'video') {
-      item = { ...item, serverDownloadId: undefined, preparedBytes: 0, preparedTotal: undefined, bytes: 0, total: 0, pieces: 0, status: 'queued' }
-    }
-    const attempts = item.attempts + 1
-    if (attempts >= MAX_ATTEMPTS) {
-      await fail(item, item.kind === 'song' ? "Couldn't download this song" : "Couldn't download this video")
-      return true
-    }
-    const again: OfflineItem = { ...item, attempts }
-    if (again.pieces === 0) await resetItem(again)
-    else await putItem(again)
-    showItem(again)
+  }
+}
+
+/** Takes note of a failed try; false means stop for now (no connection). Throws if the note can't be stored */
+async function afterProblem(item: OfflineItem, e: unknown): Promise<boolean> {
+  // First, without the database: iOS can cut both at once, and that isn't the storage's fault
+  if (isConnectionProblem(e)) {
+    if (useOfflineStore.getState().items[item.key]) setWaiting(item.key, true)
+    return false
+  }
+  // Removed while a request was on its way
+  const latest = await getItem(item.key)
+  if (!latest) return true
+  item = latest
+  if (e instanceof GiveUp) {
+    await fail(item, e.message)
     return true
   }
+  // The server's copy of a video went away: make it again
+  if (e instanceof HttpError && e.status === 404 && item.kind === 'video') {
+    item = { ...item, serverDownloadId: undefined, preparedBytes: 0, preparedTotal: undefined, bytes: 0, total: 0, pieces: 0, status: 'queued' }
+  }
+  const attempts = item.attempts + 1
+  if (attempts >= MAX_ATTEMPTS) {
+    await fail(item, item.kind === 'song' ? "Couldn't download this song" : "Couldn't download this video")
+    return true
+  }
+  const again: OfflineItem = { ...item, attempts }
+  if (again.pieces === 0) await resetItem(again)
+  else await putItem(again)
+  refusals.delete(again.key) // counted in the item itself now
+  showItem(again)
+  return true
+}
+
+/**
+ * The device wouldn't store the download, nor that it failed. Tries again a
+ * bit later, then says so; only on screen, as it can't be written down.
+ */
+function storageRefused(item: OfflineItem, e: unknown, storageError: unknown): boolean {
+  const refused = e instanceof GiveUp ? MAX_ATTEMPTS : (refusals.get(item.key) ?? 0) + 1
+  refusals.set(item.key, refused)
+  if (refused < MAX_ATTEMPTS) return false
+  showRefused(item, e instanceof GiveUp ? e.message : storageProblem(e, storageError))
+  return true
+}
+
+/** Shows an item as failed without storing that, and leaves it alone until "Try again" */
+function showRefused(item: OfflineItem, error: string) {
+  refusals.set(item.key, MAX_ATTEMPTS)
+  showItem({ ...item, status: 'failed', error })
+}
+
+function storageProblem(...errors: unknown[]): string {
+  return errors.some(e => (e as { name?: string } | null)?.name === 'QuotaExceededError')
+    ? 'Not enough space on this device. Remove some downloads and try again.'
+    : "This device couldn't store the download. Close and reopen ChruPipe, then try again."
 }
 
 async function fail(item: OfflineItem, error: string) {
@@ -487,6 +577,7 @@ async function fetchVideo(item: OfflineItem, signal: AbortSignal): Promise<Offli
     let status
     try {
       status = await downloadApi.getById(item.serverDownloadId!)
+      setWaiting(item.key, false)
     } catch (e) {
       const code = (e as { response?: { status?: number } })?.response?.status
       if (code === 404) throw new HttpError(404)
@@ -549,6 +640,9 @@ async function fetchPieces(
       total: total || item.total,
       mimeType: item.mimeType || data.type || response.headers.get('content-type') || '',
     }, data)
+    // It gets further: earlier refusals no longer count. Only a new piece clears them, not any write, so a
+    // download that can't get further always ends up saying so
+    refusals.delete(item.key)
     showItem(item)
     if (response.status === 200) break // the whole file came at once
   }
@@ -635,5 +729,7 @@ export const testing = {
     clearTimeout(retryTimer)
     for (const abort of working.values()) abort.abort()
     links.clear()
+    refusals.clear()
+    listRefusals = 0
   },
 }

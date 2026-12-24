@@ -55,6 +55,8 @@ interface Props {
   captions?: { on: boolean; toggle: () => void }
   /** Chapters: marked on the progress bar, current one named next to the time */
   chapters?: Chapter[]
+  /** The server says this is a live stream */
+  live?: boolean
 }
 
 const HIDE_AFTER_MS = 3000
@@ -68,17 +70,33 @@ function formatTime(seconds: number): string {
   return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`
 }
 
+/**
+ * What the control bar shows for a video's time. `raw` is the element's own
+ * duration: NaN until it loads, Infinity for a live stream played natively.
+ * A missing length alone isn't "live".
+ */
+export function timeReadout(serverLive: boolean, raw: number, time: number) {
+  const live = serverLive || raw === Infinity
+  const length = Number.isFinite(raw) && raw > 0 ? raw : 0
+  return {
+    label: live ? 'LIVE' : length ? `${formatTime(time)} / ${formatTime(length)}` : '–:–– / –:––',
+    // A live stream keeps its bar when the browser gives it a length (hls.js), to seek back
+    seekBar: !(live && !length),
+  }
+}
+
 // iOS ignores programmatic volume changes; detect it once
 const isIOS = typeof navigator !== 'undefined' &&
   (/iPad|iPhone|iPod/.test(navigator.userAgent) ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1))
 
 export default function PlayerControls({
-  videoRef, videoKey, shellRef, fullscreen, onFullscreenChange, segments = [], captions, chapters = [],
+  videoRef, videoKey, shellRef, fullscreen, onFullscreenChange, segments = [], captions, chapters = [], live = false,
 }: Props) {
   const [paused, setPaused] = useState(true)
   const [time, setTime] = useState(0)
   const [duration, setDuration] = useState(0)
+  const [rawDuration, setRawDuration] = useState(NaN)
   const [buffered, setBuffered] = useState(0)
   const [waiting, setWaiting] = useState(false)
   const [muted, setMuted] = useState(false)
@@ -100,6 +118,7 @@ export default function PlayerControls({
       setPaused(video.paused)
       setTime(video.currentTime)
       setDuration(Number.isFinite(video.duration) ? video.duration : 0)
+      setRawDuration(video.duration)
       setMuted(video.muted)
       setVolume(video.volume)
       if (video.buffered.length) {
@@ -333,7 +352,7 @@ export default function PlayerControls({
   const shownTime = scrubTime ?? time
   const currentChapter = chapterAt(chapters, shownTime)
   const pct = (seconds: number) => (duration > 0 ? Math.min(100, Math.max(0, (seconds / duration) * 100)) : 0)
-  const isLive = duration === 0 && !paused
+  const readout = timeReadout(live, rawDuration, shownTime)
 
   const button = 'p-2 rounded-full text-white/90 hover:text-white hover:bg-white/10 transition-colors'
 
@@ -382,7 +401,7 @@ export default function PlayerControls({
         )}
       >
         {/* Progress bar: tall invisible hit area, thin visible track */}
-        {!isLive && (
+        {readout.seekBar && (
           <div
             ref={barRef}
             role="slider"
@@ -477,7 +496,7 @@ export default function PlayerControls({
           )}
 
           <span className="ml-2 font-mono text-xs text-white/90 tabular-nums">
-            {isLive ? 'LIVE' : `${formatTime(shownTime)} / ${formatTime(duration)}`}
+            {readout.label}
           </span>
           {currentChapter && (
             <span className="ml-2 min-w-0 truncate text-xs text-white/80" title={currentChapter.title}>

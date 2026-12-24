@@ -42,16 +42,23 @@ interface StartedState { last: Started }
 export const useStartedStore = create<StartedState>(() => ({ last: null }))
 const markStarted = (last: Started) => useStartedStore.setState({ last })
 
+type MusicNow = Pick<ReturnType<typeof useMusicStore.getState>, 'playing' | 'loading' | 'queue' | 'index'>
+
+/**
+ * Music was just started: it plays, or a song was asked for and is still loading. Waiting for sound would leave a
+ * tap with no player at all while the song loads, and for good when it can't.
+ */
+export function musicJustStarted(now: MusicNow, before: MusicNow): boolean {
+  if (now.playing && !before.playing) return true
+  return now.loading && (!before.loading || now.queue[now.index]?.id !== before.queue[before.index]?.id)
+}
+
 /** Records what started playing most recently: renders nothing */
 export function BannerTracker() {
   const { pathname } = useLocation()
   const videoId = useConnectStore(s => s.playback?.video?.videoId ?? null)
   useEffect(() => {
-    let was = useMusicStore.getState().playing
-    return useMusicStore.subscribe(s => {
-      if (s.playing && !was) markStarted('music')
-      was = s.playing
-    })
+    return useMusicStore.subscribe((s, before) => { if (musicJustStarted(s, before)) markStarted('music') })
   }, [])
   useEffect(() => { if (isVideoRoute(pathname)) markStarted('video') }, [pathname])
   useEffect(() => { if (videoId) markStarted('video') }, [videoId])
