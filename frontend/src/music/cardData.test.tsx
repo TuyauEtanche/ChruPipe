@@ -1,7 +1,7 @@
 /** The cards under the phone's player (#153 step 5) */
 import { describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClient, QueryClientProvider, QueryObserver } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import type { ReactElement, ReactNode } from 'react'
 import type { MusicTrack } from '../types'
@@ -27,7 +27,7 @@ vi.mock('../api/client', () => ({
 
 import PlayerCards, { ChapterRows } from './PlayerCards'
 import SidePanel from './desktop/SidePanel'
-import { chapterIndex, chapterQuery, chapterVideo, chapterWindow } from './playerCards'
+import { chapterIndex, chapterQuery, chapterVideo, chapterWindow, lookupReady } from './cardData'
 
 const song: MusicTrack = { id: 'song', title: 'Song', artist: 'Artist', duration: 200, thumbnailUrl: '' }
 const episode: MusicTrack = { id: 'aaaaaaaaaaa', title: 'Ep', artist: 'The show', duration: 3600, thumbnailUrl: '', kind: 'podcast', showId: 7 }
@@ -101,6 +101,28 @@ describe('when chapters are asked for', () => {
     expect(chapterVideo(episode, true)).toBeNull()
     expect(chapterVideo(publisher, false)).toBeNull()
     expect(chapterVideo(song, false)).toBeNull()
+  })
+  it('a failed lookup is not asked again when the episode buffers', async () => {
+    const client = await import('../api/client')
+    const lookup = vi.mocked(client.extractorApi.getStreamById)
+    lookup.mockClear()
+    lookup.mockRejectedValue(new Error('no connection'))
+    const qc = new QueryClient()
+    // What the card asks of the query as the store's `loading` comes and goes
+    let ready = false
+    const options = (loading: boolean) => {
+      ready = lookupReady(ready, loading)
+      return { ...chapterQuery('ccccccccccc'), enabled: ready }
+    }
+    const observer = new QueryObserver(qc, options(true))
+    const stop = observer.subscribe(() => {})
+    for (const loading of [false, true, false, true, false, true, false, true, false]) {
+      observer.setOptions(options(loading))
+      await new Promise(resolve => setTimeout(resolve, 0))
+    }
+    stop()
+    expect(lookup).toHaveBeenCalledTimes(1)
+    lookup.mockReset()
   })
   it('keeps the chapters and no stream link', async () => {
     const qc = new QueryClient()

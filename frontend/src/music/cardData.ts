@@ -29,6 +29,14 @@ export function chapterVideo(track: MusicTrack, loading: boolean): string | null
 }
 
 /**
+ * Whether the lookup may be on: from the first moment loading has ended, and then for good. Following `loading`
+ * would turn a failed lookup back on after every buffering, and that fetches it again.
+ */
+export function lookupReady(was: boolean, loading: boolean): boolean {
+  return was || !loading
+}
+
+/**
  * An episode's chapters, once: the full stream lookup is the only one that has them. Only the chapters are kept,
  * never the stream links (D11).
  */

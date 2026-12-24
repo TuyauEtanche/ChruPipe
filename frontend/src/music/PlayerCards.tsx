@@ -9,7 +9,7 @@ import clsx from 'clsx'
 import type { Chapter, MusicTrack } from '../types'
 import { ArtistCard, NextInQueueCard } from './desktop/SidePanel'
 import { seek, setNowPlayingOpen } from './player'
-import { chapterIndex, chapterQuery, chapterVideo, chapterWindow, CHAPTERS_SHORT, episodeQuery } from './playerCards'
+import { chapterIndex, chapterQuery, chapterVideo, chapterWindow, CHAPTERS_SHORT, episodeQuery, lookupReady } from './cardData'
 import { ownerPath } from './podcast'
 import { episodeSummary } from './podcastEpisodes'
 import { formatTrackTime } from './queue'
@@ -46,10 +46,11 @@ export function ChapterRows({ chapters, current, all, onSeek, onToggle }: {
 
 function ChaptersCard({ track }: { track: MusicTrack }) {
   const loading = useMusicStore(s => s.loading)
-  const videoId = chapterVideo(track, loading)
-  // Kept under the video's id while a later reload has `loading` set, so the card stays
-  const id = chapterVideo(track, false)
-  const { data: chapters } = useQuery({ ...chapterQuery(id ?? ''), enabled: videoId !== null })
+  const [ready, setReady] = useState(false)
+  if (lookupReady(ready, loading) !== ready) setReady(true)
+  // Keyed by the video even before the lookup is allowed, so chapters already known show at once
+  const videoId = chapterVideo(track, false)
+  const { data: chapters } = useQuery({ ...chapterQuery(videoId ?? ''), enabled: ready && videoId !== null })
   const current = useMusicStore(s => (chapters ? chapterIndex(chapters, s.position) : -1))
   const [all, setAll] = useState(false)
   if (!chapters || chapters.length < 2) return null

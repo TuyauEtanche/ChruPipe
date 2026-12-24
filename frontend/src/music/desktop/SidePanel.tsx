@@ -105,7 +105,7 @@ function QueueView() {
 }
 
 /** The artist of the playing song, with Follow (when their page is known) */
-export function ArtistCard({ className = 'bg-neutral-800', onNavigate }: {
+export function ArtistCard({ className = 'rounded-lg bg-neutral-800', onNavigate }: {
   className?: string
   /** The card sits on the phone's player: closes it when the name is followed, and gives its targets a finger's height */
   onNavigate?: () => void
@@ -117,7 +117,7 @@ export function ArtistCard({ className = 'bg-neutral-800', onNavigate }: {
   const channelId = artistIdOf(track.artistUrl)
   const following = !!channelId && isFollowing(followed ?? [], channelId, track.artist)
   return (
-    <section className={`rounded-lg p-4 ${className}`}>
+    <section className={`p-4 ${className}`}>
       <h3 className="mb-3 font-bold">About the artist</h3>
       <div className="flex items-center justify-between gap-2">
         <Link to={artistPath(track)} onClick={onNavigate} className={clsx('min-w-0 truncate hover:underline', onNavigate && 'py-3')}>{track.artist}</Link>
@@ -136,13 +136,13 @@ export function ArtistCard({ className = 'bg-neutral-800', onNavigate }: {
 }
 
 /** The next song in the queue, and a way to the whole queue */
-export function NextInQueueCard({ onOpenQueue, className = 'bg-neutral-800', touch = false }: { onOpenQueue: () => void; className?: string; touch?: boolean }) {
+export function NextInQueueCard({ onOpenQueue, className = 'rounded-lg bg-neutral-800', touch = false }: { onOpenQueue: () => void; className?: string; touch?: boolean }) {
   const queue = useMusicStore(s => s.queue)
   const index = useMusicStore(s => s.index)
   const upNext = queue[index + 1]
   const episode = queue[index]?.kind === 'podcast'
   return (
-    <section className={`rounded-lg p-4 ${className}`}>
+    <section className={`p-4 ${className}`}>
       <div className="mb-2 flex items-center justify-between">
         <h3 className="font-bold">Next in queue</h3>
         <button type="button" onClick={onOpenQueue} className={clsx('text-xs font-semibold text-neutral-400 hover:text-primary hover:underline', touch && 'min-h-11 px-2')}>
