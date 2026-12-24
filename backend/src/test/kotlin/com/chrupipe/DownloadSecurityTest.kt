@@ -784,7 +784,7 @@ class DownloadSecurityTest {
         val db = tempDatabase()
         val ids = mutableMapOf<String, Int>()
         withApi(db) {
-            val owner = ownerAndKid().second
+            val owner = ownerAndKid().first.myId()
             for (state in listOf("PENDING", "DOWNLOADING", "PAUSED", "COMPLETED")) {
                 val dl = DownloadRepository.create(owner, id, "T", "U", "", "/nowhere/$state", "720p", false, null, null, null, null, true)
                 when (state) {
