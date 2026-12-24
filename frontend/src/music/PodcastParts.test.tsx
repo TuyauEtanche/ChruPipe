@@ -70,7 +70,8 @@ describe('EpisodeRow', () => {
   it('download states: saved (green check), downloading, failed', () => {
     const d = (download: Parameters<typeof EpisodeRow>[0]['download']) => html(
       <EpisodeRow episode={ep} showTitle="S" state={{ state: 'new' }} current={false} playing={false} download={download} onPlay={noop} onWatch={noop} />)
-    expect(d({ state: 'saved' })).toContain('aria-label="Downloaded"')
+    expect(d({ state: 'saved' })).toContain('aria-label="Downloaded. Remove')
+    expect(d({ state: 'saved' })).not.toContain('lucide-check ')
     expect(d({ state: 'saved' })).toContain('text-green-500')
     expect(d({ state: 'working', progress: 0.4 })).toContain('Downloading Ep One: 40%')
     expect(d({ state: 'failed' })).toContain("Couldn&#x27;t download Ep One")
@@ -207,7 +208,7 @@ describe('offline show page (#89)', () => {
   })
   it('shows one friendly line and Try again, never raw error text', () => {
     const h = html(<OfflineShowView title="Deep Talks" saved={[]} currentId={null} playing={false} onRetry={noop} onPlay={noop} />)
-    expect(h).toContain("Can&#x27;t reach ChruPipe right now.")
+    expect(h).toContain("Can&#x27;t reach StaveCast right now.")
     expect(h).toContain('Try again')
     expect(h).not.toContain('502')
     expect(h).not.toContain('On this device')
@@ -234,9 +235,8 @@ describe('PodcastShowHeaderView settings button', () => {
 describe('ShowSettingsContent', () => {
   const sheet = (autoOn: boolean, extra: Partial<Parameters<typeof ShowSettingsContent>[0]> = {}) => html(
     <ShowSettingsContent autoOn={autoOn} onAutoChange={noop} onClose={noop} {...extra} />)
-  it('is a dialog with the auto-download pill switch', () => {
+  it('has the auto-download pill switch', () => {
     const h = sheet(false)
-    expect(h).toContain('role="dialog"')
     expect(h).toContain('Auto-download episodes')
     expect(h).toContain('Saved on this device only.')
     expect(h).toMatch(/role="switch"[^>]*aria-checked="false"/)
@@ -248,7 +248,7 @@ describe('ShowSettingsContent', () => {
     expect(h).toContain('bg-green-500')
   })
   it('shows the Home Screen tip only when on, on an iPhone outside the app', () => {
-    expect(sheet(true, { showHint: true })).toContain('open ChruPipe from your Home Screen')
+    expect(sheet(true, { showHint: true })).toContain('open StaveCast from your Home Screen')
     expect(sheet(false, { showHint: true })).not.toContain('Home Screen')
     expect(sheet(true)).not.toContain('Home Screen')
   })

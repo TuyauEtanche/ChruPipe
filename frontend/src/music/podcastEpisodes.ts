@@ -191,7 +191,7 @@ const PROMO = [
   /use code/i, /promo code/i,
   // The code itself is in capitals ("code CREEPCAST"), so "the code that..." is not an ad
   /\b[Cc][Oo][Dd][Ee] [A-Z0-9]{3,}\b/, /\d+% off/i, /sponsor/i, /#ad\b/i, /ad ?choices/i, /free trial/i,
-  /sign up/i, /go to \S+\.(com|co|io|fm)/i, /visit \S+\.(com|co|io|fm|net|org|tv|shop)\b/i, /download .* app/i, /patreon/i, /\bmerch\b/i,
+  /sign up/i, /go to \S+\.(com|co|io|fm)/i, /visit \S+\.(com|co|io|fm|net|org|tv|shop|app)\b/i, /download .* app/i, /patreon/i, /\bmerch\b/i,
   /join this channel/i, /subscribe/i,
 ]
 const WORD_NOISE = /^(https?:\/\/|www\.|@|#)/i
@@ -200,34 +200,64 @@ const TIMESTAMP = /^\s*\d{1,2}:\d{2}/
 /** Sponsor reads, discount codes, "subscribe" lines */
 function isPromoText(text: string): boolean { return PROMO.some(p => p.test(text)) }
 
-/** A paragraph that is mostly links, @handles and hashtags, or a list of timestamps */
+/** A paragraph that is mostly links, @handles and hashtags, or mostly a list of timestamps */
 function isNoiseParagraph(paragraph: string): boolean {
   const lines = paragraph.split('\n').filter(l => l.trim())
-  if (lines.length > 0 && lines.every(l => TIMESTAMP.test(l))) return true
+  if (lines.length > 0 && lines.filter(l => TIMESTAMP.test(l)).length * 2 > lines.length) return true
   const words = paragraph.split(/\s+/).filter(Boolean)
   return words.length > 0 && words.filter(w => WORD_NOISE.test(w)).length * 2 > words.length
 }
 
-/** Drops the sentences that read as an ad (a sentence naming an @handle counts too) */
+/** Marks a paragraph as an ad as a whole, so its harmless sentences ("The world's #1 blanket.") aren't shown either */
+const AD_BLOCK = [
+  /\b[a-z0-9-]+\.(com|co|io|fm|net|org|tv|shop|app)\/[A-Z]{4,}\b/, /use code/i, /promo code/i,
+  /\b[Cc][Oo][Dd][Ee] [A-Z0-9]{3,}\b/, /\d+% off/i, /#(ad|sponsored)\b/i, /free trial/i, /\bmember fdic\b/i,
+]
+const HAS_LINK = /https?:\/\/|\b[a-z0-9-]+\.(com|co|io|fm|net|org|tv|shop|app)\/\S/i
+/** "Head to https://..." and the like */
+const AD_CALL = /\b(head to|go to|visit|click here|purchase|buy|get|download|try|check)\b/i
+/** The sentence podcast hosts put under every episode, sometimes right below the story */
+const AD_CHOICES = /\b(?:learn more about your )?ad ?choices\b\.?(?:\s*visit \S+)?/gi
+
+/** An ad as a whole: a discount and the like anywhere in it, or a sentence that sends you to a link */
+function isAdBlock(paragraph: string): boolean {
+  return AD_BLOCK.some(r => r.test(paragraph)) || sentences(paragraph).some(s => HAS_LINK.test(s) && AD_CALL.test(s))
+}
+
+/** A link right after a sentence belongs to it ("Get it here! https://...") */
+const sentences = (text: string) => text.split(/(?<=[.!?])\s+(?!https?:\/\/)/)
+
+/** Drops the sentences that read as an ad (a sentence naming an @handle or holding a link counts too) */
 function withoutPromoSentences(paragraph: string): string {
-  const kept = paragraph.split(/(?<=[.!?])\s+/).filter(s => !isPromoText(s) && !/@\w/.test(s))
+  const kept = sentences(paragraph).filter(s => !isPromoText(s) && !/@\w/.test(s) && !HAS_LINK.test(s))
   return kept.join(' ').trim()
 }
 
-/**
- * What an episode card shows of a long description: the first real paragraph (not an ad, a link list or timestamps,
- * and with ad sentences left out), at least 40 characters. When nothing qualifies the first paragraph is shown as is.
- * `full` is the whole text, for when the card is opened.
- */
-export function episodeSummary(description: string | null | undefined): { summary: string; full: string } {
-  const full = (description ?? '').trim()
-  if (!full) return { summary: '', full }
-  let paragraphs = full.split(/\n\s*\n/).map(p => p.trim()).filter(Boolean)
-  if (paragraphs.length === 1) paragraphs = full.split('\n').map(p => p.trim()).filter(Boolean)
+/** The first paragraph that tells about the episode, without its ad sentences; '' when there is none */
+function storyParagraph(raw: string, minLength: number): string {
+  const text = raw.replace(AD_CHOICES, '').trim()
+  let paragraphs = text.split(/\n\s*\n/).map(p => p.trim()).filter(Boolean)
+  if (paragraphs.length === 1) paragraphs = text.split('\n').map(p => p.trim()).filter(Boolean)
   for (const p of paragraphs) {
     if (isNoiseParagraph(p)) continue
+    // Story and ads run together in a single paragraph: only there is the part before the ads worth keeping
+    if (paragraphs.length > 1 && isAdBlock(p)) continue
     const cleaned = withoutPromoSentences(p)
-    if (cleaned.length >= 40) return { summary: cleaned === p.replace(/\s+/g, ' ') ? p : cleaned, full }
+    if (cleaned.length >= minLength) return cleaned === p.replace(/\s+/g, ' ') ? p : cleaned
   }
-  return { summary: paragraphs[0] ?? full, full }
+  return ''
+}
+
+/**
+ * What an episode card shows. The text of the show's own podcast feed comes first when there is one (`feedText`; some
+ * shows put only ads on YouTube), else the first real paragraph of the YouTube description (preferably of 40 characters or more).
+ * Nothing but ads: no summary. `full` is the whole text, for when the card is opened.
+ */
+export function episodeSummary(description: string | null | undefined, feedText?: string | null): { summary: string; full: string } {
+  const youtube = (description ?? '').trim()
+  const fromFeed = storyParagraph((feedText ?? '').trim(), 10)
+  if (fromFeed) return { summary: fromFeed, full: !youtube || youtube.includes(fromFeed) ? youtube || fromFeed : `${fromFeed}\n\n${youtube}` }
+  // A one-line description may be short or hold a link, as long as it doesn't read as an ad
+  const oneLine = !youtube.includes('\n') && !isPromoText(youtube) && !AD_CALL.test(youtube) && !isNoiseParagraph(youtube)
+  return { summary: storyParagraph(youtube, 40) || (oneLine ? youtube : ''), full: youtube }
 }

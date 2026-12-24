@@ -15,6 +15,44 @@ menu. When releasing, bump `version` in `frontend/package.json` and
 - Reloading Home, or going back to it from a video, brings you back to the video
   you were looking at.
 
+## 2.49.0 — 2026-12-24
+
+- Podcast episode cards show the episode's story instead of ads (#87). Some shows,
+  like CreepCast, put only sponsors in their YouTube descriptions, so the server
+  now reads the text from the show's own podcast feed, the one podcast apps use.
+  It finds the feed through the Apple Podcasts link in the YouTube descriptions,
+  so for followed shows it contacts Apple's directory and the feed's host. A card
+  with nothing but ads to show has no description.
+
+## 2.48.0 — 2026-12-24
+
+- Pop-up sheets (show settings, Connect, Create, Sort by, Add to playlist, device
+  list and remote) slide up when they open and down when they close, and on a phone
+  you can pull them down by the handle. A computer gets a short fade instead. With
+  "Reduce motion" turned on, nothing moves.
+- Podcasts: a downloaded episode showed two green marks. The small checkmark is gone;
+  the green download button says it.
+
+## 2.47.0 — 2026-12-24
+
+- Every category under **On this device** (albums and playlists, songs, podcasts,
+  videos and downloads in progress) now folds to its heading, so saved songs no
+  longer take the whole screen. Sections start folded and remember what you left
+  open. Songs keep their Play and Shuffle buttons while folded (#141).
+
+## 2.46.0 — 2026-12-24
+
+- Saving a video to your device now shows two progress bars in turn: first the
+  server fetching it from YouTube, then the copy from the server to your device
+  (#132).
+
+## 2.45.1 — 2026-12-24
+
+- ChruPipe is now called **StaveCast**, with a new logo (#160). Saved
+  downloads, sign-in and settings are unchanged.
+- An icon already on a Home Screen keeps its old name and picture and still
+  works. There is nothing to do.
+
 ## 2.45.0 — 2026-12-24
 
 - New setting "Hide members-only videos", on by default: videos reserved for a

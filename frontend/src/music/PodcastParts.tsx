@@ -6,7 +6,7 @@
  */
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowDownToLine, Check, CircleCheck, Gauge, MoreHorizontal, Moon, Pause, Play, RotateCcw, RotateCw, Tv } from 'lucide-react'
+import { ArrowDownToLine, CircleCheck, Gauge, MoreHorizontal, Moon, Pause, Play, RotateCcw, RotateCw, Tv } from 'lucide-react'
 import clsx from 'clsx'
 import type { MusicTrack, PodcastEpisode } from '../types'
 import { thumbnailUrl } from '../utils/playback'
@@ -76,7 +76,7 @@ export function EpisodeRow({
   onPlay, onWatch, onDownload, onRemoveDownload, onMarkPlayed, onMarkUnplayed,
 }: EpisodeRowProps) {
   const meta = episodeMetaLine(dateText, state, episode.durationSeconds)
-  const { summary, full } = episodeSummary(episode.description)
+  const { summary, full } = episodeSummary(episode.description, episode.feedDescription)
   const [expanded, setExpanded] = useState(false)
   const canExpand = full.length > summary.length
   return (
@@ -103,7 +103,6 @@ export function EpisodeRow({
         </div>
       </div>
       <div className="mt-2 flex items-center gap-1">
-        {download.state === 'saved' && <Check size={14} className="text-green-500" role="img" aria-label="Downloaded" />}
         {state.state === 'played' && <span className="text-xs text-neutral-400">Played{meta ? ' • ' : ''}</span>}
         <span className="min-w-0 truncate text-xs text-neutral-300">{meta}</span>
         <span className="flex-1" />
