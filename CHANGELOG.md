@@ -16,6 +16,11 @@ menu. When releasing, bump `version` in `frontend/package.json` and
   While it's off, Archive history is hidden, and "Clear All" asks first because
   it clears that too.
 
+## 2.61.3 — 2026-12-24
+
+- No visible change. The app code for streamer archives now lives in one folder
+  (#108).
+
 ## 2.61.2 — 2026-12-24
 
 - A pause now always holds. Music or a podcast no longer starts by itself when you pause,

@@ -13,11 +13,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { archiveApi } from '../api/client'
+import { archiveApi } from './api'
 import Hls from 'hls.js'
-import { useWatchProgress } from '../hooks/useWatchProgress'
-import { copyText } from '../utils/copyText'
-import type { ArchiveChainPart, HistoryModel } from '../types'
+import { useWatchProgress } from '../../hooks/useWatchProgress'
+import { copyText } from '../../utils/copyText'
+import type { HistoryModel } from '../../types'
+import type { ArchiveChainPart } from './types'
 
 const PLATFORMS: Record<string, string> = { kick: 'Kick', twitch: 'Twitch', both: 'Kick → Twitch' }
 
