@@ -531,23 +531,37 @@ object PodcastEpisodeRepository {
         val next = if (rows.size > limit) page.last().let {
             encode(Cursor(showId, includeAll, withFeed, generation, newestFirst, it[p.position], it[p.id]))
         } else null
-        Page.Ok(
-            generation,
-            page.map {
-                PodcastEpisodeModel(
-                    videoId = it[p.videoId], title = it[PodcastEpisodesTable.title],
-                    durationSeconds = it[PodcastEpisodesTable.durationSeconds],
-                    thumbnailUrl = it[PodcastEpisodesTable.thumbnailUrl], position = it[p.position],
-                    status = if (includeAll) (if (it[p.hidden]) "missing" else "listed") else null,
-                    firstSeenAt = it[p.firstSeenAt]?.toString(),
-                    publishedAt = it[p.publishedAt]?.toString(), publishedPrecision = it[p.publishedPrecision],
-                    description = it[PodcastEpisodesTable.description],
-                    feedDescription = it[p.feedDescription],
-                    youtubeId = youtubeIdOf(it[p.videoId], it[PodcastEpisodesTable.youtubeVideoId]),
-                    audioSource = audioSourceOf(it[p.videoId], it[PodcastEpisodesTable.youtubeVideoId]),
-                )
-            },
-            next,
+        Page.Ok(generation, page.map { model(it, includeAll) }, next)
+    }
+
+    private fun model(it: ResultRow, includeAll: Boolean): PodcastEpisodeModel {
+        val p = PodcastShowEpisodesTable
+        return PodcastEpisodeModel(
+            videoId = it[p.videoId], title = it[PodcastEpisodesTable.title],
+            durationSeconds = it[PodcastEpisodesTable.durationSeconds],
+            thumbnailUrl = it[PodcastEpisodesTable.thumbnailUrl], position = it[p.position],
+            status = if (includeAll) (if (it[p.hidden]) "missing" else "listed") else null,
+            firstSeenAt = it[p.firstSeenAt]?.toString(),
+            publishedAt = it[p.publishedAt]?.toString(), publishedPrecision = it[p.publishedPrecision],
+            description = it[PodcastEpisodesTable.description],
+            feedDescription = it[p.feedDescription],
+            youtubeId = youtubeIdOf(it[p.videoId], it[PodcastEpisodesTable.youtubeVideoId]),
+            audioSource = audioSourceOf(it[p.videoId], it[PodcastEpisodesTable.youtubeVideoId]),
         )
+    }
+
+    /** One episode of a show this profile follows, as the list gives it; null otherwise, whether it exists or not */
+    fun followed(userId: Int, episodeId: String): PodcastEpisodeModel? = readTransaction {
+        val p = PodcastShowEpisodesTable
+        p.join(PodcastEpisodesTable, JoinType.INNER, additionalConstraint = { p.videoId eq PodcastEpisodesTable.videoId })
+            .join(PodcastSubscriptionsTable, JoinType.INNER, additionalConstraint = {
+                (p.showId eq PodcastSubscriptionsTable.showId) and (PodcastSubscriptionsTable.userId eq userId)
+            })
+            .selectAll().where { p.videoId eq episodeId }
+            // A show that still lists it, and among those the one whose feed text is known
+            .orderBy(p.hidden to SortOrder.ASC, p.feedDescription.isNull() to SortOrder.ASC, p.id to SortOrder.ASC)
+            .limit(1)
+            .firstOrNull()
+            ?.let { model(it, includeAll = false) }
     }
 }

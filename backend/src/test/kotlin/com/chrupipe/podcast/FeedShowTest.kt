@@ -318,6 +318,34 @@ class FeedShowTest {
     // ── The publisher's audio ────────────────────────────────
 
     @Test
+    fun `one episode is read with its text by followers only, and never says whether it exists`() = withApi {
+        val (me, kid) = ownerAndKid()
+        val owner = UserRepository.firstAdminId()!!
+        val showId = follow(who = owner)
+        PodcastFeedShowRepository.merge(showId, listOf(feedItem(1)), null, emptyList(), now)
+        val id = PodcastFeedShowRepository.episodeId(showId, "guid-1")
+
+        val mine = me.get("/podcasts/episodes/$id")
+        assertEquals(HttpStatusCode.OK, mine.status)
+        val body = Json.parseToJsonElement(mine.bodyAsText()).jsonObject
+        assertEquals(id, body["videoId"]!!.jsonPrimitive.content)
+        assertEquals("text 1", body["feedDescription"]!!.jsonPrimitive.content)
+        assertEquals("publisher", body["audioSource"]!!.jsonPrimitive.content)
+
+        val theirs = kid.get("/podcasts/episodes/$id")
+        val unknown = me.get("/podcasts/episodes/rss_nothing")
+        for (r in listOf(theirs, unknown, me.get("/podcasts/episodes/" + "x".repeat(300)))) {
+            assertEquals(HttpStatusCode.NotFound, r.status)
+            assertEquals("not_found", Json.parseToJsonElement(r.bodyAsText()).jsonObject["code"]!!.jsonPrimitive.content)
+        }
+        assertEquals(unknown.bodyAsText(), theirs.bodyAsText())
+        assertEquals(HttpStatusCode.Unauthorized, person().get("/podcasts/episodes/$id").status)
+
+        PodcastSubscriptionRepository.unsubscribe(owner, showId)
+        assertEquals(HttpStatusCode.NotFound, me.get("/podcasts/episodes/$id").status)
+    }
+
+    @Test
     fun `publisher audio is served by id only, to followers, with ranges`() {
         val server = HttpServer.create(InetSocketAddress(InetAddress.getByName("127.0.0.1"), 0), 0)
         val bytes = ByteArray(1000) { it.toByte() }
