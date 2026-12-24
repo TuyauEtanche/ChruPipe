@@ -49,13 +49,32 @@ class PodcastFeedTest {
     private fun item(title: String, date: String?) = FeedItem(title, date?.let(LocalDate::parse), "text of $title")
     private fun episode(title: String, date: String? = null, precision: String? = "day") =
         FeedCandidate("v:$title", title, date?.let(LocalDate::parse), if (date == null) null else precision)
-    private fun matched(e: FeedCandidate, vararg items: FeedItem) = FeedMatcher.match(listOf(e), items.toList())[e.videoId]?.title
+    private fun matched(e: FeedCandidate, vararg items: FeedItem) = FeedMatcher.match("CreepCast", listOf(e), items.toList())[e.videoId]?.title
 
     @Test
     fun `the same title matches whatever the show suffix, case, spaces and date`() {
         assertEquals("Uncle Gerry's Zone  | CreepCast", matched(episode("Uncle Gerry's Zone"), item("Uncle Gerry's Zone  | CreepCast", "2026-12-20")))
         assertEquals("Jeff the Killer | CreepCast", matched(episode("Jeff The Killer | Creep Cast"), item("Jeff the Killer | CreepCast", null)))
-        assertEquals("Gemini | CreepCast", matched(episode("Gemini | Creep TV", "2026-07-14"), item("Gemini | CreepCast", "2026-07-12")))
+        assertEquals("Gemini Home | CreepCast", matched(episode("Gemini Home | Creep TV", "2026-07-14"), item("Gemini Home | CreepCast", "2026-07-12")))
+    }
+
+    @Test
+    fun `titles written Show then Episode are told apart by the episode`() {
+        val items = listOf(item("The Show | Alpha", "2026-10-04"), item("The Show | Beta", "2026-10-11"), item("The Show | Gamma", "2026-10-18"))
+        val alpha = episode("The Show | Alpha", "2026-10-10", "week"); val missing = episode("The Show | Delta", "2026-10-11", "week")
+        for (name in listOf("The Show", "Another name")) {
+            val found = FeedMatcher.match(name, listOf(alpha, missing), items)
+            assertEquals(mapOf(alpha.videoId to items[0]), found)
+            assertEquals(emptyMap(), FeedMatcher.match(name, listOf(missing), items.take(1)), "one item only")
+        }
+    }
+
+    @Test
+    fun `tags that are never closed are read quickly`() {
+        val started = System.nanoTime()
+        repeat(20) { FeedParser.plainText("<p ".repeat(FeedParser.MAX_RAW / 3)) }
+        val ms = (System.nanoTime() - started) / 1_000_000
+        assertTrue(ms < 5_000, "$ms ms")   // it was over a second for each one
     }
 
     @Test
@@ -80,7 +99,7 @@ class PodcastFeedTest {
     @Test
     fun `a repeated title needs the date`() {
         val items = arrayOf(item("Best of", "2026-01-01"), item("Best of", "2025-01-01"))
-        assertEquals(LocalDate.of(2025, 1, 1), FeedMatcher.match(listOf(episode("Best of", "2025-01-02")), items.toList()).values.single().date)
+        assertEquals(LocalDate.of(2025, 1, 1), FeedMatcher.match("CreepCast", listOf(episode("Best of", "2025-01-02")), items.toList()).values.single().date)
         assertNull(matched(episode("Best of"), *items))
     }
 

@@ -21,7 +21,8 @@ data class FeedCandidate(val videoId: String, val title: String, val publishedAt
 object FeedParser {
     const val MAX_ITEMS = 2_000
     const val MAX_TEXT = 2_000
-    private const val MAX_RAW = 40_000
+    internal const val MAX_RAW = 40_000
+    const val MAX_TITLE = 300
 
     fun parse(bytes: ByteArray): List<FeedItem> {
         val factory = XMLInputFactory.newDefaultFactory().apply {
@@ -71,7 +72,7 @@ object FeedParser {
 
     private fun toItem(fields: Map<String, StringBuilder>): FeedItem? {
         fun get(name: String) = fields[name]?.toString()?.trim().orEmpty()
-        val title = plainText(get("title").ifEmpty { get("itunes:title") }).replace('\n', ' ')
+        val title = plainText(get("title").ifEmpty { get("itunes:title") }).replace('\n', ' ').take(MAX_TITLE)
         if (title.isEmpty()) return null
         val text = listOf("description", "content:encoded", "itunes:summary").firstNotNullOfOrNull { plainText(get(it)).ifEmpty { null } }.orEmpty()
         return FeedItem(title, parseDate(get("pubDate")), text.take(MAX_TEXT))
@@ -84,9 +85,10 @@ object FeedParser {
         null
     }
 
-    private val BLOCK_TAG = Regex("(?i)</?(p|div|ul|ol|h[1-6]|blockquote)\\b[^>]*>")
-    private val LINE_TAG = Regex("(?i)<(br|li)\\b[^>]*>")
-    private val ANY_TAG = Regex("</?[A-Za-z!][^>]*>")
+    // [^<>] and not [^>]: a "<" that is never closed must not make each search run to the end of the text
+    private val BLOCK_TAG = Regex("(?i)</?(p|div|ul|ol|h[1-6]|blockquote)\\b[^<>]*>")
+    private val LINE_TAG = Regex("(?i)<(br|li)\\b[^<>]*>")
+    private val ANY_TAG = Regex("</?[A-Za-z!][^<>]*>")
     private val ENTITY = Regex("&(#\\d{1,7}|#[xX][0-9a-fA-F]{1,6}|[a-zA-Z]{2,8});")
     private val NAMED = mapOf(
         "amp" to "&", "lt" to "<", "gt" to ">", "quot" to "\"", "apos" to "'", "nbsp" to " ",
@@ -115,63 +117,72 @@ object FeedParser {
 /**
  * Pairs a show's YouTube episodes with the items of its feed. The same title wins; otherwise a close title published
  * around the same day. Anything unsure stays unmatched: no text is better than another episode's text.
+ *
+ * A last " | …" part is ignored only when it names the show (its title, or what most feed items end with), so titles
+ * written "Show | Episode" are compared whole.
  */
-object FeedMatcher {
-    /** @return feed item per video id */
-    fun match(episodes: List<FeedCandidate>, items: List<FeedItem>): Map<String, FeedItem> {
-        val byKey = HashMap<String, MutableList<FeedItem>>()
-        for (item in items) for (key in keys(item.title)) byKey.getOrPut(key) { mutableListOf() } += item
-        val out = HashMap<String, FeedItem>()
-        for (e in episodes) {
-            val same = keys(e.title).firstNotNullOfOrNull { byKey[it] }
-            val hit = when {
-                same == null -> close(e, items)
-                same.size == 1 -> same[0]
-                else -> near(e, same).minByOrNull { daysApart(e, it) }   // a repeated title: only the date can tell
-            }
-            if (hit != null) out[e.videoId] = hit
-        }
-        return out
+class FeedMatcher private constructor(private val showTitle: String, private val items: List<FeedItem>) {
+
+    private val suffixes: Set<String> = buildSet {
+        add(showTitle)
+        val ends = items.mapNotNull { lastPart(it.title) }.groupingBy { it }.eachCount()
+        addAll(ends.filterValues { it >= 2 && it * 2 >= items.size }.keys)
     }
+    private val byTitle: Map<String, List<FeedItem>> = items.groupBy { squash(core(it.title)) }.filterKeys { it.isNotEmpty() }
+    private val wordsOf: Map<FeedItem, Set<String>> = items.associateWith { words(core(it.title)) }
 
-    /** The title in letters and digits only, and the same without its last " | Show name" part */
-    private fun keys(title: String): List<String> {
-        val whole = squash(title)
-        val cut = title.lastIndexOf('|').takeIf { it > 0 }?.let { squash(title.substring(0, it)) }
-        return listOfNotNull(cut, whole).filter { it.isNotEmpty() }.distinct()
-    }
-
-    private fun squash(s: String) = s.lowercase().filter { it.isLetterOrDigit() }
-
-    private fun words(title: String): Set<String> {
-        val cut = title.lastIndexOf('|').takeIf { it > 0 }?.let { title.substring(0, it) } ?: title
-        return cut.lowercase().replace(Regex("['’]"), "").split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }.toSet()
+    private fun find(e: FeedCandidate): FeedItem? {
+        val same = byTitle[squash(core(e.title))] ?: return close(e)
+        if (same.size == 1) return same[0]
+        return near(e, same).minByOrNull { daysApart(e, it) }   // a repeated title: only the date can tell
     }
 
     /** Every word of the shorter title (at least two) is in the other one, and the dates agree. Parts of one video: the first part. */
-    private fun close(e: FeedCandidate, items: List<FeedItem>): FeedItem? {
-        val mine = words(e.title)
+    private fun close(e: FeedCandidate): FeedItem? {
+        val mine = words(core(e.title))
+        if (mine.size < 2 || squash(core(e.title)) == showTitle) return null
         return near(e, items)
             .filter { item ->
-                val theirs = words(item.title)
-                minOf(mine.size, theirs.size) >= 2 && (mine.containsAll(theirs) || theirs.containsAll(mine))
+                val theirs = wordsOf.getValue(item)
+                theirs.size >= 2 && squash(core(item.title)) != showTitle && (mine.containsAll(theirs) || theirs.containsAll(mine))
             }
             .minWithOrNull(compareBy({ daysApart(e, it) }, { it.title }))
     }
 
-    private fun near(e: FeedCandidate, items: List<FeedItem>): List<FeedItem> {
-        val slack = when (DatePrecision.of(e.precision)) {
-            DatePrecision.DAY -> 3L
-            DatePrecision.WEEK -> 10L
-            else -> return emptyList()   // a month or a year is too coarse to tell episodes apart
-        }
-        return items.filter { it.date != null && e.publishedAt != null && daysApart(e, it) <= slack }
-    }
+    private fun core(title: String): String =
+        if (lastPart(title) in suffixes) title.substring(0, title.lastIndexOf('|')) else title
 
-    private fun daysApart(e: FeedCandidate, item: FeedItem): Long {
-        val a = e.publishedAt ?: return Long.MAX_VALUE
-        val b = item.date ?: return Long.MAX_VALUE
-        return kotlin.math.abs(a.toEpochDay() - b.toEpochDay())
+    companion object {
+        /** @return feed item per video id */
+        fun match(showTitle: String, episodes: List<FeedCandidate>, items: List<FeedItem>): Map<String, FeedItem> {
+            val matcher = FeedMatcher(squash(showTitle), items)
+            val out = HashMap<String, FeedItem>()
+            for (e in episodes) matcher.find(e)?.let { out[e.videoId] = it }
+            return out
+        }
+
+        private fun squash(s: String) = s.lowercase().filter { it.isLetterOrDigit() }
+
+        private fun lastPart(title: String): String? =
+            title.lastIndexOf('|').takeIf { it > 0 }?.let { squash(title.substring(it + 1)) }?.takeIf { it.isNotEmpty() }
+
+        private fun words(title: String): Set<String> =
+            title.lowercase().replace(Regex("['’]"), "").split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }.toSet()
+
+        private fun near(e: FeedCandidate, items: List<FeedItem>): List<FeedItem> {
+            val slack = when (DatePrecision.of(e.precision)) {
+                DatePrecision.DAY -> 3L
+                DatePrecision.WEEK -> 10L
+                else -> return emptyList()   // a month or a year is too coarse to tell episodes apart
+            }
+            return items.filter { it.date != null && e.publishedAt != null && daysApart(e, it) <= slack }
+        }
+
+        private fun daysApart(e: FeedCandidate, item: FeedItem): Long {
+            val a = e.publishedAt ?: return Long.MAX_VALUE
+            val b = item.date ?: return Long.MAX_VALUE
+            return kotlin.math.abs(a.toEpochDay() - b.toEpochDay())
+        }
     }
 }
 

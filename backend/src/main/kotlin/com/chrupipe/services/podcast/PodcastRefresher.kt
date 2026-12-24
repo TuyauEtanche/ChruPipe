@@ -234,8 +234,9 @@ class PodcastRefresher(
         try {
             val missing = PodcastEpisodeRepository.episodesLackingFeedText(showId)
             if (missing.isEmpty()) return
+            val show = PodcastCatalogRepository.findById(showId) ?: return
             val url = feedUrlOf(showId) ?: return
-            val found = FeedMatcher.match(missing, feeds.items(url)).mapValues { it.value.text }
+            val found = FeedMatcher.match(show.title, missing, feeds.items(url)).mapValues { it.value.text }
             if (found.isEmpty()) return
             withContext(NonCancellable + Dispatchers.IO) {
                 dbWriteLock.withLock { PodcastEpisodeRepository.setFeedTexts(showId, found) }

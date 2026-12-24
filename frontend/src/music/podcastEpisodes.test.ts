@@ -227,6 +227,15 @@ describe('episodeSummary with the text of the show\'s own feed (CreepCast)', () 
     expect(episodeSummary('Notes: https://notes.example.com/1').summary).toBe('Notes: https://notes.example.com/1')
     expect(episodeSummary('Head to https://doc.example.com/CREEPCAST today.').summary).toBe('')
   })
+  it('skips a giveaway whose link follows it, and a chapter list with a slip in it', () => {
+    const d = 'GET YOUR FREE copy of the author\'s newest book until Dec 17th here! https://shop.example.com/x\n\n' +
+      '00:00 - 04:15 Get on the stairs\n04:16 - 10:59 Mr. Mystery and the travelling circus\nand more of it\n58:17 The Sewers'
+    expect(episodeSummary(d, '').summary).toBe('')
+  })
+  it('keeps a story paragraph that ends with a link', () => {
+    const d = 'Jane Doe joins us to talk about her new book and the years behind it. Read more: https://book.example.com/x\n\nSubscribe for more!'
+    expect(episodeSummary(d).summary).toBe('Jane Doe joins us to talk about her new book and the years behind it.')
+  })
   it('uses the feed alone when YouTube has no description', () => {
     expect(episodeSummary(null, story)).toEqual({ summary: story, full: story })
   })
