@@ -144,6 +144,9 @@ class FeedShowTest {
         assertTrue(list[0].videoId.startsWith("rss_") && list[0].videoId.length == 28)
         assertNull(list[0].youtubeId)
         assertEquals("complete", PodcastEpisodeRepository.refreshState(id)!!.status)
+        // Search uses this to leave the matched playlist out of "Other results from YouTube"
+        val url = "https://feeds.example.com/show"
+        assertEquals(mapOf(url to Fixtures.CRIME_JUNKIE), PodcastFeedShowRepository.linkedPlaylists(user, listOf(url, "https://other.example.com")))
         // Without ?feed=1 only what an older app can play is listed
         assertEquals((5 downTo 1).map { Eps.id(it) }, episodes(id, withFeed = false).map { it.videoId })
     }

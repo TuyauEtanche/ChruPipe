@@ -1,5 +1,6 @@
 package com.chrupipe.routes
 
+import com.chrupipe.database.repositories.PodcastFeedShowRepository
 import com.chrupipe.database.repositories.PodcastCatalogRepository
 import com.chrupipe.database.repositories.PodcastEpisodeRepository
 import com.chrupipe.database.repositories.PodcastSubscriptionRepository
@@ -54,7 +55,9 @@ fun Route.podcastRoutes() {
                 call.application.environment.log.warn("podcast list unreadable: {}", e.javaClass.simpleName)
                 null
             }
-            call.respond(PodcastDirectorySearchResponse(found != null, found.orEmpty()))
+            val userId = call.userId
+            val results = withContext(Dispatchers.IO) { withLinkedPlaylists(userId, found.orEmpty()) }
+            call.respond(PodcastDirectorySearchResponse(found != null, results))
         }
 
         get("/search") {
@@ -362,4 +365,11 @@ private suspend fun PipelineContext<Unit, ApplicationCall>.episodeList() {
         PodcastEpisodeRepository.Page.NoShow ->
             call.respond(HttpStatusCode.NotFound, PodcastApiError("Show not found", "not_found"))
     }
+}
+
+/** So search can leave out the YouTube playlists that are already one of these shows */
+private fun withLinkedPlaylists(userId: Int, shows: List<PodcastDirectoryShow>): List<PodcastDirectoryShow> {
+    val feeds = shows.associate { it.indexId to runCatching { PodcastDirectory.store.find(it.indexId)?.second }.getOrNull() }
+    val linked = PodcastFeedShowRepository.linkedPlaylists(userId, feeds.values.filterNotNull())
+    return shows.map { it.copy(youtubePlaylistId = linked[feeds[it.indexId]]) }
 }

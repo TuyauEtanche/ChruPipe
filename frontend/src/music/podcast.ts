@@ -13,7 +13,10 @@ export function podcastShowPath(id: number): string {
 
 /** An episode as a track for the audio engine */
 export function episodeTrack(episode: PodcastEpisode, show: Pick<PodcastShow, 'id' | 'title' | 'thumbnailUrl'>): MusicTrack {
+  const youtubeId = episode.audioSource === 'publisher' ? null
+    : episode.youtubeId && episode.youtubeId !== episode.videoId ? episode.youtubeId : undefined
   return {
+    ...(youtubeId !== undefined ? { youtubeId } : {}),
     id: episode.videoId,
     title: episode.title,
     artist: show.title,

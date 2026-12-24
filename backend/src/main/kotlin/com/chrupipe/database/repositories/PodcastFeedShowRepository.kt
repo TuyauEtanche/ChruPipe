@@ -44,6 +44,20 @@ object PodcastFeedShowRepository {
         )
     }
 
+    /**
+     * The YouTube playlist matched with each of these feeds. Shows of the public list count for everybody (their playlist
+     * was found by search); a reused playlist show only for the profiles that may see it.
+     */
+    fun linkedPlaylists(userId: Int, feedUrls: Collection<String>): Map<String, String> {
+        val t = PodcastShowsTable
+        val matched = readTransaction {
+            t.selectAll().where { (t.feedUrl inList feedUrls) and t.youtubePlaylistId.isNotNull() }.toList()
+        }
+        return matched
+            .filter { it[t.sourceType] == SourceType.PODCAST_FEED || PodcastCatalogRepository.findVisible(it[t.id], userId) != null }
+            .associate { it[t.feedUrl]!! to it[t.youtubePlaylistId]!! }
+    }
+
     fun setPlaylistLookup(showId: Int, playlistId: String?, now: LocalDateTime) = transaction {
         PodcastShowsTable.update({ PodcastShowsTable.id eq showId }) {
             if (playlistId != null) it[youtubePlaylistId] = playlistId

@@ -18,6 +18,7 @@
  * screen, so a download only moves while ChruPipe is open; it carries on from
  * the last piece when the app comes back or the connection returns.
  */
+import { publisherAudioUrl, youtubeIdOf } from '../music/playbackKind'
 import { downloadApi, extractorApi } from '../api/client'
 import { ALL_SPONSOR_CATEGORIES, fetchSponsorSegmentsOrThrow } from '../api/sponsorblock'
 import type { MusicTrack } from '../types'
@@ -358,9 +359,12 @@ const SEGMENTS_MAX_AGE_MS = 7 * 24 * 60 * 60_000
 const SEGMENTS_PER_START = 20
 const YOUTUBE_ID = /^[\w-]{11}$/
 
+/** A saved song is its own video; a saved episode may be paired with one, or have none */
+const youtubeIdOfItem = (item: Pick<OfflineItem, 'id' | 'track'>) => youtubeIdOf({ id: item.id, youtubeId: item.track?.youtubeId })
+
 /** Needs segments (never fetched, or too old); ids that aren't YouTube's have none */
 export function needsSegments(item: OfflineItem, now = Date.now()): boolean {
-  if (item.status !== 'done' || !YOUTUBE_ID.test(item.id)) return false
+  if (item.status !== 'done' || !YOUTUBE_ID.test(youtubeIdOfItem(item) ?? '')) return false
   return item.segments === undefined || item.segmentsAt === undefined || now - item.segmentsAt > SEGMENTS_MAX_AGE_MS
 }
 
@@ -370,8 +374,9 @@ export function needsSegments(item: OfflineItem, now = Date.now()): boolean {
  */
 async function saveSegments(item: OfflineItem): Promise<boolean> {
   try {
-    if (!YOUTUBE_ID.test(item.id) || isOffline()) return false
-    const found = await fetchSponsorSegmentsOrThrow(item.id, ALL_SPONSOR_CATEGORIES)
+    const youtubeId = youtubeIdOfItem(item)
+    if (!youtubeId || !YOUTUBE_ID.test(youtubeId) || isOffline()) return false
+    const found = await fetchSponsorSegmentsOrThrow(youtubeId, ALL_SPONSOR_CATEGORIES)
     // Re-read: it may have been removed while asking, and must not come back
     const latest = await getItem(item.key)
     if (!latest || latest.status !== 'done') return false
@@ -515,13 +520,16 @@ interface SongLink {
 }
 
 /** A song's link through ChruPipe's proxy; reuses one looked up ahead of time */
-function lookUp(song: Pick<OfflineItem, 'id' | 'songQuality'>, fresh = false): Promise<SongLink> {
+function lookUp(song: Pick<OfflineItem, 'id' | 'songQuality' | 'track'>, fresh = false): Promise<SongLink> {
+  const youtubeId = youtubeIdOfItem(song)
+  // Publisher audio has one fixed address on the server, and only one size
+  if (youtubeId === null) return Promise.resolve({ url: publisherAudioUrl(song.id), exact: 0 })
   const quality = song.songQuality ?? 'normal'
   const cacheKey = `${song.id}:${quality}`
   const cached = links.get(cacheKey)
   if (!fresh && cached && Date.now() - cached.at < LINK_MAX_AGE_MS) return cached.link
   const link = (async () => {
-    const stream = await extractorApi.getStreamById(song.id)
+    const stream = await extractorApi.getStreamById(youtubeId)
     const audio = pickSongAudio(stream, quality)
     if (!audio) throw new GiveUp('This song has no sound to save')
     return { url: proxyMediaUrl(audio.url), exact: exactLength(audio.url) }
