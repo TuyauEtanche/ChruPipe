@@ -11,6 +11,15 @@ menu. When releasing, bump `version` in `frontend/package.json` and
 - Server settings and profiles moved to a new Admin area, in the profile menu for admins
   (Refs #92). Removing a profile now asks you to type its name.
 
+## 2.50.1 — 2026-12-24
+
+- The mini player no longer lets you like a podcast episode as a song. Episodes get
+  a "Back 15 seconds" button there instead. An episode you already liked stays in
+  Liked songs until you remove it (#153).
+- In the light theme the player's seek bar and play button were nearly invisible.
+  The phone's Now Playing screen is now always dark, and the computer's player bar
+  follows the theme (#153).
+
 ## 2.50.0 — 2026-12-24
 
 - Settings are split into categories; on desktop they use the full width. On a phone you
@@ -250,7 +259,6 @@ menu. When releasing, bump `version` in `frontend/package.json` and
   page now always shows Videos, Shorts, Live and Playlists, in YouTube's order,
   even when one is empty, and Shorts and Live open their own lists that load as
   you scroll (Refs #95).
-
 
 ## 2.37.0 — 2026-12-21
 

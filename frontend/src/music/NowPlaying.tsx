@@ -70,7 +70,7 @@ export default function NowPlaying() {
   return (
     <div
       // Computers on the Music side use their own full-screen view (desktop/FullScreenPlayer)
-      className={`fixed inset-0 z-50 flex flex-col bg-gradient-to-b from-neutral-800 to-neutral-950 text-primary ${musicMode ? 'md:hidden' : ''}
+      className={`player-dark fixed inset-0 z-50 flex flex-col bg-gradient-to-b from-neutral-800 to-neutral-950 text-primary ${musicMode ? 'md:hidden' : ''}
                  pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]`}
       role="dialog"
       aria-label="Now playing"
