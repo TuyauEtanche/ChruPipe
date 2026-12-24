@@ -105,20 +105,21 @@ const COVER_INDEX = -1
 /** An old cover that can't be read by then is given up on, so the list still opens */
 const OLD_COVER_TIMEOUT_MS = 5000
 
-/** Keeps an item's cover; false if the item was removed meanwhile */
-export async function putCover(key: string, data: ArrayBuffer, type: string): Promise<boolean> {
+/** Keeps an item's cover. Gives the item as it is now, or undefined if it was removed meanwhile */
+export async function putCover(key: string, data: ArrayBuffer, type: string): Promise<OfflineItem | undefined> {
   const db = await openDb()
   const tx = db.transaction([ITEMS, PIECES], 'readwrite')
   const done = finished(tx)
   done.catch(() => {}) // reported by the await below
-  const item = await result(tx.objectStore(ITEMS).get(key)) as OfflineItem | undefined
+  let item = await result(tx.objectStore(ITEMS).get(key)) as OfflineItem | undefined
   if (item) {
+    item = { ...item, hasCover: true }
     const cover: StoredCover = { key, index: COVER_INDEX, data, type }
     tx.objectStore(PIECES).put(cover)
-    tx.objectStore(ITEMS).put({ ...item, hasCover: true })
+    tx.objectStore(ITEMS).put(item)
   }
   await done
-  return item !== undefined
+  return item
 }
 
 /** The saved cover picture, if there is one */

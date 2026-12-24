@@ -28,8 +28,8 @@ vi.mock('../api/sponsorblock', () => ({
 import {
   needsSegments, pickNext, removeList, removeSaved, retrySaved, saveList, saveSongs, saveVideo, songsOnlyIn, testing,
 } from './downloader'
-import { getItem, listLists, putItem, readCover, readFile, resetDatabaseForTests } from './db'
-import { setSongQuality, useOfflineStore } from './useOfflineStore'
+import { getItem, listLists, putItem, putList, readCover, readFile, resetDatabaseForTests } from './db'
+import { refreshOffline, setSongQuality, useOfflineStore } from './useOfflineStore'
 import { listKey, offlineKey, type OfflineItem, type OfflineList } from './types'
 
 const OWNER = 7
@@ -505,5 +505,28 @@ describe('covers', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1)
     expect(await getItem(songKey)).toEqual({ ...saved, hasCover: true })
     expect(await (await readCover(songKey))?.text()).toBe('picture')
+  })
+
+  it('fetched at app start never undo a change made meanwhile', async () => {
+    const list: OfflineList = { key: listKey(OWNER, 'PL'), owner: OWNER, id: 'PL', label: 'Playlist', title: 'PL', trackIds: ['song1'], addedAt: 1 }
+    await putItem({
+      key: songKey, kind: 'song', id: 'song1', owner: OWNER, title: 'Song', artist: 'Band', duration: 1, thumbnailUrl,
+      status: 'done', bytes: 1, total: 1, pieces: 1, mimeType: 'audio/mp4', addedAt: 1, attempts: 0, alone: false,
+    })
+    await putList(list)
+    await refreshOffline()
+    let arrive!: (r: Response) => void
+    const fetchMock = vi.fn(() => new Promise<Response>(resolve => { arrive = resolve }))
+    vi.stubGlobal('fetch', fetchMock)
+    const repair = testing.repairCovers()
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled())
+    // Saved for itself while its cover is on the way
+    await saveSongs([song], { alone: true })
+    arrive(picture())
+    await repair
+
+    expect(useOfflineStore.getState().items[songKey]).toMatchObject({ alone: true, hasCover: true })
+    await removeList(list.key)
+    expect(await getItem(songKey)).toBeDefined()
   })
 })
