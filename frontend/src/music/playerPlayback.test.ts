@@ -168,6 +168,8 @@ describe('episode progress', () => {
     vi.advanceTimersByTime(2000)
     a.fire('timeupdate')
     expect(progress.get('b')).toBeUndefined()
+    await flush() // b finishes loading
+    expect(progress.get('b')).toBeUndefined()
   })
 
   it('does not overwrite saved progress with 0 while a resumed episode loads', async () => {
