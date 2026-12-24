@@ -6,6 +6,13 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.44.7 — 2026-12-24
+
+- Podcast episodes that aren't downloaded should now start right away on an iPhone and
+  keep their sound when you skip ahead. Safari was reading a long episode's whole file
+  before playing it, and took it for twice its length. It now gets the episode as a
+  playlist of short parts, so it only fetches what it plays (#154).
+
 ## 2.44.6 — 2026-12-24
 
 - Podcast episodes no longer load forever on an iPhone. The phone asks for the rest
