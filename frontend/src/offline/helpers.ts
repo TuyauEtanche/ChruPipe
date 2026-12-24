@@ -146,12 +146,27 @@ export function bytesUsed(items: OfflineItem[]): number {
   return items.reduce((sum, i) => sum + i.bytes, 0)
 }
 
-/** How far along the copy to the phone is, 0–1 (0 while the server prepares a video) */
-export function progressOf(item: OfflineItem): number {
-  if (item.status === 'done') return 1
-  if (item.status === 'preparing') return 0
+/** The server's part of a video, 0–1; null while it hasn't said how big the video is */
+export function serverProgress(item: OfflineItem): number | null {
+  if (!item.preparedTotal) return null
+  return Math.min(1, (item.preparedBytes ?? 0) / item.preparedTotal)
+}
+
+/** How far along the copy to this device is, 0–1 */
+export function copyProgress(item: OfflineItem): number {
   if (item.total <= 0) return 0
   return Math.min(1, item.bytes / item.total)
+}
+
+/**
+ * The whole download, 0–1, for overall rings. A video has two stages of half each:
+ * the server fetching it from YouTube, then the copy to this device.
+ */
+export function progressOf(item: OfflineItem): number {
+  if (item.status === 'done') return 1
+  if (item.kind !== 'video') return copyProgress(item)
+  if (item.status !== 'preparing' && item.total > 0) return 0.5 + copyProgress(item) / 2
+  return (serverProgress(item) ?? 0) / 2
 }
 
 /**

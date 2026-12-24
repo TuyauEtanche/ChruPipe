@@ -236,6 +236,25 @@ describe('saving videos on the phone', () => {
     expect(api.remove).toHaveBeenCalledWith(42)
   })
 
+  it('keeps how much the server has to fetch, and never counts backwards', async () => {
+    api.start.mockResolvedValue({ id: 42 })
+    api.getById
+      .mockResolvedValueOnce({ status: 'DOWNLOADING', downloadedBytes: 3000, fileSize: 10_000 })
+      .mockResolvedValueOnce({ status: 'DOWNLOADING', downloadedBytes: 1000, fileSize: -1 })
+      .mockResolvedValue({ status: 'COMPLETED', downloadedBytes: FILE.length })
+    vi.stubGlobal('fetch', vi.fn(rangeResponse))
+    const seen: string[] = []
+    const stop = useOfflineStore.subscribe(state => {
+      const item = state.items[videoKey]
+      if (item?.status === 'preparing' && item.preparedTotal) seen.push(`${item.preparedBytes}/${item.preparedTotal}`)
+    })
+    await saveVideo(video, '720p')
+    // Two real 2-second polls of the server
+    await vi.waitFor(() => expect(testing.busy()).toBe(false), { timeout: 8000 })
+    stop()
+    expect(new Set(seen)).toEqual(new Set(['3000/10000']))
+  }, 10_000)
+
   it("can't save videos without permission to download", async () => {
     useOfflineStore.setState({ canSaveVideos: false })
     vi.stubGlobal('fetch', vi.fn(rangeResponse))

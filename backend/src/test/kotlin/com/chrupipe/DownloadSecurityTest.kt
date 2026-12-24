@@ -485,8 +485,28 @@ class DownloadSecurityTest {
         val dl = startedId(me, body(stream = client(137), audio = client(140), audioOnly = false))
         assertEquals("COMPLETED", finish(dl))
         assertContentEquals(content(137) + content(140), file(dl).readBytes())
-        assertEquals(2 * 4, env.up.hits.get(), "4 pieces of at most $CHUNK bytes for each of the 2 inputs")
+        assertEquals(2 * 4 + 1, env.up.hits.get(), "4 pieces of at most $CHUNK bytes for each of the 2 inputs, and the audio size request")
         assertEquals(CHUNK.toLong(), muxChunkBytes)
+    }
+
+    @Test
+    fun `a merged download reports the total of both inputs before fetching and holds it while merging`() = withDownloads { env ->
+        val (me, _) = ownerAndKid()
+        val atEachFetch = Collections.synchronizedList(mutableListOf<Pair<Long, Long>>())
+        var atMerge: Pair<Long, Long>? = null
+        var dlId = 0
+        fun progress() = DownloadRepository.getById(dlId)!!.let { it.downloadedBytes to it.fileSize }
+        val guard = downloadUrlGuard
+        val gate = java.util.concurrent.CountDownLatch(1)
+        downloadUrlGuard = { url, target -> gate.await(); atEachFetch += progress(); guard(url, target) }
+        val mux = muxRunner
+        muxRunner = { id, v, a, s, lang, out, phone -> atMerge = progress(); mux(id, v, a, s, lang, out, phone) }
+        dlId = startedId(me, body(stream = client(137), audio = client(140), audioOnly = false))
+        gate.countDown()
+        assertEquals("COMPLETED", finish(dlId))
+        val both = 2L * size
+        assertEquals(size.toLong() to both, atEachFetch[5], "once the video is in, the total covers the audio too")
+        assertEquals(both to both, atMerge)
     }
 
     @Test

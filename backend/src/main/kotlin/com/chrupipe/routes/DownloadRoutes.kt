@@ -306,15 +306,19 @@ private suspend fun muxDownload(
     val audioFile = audioUrl?.let { File.createTempFile("newpipe-audio-", ".stream", outputFile.parentFile) }
     val subtitleFile = subtitleUrl?.let { File.createTempFile("newpipe-subtitle-", ".vtt", outputFile.parentFile) }
     try {
-        val videoBytes = downloadMuxInput(videoUrl, DownloadSafety.Target.MEDIA, videoFile, downloadId, 0)
+        // The audio's size is asked for up front, so progress has a total from the start
+        val audioSize = if (audioUrl != null) mediaSize(audioUrl) else 0L
+        val videoBytes = downloadMuxInput(videoUrl, DownloadSafety.Target.MEDIA, videoFile, downloadId, 0, audioSize)
         val audioBytes = if (audioUrl != null && audioFile != null) {
-            downloadMuxInput(audioUrl, DownloadSafety.Target.MEDIA, audioFile, downloadId, videoBytes)
+            downloadMuxInput(audioUrl, DownloadSafety.Target.MEDIA, audioFile, downloadId, videoBytes, 0)
         } else {
             0L
         }
         if (subtitleUrl != null && subtitleFile != null) {
-            downloadMuxInput(subtitleUrl, DownloadSafety.Target.SUBTITLE, subtitleFile, downloadId, videoBytes + audioBytes)
+            downloadMuxInput(subtitleUrl, DownloadSafety.Target.SUBTITLE, subtitleFile, downloadId, videoBytes + audioBytes, 0)
         }
+        // Everything is fetched: progress stays full while the tracks are merged
+        reportProgress(downloadId, videoBytes + audioBytes, videoBytes + audioBytes)
         muxRunner(downloadId, videoFile, audioFile, subtitleFile, subtitleLanguage, outputFile, forPhone)
     } finally {
         videoFile.delete()
@@ -339,6 +343,31 @@ internal fun parseContentRange(header: String?): ContentRange? {
 }
 
 /**
+ * How big a media input is, from a one-byte ranged request; null if the host doesn't
+ * say. Only used for the progress total: [downloadMuxInput] still checks every piece.
+ */
+private suspend fun mediaSize(url: String): Long? = try {
+    val client = streamClient(url)
+    fetchChecked(url, DownloadSafety.Target.MEDIA, post = usesPostRequest(client), headers = {
+        append(HttpHeaders.UserAgent, userAgentForStream(client))
+        append(HttpHeaders.AcceptEncoding, "identity")
+        append(HttpHeaders.Range, "bytes=0-0")
+    }) { response ->
+        if (response.status == HttpStatusCode.Forbidden || response.status == HttpStatusCode.Gone) {
+            throw LinkRefused("YouTube answered HTTP ${response.status.value} to a size request", url)
+        }
+        if (response.status != HttpStatusCode.PartialContent) null
+        else parseContentRange(response.headers[HttpHeaders.ContentRange])?.total
+    }
+} catch (e: LinkRefused) {
+    throw e
+} catch (e: kotlinx.coroutines.CancellationException) {
+    throw e
+} catch (_: Exception) {
+    null
+}
+
+/**
  * One input of a muxed download, whole, into [outputFile].
  *
  * Media is asked for in ranged pieces and every piece must be exactly what was asked for:
@@ -355,7 +384,9 @@ private suspend fun downloadMuxInput(
     target: DownloadSafety.Target,
     outputFile: File,
     downloadId: Int,
-    priorBytes: Long
+    priorBytes: Long,
+    /** Size of the inputs still to come after this one; null if unknown */
+    bytesAfter: Long?
 ): Long {
     val post = usesPostRequest(streamClient(url))
     val userAgent = userAgentForStream(streamClient(url))
@@ -364,6 +395,7 @@ private suspend fun downloadMuxInput(
     var position = 0L
     var total: Long? = null
     var lastProgressUpdateBytes = priorBytes
+    fun overall(inputSize: Long) = bytesAfter?.let { priorBytes + inputSize + it } ?: -1L
     BufferedOutputStream(FileOutputStream(outputFile), DOWNLOAD_BUFFER_SIZE).use { outputStream ->
         val buffer = ByteArray(DOWNLOAD_BUFFER_SIZE)
         do {
@@ -410,8 +442,9 @@ private suspend fun downloadMuxInput(
                         if (expected >= 0 && got > expected) throw DownloadFailure("YouTube sent more than the announced $expected bytes")
                         body.write(buffer, 0, read)
                         val totalDownloaded = priorBytes + from + got
-                        if (totalDownloaded - lastProgressUpdateBytes >= PROGRESS_UPDATE_BYTES) {
-                            reportProgress(downloadId, totalDownloaded, -1)
+                        // Captions are tiny and not part of the total
+                        if (ranged && totalDownloaded - lastProgressUpdateBytes >= PROGRESS_UPDATE_BYTES) {
+                            reportProgress(downloadId, totalDownloaded, overall(total!!))
                             lastProgressUpdateBytes = totalDownloaded
                         }
                     }
@@ -426,7 +459,7 @@ private suspend fun downloadMuxInput(
         } while (position < total!!)
     }
     if (position != total) throw DownloadFailure("YouTube sent $position of $total bytes")
-    reportProgress(downloadId, priorBytes + position, -1)
+    if (ranged) reportProgress(downloadId, priorBytes + position, overall(position))
     return position
 }
 
@@ -484,6 +517,8 @@ private suspend fun muxLocalTracks(
         start()
     }
 
+    // What was fetched; the merged file's size would make progress go backwards
+    val inputBytes = videoFile.length() + (audioFile?.length() ?: 0L)
     try {
         var outputClosed = false
         var lastProgressUpdate = 0L
@@ -502,7 +537,7 @@ private suspend fun muxLocalTracks(
 
             val now = System.currentTimeMillis()
             if (now - lastProgressUpdate >= PROGRESS_UPDATE_INTERVAL_MS) {
-                reportProgress(downloadId, outputFile.length(), -1)
+                reportProgress(downloadId, inputBytes, inputBytes)
                 lastProgressUpdate = now
             }
         }

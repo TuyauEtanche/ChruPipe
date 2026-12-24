@@ -16,7 +16,7 @@ import { setSongQuality, useOfflineStore } from '../offline/useOfflineStore'
 import { readCover } from '../offline/db'
 import { removeSaved, retrySaved } from '../offline/downloader'
 import {
-  batchProgress, bytesUsed, formatBytes, isAppleMobile, isHomeScreenApp, listProgress, progressOf, savedSongsOf, sections,
+  batchProgress, bytesUsed, copyProgress, formatBytes, isAppleMobile, isHomeScreenApp, listProgress, savedSongsOf, sections, serverProgress,
   qualitySavings, SONG_QUALITY_INFO, spaceSummary,
 } from '../offline/helpers'
 import type { OfflineItem, OfflineList, SongQuality } from '../offline/types'
@@ -251,15 +251,23 @@ function VideoRow({ item }: { item: OfflineItem }) {
 function ProgressRow({ item }: { item: OfflineItem }) {
   const cover = useCoverUrl(item)
   const failed = item.status === 'failed'
+  const preparing = item.status === 'preparing'
+  const server = serverProgress(item)
+  // null: the server is working but hasn't said how big the video is
+  const bar = preparing ? server : copyProgress(item)
+  const sizes = (done: number, total: number) => `${formatBytes(done)} of ${formatBytes(total)}`
+  const toDevice = item.total > 0 ? sizes(item.bytes, item.total) : formatBytes(item.bytes)
   const status = failed
     ? item.error ?? "Couldn't download"
     : item.status === 'queued'
       ? 'Waiting'
-      : item.status === 'preparing'
-        ? `The server is preparing the video${item.preparedBytes ? ` · ${formatBytes(item.preparedBytes)}` : ''}`
-        : item.total > 0
-          ? `${formatBytes(item.bytes)} of ${formatBytes(item.total)}`
-          : formatBytes(item.bytes)
+      : preparing
+        ? server === null
+          ? `Server: getting the video${item.preparedBytes ? ` · ${formatBytes(item.preparedBytes)}` : ''}`
+          : server >= 1
+            ? 'Server: finishing the video'
+            : `Server: ${sizes(item.preparedBytes ?? 0, item.preparedTotal ?? 0)}`
+        : item.kind === 'video' ? `To this device: ${toDevice}` : toDevice
   return (
     <div className="flex items-center gap-3 rounded-xl bg-neutral-900 p-2 pr-3" data-testid="saving">
       <CoverImage src={cover} className={`${item.kind === 'video' ? 'aspect-video w-20' : 'h-11 w-11'} shrink-0 rounded bg-neutral-800 object-cover`} />
@@ -271,7 +279,8 @@ function ProgressRow({ item }: { item: OfflineItem }) {
         </p>
         {!failed && (
           <div className="mt-1.5 h-1 rounded-full bg-neutral-700">
-            <div className="h-1 rounded-full bg-red-600 transition-all" style={{ width: `${progressOf(item) * 100}%` }} />
+            <div className={`h-1 rounded-full bg-red-600 transition-all ${bar === null ? 'animate-pulse opacity-40' : ''}`}
+              style={{ width: `${(bar ?? 1) * 100}%` }} />
           </div>
         )}
       </div>
