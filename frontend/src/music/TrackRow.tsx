@@ -2,6 +2,8 @@
  * One song in a list: tap to play, ⋮ for Play next, Add to queue, Start radio,
  * Like, Add to playlist, Download to device and Go to artist.
  */
+import { isPublisherAudio } from './playbackKind'
+import { PublisherBadge } from './PodcastParts'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowDownToLine, CircleArrowDown, Heart, HeartOff, ListEnd, ListPlus, ListStart, Loader, MoreVertical, Radio, Trash2, User } from 'lucide-react'
@@ -89,6 +91,7 @@ export default function TrackRow({ track, onPlay, number, trailing, menuExtra, c
           <span className="flex items-center gap-1 text-xs text-neutral-400">
             {savedDone && <CircleArrowDown size={13} className="shrink-0 text-green-500" aria-label="On this device" />}
             {saving && <Loader size={13} className="shrink-0 animate-spin text-neutral-400" aria-label="Downloading to this device" />}
+            {isPublisherAudio(track) && <PublisherBadge />}
             <span className="truncate">{track.artist}{track.duration > 0 ? ` · ${formatTrackTime(track.duration)}` : ''}</span>
           </span>
         </span>
@@ -112,11 +115,14 @@ export default function TrackRow({ track, onPlay, number, trailing, menuExtra, c
           <div role="menu" className={clsx('absolute right-0 z-30 w-56', menuUp ? 'bottom-full mb-1' : 'top-full mt-1', 'overflow-hidden rounded-lg border border-neutral-700 bg-neutral-800 shadow-xl')}>
             {menuItem('Play next', ListStart, () => playNext(track))}
             {menuItem('Add to queue', ListEnd, () => addToQueue(track))}
-            {menuItem('Start radio', Radio, () => startRadio(track))}
-            {liked
-              ? menuItem('Remove from liked songs', HeartOff, () => toggleLike.mutate({ track, liked: false }))
-              : menuItem('Like', Heart, () => toggleLike.mutate({ track, liked: true }))}
-            {menuItem('Add to playlist', ListPlus, () => addToMusicPlaylist([track]))}
+            {/* These look the track up on YouTube by its id, which a feed episode's id isn't */}
+            {track.youtubeId === undefined && <>
+              {menuItem('Start radio', Radio, () => startRadio(track))}
+              {liked
+                ? menuItem('Remove from liked songs', HeartOff, () => toggleLike.mutate({ track, liked: false }))
+                : menuItem('Like', Heart, () => toggleLike.mutate({ track, liked: true }))}
+              {menuItem('Add to playlist', ListPlus, () => addToMusicPlaylist([track]))}
+            </>}
             {saved && saved.status !== 'failed'
               ? menuItem(savedDone ? 'Remove from device' : 'Stop downloading', Trash2, () => { void removeSaved(saved.key) })
               : menuItem('Download to device', ArrowDownToLine, () => { void saveSongs([track]) })}

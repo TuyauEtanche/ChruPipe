@@ -82,6 +82,23 @@ afterEach(async () => {
 })
 
 describe('saving songs on the phone', () => {
+  it('saves publisher audio through the server route, and a paired episode from its video', async () => {
+    const urls: string[] = []
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      urls.push(String(url))
+      return url.includes('hqdefault') ? new Response('', { status: 404 }) : rangeResponse(url, init)
+    }))
+    const episode = { ...song, kind: 'podcast' as const }
+    await saveSongs([{ ...episode, id: 'rss_only', youtubeId: null }])
+    await settle()
+    expect(urls).toContain('/api/podcasts/episodes/rss_only/audio')
+    expect(api.getStreamById).not.toHaveBeenCalled()
+
+    await saveSongs([{ ...episode, id: 'rss_paired', youtubeId: 'aaaaaaaaaaa' }])
+    await settle()
+    expect(api.getStreamById.mock.calls.map(c => c[0])).toEqual(['aaaaaaaaaaa'])
+  })
+
   it('saves a song in pieces with its exact length', async () => {
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
       if (url.includes('hqdefault')) return new Response('', { status: 404 })

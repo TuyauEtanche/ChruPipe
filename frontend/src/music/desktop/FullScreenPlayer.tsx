@@ -5,6 +5,7 @@
  * page (top bar and panels too); only the player bar stays, at the bottom. The browser
  * also goes full screen when it allows it; Escape or the button leaves.
  */
+import { youtubeIdOf } from '../playbackKind'
 import { useEffect } from 'react'
 import { Minimize2 } from 'lucide-react'
 import { thumbnailUrl } from '../../utils/playback'
@@ -58,8 +59,8 @@ export default function FullScreenPlayer() {
         </button>
       </div>
       <div className="flex justify-center px-6 py-4">
-        {track.kind === 'podcast' && videoOn
-          ? <EpisodeVideo key={track.id} videoId={track.id} className="max-w-[min(48rem,70vh)]" />
+        {track.kind === 'podcast' && videoOn && youtubeIdOf(track)
+          ? <EpisodeVideo key={track.id} videoId={youtubeIdOf(track)!} className="max-w-[min(48rem,70vh)]" />
           : <img src={thumbnailUrl(track.thumbnailUrl)} alt=""
               className="aspect-square w-full max-w-[min(36rem,60vh)] rounded-xl object-cover bg-neutral-800 shadow-2xl" />}
       </div>

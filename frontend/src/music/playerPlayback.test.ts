@@ -43,7 +43,7 @@ class FakeAudio extends EventTarget {
   }
 }
 
-const ep = (id: string, kind: 'podcast' | 'music' = 'podcast') =>
+const ep = (id: string, kind: 'podcast' | 'music' = 'podcast'): import('../types').MusicTrack =>
   ({ id, title: id, artist: 'Show', duration: 3600, thumbnailUrl: '', kind })
 
 const flush = async () => { for (let i = 0; i < 10; i++) await Promise.resolve() }
@@ -983,5 +983,30 @@ describe('similar songs from the queue (#153)', () => {
     p.startRadio(ep('a', 'music'))
     await flush()
     expect(ids()).toEqual(['a', 'r1', 'r2'])
+  })
+})
+
+describe('feed episodes', () => {
+  const lookups = async () => vi.mocked((await import('../api/client')).extractorApi.getStreamById)
+  const offline = async () => vi.mocked((await import('../offline/files')).savedSongFile)
+
+  it('a paired episode streams its YouTube video', async () => {
+    (await offline()).mockRejectedValue(new Error('not saved'))
+    const asked = await lookups()
+    asked.mockClear()
+    await startPlaying([{ ...ep('rss_one'), youtubeId: 'aaaaaaaaaaa' }])
+    expect(asked.mock.calls.map(c => c[0])).toEqual(['aaaaaaaaaaa'])
+  })
+
+  it('publisher audio streams from the server route, with no YouTube or SponsorBlock lookup', async () => {
+    (await offline()).mockRejectedValue(new Error('not saved'))
+    const asked = await lookups()
+    const sponsor = vi.mocked((await import('../api/sponsorblock')).fetchSponsorSegments)
+    asked.mockClear()
+    sponsor.mockClear()
+    const a = await startPlaying([{ ...ep('rss_two'), youtubeId: null }])
+    expect(a.src).toBe('/api/podcasts/episodes/rss_two/audio')
+    expect(asked).not.toHaveBeenCalled()
+    expect(sponsor).not.toHaveBeenCalled()
   })
 })

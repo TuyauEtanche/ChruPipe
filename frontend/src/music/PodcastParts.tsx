@@ -11,7 +11,7 @@ import clsx from 'clsx'
 import type { MusicTrack, PodcastEpisode } from '../types'
 import { thumbnailUrl } from '../utils/playback'
 import { cancelSleepTimer, cycleRate, forward, rewind, sleepAtEndOfTrack, startSleepTimer, toggle } from './player'
-import { FORWARD_S, REWIND_S, formatRate } from './playbackKind'
+import { FORWARD_S, REWIND_S, formatRate, youtubeIdOf } from './playbackKind'
 import { SLEEP_MINUTES } from './sleepTimer'
 import { useSleepLabel } from './useSleepLabel'
 import { selectCurrentTrack, useMusicStore } from './useMusicStore'
@@ -19,19 +19,32 @@ import { episodeProgress } from './episodeProgress'
 import { episodeState, formatMinutes, podcastShowPath, watchEpisodePath, type EpisodeState } from './podcast'
 import { episodeMetaLine, episodeSummary, type EpisodeDownload } from './podcastEpisodes'
 
-/** A show in a list: cover, title, publisher */
+/** Marks an episode that isn't on YouTube: words, not only a colour */
+export function PublisherBadge({ className }: { className?: string }) {
+  return (
+    <span data-testid="publisher-badge"
+      className={clsx('inline-block shrink-0 whitespace-nowrap rounded border border-sky-400/60 px-1 text-[10px] font-semibold leading-4 text-sky-300', className)}>
+      Publisher audio
+    </span>
+  )
+}
+
+/** A show in a list: cover, title, publisher. No id: a listed show nobody here follows yet, so there is no page to open */
 export function ShowRow({ id, title, publisher, thumbnail, trailing }: {
-  id: number; title: string; publisher: string; thumbnail: string; trailing?: React.ReactNode
+  id: number | null; title: string; publisher: string; thumbnail: string; trailing?: React.ReactNode
 }) {
+  const body = <>
+    {thumbnail ? <img src={thumbnailUrl(thumbnail)} alt="" loading="lazy" className="h-14 w-14 shrink-0 rounded-md object-cover bg-neutral-800" />
+      : <span className="h-14 w-14 shrink-0 rounded-md bg-neutral-800" />}
+    <span className="min-w-0">
+      <span className="block truncate text-sm text-primary">{title}</span>
+      <span className="block truncate text-xs text-neutral-400">Podcast{publisher ? ` · ${publisher}` : ''}</span>
+    </span>
+  </>
   return (
     <div className="flex items-center gap-3 rounded-lg px-2 py-2 hover:bg-neutral-800/70">
-      <Link to={podcastShowPath(id)} className="flex min-w-0 flex-1 items-center gap-3">
-        <img src={thumbnailUrl(thumbnail)} alt="" loading="lazy" className="h-14 w-14 shrink-0 rounded-md object-cover bg-neutral-800" />
-        <span className="min-w-0">
-          <span className="block truncate text-sm text-primary">{title}</span>
-          <span className="block truncate text-xs text-neutral-400">Podcast{publisher ? ` · ${publisher}` : ''}</span>
-        </span>
-      </Link>
+      {id != null ? <Link to={podcastShowPath(id)} className="flex min-w-0 flex-1 items-center gap-3">{body}</Link>
+        : <div className="flex min-w-0 flex-1 items-center gap-3">{body}</div>}
       {trailing}
     </div>
   )
@@ -92,7 +105,10 @@ export function EpisodeRow({
             {isNew && <span data-testid="new-dot" role="img" aria-label="New episode" className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-blue-500" />}
             <span className="line-clamp-2">{episode.title}</span>
           </p>
-          <p className="mt-0.5 truncate text-xs text-neutral-400">{showTitle}</p>
+          <p className="mt-0.5 flex items-center gap-2 text-xs text-neutral-400">
+            <span className="truncate">{showTitle}</span>
+            {episode.audioSource === 'publisher' && <PublisherBadge />}
+          </p>
           {summary && (
             <p data-testid="episode-description" onClick={canExpand ? () => setExpanded(v => !v) : undefined}
               role={canExpand ? 'button' : undefined} tabIndex={canExpand ? 0 : undefined} aria-expanded={canExpand ? expanded : undefined}
@@ -109,7 +125,7 @@ export function EpisodeRow({
         <span className="flex-1" />
         {canDownload && <DownloadButton title={episode.title} download={download} onDownload={onDownload} onRemove={onRemoveDownload} />}
         <EpisodeMenu title={episode.title} played={state.state === 'played'} download={download} canDownload={canDownload}
-          onWatch={onWatch} onDownload={onDownload} onRemove={onRemoveDownload} onMarkPlayed={onMarkPlayed} onMarkUnplayed={onMarkUnplayed} />
+          onWatch={episode.audioSource === 'publisher' ? undefined : onWatch} onDownload={onDownload} onRemove={onRemoveDownload} onMarkPlayed={onMarkPlayed} onMarkUnplayed={onMarkUnplayed} />
         <button type="button" onClick={onPlay} aria-hidden tabIndex={-1}
           className="shrink-0 rounded-full bg-white p-2.5 text-black hover:scale-105">
           {current && playing ? <Pause size={16} fill="currentColor" /> : <Play size={16} fill="currentColor" />}
@@ -173,7 +189,7 @@ function MiniRing({ progress }: { progress: number }) {
 /** "…": played or not, download or remove, watch the video */
 function EpisodeMenu({ title, played, download, canDownload, onWatch, onDownload, onRemove, onMarkPlayed, onMarkUnplayed }: {
   title: string; played: boolean; download: EpisodeDownload; canDownload: boolean
-  onWatch: () => void; onDownload?: () => void; onRemove?: () => void; onMarkPlayed?: () => void; onMarkUnplayed?: () => void
+  onWatch?: () => void; onDownload?: () => void; onRemove?: () => void; onMarkPlayed?: () => void; onMarkUnplayed?: () => void
 }) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
@@ -216,7 +232,8 @@ export function savedEpisodeState(episode: PodcastEpisode): EpisodeState {
  */
 export function useWatchEpisode() {
   const navigate = useNavigate()
-  return (videoId: string) => {
+  /** `videoId` is the episode's identity; `youtubeId` the video to open (they differ for feed episodes) */
+  return (videoId: string, youtubeId: string = videoId) => {
     const state = useMusicStore.getState()
     const current = selectCurrentTrack(state)
     let at = 0
@@ -227,7 +244,7 @@ export function useWatchEpisode() {
       const saved = episodeProgress.get(videoId)
       if (saved && !saved.done) at = saved.position
     }
-    navigate(watchEpisodePath(videoId, at))
+    navigate(watchEpisodePath(youtubeId, at))
   }
 }
 
@@ -260,9 +277,11 @@ export function WatchButton({ track, size, inline = false }: { track: MusicTrack
   const watch = useWatchEpisode()
   const open = useMusicStore(s => s.episodeVideo)
   const shown = inline && open
+  const youtubeId = youtubeIdOf(track)
+  if (youtubeId === null) return null // publisher audio has no video
   return (
     <button type="button" aria-pressed={inline ? shown : undefined}
-      onClick={() => (inline ? useMusicStore.setState({ episodeVideo: !open }) : watch(track.id))}
+      onClick={() => (inline ? useMusicStore.setState({ episodeVideo: !open }) : watch(track.id, youtubeId))}
       aria-label={shown ? 'Hide the video' : 'Watch the video'} title={shown ? 'Hide video' : 'Watch video'}
       className={clsx('rounded-full p-2 hover:bg-white/10', shown ? 'text-red-400' : 'text-neutral-200')}>
       <Tv size={size} />

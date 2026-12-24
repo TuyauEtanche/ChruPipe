@@ -9,7 +9,8 @@ import clsx from 'clsx'
 import { thumbnailUrl } from '../utils/playback'
 import { next, setNowPlayingOpen, toggle } from './player'
 import { DevicesButton } from './DevicesButton'
-import { SkipButton } from './PodcastParts'
+import { PublisherBadge, SkipButton } from './PodcastParts'
+import { isPublisherAudio } from './playbackKind'
 import { selectCurrentTrack, useMusicStore } from './useMusicStore'
 import { useIsLiked, useToggleLike } from './library'
 import { useModeStore } from '../mode/appMode'
@@ -66,8 +67,11 @@ export default function MiniPlayer() {
             <img src={thumbnailUrl(track.thumbnailUrl)} alt="" className="h-10 w-10 shrink-0 rounded object-cover bg-neutral-700" />
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm font-medium text-primary">{track.title}</span>
-              <span className={`block truncate text-xs ${error ? 'text-amber-400' : 'text-neutral-400'}`}>
-                {error ?? (needsTap ? 'Tap play to start' : track.artist)}
+              <span className="flex items-center gap-1.5">
+                {isPublisherAudio(track) && <PublisherBadge />}
+                <span className={`truncate text-xs ${error ? 'text-amber-400' : 'text-neutral-400'}`}>
+                  {error ?? (needsTap ? 'Tap play to start' : track.artist)}
+                </span>
               </span>
             </span>
           </button>

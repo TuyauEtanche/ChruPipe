@@ -28,8 +28,7 @@ import { clampVolume, nextPanel } from './desktop'
 import { musicLog } from './diagnostics'
 import { savedSegments, savedSongFile } from '../offline/files'
 import {
-  clampRate, effectiveRate, FORWARD_S, kindOf, nextRate, REWIND_S, skipTarget, type PlaybackKind,
-} from './playbackKind'
+  clampRate, effectiveRate, FORWARD_S, kindOf, nextRate, REWIND_S, skipTarget, type PlaybackKind, publisherAudioUrl, youtubeIdOf } from './playbackKind'
 import {
   idleInterruption, interruptionEnded, interruptionStarted, intentChanged, pausedBySystem, type InterruptionState,
 } from './interruption'
@@ -292,7 +291,16 @@ function onError() {
 
 /** Where an episode streams from: the app's own link (or the resolver M5 plugs in) */
 function streamSource(track: MusicTrack): Promise<string> {
-  return streamResolver ? streamResolver(track) : songLink(track.id)
+  if (streamResolver) return streamResolver(track)
+  const youtubeId = youtubeIdOf(track)
+  if (youtubeId === null) return Promise.resolve(publisherAudioUrl(track.id))
+  if (youtubeId === track.id) return songLink(track.id)
+  // A feed episode paired with a video: keep the exact length under the episode's own id
+  return songLink(youtubeId).then(url => {
+    const exact = lengths.get(youtubeId)
+    if (exact) lengths.set(track.id, exact)
+    return url
+  })
 }
 
 /** The episode as saved on this phone, or null when it has to be streamed */
@@ -442,7 +450,7 @@ async function recoverStream(track: MusicTrack, playAfter?: boolean) {
   recoveryInFlight = true
   try {
     set({ loading: true, error: null })
-    links.delete(track.id)
+    links.delete(youtubeIdOf(track) ?? track.id)
     await new Promise(resolve => setTimeout(resolve, retryDelayMs(recovery.attempts)))
     // A copy on the phone needs no network to be tried again
     if (!wasSaved && typeof window !== 'undefined' && navigator.onLine === false) {
@@ -767,8 +775,9 @@ async function loadSkipSegments(track: MusicTrack, token: number) {
   const kept = await savedSegments('song', track.id).catch(() => undefined)
   if (token !== loadToken) return
   if (kept) { skipSegments = sponsorSkips(kind, prefs, kept); return }
-  if (navigator.onLine === false) return
-  const found = await fetchSponsorSegments(track.id, wanted)
+  const youtubeId = youtubeIdOf(track)
+  if (youtubeId === null || navigator.onLine === false) return
+  const found = await fetchSponsorSegments(youtubeId, wanted)
   if (token !== loadToken) return
   skipSegments = sponsorSkips(kind, prefs, found.map(s => ({ start: s.startTime, end: s.endTime, category: s.category })))
 }
