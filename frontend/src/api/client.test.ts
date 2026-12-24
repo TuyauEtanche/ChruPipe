@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { apiErrorMessage, isUnreachable } from './client'
+import { apiErrorMessage, isUnreachable, videoUnavailableReason } from './client'
 
 describe('apiErrorMessage', () => {
   it("shows the server's own message", () => {
@@ -29,5 +29,19 @@ describe('apiErrorMessage', () => {
     }
     expect(isUnreachable({ response: { status: 500 } })).toBe(false)
     expect(isUnreachable({ response: { status: 404, data: 'x' } })).toBe(false)
+  })
+})
+
+describe('videoUnavailableReason', () => {
+  it("gives the server's reason for a restricted video", () => {
+    const message = "This video is only for members of its channel, so ChruPipe can't play it."
+    expect(videoUnavailableReason({ response: { status: 400, data: { error: 'video_unavailable', message } } })).toBe(message)
+  })
+
+  it('stays silent for every other failure', () => {
+    expect(videoUnavailableReason({ response: { status: 400, data: { error: 'BAD_REQUEST', message: 'Failed to extract stream' } } })).toBeNull()
+    expect(videoUnavailableReason({ response: { data: '<html></html>' } })).toBeNull()
+    expect(videoUnavailableReason(new Error('Network Error'))).toBeNull()
+    expect(videoUnavailableReason(null)).toBeNull()
   })
 })
