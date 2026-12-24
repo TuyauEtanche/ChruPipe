@@ -6,6 +6,12 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.44.5 — 2026-12-24
+
+- The player no longer says "LIVE" while a video is still loading. It shows
+  "–:–– / –:––" until the length is known, and "LIVE" only for a real live
+  stream (#149).
+
 ## 2.44.2 — 2026-12-24
 
 - Songs and videos saved on an iPhone no longer lose their cover (the blue square
