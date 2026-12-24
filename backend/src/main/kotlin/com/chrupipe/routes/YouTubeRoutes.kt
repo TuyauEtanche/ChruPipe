@@ -23,6 +23,7 @@ import com.chrupipe.services.ExtractorService
 import com.chrupipe.services.MusicService
 import com.chrupipe.services.PageTokenGoneException
 import com.chrupipe.services.StreamExtractionErrorClassifier
+import com.chrupipe.services.VideoUnavailableException
 import io.ktor.http.*
 import io.ktor.server.application.*
 import io.ktor.server.request.*
@@ -85,6 +86,9 @@ fun Route.streamRoutes() {
         try {
             val stream = ExtractorService.getStreams(url)
             call.respond(stream)
+        } catch (e: VideoUnavailableException) {
+            println("[INFO] Stream not available: ${safeForLog(url)}: ${e.message}")
+            throw e
         } catch (e: Exception) {
             e.rethrowGateRefusal()
             val errorMsg = StreamExtractionErrorClassifier.describe(url, e)
@@ -103,6 +107,9 @@ fun Route.streamRoutes() {
         try {
             val stream = ExtractorService.getStreams(url, forMusic = call.parameters["for"] == "music")
             call.respond(stream)
+        } catch (e: VideoUnavailableException) {
+            println("[INFO] Stream not available: ${safeForLog(url)}: ${e.message}")
+            throw e
         } catch (e: Exception) {
             e.rethrowGateRefusal()
             val errorMsg = StreamExtractionErrorClassifier.describe(url, e)
