@@ -56,7 +56,7 @@ describe('ModeSwitch', () => {
   })
 
   it('four or five sides: only the side you are on keeps its name, the others are named icons', () => {
-    const extra = (n: number): Side => ({ id: `x${n}` as AppMode, label: `Extra${n}`, name: '', icon: FlaskConical, home: `/x${n}`, basePath: `/x${n}`, optional: false })
+    const extra = (n: number): Side => ({ id: `x${n}` as AppMode, label: `Extra${n}`, name: '', icon: FlaskConical, home: `/x${n}`, basePath: `/x${n}`, optional: false, tabs: [] })
     for (const count of [1, 2]) {
       const added = Array.from({ length: count }, (_, i) => extra(i))
       SIDES.push(...added)

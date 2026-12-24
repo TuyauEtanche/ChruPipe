@@ -39,7 +39,7 @@ describe('which sides a profile sees', () => {
   it('a new side in the list shows in the switch and in Settings with no other change', () => {
     const fake: Side = {
       id: 'lab' as AppMode, label: 'Lab', name: 'StaveCast Lab', icon: FlaskConical, home: '/lab', basePath: '/lab',
-      optional: true, description: 'Experiments',
+      optional: true, description: 'Experiments', tabs: [],
     }
     SIDES.push(fake)
     try {

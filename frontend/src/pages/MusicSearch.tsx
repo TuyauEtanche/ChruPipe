@@ -16,6 +16,7 @@ import { thumbnailUrl } from '../utils/playback'
 import TrackRow from '../music/TrackRow'
 import PodcastResults from '../music/PodcastSearch'
 import CollectionGrid from '../music/CollectionGrid'
+import OtherSideSearch from '../components/layout/OtherSideSearch'
 import { artistPath } from '../music/library'
 import { playSong } from '../music/player'
 
@@ -73,6 +74,8 @@ export default function MusicSearch() {
           </button>
         )}
       </form>
+
+      <OtherSideSearch current="music" query={query} className="-mt-1 mb-2" />
 
       {query && (
         <div className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:px-0" role="tablist" aria-label="Result type">

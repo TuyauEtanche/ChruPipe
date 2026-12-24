@@ -12,7 +12,7 @@
  */
 
 import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { Shuffle } from 'lucide-react'
 import { extractorApi, servicesApi } from '../api/client'
@@ -20,12 +20,14 @@ import VideoGrid, { VideoGridSkeleton } from '../components/video/VideoGrid'
 import { useSuggestedVideos } from '../videoMenu/hiddenVideos'
 import { ErrorMessage } from '../components/common'
 import { joinPages, useHideChannel, usePopularSeed, useUnhideChannel } from '../popular/hidden'
+import HomeChips from '../components/video/HomeChips'
 import { useLoadMoreOnScroll } from '../hooks/useLoadMoreOnScroll'
 import type { VideoModel } from '../types'
 
 export default function Popular() {
   // Active service tab — defaults to YouTube
   const [activeService, setActiveService] = useState('youtube')
+  const navigate = useNavigate()
   const { seed, reshuffle } = usePopularSeed()
   const hide = useHideChannel()
   const unhide = useUnhideChannel()
@@ -70,6 +72,9 @@ export default function Popular() {
 
   return (
     <div className="p-6">
+
+      {/* Phones: Home's chips, with Popular selected */}
+      <HomeChips selected="popular" onPick={recency => navigate('/', { state: { recency } })} className="-mt-2 mb-4 md:hidden" />
 
       {/* Service tab bar */}
       {trendingServices.length > 1 && (

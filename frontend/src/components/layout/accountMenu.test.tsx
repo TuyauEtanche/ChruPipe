@@ -3,6 +3,9 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
 import Sidebar, { archiveNavItems, musicNavItems, videoNavItems } from './Sidebar'
 import AccountMenuItems from './AccountMenuItems'
+import { LIBRARY_LINKS } from './LibraryLinks'
+import HomeChips from '../video/HomeChips'
+import { SIDES } from '../../mode/sides'
 import type { AppMode } from '../../mode/appMode'
 
 // Static rendering only ever sees a store's first state
@@ -31,10 +34,9 @@ const shared = () => render(<AccountMenuItems onNavigate={() => {}} />)
 const PAGES = { videos: videoNavItems, music: musicNavItems, archive: archiveNavItems }
 
 describe('the account menu', () => {
-  it.each(Object.keys(PAGES) as (keyof typeof PAGES)[])('on phones, %s: who you are, its pages, then the shared part', mode => {
+  it.each(Object.keys(PAGES) as (keyof typeof PAGES)[])('on phones, %s: who you are, then the shared part', mode => {
     const html = drawer(mode)
     expect(html).toContain('Signed in as')
-    for (const { to } of PAGES[mode]) expect(html).toContain(`href="${to}"`)
     // Once, in the shared part
     expect(html.match(/href="\/offline"/g)).toHaveLength(1)
     expect(html).toContain('href="/settings"')
@@ -43,13 +45,32 @@ describe('the account menu', () => {
     expect(html).toContain('check for a new version')
   })
 
+  it('keeps the page list only for a side with no tab bar', () => {
+    expect(drawer('archive')).toContain('href="/archive"')
+    // ("/" is also the logo's link)
+    for (const { to } of videoNavItems.filter(i => i.to !== '/offline' && i.to !== '/')) expect(drawer('videos')).not.toContain(`href="${to}"`)
+    expect(drawer('music')).not.toContain('href="/music/')
+  })
+
+  it('every page of the old lists is still reachable on a phone', () => {
+    const tabs = SIDES.flatMap(side => side.tabs.map(tab => tab.path))
+    const chips = render(<HomeChips selected="all" onPick={() => {}} />)
+    const reachable = (to: string, mode: AppMode) => tabs.includes(to) || chips.includes(`href="${to}"`)
+      || LIBRARY_LINKS.some(link => link.to === to) || drawer(mode).includes(`href="${to}"`)
+      // Liked songs is inside Your Library
+      || to === '/music/liked'
+    for (const mode of Object.keys(PAGES) as (keyof typeof PAGES)[]) {
+      for (const { to } of PAGES[mode]) expect(reachable(to, mode), to).toBe(true)
+    }
+  })
+
   it('every row of the phone menu is at least 44 px to tap', () => {
     auth.isAdmin = true
     for (const mode of Object.keys(PAGES) as (keyof typeof PAGES)[]) {
       const html = drawer(mode)
       // The logo link at the top is taller already (a 36 px picture plus padding)
       const rows = [...html.matchAll(/<(a|button)\b[^>]*>/g)].map(m => m[0]).filter(tag => !tag.includes(' home"'))
-      expect(rows.length).toBeGreaterThan(PAGES[mode].length + 2)
+      expect(rows.length).toBeGreaterThanOrEqual(4)
       for (const row of rows) expect(row).toContain('min-h-11')
     }
   })
