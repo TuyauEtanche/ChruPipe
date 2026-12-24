@@ -6,6 +6,12 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.71.1 — 2026-12-24
+
+- Podcast search puts the original show ahead of copies that have more episodes
+  ("Crime Junkie" by Audiochuck comes first), and publisher names no longer show
+  "&amp;" (#157).
+
 ## 2.71.0 — 2026-12-24
 
 - On computers, every side now has the same frame: back and forward, a Home

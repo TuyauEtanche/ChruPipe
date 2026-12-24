@@ -95,7 +95,7 @@ class DirectoryBuilder(
                         if (seen++ % 1000 == 0) check()
                         val id = rows.long(1)?.takeIf { it > 0 } ?: continue
                         val feed = httpsUrl(rows.getString(2), MAX_URL) ?: continue
-                        val title = cleanText(rows.getString(3))
+                        val title = plainText(cleanText(rows.getString(3)))
                         if (title.isEmpty()) continue
                         val episodes = rows.long(8)?.takeIf { it > 0 } ?: continue
                         val newest = rows.long(9)?.takeIf { it in 1..latest }
@@ -103,7 +103,7 @@ class DirectoryBuilder(
                         insert.setLong(1, id)
                         insert.setString(2, title)
                         insert.setString(3, titleKey(title))
-                        insert.setString(4, cleanText(rows.getString(4)))
+                        insert.setString(4, plainText(cleanText(rows.getString(4))))
                         insert.setString(5, feed)
                         insert.setObject(6, rows.long(5)?.takeIf { it > 0 })
                         insert.setString(7, httpsUrl(rows.getString(6), MAX_IMAGE_URL))
@@ -158,6 +158,13 @@ class DirectoryBuilder(
         private const val MAX_IMAGE_URL = 2000
         private const val LIKELY_COPY = 0.5
         private val LANGUAGE = Regex("[A-Za-z]{2,3}([-_][A-Za-z0-9]{2,8})*")
+
+        private val ENTITY = Regex("&(amp|lt|gt|quot|apos|#39);")
+
+        /** Some feeds write "&amp;" and the like into the name itself. Also used when reading a list built before this. */
+        internal fun plainText(text: String): String = ENTITY.replace(text) {
+            when (it.groupValues[1]) { "amp" -> "&"; "lt" -> "<"; "gt" -> ">"; "quot" -> "\""; else -> "'" }
+        }
 
         /** One line without control or text-direction characters */
         internal fun cleanText(raw: String?): String {

@@ -11,14 +11,18 @@ import java.time.ZoneOffset
  * The show list on disk: `data/podcast-directory/directory.db`, its own SQLite file, never the app's database.
  * The folder is left out of update backups (deploy scripts): the server rebuilds it.
  */
-class DirectoryStore(val dir: File = File(resolveDataDir(), "podcast-directory")) {
+class DirectoryStore(
+    val dir: File = File(resolveDataDir(), "podcast-directory"),
+    private val now: () -> Instant = Instant::now,
+) {
     val file = File(dir, "directory.db")
 
     val available: Boolean get() = file.isFile
 
     /**
-     * Exact title first; then shows Apple lists, then likely originals before likely copies, popularity and the
-     * number of episodes. Each word has to be in the title or the publisher; the last one may be unfinished once it
+     * Exact title first; then shows Apple lists, then likely originals before likely copies, then popularity. Among
+     * equals: shows still publishing, then the one Apple has listed longest (the lowest id), because a copy of a show
+     * is registered after the original and can hold more episodes; then the number of episodes. Each word has to be in the title or the publisher; the last one may be unfinished once it
      * has [MIN_PREFIX] characters (shorter beginnings match millions of rows and are slow).
      * Null when there is no list yet.
      */
@@ -34,18 +38,19 @@ class DirectoryStore(val dir: File = File(resolveDataDir(), "podcast-directory")
                 "SELECT s.id, s.title, s.publisher, s.apple_id, s.artwork_url, s.language, s.episode_count, s.newest_at " +
                     "FROM shows_fts JOIN shows s ON s.id = shows_fts.rowid WHERE shows_fts MATCH ? " +
                     "ORDER BY s.title_key = ? DESC, s.apple_id IS NOT NULL DESC, s.likely_copy, s.popularity DESC, " +
-                    "s.episode_count DESC, s.id LIMIT ?"
+                    "IFNULL(s.newest_at, 0) >= ? DESC, s.apple_id, s.episode_count DESC, s.id LIMIT ?"
             ).use { q ->
                 q.setString(1, match)
                 q.setString(2, DirectoryBuilder.titleKey(query))
-                q.setInt(3, limit)
+                q.setLong(3, now().epochSecond - STILL_PUBLISHING)
+                q.setInt(4, limit)
                 q.executeQuery().use { r ->
                     return buildList {
                         while (r.next()) add(
                             PodcastDirectoryShow(
                                 indexId = r.getLong(1),
-                                title = r.getString(2),
-                                publisher = r.getString(3),
+                                title = DirectoryBuilder.plainText(r.getString(2)),
+                                publisher = DirectoryBuilder.plainText(r.getString(3)),
                                 appleId = r.getLong(4).takeUnless { r.wasNull() },
                                 artworkUrl = r.getString(5),
                                 language = r.getString(6),
@@ -70,7 +75,7 @@ class DirectoryStore(val dir: File = File(resolveDataDir(), "podcast-directory")
                 q.executeQuery().use { r ->
                     if (!r.next()) return null
                     return PodcastDirectoryShow(
-                        indexId = r.getLong(1), title = r.getString(2), publisher = r.getString(3),
+                        indexId = r.getLong(1), title = DirectoryBuilder.plainText(r.getString(2)), publisher = DirectoryBuilder.plainText(r.getString(3)),
                         artworkUrl = r.getString(4), episodeCount = r.getInt(5),
                     ) to r.getString(6)
                 }
@@ -79,6 +84,8 @@ class DirectoryStore(val dir: File = File(resolveDataDir(), "podcast-directory")
     }
 
     private companion object {
+        /** A show with an episode in the last 180 days, in seconds */
+        const val STILL_PUBLISHING = 180L * 24 * 3600
         const val MAX_WORDS = 12
         const val MIN_PREFIX = 3
         val SEPARATOR = Regex("[^\\p{L}\\p{M}\\p{N}]+")
