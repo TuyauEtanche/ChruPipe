@@ -7,6 +7,9 @@ object SourceType {
 
     /** A YouTube channel treated as a show; the id is the channel id, "UC…" */
     const val YT_CHANNEL = "yt_channel"
+
+    /** A show of the public podcast list; the id is its id there. Its episodes come from its feed and from YouTube. */
+    const val PODCAST_FEED = "podcast_feed"
 }
 
 /** A show's identity: never its title or uploader name */
@@ -135,6 +138,20 @@ class PodcastSourceException(
     val rateLimitNoted: Boolean = false,
 ) : Exception(message, cause)
 
+/** A feed episode's id starts with this; every YouTube route refuses it (not 11 characters) */
+const val FEED_ID_PREFIX = "rss_"
+
+/** An 11-character video id may start alike, so the length counts too */
+internal fun isFeedId(episodeId: String) = episodeId.startsWith(FEED_ID_PREFIX) && episodeId.length > 11
+
+internal fun youtubeIdOf(episodeId: String, linked: String?): String? =
+    if (isFeedId(episodeId)) linked else episodeId
+
+internal fun audioSourceOf(episodeId: String, linked: String?): String =
+    if (youtubeIdOf(episodeId, linked) == null) "publisher" else "youtube"
+
+data class EpisodeDetails(val description: String?, val publishedOn: java.time.LocalDate?)
+
 /** A place podcasts can be searched and looked up. Everything raw about it stays behind this. */
 interface PodcastSource {
     /** One page of podcast search results. [cursor] is a token from an earlier page. */
@@ -162,6 +179,10 @@ interface PodcastSource {
      */
     suspend fun episodeDescription(videoId: String, timeoutMs: Long = DEFAULT_REQUEST_TIMEOUT_MS): String? =
         throw PodcastSourceException("This source doesn't give descriptions")
+
+    /** The description and the publish date, from one request. Failures throw, like [episodeDescription]. */
+    suspend fun episodeDetails(videoId: String, timeoutMs: Long = DEFAULT_REQUEST_TIMEOUT_MS): EpisodeDetails =
+        EpisodeDetails(episodeDescription(videoId, timeoutMs), null)
 
     companion object {
         const val DEFAULT_REQUEST_TIMEOUT_MS = 20_000L

@@ -6,6 +6,14 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.52.0 — 2026-12-24
+
+- Groundwork for complete podcast episode lists (#157); the screens come next.
+  A show followed from the public list gets its episodes from its own feed,
+  matched with its YouTube videos where they exist. An episode that isn't on
+  YouTube can be played from the publisher's audio, which the server fetches
+  for you from the publisher's host.
+
 ## 2.51.0 — 2026-12-24
 
 - Groundwork for finding each podcast once, with its publisher (#157); nothing

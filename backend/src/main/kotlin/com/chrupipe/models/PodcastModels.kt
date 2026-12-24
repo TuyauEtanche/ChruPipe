@@ -95,8 +95,9 @@ data class PodcastSubscriptionList(val subscriptions: List<PodcastSubscriptionMo
 data class PodcastSubscribeRequest(
     val showId: Int? = null,
     val url: String? = null,
-    /** Subscribe by link even though YouTube says the link is not a podcast show page */
     val override: Boolean = false,
+    /** A show of the public podcast list, by its id there */
+    val indexId: Long? = null,
 )
 
 @Serializable
@@ -123,6 +124,10 @@ data class PodcastEpisodeModel(
     val description: String? = null,
     /** The episode's text in the show's own feed (plain text); null when it has no feed or no match, "" when it has no text there */
     val feedDescription: String? = null,
+    /** The YouTube video to play; null for an episode that is only in the show's feed */
+    val youtubeId: String? = null,
+    /** "youtube", or "publisher" when only the publisher's own audio exists (show it as such) */
+    val audioSource: String = "youtube",
 )
 
 @Serializable
@@ -195,6 +200,8 @@ data class PodcastHistoryEntry(
     val title: String,
     val durationSeconds: Long? = null,
     val thumbnailUrl: String = "",
+    val youtubeId: String? = null,
+    val audioSource: String = "youtube",
 )
 
 @Serializable
@@ -210,6 +217,8 @@ data class PodcastSavedEntry(
     val title: String,
     val durationSeconds: Long? = null,
     val thumbnailUrl: String = "",
+    val youtubeId: String? = null,
+    val audioSource: String = "youtube",
 )
 
 @Serializable

@@ -432,6 +432,12 @@ object InnerTubeParser {
         return if (text.isEmpty()) DescriptionResult.Empty else DescriptionResult.Text(text.take(DESCRIPTION_MAX))
     }
 
+    /** `microformat.playerMicroformatRenderer.publishDate` of a `player` reply: the day, or null */
+    fun parsePublishDate(raw: String): java.time.LocalDate? {
+        val text = parseObject(raw)?.at("microformat", "playerMicroformatRenderer", "publishDate").str() ?: return null
+        return runCatching { java.time.LocalDate.parse(text.take(10)) }.getOrNull()
+    }
+
     const val DESCRIPTION_MAX = 2000
 
     /** The duration shown in the bottom-overlay badge ("52:50", "1:05:36"), or null */

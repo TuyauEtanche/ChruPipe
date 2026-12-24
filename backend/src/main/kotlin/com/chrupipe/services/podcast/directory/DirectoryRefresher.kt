@@ -58,7 +58,8 @@ class DirectoryRefresher(
         var unpacked: File? = null
         try {
             val version = source.version()
-            if (version != null && version == state.getProperty("version") && store.available) {
+            if (version != null && version == state.getProperty("version") && store.available &&
+                state.getProperty("format") == FORMAT) {
                 state["lastSuccess"] = now().toString()
                 save(state)
                 return Outcome.UNCHANGED
@@ -83,6 +84,7 @@ class DirectoryRefresher(
             val shows = builder.build(tmp, built, copies, check)
             RandomAccessFile(built, "rw").use { it.fd.sync() }
             Files.move(built.toPath(), store.file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+            state["format"] = FORMAT
             (sent ?: version)?.let { state["version"] = it } ?: state.remove("version")
             state["lastSuccess"] = now().toString()
             save(state)
@@ -136,6 +138,8 @@ class DirectoryRefresher(
     }
 
     companion object {
+        /** Goes up when the list's columns change */
+        private const val FORMAT = "1"
         const val MIN_FREE_BYTES = 15L * 1024 * 1024 * 1024
         private const val TMP_PREFIX = "podcast-directory-"
         private const val WEEK_HOURS = 168L

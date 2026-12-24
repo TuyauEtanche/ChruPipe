@@ -244,7 +244,7 @@ private const val PROXY_USER_AGENT =
 /** Log and error text carry the host only, never the path or query (signed links) */
 private fun hostOf(url: String): String? = runCatching { URI(url).host }.getOrNull()
 
-private fun Throwable.isBlockedAddress(): Boolean =
+internal fun Throwable.isBlockedAddress(): Boolean =
     generateSequence(this) { it.cause }.take(8).any { it is BlockedAddressException }
 
 private fun HeadersBuilder.baseProxyHeaders() {
@@ -615,6 +615,7 @@ internal suspend fun <T> fetchChecked(
     hopHeaders: HeadersBuilder.() -> Unit,
     guard: (String) -> Boolean = { proxyUrlGuard(it) },
     method: HttpMethod = HttpMethod.Get,
+    maxRedirects: Int = MAX_REDIRECTS,
     block: suspend (HttpResponse) -> T,
 ): T? {
     var current = url
@@ -634,7 +635,7 @@ internal suspend fun <T> fetchChecked(
                 val location = response.headers[HttpHeaders.Location]
                 if (response.status.value in 300..399 && location != null) {
                     // The limit is reached: fail, never hand a 3xx (or its Location) to the browser
-                    if (hopNumber >= MAX_REDIRECTS) throw TooManyRedirectsException()
+                    if (hopNumber >= maxRedirects) throw TooManyRedirectsException()
                     Hop.Redirect(URI(response.request.url.toString()).resolve(location).toString())
                 } else {
                     Hop.Done(block(response))

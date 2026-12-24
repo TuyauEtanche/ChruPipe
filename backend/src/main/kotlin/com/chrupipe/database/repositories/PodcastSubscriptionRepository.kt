@@ -2,6 +2,7 @@ package com.chrupipe.database.repositories
 
 import com.chrupipe.database.tables.PodcastShowsTable
 import com.chrupipe.database.tables.PodcastSubscriptionsTable
+import com.chrupipe.models.PodcastDirectoryShow
 import com.chrupipe.models.PodcastShowModel
 import com.chrupipe.services.podcast.ParsedShow
 import com.chrupipe.services.podcast.SourceType
@@ -69,6 +70,12 @@ object PodcastSubscriptionRepository {
 
         val (showId, _) = PodcastCatalogRepository.upsertManualInTransaction(show, now)
         subscribe(userId, showId, MANUAL, now)
+    }
+
+    /** Follows a show of the public podcast list; [feedUrl] is the list's, never the caller's */
+    fun subscribeListed(userId: Int, show: PodcastDirectoryShow, feedUrl: String, now: LocalDateTime): Result = inTransaction {
+        val showId = PodcastFeedShowRepository.showForInTransaction(userId, show, feedUrl, now)
+        subscribe(userId, showId, AUTOMATIC, now)
     }
 
     private fun inTransaction(block: () -> Result): Result =

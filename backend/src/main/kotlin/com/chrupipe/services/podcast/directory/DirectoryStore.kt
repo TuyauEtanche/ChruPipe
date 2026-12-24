@@ -60,6 +60,24 @@ class DirectoryStore(val dir: File = File(resolveDataDir(), "podcast-directory")
         }
     }
 
+    /** One show with its feed's address, for following it; null when there is no list or no such show */
+    fun find(indexId: Long): Pair<PodcastDirectoryShow, String>? {
+        if (!available) return null
+        val config = SQLiteConfig().apply { setReadOnly(true) }
+        config.createConnection("jdbc:sqlite:${file.absolutePath}").use { db ->
+            db.prepareStatement("SELECT id, title, publisher, artwork_url, episode_count, feed_url FROM shows WHERE id = ?").use { q ->
+                q.setLong(1, indexId)
+                q.executeQuery().use { r ->
+                    if (!r.next()) return null
+                    return PodcastDirectoryShow(
+                        indexId = r.getLong(1), title = r.getString(2), publisher = r.getString(3),
+                        artworkUrl = r.getString(4), episodeCount = r.getInt(5),
+                    ) to r.getString(6)
+                }
+            }
+        }
+    }
+
     private companion object {
         const val MAX_WORDS = 12
         const val MIN_PREFIX = 3
