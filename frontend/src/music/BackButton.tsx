@@ -13,13 +13,13 @@ export function canGoBack(state: unknown): boolean {
   return typeof idx === 'number' && idx > 0
 }
 
-export function BackButton() {
+export function BackButton({ fallback = '/music' }: { fallback?: string }) {
   const navigate = useNavigate()
   return (
     <div className="mx-auto max-w-4xl px-2 pt-2 md:px-4">
       <button
         type="button"
-        onClick={() => (canGoBack(window.history.state) ? navigate(-1) : navigate('/music'))}
+        onClick={() => (canGoBack(window.history.state) ? navigate(-1) : navigate(fallback))}
         className="flex items-center gap-0.5 rounded-full py-1.5 pl-1 pr-3 text-sm text-neutral-300 hover:bg-neutral-800 hover:text-primary"
       >
         <ChevronLeft size={20} /> Back

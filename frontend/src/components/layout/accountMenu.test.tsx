@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
 import Sidebar, { archiveNavItems, musicNavItems, videoNavItems } from './Sidebar'
 import AccountMenuItems from './AccountMenuItems'
-import { LIBRARY_LINKS } from './LibraryLinks'
+import { videoLibraryItems } from '../library/videoLibrary'
 import HomeChips from '../video/HomeChips'
 import { SIDES } from '../../mode/sides'
 import type { AppMode } from '../../mode/appMode'
@@ -56,7 +56,9 @@ describe('the account menu', () => {
     const tabs = SIDES.flatMap(side => side.tabs.map(tab => tab.path))
     const chips = render(<HomeChips selected="all" onPick={() => {}} />)
     const reachable = (to: string, mode: AppMode) => tabs.includes(to) || chips.includes(`href="${to}"`)
-      || LIBRARY_LINKS.some(link => link.to === to) || drawer(mode).includes(`href="${to}"`)
+      || videoLibraryItems({ playlists: [], channels: [] }, 'all').some(item => item.to === to) || drawer(mode).includes(`href="${to}"`)
+      // "Manage channels" on the Library page (library.test.tsx)
+      || to === '/subscriptions'
       // Liked songs is inside Your Library
       || to === '/music/liked'
     for (const mode of Object.keys(PAGES) as (keyof typeof PAGES)[]) {

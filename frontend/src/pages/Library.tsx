@@ -1,145 +1,179 @@
-import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+/**
+ * The Videos Library: Watch later, History and On this device first, then your
+ * playlists and channels in one list, with chips, an order, list or grid and a
+ * search box. The same parts as Music's Your Library.
+ */
+import { useMemo, useRef, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
-import { usePlaylists, useCreatePlaylist, useDeletePlaylist } from '../hooks'
+import { Download, Plus, Search, Upload, UsersRound, X } from 'lucide-react'
+import clsx from 'clsx'
 import { playlistApi } from '../api/client'
-import { LoadingSpinner, EmptyState } from '../components/common'
-import { thumbnailUrl } from '../utils/playback'
-import { Plus, Trash2, ListVideo, Download, Upload } from 'lucide-react'
+import { useCreatePlaylist, usePlaylists, useSubscriptions, useWatchlist } from '../hooks'
+import { FilterChips, LibraryRow, LibraryTile, SortButton, ViewToggle } from '../music/LibraryParts'
+import { useMusicStore } from '../music/useMusicStore'
+import { searchLibrary, sortLibrary } from '../music/yourLibrary'
+import { useAppStore } from '../store/useAppStore'
+import { VIDEO_LIBRARY_FILTERS, videoLibraryItems } from '../components/library/videoLibrary'
+import BottomSheet from '../components/ui/BottomSheet'
+import PageMenu from '../components/ui/PageMenu'
+import { showMessage } from '../components/ui/snackbarStore'
+import { downloadJson } from '../utils/download'
 
-const downloadJson = (fileName: string, payload: unknown) => {
-  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
-  const url = URL.createObjectURL(blob)
-  const anchor = document.createElement('a')
-  anchor.href = url
-  anchor.download = fileName
-  anchor.click()
-  URL.revokeObjectURL(url)
-}
+const iconButton = 'flex h-11 w-11 items-center justify-center rounded-full text-neutral-200 hover:bg-neutral-800 hover:text-primary'
 
 export default function Library() {
-  const { data, isLoading } = usePlaylists()
-  const create = useCreatePlaylist()
-  const remove = useDeletePlaylist()
-  const qc = useQueryClient()
+  const [searching, setSearching] = useState(false)
+  const [text, setText] = useState('')
+  const [creating, setCreating] = useState(false)
+  const fileInput = useRef<HTMLInputElement>(null)
   const navigate = useNavigate()
-  const [showForm, setShowForm] = useState(false)
-  const [name, setName] = useState('')
-  const [desc, setDesc] = useState('')
-  const [toast, setToast] = useState<{ message: string; kind: 'success' | 'error' } | null>(null)
+  const qc = useQueryClient()
 
-  useEffect(() => {
-    if (!toast) return
-    const timer = window.setTimeout(() => setToast(null), 5000)
-    return () => window.clearTimeout(timer)
-  }, [toast])
+  const playlists = usePlaylists()
+  const channels = useSubscriptions()
+  const watchlist = useWatchlist()
+  const filter = useAppStore(s => s.videoLibraryFilter)
+  const sort = useAppStore(s => s.videoLibrarySort)
+  const view = useAppStore(s => s.videoLibraryView)
+  // When each page was last opened, for Recents (LibraryRecents notes both sides')
+  const opened = useMusicStore(s => s.opened)
+  const query = searching ? text.trim() : ''
 
-  const handleCreate = async () => {
-    if (!name.trim()) return
-    await create.mutateAsync({ name: name.trim(), description: desc.trim() })
-    setName(''); setDesc(''); setShowForm(false)
-  }
+  const items = useMemo(() => {
+    const all = videoLibraryItems(
+      { playlists: playlists.data ?? [], channels: channels.data ?? [], watchLaterCount: watchlist.data?.length }, filter)
+    return searchLibrary(sortLibrary(all, sort, opened), query)
+  }, [playlists.data, channels.data, watchlist.data, filter, sort, opened, query])
 
-  const handleExport = async () => {
+  // With no connection a request waits instead of failing: nothing is known until both lists are here
+  const arrived = !!playlists.data && !!channels.data
+  const loading = playlists.isLoading || channels.isLoading
+  const failed = playlists.isError || channels.isError
+  const nothingOfYourOwn = !items.some(item => !item.pinned)
+
+  const exportPlaylists = async () => {
     try {
-      const items = await playlistApi.export()
-      downloadJson('playlists-export.json', { schemaVersion: 1, type: 'playlists', data: items })
-      setToast({ message: 'Playlists exported', kind: 'success' })
+      downloadJson('playlists-export.json', { schemaVersion: 1, type: 'playlists', data: await playlistApi.export() })
+      showMessage('Playlists exported')
     } catch {
-      setToast({ message: 'Export failed', kind: 'error' })
+      showMessage('Export failed')
     }
   }
 
-  const handleImport = async (event: any) => {
-    const file = event.target.files?.[0]
+  const importPlaylists = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const input = event.target
+    const file = input.files?.[0]
     if (!file) return
-
     try {
-      const text = await file.text()
-      const payload = JSON.parse(text)
-      const summary = await playlistApi.import(payload)
+      const summary = await playlistApi.import(JSON.parse(await file.text()))
       qc.invalidateQueries({ queryKey: ['playlists'] })
-      setToast({ message: `${summary.added} added · ${summary.alreadyExisted} already existed`, kind: 'success' })
+      showMessage(`${summary.added} added · ${summary.alreadyExisted} already existed`)
     } catch {
-      setToast({ message: 'Import failed', kind: 'error' })
+      showMessage('Import failed')
     } finally {
-      event.target.value = ''
+      input.value = ''
     }
   }
-
-  if (isLoading) return <LoadingSpinner />
 
   return (
-    <div className="p-6">
-      <div className="flex items-center justify-between mb-6 gap-3">
-        <h1 className="text-2xl font-bold">Playlists</h1>
-        <div className="flex items-center gap-2">
-          <button onClick={handleExport} className="btn-secondary text-sm flex items-center gap-1.5">
-            <Download size={14} /> Export
-          </button>
-          <button onClick={() => document.getElementById('playlist-import-input')?.click()} className="btn-secondary text-sm flex items-center gap-1.5">
-            <Upload size={14} /> Import
-          </button>
-          <button onClick={() => setShowForm(!showForm)} className="btn-primary">
-            <Plus size={14} className="inline mr-1" /> New Playlist
-          </button>
+    <div className="mx-auto max-w-4xl px-4 pb-6 pt-3 md:p-6">
+      <div className="flex items-center gap-1">
+        <h1 className="flex-1 text-2xl font-bold">Library</h1>
+        <button type="button" aria-label={searching ? 'Close search' : 'Search your library'}
+          onClick={() => { setSearching(!searching); setText('') }} className={iconButton}>
+          {searching ? <X size={22} /> : <Search size={22} />}
+        </button>
+        <button type="button" aria-label="New playlist" onClick={() => setCreating(true)} className={iconButton}>
+          <Plus size={24} />
+        </button>
+        <PageMenu actions={[
+          { label: 'Manage channels', icon: UsersRound, run: () => navigate('/subscriptions') },
+          { label: 'Export playlists', icon: Download, run: exportPlaylists },
+          { label: 'Import playlists', icon: Upload, run: () => fileInput.current?.click() },
+        ]} />
+      </div>
+      {/* Outside the sheet, so the chosen file still arrives after it closes */}
+      <input ref={fileInput} type="file" accept="application/json" className="hidden" onChange={importPlaylists} />
+
+      {searching && (
+        <div className="mt-2 flex items-center gap-2 rounded-lg bg-neutral-800 px-3">
+          <Search size={16} className="shrink-0 text-neutral-400" />
+          <input autoFocus value={text} onChange={e => setText(e.target.value)} type="search" enterKeyHint="search"
+            placeholder="Search your library" aria-label="Search your library"
+            className="min-w-0 flex-1 bg-transparent py-2.5 text-base outline-none" />
         </div>
+      )}
+
+      <FilterChips options={VIDEO_LIBRARY_FILTERS} value={filter}
+        onChange={videoLibraryFilter => useAppStore.setState({ videoLibraryFilter })}
+        className="-mx-4 mt-3 overflow-x-auto px-4 pb-1 md:mx-0 md:px-0 [&>button]:min-h-11 md:[&>button]:min-h-0" />
+
+      <div className="mt-1 flex items-center justify-between [&>button]:min-h-11 [&>button]:min-w-11">
+        <SortButton value={sort} onChange={videoLibrarySort => useAppStore.setState({ videoLibrarySort })} />
+        <ViewToggle value={view} onChange={videoLibraryView => useAppStore.setState({ videoLibraryView })} />
       </div>
 
-      <input id="playlist-import-input" type="file" accept="application/json" className="hidden" onChange={handleImport} />
-
-      {toast && (
-        <div className={`mb-4 flex items-center justify-between rounded-lg border px-3 py-2 text-sm shadow-sm ${toast.kind === 'success' ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' : 'border-red-500/40 bg-red-500/10 text-red-700 dark:text-red-300'}`}>
-          <span>{toast.message}</span>
-          <button type="button" className="ml-4 font-bold opacity-80 hover:opacity-100" onClick={() => setToast(null)} aria-label="Close notification">×</button>
-        </div>
+      {filter === 'channels' && (
+        <Link to="/subscriptions" className="inline-flex min-h-11 items-center text-sm text-neutral-400 underline hover:text-primary">
+          Manage channels
+        </Link>
       )}
 
-      {showForm && (
-        <div className="bg-neutral-900 rounded-xl p-4 mb-6 space-y-3">
-          <input value={name} onChange={e => setName(e.target.value)}
-            placeholder="Playlist name" className="input" />
-          <input value={desc} onChange={e => setDesc(e.target.value)}
-            placeholder="Description (optional)" className="input" />
-          <div className="flex gap-2">
-            <button onClick={handleCreate} className="btn-primary">Create</button>
-            <button onClick={() => setShowForm(false)} className="btn-secondary">Cancel</button>
-          </div>
+      {failed && (
+        <div className="mt-2 flex items-center gap-3 text-sm text-red-400">
+          <span>Couldn't load all of your library.</span>
+          <button type="button" onClick={() => { playlists.refetch(); channels.refetch() }}
+            className="min-h-11 rounded-lg bg-neutral-800 px-4 text-primary">Retry</button>
         </div>
+      )}
+      <div className={clsx('mt-2', view === 'grid'
+        ? 'grid grid-cols-3 gap-x-3 gap-y-4 sm:grid-cols-4 md:grid-cols-5'
+        : '-mx-2')} data-testid="library-items">
+        {items.map(item => view === 'grid'
+          ? <LibraryTile key={item.key} item={item} />
+          : <LibraryRow key={item.key} item={item} size="lg" />)}
+      </div>
+
+      {!arrived && !loading && !failed && (
+        <p className="mt-2 text-sm text-neutral-400">Your playlists and channels need a connection.</p>
+      )}
+      {arrived && !failed && nothingOfYourOwn && (
+        <p className="mt-4 text-sm text-neutral-400">
+          {query ? (items.length ? '' : 'Nothing in your library matches that.') : 'Tap + to make a playlist, or subscribe to a channel.'}
+        </p>
       )}
 
-      {!data?.length ? (
-        <EmptyState icon="📚" title="No playlists yet" subtitle="Create a playlist to organize your videos." />
-      ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-          {data.map((playlist) => (
-            <div key={playlist.id} className="card group">
-              <div
-                className="aspect-video bg-neutral-800 flex items-center justify-center cursor-pointer relative"
-                onClick={() => navigate(`/playlist/${playlist.id}`)}
-              >
-                {playlist.thumbnailUrl
-                  ? <img src={thumbnailUrl(playlist.thumbnailUrl)} alt={playlist.name} className="w-full h-full object-cover" />
-                  : <ListVideo size={40} className="text-neutral-600" />
-                }
-                <div className="absolute bottom-2 right-2 bg-black/80 text-xs px-1.5 py-0.5 rounded">
-                  {playlist.videoCount} videos
-                </div>
-              </div>
-              <div className="p-3 flex items-start justify-between gap-2">
-                <div className="cursor-pointer" onClick={() => navigate(`/playlist/${playlist.id}`)}>
-                  <p className="font-medium text-sm">{playlist.name}</p>
-                  {playlist.description && <p className="text-xs text-neutral-400 mt-0.5 line-clamp-1">{playlist.description}</p>}
-                </div>
-                <button onClick={() => remove.mutate(playlist.id)}
-                  className="p-1.5 hover:bg-neutral-700 rounded-lg text-neutral-400 shrink-0">
-                  <Trash2 size={14} />
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
+      {creating && <NewPlaylistSheet onClose={() => setCreating(false)} />}
     </div>
+  )
+}
+
+export function NewPlaylistSheet({ onClose }: { onClose: () => void }) {
+  const create = useCreatePlaylist()
+  const [name, setName] = useState('')
+  const [description, setDescription] = useState('')
+  return (
+    <BottomSheet onClose={onClose} label="New playlist" zClass="z-[110]"
+      className="w-full rounded-t-2xl bg-neutral-900 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-2xl sm:max-w-sm sm:rounded-2xl">
+      {close => (
+        <form className="space-y-3" onSubmit={async e => {
+          e.preventDefault()
+          if (!name.trim() || create.isPending) return
+          try {
+            await create.mutateAsync({ name: name.trim(), description: description.trim() })
+            close()
+          } catch {
+            showMessage('Could not make the playlist')
+          }
+        }}>
+          <h2 className="px-1 text-base font-semibold">New playlist</h2>
+          <input value={name} onChange={e => setName(e.target.value)} placeholder="Playlist name" aria-label="Playlist name" className="input text-base" />
+          <input value={description} onChange={e => setDescription(e.target.value)}
+            placeholder="Description (optional)" aria-label="Description" className="input text-base" />
+          <button type="submit" disabled={!name.trim() || create.isPending} className="btn-primary min-h-11 w-full disabled:opacity-40">Create</button>
+        </form>
+      )}
+    </BottomSheet>
   )
 }

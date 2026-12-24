@@ -10,7 +10,7 @@
 
 import { useEffect, useRef } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
-import { Home, Flame, SquarePlay, UsersRound, Clock, History, ListVideo, Heart, Library, MonitorSmartphone, Search, Users } from 'lucide-react'
+import { Home, Flame, SquarePlay, UsersRound, Clock, History, Heart, Library, MonitorSmartphone, Search, Users } from 'lucide-react'
 import clsx from 'clsx'
 import { useAuth } from '../auth/AuthGate'
 import AccountMenuItems from './AccountMenuItems'
@@ -26,7 +26,7 @@ export const videoNavItems = [
   { to: '/subscriptions', icon: UsersRound, label: 'Channels'      },
   { to: '/watchlist',     icon: Clock,      label: 'Watch later'   },
   { to: '/history',       icon: History,    label: 'History'       },
-  { to: '/library',       icon: ListVideo,  label: 'Playlists'     },
+  { to: '/library',       icon: Library,    label: 'Library'       },
   { to: '/offline',       icon: MonitorSmartphone, label: 'On this device' },
 ]
 

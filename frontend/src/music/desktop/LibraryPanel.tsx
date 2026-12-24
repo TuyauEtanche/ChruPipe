@@ -9,12 +9,14 @@ import { Plus } from 'lucide-react'
 import CreateSheet from '../CreateSheet'
 import { DownloadingBar, FilterChips, LibraryRow, SortButton } from '../LibraryParts'
 import { useMusicStore } from '../useMusicStore'
-import { useYourLibrary } from '../useYourLibrary'
+import { setLibraryFilter, setLibrarySort, useYourLibrary } from '../useYourLibrary'
+import { LIBRARY_FILTERS } from '../yourLibrary'
 import { emptyLibraryHint } from '../yourLibrary'
 
 export default function LibraryPanel() {
   const [creating, setCreating] = useState(false)
   const filter = useMusicStore(s => s.libraryFilter)
+  const sort = useMusicStore(s => s.librarySort)
   const { items, downloading, downloadProgress } = useYourLibrary()
 
   return (
@@ -28,8 +30,8 @@ export default function LibraryPanel() {
         </button>
       </div>
 
-      <FilterChips className="overflow-x-auto px-4 pb-2" />
-      <div className="px-4 pb-2"><SortButton /></div>
+      <FilterChips options={LIBRARY_FILTERS} value={filter} onChange={setLibraryFilter} className="overflow-x-auto px-4 pb-2" />
+      <div className="px-4 pb-2"><SortButton value={sort} onChange={setLibrarySort} /></div>
       {downloading && <div className="px-3 pb-2"><DownloadingBar line={downloading} progress={downloadProgress} /></div>}
 
       <nav className="flex-1 overflow-y-auto overscroll-y-contain px-2 pb-2">

@@ -1,6 +1,6 @@
 import { useParams, useNavigate } from 'react-router-dom'
 import { usePlaylist } from '../hooks'
-import { useRemoveVideoFromPlaylist } from '../hooks'
+import { useDeletePlaylist, useRemoveVideoFromPlaylist } from '../hooks'
 import { LoadingSpinner, ErrorMessage, EmptyState } from '../components/common'
 import { thumbnailUrl } from '../utils/playback'
 import { Play, Trash2 } from 'lucide-react'
@@ -8,6 +8,8 @@ import { watchPath } from '../utils/playback'
 import VideoMenuButton from '../videoMenu/VideoMenuButton'
 import { rowVideo } from '../videoMenu/rowVideo'
 import { useRowFocus } from '../videoMenu/useRowFocus'
+import PageMenu from '../components/ui/PageMenu'
+import { showMessage } from '../components/ui/snackbarStore'
 
 export default function PlaylistView() {
   const { id } = useParams<{ id: string }>()
@@ -16,16 +18,31 @@ export default function PlaylistView() {
   const removeVideo = useRemoveVideoFromPlaylist()
 
   const rows = useRowFocus(data?.videos.length ?? 0)
+  const deletePlaylist = useDeletePlaylist()
+
+  const remove = async () => {
+    if (!window.confirm(`Delete the playlist "${data?.name}"?`)) return
+    try {
+      await deletePlaylist.mutateAsync(Number(id))
+      // Replaced, so that Back doesn't return to a playlist that is gone
+      navigate('/library', { replace: true })
+    } catch {
+      showMessage('Could not delete the playlist')
+    }
+  }
 
   if (isLoading) return <LoadingSpinner />
   if (isError || !data) return <ErrorMessage message="Could not load playlist." />
-  if (!data.videos.length) return <EmptyState icon="🎵" title="Playlist is empty" subtitle="Add videos by clicking ⋯ on any video." />
 
   return (
     <div className="p-6">
-      <h1 className="text-2xl font-bold mb-1">{data.name}</h1>
+      <div className="flex items-start gap-3">
+        <h1 className="mb-1 min-w-0 flex-1 text-2xl font-bold [overflow-wrap:anywhere]">{data.name}</h1>
+        <PageMenu actions={[{ label: 'Delete playlist', icon: Trash2, danger: true, run: remove }]} />
+      </div>
       {data.description && <p className="text-neutral-400 text-sm mb-4">{data.description}</p>}
       <p className="text-neutral-500 text-sm mb-6">{data.videos.length} videos</p>
+      {data.videos.length === 0 && <EmptyState icon="🎵" title="Playlist is empty" subtitle="Add videos by clicking ⋯ on any video." />}
 
       <div className="space-y-2" {...rows}>
         {data.videos.map((item, index) => (

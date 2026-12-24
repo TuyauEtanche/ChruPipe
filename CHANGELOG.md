@@ -6,6 +6,14 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.69.0 — 2026-12-24
+
+- Videos' **Library** is now one list, like Music's: Watch later, History and
+  On this device first, then your playlists and channels, with filters, sorting,
+  list or grid and a search box (#184).
+- Export, import and delete moved into a **⋮** on each page, so buttons are no
+  longer cut off on phones. Deleting a playlist now asks first, from its page.
+
 ## 2.68.0 — 2026-12-24
 
 - On phones, **Archive** now has tabs at the bottom: **Home, Search, Library**

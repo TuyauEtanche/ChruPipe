@@ -55,7 +55,7 @@ import MusicSubpage  from './music/BackButton'
 import MiniPlayer    from './music/MiniPlayer'
 import { BannerTracker } from './connect/bottomBanner'
 import TabBar        from './components/layout/TabBar'
-import LibraryLinks  from './components/layout/LibraryLinks'
+import LibrarySubpage from './components/layout/LibrarySubpage'
 import PlayerBar     from './music/desktop/PlayerBar'
 import SidePanel     from './music/desktop/SidePanel'
 import FullScreenPlayer from './music/desktop/FullScreenPlayer'
@@ -139,13 +139,13 @@ export default function App() {
                 <Route path="/search"         element={<Search />}        />
                 <Route path="/channel"         element={<Channel />}       />
                 <Route path="/channel/:id"      element={<Channel />}       />
-                <Route element={<LibraryLinks />}>
-                  <Route path="/library"        element={<Library />}       />
+                <Route path="/library"          element={<Library />}       />
+                <Route element={<LibrarySubpage />}>
+                  <Route path="/playlist/:id"   element={<PlaylistView />}  />
                   <Route path="/watchlist"      element={<Watchlist />}     />
                   <Route path="/history"        element={<History />}       />
                   <Route path="/subscriptions"  element={<Subscriptions />} />
                 </Route>
-                <Route path="/playlist/:id"   element={<PlaylistView />}  />
                 <Route path="/youtube-playlist/:id" element={<YoutubePlaylist />} />
                 <Route path="/feed"           element={<Feed />}          />
                 <Route path="/downloads"      element={<Downloads />}     />
