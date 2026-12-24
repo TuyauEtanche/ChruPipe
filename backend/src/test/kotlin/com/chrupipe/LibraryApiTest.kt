@@ -133,6 +133,28 @@ class LibraryApiTest {
         """{"videoId":"$id","title":"T $id","uploader":"U","thumbnailUrl":"","duration":10}"""
 
     @Test
+    fun `asking which playlists hold a video lists only your own, until it is removed`() = withApi {
+        val (me, kid) = ownerAndKid()
+        val id = me.postJson("/playlists", """{"name":"Mine"}""").json().jsonObject.int("id")
+        me.postJson("/playlists", """{"name":"Other"}""")
+        assertTrue(me.get("/playlists/containing?videoId=a").objects().isEmpty())
+        // Adding twice keeps one entry
+        repeat(2) { assertEquals(HttpStatusCode.Created, me.postJson("/playlists/$id/videos", item("a")).status) }
+        assertEquals(1, me.get("/playlists/$id").json().jsonObject["videos"]!!.jsonArray.size)
+
+        val holding = me.get("/playlists/containing?videoId=a").objects().single()
+        assertEquals(id, holding.int("playlistId"))
+        val itemId = holding["itemIds"]!!.jsonArray.single().jsonPrimitive.int
+
+        assertTrue(kid.get("/playlists/containing?videoId=a").objects().isEmpty())
+        assertEquals(HttpStatusCode.BadRequest, me.get("/playlists/containing").status)
+        assertEquals(HttpStatusCode.BadRequest, me.get("/playlists/containing?videoId=%20").status)
+
+        me.delete("/playlists/$id/videos/$itemId")
+        assertTrue(me.get("/playlists/containing?videoId=a").objects().isEmpty())
+    }
+
+    @Test
     fun `playlists keep their order when videos are removed and added`() = withApi {
         val (me, _) = ownerAndKid()
         val id = me.postJson("/playlists", """{"name":"Road trip"}""").json().jsonObject.int("id")
