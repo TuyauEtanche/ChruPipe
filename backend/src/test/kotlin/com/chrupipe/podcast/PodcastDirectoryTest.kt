@@ -32,7 +32,7 @@ class PodcastDirectoryTest {
 
     private val dir = Files.createTempDirectory("directory-test").toFile()
     private val tmp = File(dir, "tmp").apply { mkdirs() }
-    private val store = DirectoryStore(File(dir, "podcast-directory"))
+    private val store = DirectoryStore(File(dir, "podcast-directory"), now = { Instant.parse("2026-12-24T12:00:00Z") })
     private var now = Instant.parse("2026-12-24T12:00:00Z")
 
     @AfterTest
@@ -136,6 +136,24 @@ class PodcastDirectoryTest {
         assertEquals(listOf("Audiochuck", "WARTE", "Fans"), found.map { it.publisher })
         assertEquals(22L, found[0].appleId)
         assertEquals("2026-09-21", found[0].newestEpisodeAt)
+    }
+
+    /** The case seen on the real list: an unmarked copy holds more episodes than the original */
+    @Test
+    fun `an older Apple listing comes before a copy with more episodes, and a silent show comes after both`() {
+        build(
+            Feed(1, "Crime Junkie", "QWE", apple = 6_841_665_722, episodes = 998, popularity = 9, newest = 1_795_996_800),
+            Feed(2, "Crime Junkie", "Audiochuck", apple = 1_322_200_189, episodes = 535, popularity = 9, newest = 1_797_206_400),
+            Feed(3, "Crime Junkie", "Gone quiet", apple = 100, episodes = 50, popularity = 9, newest = 1_600_000_000),
+        )
+        assertEquals(listOf("Audiochuck", "QWE", "Gone quiet"), store.search("crime junkie", 10)!!.map { it.publisher })
+    }
+
+    @Test
+    fun `entities left in a name are shown as their characters`() {
+        build(Feed(1, "Creepcast", "Wendigoon &amp; MeatCanyon", apple = 1))
+        assertEquals("Wendigoon & MeatCanyon", store.search("creepcast", 10)!!.single().publisher)
+        assertEquals("Wendigoon & MeatCanyon", store.find(1)!!.first.publisher)
     }
 
     @Test
