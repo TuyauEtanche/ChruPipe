@@ -7,7 +7,7 @@ describe('environment', () => {
   })
 
   it('marks the dev copy in the tab title', () => {
-    expect(appTitle(true)).toBe('[DEV] ChruPipe')
-    expect(appTitle(false)).toBe('ChruPipe')
+    expect(appTitle(true)).toBe('[DEV] StaveCast')
+    expect(appTitle(false)).toBe('StaveCast')
   })
 })

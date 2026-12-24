@@ -1,4 +1,4 @@
-# ChruPipe
+# StaveCast
 
 Self-hosted YouTube / YouTube Music / podcast frontend. Backend: Kotlin + Ktor + Gradle (`backend/`). Frontend: React + Vite + TypeScript, pnpm (`frontend/`). Deploy scripts: bash + Python (`deploy/`).
 Only what cannot be read from the code is below. Path-specific rules: `.claude/rules/`.

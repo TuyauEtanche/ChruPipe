@@ -6,6 +6,13 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.45.1 — 2026-12-24
+
+- ChruPipe is now called **StaveCast**, with a new logo (#160). Saved
+  downloads, sign-in and settings are unchanged.
+- An icon already on a Home Screen keeps its old name and picture and still
+  works. There is nothing to do.
+
 ## 2.45.0 — 2026-12-24
 
 - New setting "Hide members-only videos", on by default: videos reserved for a
