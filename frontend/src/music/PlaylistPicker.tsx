@@ -60,7 +60,8 @@ export default function PlaylistPicker() {
 
   return (
     <BottomSheet onClose={closePlaylistPicker} label="Add to playlist" zClass="z-[70]"
-      className="flex max-h-sheet w-full max-w-md flex-col rounded-t-2xl bg-neutral-900 pb-[env(safe-area-inset-bottom)] pt-2 shadow-2xl sm:rounded-2xl sm:pt-0">
+      bodyClassName="flex flex-col"
+      className="w-full max-w-md rounded-t-2xl bg-neutral-900 pb-[env(safe-area-inset-bottom)] pt-2 shadow-2xl sm:rounded-2xl sm:pt-0">
       {close => (<>
         <div className="flex items-center gap-3 border-b border-neutral-800 px-4 py-3">
           <div className="min-w-0 flex-1">
