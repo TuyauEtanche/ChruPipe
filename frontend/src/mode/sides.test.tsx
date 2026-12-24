@@ -7,8 +7,9 @@ import ModeSwitch from './ModeSwitch'
 import SideRoute from './SideRoute'
 import { enabledSides, SIDES, type Side } from './sides'
 import { modeForPath, useModeStore, type AppMode } from './appMode'
-import ShownSides from '../pages/settings/ShownSides'
-import History, { confirmClear } from '../pages/History'
+import ShownSides, { applyProfile } from '../pages/settings/ShownSides'
+import History from '../pages/History'
+import { confirmClear, HIDDEN_HISTORY_WARNING } from '../utils/clearHistory'
 
 const auth = vi.hoisted(() => ({
   offline: false,
@@ -115,12 +116,37 @@ describe('History', () => {
     expect(withHistory(entry(2, 'A stream', 'archive'))).toContain('No watch history')
   })
 
-  it('Clear All asks first only when it would clear hidden entries', () => {
+  const asking = (items: { service: string }[], on: boolean, usual?: string) => {
     const asked: string[] = []
-    const ask = (answer: boolean) => (message: string) => { asked.push(message); return answer }
-    expect(confirmClear(0, ask(false))).toBe(true)
-    expect(asked).toEqual([])
-    expect(confirmClear(1, ask(false))).toBe(false)
-    expect(asked).toEqual(['This also clears your Archive history, which is hidden while Archive is off.'])
+    const ok = confirmClear(items, on, usual, message => { asked.push(message); return false })
+    return { ok, asked }
+  }
+
+  it('Clear All asks first only when it would clear hidden entries', () => {
+    expect(asking([{ service: 'youtube' }], false)).toEqual({ ok: true, asked: [] })
+    expect(asking([{ service: 'archive' }], true)).toEqual({ ok: true, asked: [] })
+    expect(asking([{ service: 'archive' }], false)).toEqual({ ok: false, asked: [HIDDEN_HISTORY_WARNING] })
+  })
+
+  it("Settings' Clear history gives the same warning, and its usual question otherwise", () => {
+    const usual = 'Clear all watch history?'
+    expect(asking([{ service: 'archive' }], false, usual).asked).toEqual([HIDDEN_HISTORY_WARNING])
+    expect(asking([{ service: 'archive' }], true, usual).asked).toEqual([usual])
+    expect(asking([{ service: 'youtube' }], false, usual).asked).toEqual([usual])
+  })
+})
+
+describe('saving the choice', () => {
+  const me = { id: 1, username: 'A', isAdmin: false, createdAt: '', canDownload: false, downloadQuotaMb: null, passwordChangeRequired: false }
+  const stored = async (current: typeof me) => {
+    const client = new QueryClient()
+    client.setQueryData(['auth-status'], { needsSetup: false, user: current })
+    await applyProfile(client, { ...me, enabledSides: ['archive'] })
+    return client.getQueryData<{ user: { enabledSides?: string[] } }>(['auth-status'])!.user.enabledSides
+  }
+
+  it('updates the signed-in profile, but not another one that has signed in since', async () => {
+    expect(await stored(me)).toEqual(['archive'])
+    expect(await stored({ ...me, id: 2 })).toBeUndefined()
   })
 })

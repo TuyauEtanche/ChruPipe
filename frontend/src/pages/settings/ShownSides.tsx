@@ -1,12 +1,23 @@
 import { useState } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
+import { useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { apiErrorMessage, profileApi } from '../../api/client'
 import { useAuth } from '../../components/auth/AuthGate'
 import SettingsCard from '../../components/settings/ui/SettingsCard'
 import SettingRow from '../../components/settings/ui/SettingRow'
 import ToggleRow from '../../components/settings/ui/ToggleRow'
 import { SIDES } from '../../mode/sides'
-import type { AuthStatus } from '../../types'
+import type { AuthStatus, UserModel } from '../../types'
+
+/**
+ * Puts the returned profile in the sign-in status. A check already on its way
+ * would bring the old choice back, so it's dropped; and if another profile has
+ * signed in meanwhile, its status is left alone.
+ */
+export async function applyProfile(queryClient: QueryClient, updated: UserModel) {
+  await queryClient.cancelQueries({ queryKey: ['auth-status'] })
+  queryClient.setQueryData<AuthStatus>(['auth-status'], status =>
+    status?.user?.id === updated.id ? { ...status, user: updated } : status)
+}
 
 /** Which sides the switch at the top offers this profile */
 export default function ShownSides() {
@@ -21,7 +32,7 @@ export default function ShownSides() {
     try {
       const updated = await profileApi.setSide(id, on)
       // Everything that depends on the profile's sides updates at once
-      queryClient.setQueryData<AuthStatus>(['auth-status'], status => status && { ...status, user: updated })
+      await applyProfile(queryClient, updated)
       if (on) void queryClient.invalidateQueries({ queryKey: [id] })
       else queryClient.removeQueries({ queryKey: [id] })
     } catch (e) {

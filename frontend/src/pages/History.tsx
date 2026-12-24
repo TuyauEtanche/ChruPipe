@@ -8,6 +8,7 @@ import { Trash2, Download, Upload } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { historyApi } from '../api/client'
 import { useSides } from '../mode/useSides'
+import { confirmClear, visibleHistory } from '../utils/clearHistory'
 
 const downloadJson = (fileName: string, payload: unknown) => {
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
@@ -19,17 +20,11 @@ const downloadJson = (fileName: string, payload: unknown) => {
   URL.revokeObjectURL(url)
 }
 
-/** "Clear All" also clears what's hidden, so say so first when something is */
-export function confirmClear(hidden: number, ask: (message: string) => boolean = message => window.confirm(message)) {
-  return hidden === 0 || ask('This also clears your Archive history, which is hidden while Archive is off.')
-}
-
 export function History() {
   const { data: everything, isLoading } = useHistory()
   const archiveOn = useSides().some(side => side.id === 'archive')
   // Archive entries are only hidden while the side is off: export, import and Clear All still cover them
-  const data = archiveOn ? everything : everything?.filter(item => item.service !== 'archive')
-  const hidden = (everything?.length ?? 0) - (data?.length ?? 0)
+  const data = visibleHistory(everything, archiveOn)
   const deleteOne = useDeleteHistory()
   const clearAll = useClearHistory()
   const qc = useQueryClient()
@@ -82,7 +77,7 @@ export function History() {
           <button onClick={() => document.getElementById('history-import-input')?.click()} className="btn-secondary text-sm flex items-center gap-1.5">
             <Upload size={14} /> Import
           </button>
-          <button onClick={() => { if (confirmClear(hidden)) clearAll.mutate() }} className="btn-secondary text-sm">
+          <button onClick={() => { if (confirmClear(everything, archiveOn)) clearAll.mutate() }} className="btn-secondary text-sm">
             <Trash2 size={14} className="inline mr-1" /> Clear All
           </button>
         </div>
