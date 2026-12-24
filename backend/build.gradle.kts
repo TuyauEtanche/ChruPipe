@@ -6,7 +6,7 @@ plugins {
 }
 
 group = "com.chrupipe"
-version = "2.61.1" // keep in step with frontend/package.json
+version = "2.62.0" // keep in step with frontend/package.json
 
 // The running server names its version to Podcast Index (User-Agent)
 tasks.processResources {

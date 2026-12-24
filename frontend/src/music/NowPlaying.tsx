@@ -19,6 +19,7 @@ import PodcastMainRow from './PodcastMainRow'
 import SongMainRow from './SongMainRow'
 import PlayerBottomRow from './PlayerBottomRow'
 import { sheetOpen } from '../components/ui/BottomSheet'
+import { menuOpen } from './menuOpen'
 import { useModeStore } from '../mode/appMode'
 import { useIsLiked, useToggleLike } from './library'
 import { likeWithMessage } from './likeWithMessage'
@@ -65,8 +66,8 @@ export default function NowPlaying() {
   // Close with Escape; stop the page behind from scrolling
   useEffect(() => {
     if (!open) return
-    const onKey = (e: KeyboardEvent) => { // Not with a track's ⋮ menu open in one of the cards
-      if (e.key === 'Escape' && !sheetOpen() && !document.querySelector('[role=menu]')) setNowPlayingOpen(false) }
+    // Not with a track's ⋮ menu open in one of the cards
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !sheetOpen() && !menuOpen()) setNowPlayingOpen(false) }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [open])
