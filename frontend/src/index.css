@@ -18,7 +18,9 @@
   --color-neutral-100: 15 23 42;
 }
 
-:root.dark {
+/* .player-dark: the phone's Now Playing screen is dark in both themes */
+:root.dark,
+.player-dark {
   --color-surface: 10 10 10;
   --color-text-primary: 255 255 255;
   --color-neutral-950: 10 10 10;
@@ -103,7 +105,8 @@
   }
 }
 
-/* Music player seek bar: thin track, filled up to --progress, round thumb */
+/* Music player seek bar: thin track, filled up to --progress, round thumb.
+   It takes the text colour, so it shows in both themes. */
 .music-seek {
   -webkit-appearance: none;
   appearance: none;
@@ -114,12 +117,12 @@
 .music-seek::-webkit-slider-runnable-track {
   height: 4px;
   border-radius: 9999px;
-  background: linear-gradient(to right, #fff var(--progress, 0%), rgb(255 255 255 / 0.2) var(--progress, 0%));
+  background: linear-gradient(to right, rgb(var(--color-text-primary)) var(--progress, 0%), rgb(var(--color-text-primary) / 0.2) var(--progress, 0%));
 }
 .music-seek::-moz-range-track {
   height: 4px;
   border-radius: 9999px;
-  background: linear-gradient(to right, #fff var(--progress, 0%), rgb(255 255 255 / 0.2) var(--progress, 0%));
+  background: linear-gradient(to right, rgb(var(--color-text-primary)) var(--progress, 0%), rgb(var(--color-text-primary) / 0.2) var(--progress, 0%));
 }
 .music-seek::-webkit-slider-thumb {
   -webkit-appearance: none;
@@ -127,14 +130,14 @@
   height: 14px;
   margin-top: -5px;
   border-radius: 9999px;
-  background: #fff;
+  background: rgb(var(--color-text-primary));
 }
 .music-seek::-moz-range-thumb {
   width: 14px;
   height: 14px;
   border: 0;
   border-radius: 9999px;
-  background: #fff;
+  background: rgb(var(--color-text-primary));
 }
 
 /* Screen heights that match what's visible on iPhone. 100vh there is the
