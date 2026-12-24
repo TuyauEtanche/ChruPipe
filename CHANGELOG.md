@@ -13,6 +13,11 @@ menu. When releasing, bump `version` in `frontend/package.json` and
   rotation itself is still animated by the phone. Off when the system asks for
   reduced motion.
 
+## 2.44.1 — 2026-12-23
+
+- A video YouTube won't give out (members-only, paid, private, age-restricted or
+  blocked in your country) now says so instead of "Could not load video."
+
 ## 2.44.0 — 2026-12-23
 
 - Turning a phone sideways while watching a video fills the screen with it, and

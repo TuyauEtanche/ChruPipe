@@ -31,7 +31,7 @@ import SponsorBlockTrack from '../components/video/SponsorBlockTrack'
 import PlayerControls from '../components/video/PlayerControls'
 import { SaveVideoButton } from '../offline/SaveButtons'
 import { useAuth } from '../components/auth/AuthGate'
-import { connectApi } from '../api/client'
+import { connectApi, videoUnavailableReason } from '../api/client'
 import { usePlayerBridge } from '../connect/usePlayerBridge'
 import { useWatchProgress } from '../hooks/useWatchProgress'
 import { useRotateFullscreen } from '../hooks/useRotateFullscreen'
@@ -89,7 +89,7 @@ export default function Watch() {
     ''
 
   // ─── Data fetching ────────────────────────────────────────
-  const { data: stream, isLoading, isError, refetch, dataUpdatedAt } = useStream(contentUrl)
+  const { data: stream, isLoading, isError, error: streamError, refetch, dataUpdatedAt } = useStream(contentUrl)
   // Bumped to rebuild the player from freshly fetched links (see reloadStream)
   const [reloadNonce, setReloadNonce] = useState(0)
   const { data: comments } = useComments(contentUrl)
@@ -643,7 +643,10 @@ export default function Watch() {
     )
   }
   if (isLoading) return <LoadingSpinner text="Loading video..." />
-  if (isError || !stream) return <ErrorMessage message="Could not load video." onRetry={refetch} />
+  if (isError || !stream) {
+    const reason = videoUnavailableReason(streamError)
+    return <ErrorMessage message={reason ?? 'Could not load video.'} onRetry={reason ? undefined : refetch} />
+  }
 
   return (
     <div className="flex flex-col lg:flex-row gap-6 p-6 max-w-screen-2xl mx-auto">
