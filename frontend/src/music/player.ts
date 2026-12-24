@@ -112,7 +112,7 @@ let lastProgressRecord = 0
 let recovery: RecoveryState = freshRecovery()
 let recoveringId: string | null = null
 let recoveryInFlight = false
-/** Episodes whose copy on the phone wouldn't play: they are streamed instead */
+/** Episodes whose copy on the phone failed once: streamed instead while the server can be reached */
 const badSaved = new Set<string>()
 /** How long the phone's storage may take to hand over a saved episode before it is streamed instead */
 const SAVED_WAIT_MS = 4000
@@ -296,20 +296,35 @@ function streamSource(track: MusicTrack): Promise<string> {
 
 /** The episode as saved on this phone, or null when it has to be streamed */
 async function savedEpisode(id: string): Promise<string | null> {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return localCopy(id) // nothing else to play from
   if (badSaved.has(id)) return null
   let timer: ReturnType<typeof setTimeout> | undefined
   const tooSlow = new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), SAVED_WAIT_MS) })
   try { return await Promise.race([localCopy(id), tooSlow]) } finally { clearTimeout(timer) }
 }
 
-/** The copy on the phone broke while playing: stop using it */
-function dropBadSaved(id: string) {
+/** Where an episode plays from: this phone, else the stream, else (server out of reach) the phone's copy after all */
+async function episodeSource(track: MusicTrack): Promise<string> {
+  const saved = await savedEpisode(track.id)
+  if (saved) return saved
+  try {
+    return await streamSource(track)
+  } catch (e) {
+    const lastResort = await localCopy(track.id)
+    if (lastResort) return lastResort
+    throw e
+  }
+}
+
+/** The copy on the phone broke while playing: prefer the stream from now on. False when it wasn't playing from the phone. */
+function dropBadSaved(id: string): boolean {
   const url = downloaded.get(id)
-  if (!url || audio?.src !== url) return
+  if (!url || audio?.src !== url) return false
   musicLog('saved copy failed', { song: id })
   badSaved.add(id)
   downloaded.delete(id)
   URL.revokeObjectURL(url)
+  return true
 }
 
 /** For podcast sources that aren't looked up like songs (M5 sets this) */
@@ -404,7 +419,7 @@ async function recoverStream(track: MusicTrack, playAfter?: boolean) {
   const token = loadToken
   const position = streamPos
   const wasPlaying = playAfter ?? (!a.paused || get().playing)
-  dropBadSaved(track.id)
+  const wasSaved = dropBadSaved(track.id)
   const result = recordFailure(recovery, position)
   recovery = result.state
   musicLog('stream recovery', { song: track.id, attempt: recovery.attempts, at: position, giveUp: result.giveUp })
@@ -418,7 +433,8 @@ async function recoverStream(track: MusicTrack, playAfter?: boolean) {
     set({ loading: true, error: null })
     links.delete(track.id)
     await new Promise(resolve => setTimeout(resolve, retryDelayMs(recovery.attempts)))
-    if (typeof window !== 'undefined' && navigator.onLine === false) {
+    // A copy on the phone needs no network to be tried again
+    if (!wasSaved && typeof window !== 'undefined' && navigator.onLine === false) {
       await new Promise<void>(resolve => window.addEventListener('online', () => resolve(), { once: true }))
     }
     if (token !== loadToken || loadedId !== track.id) return
@@ -666,7 +682,7 @@ async function load(track: MusicTrack, play: boolean, startAt = 0) {
     const streaming = kindOf(track) === 'podcast'
     let wait = 'n/a'
     let url: string
-    if (streaming) url = await savedEpisode(track.id) ?? await streamSource(track)
+    if (streaming) url = await episodeSource(track)
     else if (retried) { url = await songLink(track.id); wait = 'retry' }
     else if (play) {
       // Playing now: the memory copy when there is one, otherwise the stream right away while the copy downloads

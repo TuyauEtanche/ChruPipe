@@ -860,6 +860,42 @@ describe('episodes saved on the phone', () => {
     expect(a.currentTime).toBe(500)
   })
 
+  it('offline, one playback error does not lose the saved copy: it is tried again at the same spot', async () => {
+    vi.stubGlobal('window', { addEventListener() {} })
+    vi.stubGlobal('navigator', { onLine: false })
+    const a = await startPlaying([ep('a')])
+    a.currentTime = 500
+    a.fire('timeupdate')
+    a.src = 'blob:saved'
+    a.fire('error')
+    a.currentTime = 0
+    await vi.advanceTimersByTimeAsync(1500)
+    await flush()
+    a.loaded(3600)
+    expect(a.src).toBe('blob:saved')
+    expect(a.currentTime).toBe(500)
+    expect(await lookups()).not.toHaveBeenCalled()
+  })
+
+  it('offline, slow phone storage is waited for', async () => {
+    vi.stubGlobal('navigator', { onLine: false })
+    ;(await savedSongFile()).mockImplementation(() => new Promise(resolve => { setTimeout(() => resolve({ url: 'blob:saved', duration: 3600 }), 6000) }))
+    p.playTracks([ep('a')], 0)
+    await vi.advanceTimersByTimeAsync(7000)
+    await flush()
+    expect(FakeAudio.last.src).toBe('blob:saved')
+  })
+
+  it('a copy that failed once still plays when the server cannot be reached', async () => {
+    const a = await startPlaying([ep('a')])
+    ;(await lookups()).mockRejectedValueOnce(new Error('Network Error'))
+    a.fire('error')
+    await vi.advanceTimersByTimeAsync(1500)
+    await flush()
+    expect(await lookups()).toHaveBeenCalledTimes(1)
+    expect(a.src).toBe('blob:saved')
+  })
+
   it('are streamed when the phone storage does not answer', async () => {
     (await savedSongFile()).mockImplementation(() => new Promise(() => {}))
     p.playTracks([ep('a')], 0)
