@@ -3,7 +3,7 @@ import LanguageListEditor from '../../components/common/LanguageListEditor'
 import SettingsCard from '../../components/settings/ui/SettingsCard'
 import ToggleRow from '../../components/settings/ui/ToggleRow'
 import SelectRow from '../../components/settings/ui/SelectRow'
-import ScopeLabel from '../../components/settings/ui/ScopeLabel'
+import SettingRow from '../../components/settings/ui/SettingRow'
 import { PLAYBACK_SPEEDS, QUALITY_OPTIONS } from './options'
 
 export default function PlaybackSettings() {
@@ -64,32 +64,32 @@ export default function PlaybackSettings() {
           onChange={() => setSubtitlesEnabled(!subtitlesEnabled)}
         />
 
-        {/* Subtitle languages */}
-        <div>
-          <p className="text-sm font-medium">Subtitle languages <span className="ml-2 align-middle"><ScopeLabel scope="device" /></span></p>
-          <p className="text-xs text-neutral-400 mt-0.5 mb-2">
-            Used when subtitles are on. The first available one is chosen; real captions are picked over auto-generated ones.
-          </p>
+        <SettingRow
+          label="Subtitle languages"
+          description="Used when subtitles are on. The first available one is chosen; real captions are picked over auto-generated ones."
+          scope="device"
+          layout="stacked"
+        >
           <LanguageListEditor
             label="Add a subtitle language"
             value={subtitleLanguages}
             onChange={setSubtitleLanguages}
           />
-        </div>
+        </SettingRow>
 
-        {/* Audio languages */}
-        <div>
-          <p className="text-sm font-medium">Audio languages <span className="ml-2 align-middle"><ScopeLabel scope="device" /></span></p>
-          <p className="text-xs text-neutral-400 mt-0.5 mb-2">
-            For videos with dubbed audio tracks. If none of these is available, the original audio plays.
-          </p>
+        <SettingRow
+          label="Audio languages"
+          description="For videos with dubbed audio tracks. If none of these is available, the original audio plays."
+          scope="device"
+          layout="stacked"
+        >
           <LanguageListEditor
             label="Add an audio language"
             value={audioLanguages}
             onChange={setAudioLanguages}
             allowOriginal
           />
-        </div>
+        </SettingRow>
     </SettingsCard>
   )
 }
