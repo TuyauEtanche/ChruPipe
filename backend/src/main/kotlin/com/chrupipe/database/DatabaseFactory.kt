@@ -1,5 +1,6 @@
 package com.chrupipe.database
 
+import com.chrupipe.database.repositories.DownloadRepository
 import com.chrupipe.database.tables.*
 import com.chrupipe.util.resolveDataDir
 import org.jetbrains.exposed.sql.Database
@@ -78,5 +79,7 @@ object DatabaseFactory {
                 PodcastHistoryTable
             )
         }
+
+        DownloadRepository.failInterrupted()
     }
 }
