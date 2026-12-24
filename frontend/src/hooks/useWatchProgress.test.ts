@@ -1,10 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
 import { progressPayload, resumePosition } from './useWatchProgress'
-import { continueWatching } from '../pages/ArchivePicker'
-import { filterVods, latestArchiveVod } from '../pages/ArchiveList'
-import { formatBytes, vlcStreamLink, isIos, prefersNativeHls } from '../pages/ArchivePlayer'
+import { continueWatching } from '../features/archive/ArchivePicker'
+import { filterVods, latestArchiveVod } from '../features/archive/ArchiveList'
+import { formatBytes, vlcStreamLink, isIos, prefersNativeHls } from '../features/archive/ArchivePlayer'
 import { copyText } from '../utils/copyText'
-import type { ArchiveVodModel, HistoryModel } from '../types'
+import type { HistoryModel } from '../types'
+import type { ArchiveVodModel } from '../features/archive/types'
 
 describe('resumePosition', () => {
   it('resumes from the saved second', () => {

@@ -5,10 +5,10 @@
 import { useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import clsx from 'clsx'
-import { useArchiveSources, useArchiveVods } from '../hooks'
-import VideoGrid from '../components/video/VideoGrid'
-import { watchPath } from '../utils/playback'
-import type { ArchiveVodModel } from '../types'
+import { useArchiveSources, useArchiveVods } from './hooks'
+import VideoGrid from '../../components/video/VideoGrid'
+import { watchPath } from '../../utils/playback'
+import type { ArchiveVodModel } from './types'
 
 export const PAGE_SIZE = 48
 

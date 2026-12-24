@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { chainResumeEntry } from './ArchivePlayer'
-import { resumePosition } from '../hooks/useWatchProgress'
-import type { ArchiveChainPart, HistoryModel } from '../types'
+import { resumePosition } from '../../hooks/useWatchProgress'
+import type { HistoryModel } from '../../types'
+import type { ArchiveChainPart } from './types'
 
 const chain: ArchiveChainPart[] = [
   { key: 'dec/1_a_100_000.mp4', offsetSec: 0, durationSec: 3600 },
