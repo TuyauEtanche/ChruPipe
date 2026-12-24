@@ -108,7 +108,7 @@ function MusicHome() {
 
       {songs.length === 0 && (
         <p className="text-sm text-neutral-400">
-          Search for a song, album or artist to start listening. Music keeps playing while you browse the rest of ChruPipe,
+          Search for a song, album or artist to start listening. Music keeps playing while you browse the rest of StaveCast,
           and on the lock screen.{' '}
           {followed && followed.length === 0 && <>Follow artists to see their albums here.</>}
         </p>

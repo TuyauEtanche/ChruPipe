@@ -484,7 +484,7 @@ function showRefused(item: OfflineItem, error: string) {
 function storageProblem(...errors: unknown[]): string {
   return errors.some(e => (e as { name?: string } | null)?.name === 'QuotaExceededError')
     ? 'Not enough space on this device. Remove some downloads and try again.'
-    : "This device couldn't store the download. Close and reopen ChruPipe, then try again."
+    : "This device couldn't store the download. Close and reopen StaveCast, then try again."
 }
 
 async function fail(item: OfflineItem, error: string) {

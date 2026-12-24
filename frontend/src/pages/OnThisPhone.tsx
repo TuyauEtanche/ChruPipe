@@ -168,7 +168,7 @@ function ServerDownloadsLink() {
       className="mt-6 flex items-center gap-3 rounded-xl bg-neutral-900 p-3 text-sm text-neutral-300 hover:bg-neutral-800">
       <span className="min-w-0 flex-1">
         <span className="block font-medium">Older downloads on the server · {data.length}</span>
-        <span className="block text-xs text-neutral-400">Saved on the ChruPipe server before this page existed. They only play with a connection.</span>
+        <span className="block text-xs text-neutral-400">Saved on the StaveCast server before this page existed. They only play with a connection.</span>
       </span>
       <ChevronRight size={18} className="text-neutral-500" />
     </Link>
@@ -260,7 +260,7 @@ function ProgressRow({ item }: { item: OfflineItem }) {
   const waiting = useOfflineStore(s => !!s.waiting[item.key])
   const status = failed
     ? item.error ?? "Couldn't download"
-    : waiting ? "Can't reach ChruPipe. Trying again…"
+    : waiting ? "Can't reach StaveCast. Trying again…"
     : item.status === 'queued'
       ? 'Waiting'
       : preparing
@@ -348,8 +348,8 @@ function DownloadingCard({ items, all }: { items: OfflineItem[]; all: Record<str
           {active > 0 && (
             <span className="mt-0.5 block text-xs text-neutral-500">
               {isAppleMobile()
-                ? 'Keep ChruPipe open: iPhones pause downloads when the app is closed or the screen locks.'
-                : 'Keep ChruPipe open in a tab until downloads finish.'}
+                ? 'Keep StaveCast open: iPhones pause downloads when the app is closed or the screen locks.'
+                : 'Keep StaveCast open in a tab until downloads finish.'}
             </span>
           )}
         </span>
@@ -436,7 +436,7 @@ function SpaceLine({ used }: { used: number }) {
           className="mt-2 max-w-md space-y-2 rounded-xl bg-neutral-800 p-3 text-xs leading-relaxed text-neutral-200">
           {why && <p className="font-medium text-amber-300">{why}</p>}
           <p>
-            Your device, not ChruPipe, sets this limit: browsers let a web app use a share of the device's
+            Your device, not StaveCast, sets this limit: browsers let a web app use a share of the device's
             free space, and the limit shrinks as the device fills up with other things. On iPhone it's up to
             about 60% of the phone's storage.
           </p>
@@ -453,7 +453,7 @@ function SpaceLine({ used }: { used: number }) {
 function Tips() {
   const tips: string[] = []
   if (isAppleMobile() && !isHomeScreenApp()) {
-    tips.push('Tip: open ChruPipe from your Home Screen and download there. Safari and the Home Screen app keep separate downloads, and Safari may clear its own after a few weeks without use.')
+    tips.push('Tip: open StaveCast from your Home Screen and download there. Safari and the Home Screen app keep separate downloads, and Safari may clear its own after a few weeks without use.')
   }
   if (!window.isSecureContext) {
     tips.push('This address isn\'t secure (https), so the app can\'t open with no connection here. Downloads still play while the app is open.')
