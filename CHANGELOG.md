@@ -6,7 +6,7 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
-## 2.61.2 — 2026-12-24
+## 2.61.3 — 2026-12-24
 
 - No visible change. The app code for streamer archives now lives in one folder
   (#108).
