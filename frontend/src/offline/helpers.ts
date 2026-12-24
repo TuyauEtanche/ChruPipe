@@ -195,8 +195,8 @@ export function spaceSummary(
       text: `Using ${formatBytes(savedBytes)} · limit not shown here`,
       share: null,
       why: secure
-        ? "This browser doesn't say how much it lets ChruPipe use."
-        : "Your device only says how much ChruPipe may use on its secure (https) address. This address isn't secure, so the limit can't be shown here.",
+        ? "This browser doesn't say how much it lets StaveCast use."
+        : "Your device only says how much StaveCast may use on its secure (https) address. This address isn't secure, so the limit can't be shown here.",
     }
   }
   const used = Math.max(savedBytes, estimate.usage ?? 0)

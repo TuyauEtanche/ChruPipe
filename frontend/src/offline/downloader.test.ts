@@ -98,7 +98,7 @@ describe('saving songs on the phone', () => {
     expect(saved?.duration).toBe(201.5)
     expect(useOfflineStore.getState().items[songKey]?.status).toBe('done')
     expect(await isWholeFile(await readFile(saved!))).toBe(true)
-    // Through ChruPipe's proxy, never straight to YouTube
+    // Through StaveCast's proxy, never straight to YouTube
     expect(fetchMock.mock.calls.every(([url]) => String(url).startsWith('/api/proxy?url='))).toBe(true)
 
     // Already there: not saved twice

@@ -88,7 +88,7 @@ export default function DevicePicker({ onClose }: { onClose: () => void }) {
         )}
         {devices.length <= 1 && (
           <p className="mt-3 text-xs text-neutral-400">
-            Open ChruPipe on another device signed in to your profile and it shows up here.
+            Open StaveCast on another device signed in to your profile and it shows up here.
           </p>
         )}
         {error && <p className="mt-3 text-xs text-red-400">{error}</p>}
