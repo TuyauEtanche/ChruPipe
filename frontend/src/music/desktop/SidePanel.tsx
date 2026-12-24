@@ -10,6 +10,7 @@ import { thumbnailUrl } from '../../utils/playback'
 import { jumpTo, playTracks, removeFromQueue, showPanel } from '../player'
 import { selectCurrentTrack, useMusicStore } from '../useMusicStore'
 import { artistIdOf, artistPath, isFollowing, useFollowed, useIsLiked, useToggleFollow, useToggleLike } from '../library'
+import { ownerPath } from '../podcast'
 import TrackRow from '../TrackRow'
 
 export default function SidePanel() {
@@ -49,13 +50,13 @@ function PlayingView() {
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <p className="truncate text-xl font-bold">{track.title}</p>
-            <Link to={artistPath(track)} className="block truncate text-sm text-neutral-400 hover:text-primary hover:underline">{track.artist}</Link>
+            <Link to={ownerPath(track)} className="block truncate text-sm text-neutral-400 hover:text-primary hover:underline">{track.artist}</Link>
           </div>
-          <button type="button" onClick={() => toggleLike.mutate({ track, liked: !liked })}
+          {track.kind !== 'podcast' && <button type="button" onClick={() => toggleLike.mutate({ track, liked: !liked })}
             aria-label={liked ? 'Remove from liked songs' : 'Like'} aria-pressed={liked}
             className={clsx('shrink-0 rounded-full p-2 hover:bg-neutral-800', liked ? 'text-red-500' : 'text-neutral-400')}>
             <Heart size={20} fill={liked ? 'currentColor' : 'none'} />
-          </button>
+          </button>}
         </div>
 
         <ArtistCard />
