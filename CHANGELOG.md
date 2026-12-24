@@ -6,7 +6,7 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
-## 2.47.0 — 2026-12-24
+## 2.48.0 — 2026-12-24
 
 - Pop-up sheets (show settings, Connect, Create, Sort by, Add to playlist, device
   list and remote) slide up when they open and down when they close, and on a phone
