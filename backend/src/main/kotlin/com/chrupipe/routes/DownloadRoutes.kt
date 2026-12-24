@@ -31,6 +31,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FileOutputStream
@@ -342,25 +343,26 @@ internal fun parseContentRange(header: String?): ContentRange? {
     return if (start <= end && end < total) ContentRange(start, end, total) else null
 }
 
+/** How long the size request may take before the download goes on without a total. Tests lower it. */
+internal var sizeRequestTimeoutMs = 5_000L
+
 /**
  * How big a media input is, from a one-byte ranged request; null if the host doesn't
- * say. Only used for the progress total: [downloadMuxInput] still checks every piece.
+ * say in time. Only used for the progress total, so nothing here fails a download or
+ * uses up its fresh-lookup retry: [downloadMuxInput] still checks every piece.
  */
 private suspend fun mediaSize(url: String): Long? = try {
     val client = streamClient(url)
-    fetchChecked(url, DownloadSafety.Target.MEDIA, post = usesPostRequest(client), headers = {
-        append(HttpHeaders.UserAgent, userAgentForStream(client))
-        append(HttpHeaders.AcceptEncoding, "identity")
-        append(HttpHeaders.Range, "bytes=0-0")
-    }) { response ->
-        if (response.status == HttpStatusCode.Forbidden || response.status == HttpStatusCode.Gone) {
-            throw LinkRefused("YouTube answered HTTP ${response.status.value} to a size request", url)
+    withTimeoutOrNull(sizeRequestTimeoutMs) {
+        fetchChecked(url, DownloadSafety.Target.MEDIA, post = usesPostRequest(client), headers = {
+            append(HttpHeaders.UserAgent, userAgentForStream(client))
+            append(HttpHeaders.AcceptEncoding, "identity")
+            append(HttpHeaders.Range, "bytes=0-0")
+        }) { response ->
+            if (response.status != HttpStatusCode.PartialContent) null
+            else parseContentRange(response.headers[HttpHeaders.ContentRange])?.total
         }
-        if (response.status != HttpStatusCode.PartialContent) null
-        else parseContentRange(response.headers[HttpHeaders.ContentRange])?.total
     }
-} catch (e: LinkRefused) {
-    throw e
 } catch (e: kotlinx.coroutines.CancellationException) {
     throw e
 } catch (_: Exception) {

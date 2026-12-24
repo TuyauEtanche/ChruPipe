@@ -558,6 +558,8 @@ async function fetchPieces(
 
 /** Covers fetched again per app start */
 const COVERS_PER_START = 40
+/** A cover that takes longer is left for another time, so nothing waits on it */
+const COVER_TIMEOUT_MS = 20_000
 
 /** On app start (online): fetches covers that are missing, one at a time */
 async function repairCovers(): Promise<void> {
@@ -578,13 +580,14 @@ async function repairCovers(): Promise<void> {
 async function saveCover(item: OfflineItem): Promise<OfflineItem> {
   if (item.hasCover || !item.thumbnailUrl) return item
   try {
-    const response = await fetch(proxyMediaUrl(item.thumbnailUrl))
+    const response = await fetch(proxyMediaUrl(item.thumbnailUrl), { signal: AbortSignal.timeout?.(COVER_TIMEOUT_MS) })
     if (!response.ok) return item
     const cover = await response.blob()
     if (!cover.type.startsWith('image/') || cover.size > 2_000_000) return item
-    // Removed while it was on its way: must not come back
-    if (!(await putCover(item.key, await cover.arrayBuffer(), cover.type))) return item
-    const updated = { ...item, hasCover: true }
+    // The item as it is now: `item` can be old by the time the picture is here
+    // (kept by hand meanwhile, or removed, and then it must not come back)
+    const updated = await putCover(item.key, await cover.arrayBuffer(), cover.type)
+    if (!updated) return item
     showItem(updated)
     return updated
   } catch {

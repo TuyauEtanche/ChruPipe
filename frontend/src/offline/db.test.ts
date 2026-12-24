@@ -144,7 +144,7 @@ describe('covers', () => {
   it('stay readable while the item is written again, and stay out of the file', async () => {
     let song = item(1, 'a')
     await putItem(song)
-    expect(await putCover(song.key, bytes('picture'), 'image/jpeg')).toBe(true)
+    expect(await putCover(song.key, bytes('picture'), 'image/jpeg')).toEqual({ ...song, hasCover: true })
     song = (await getItem(song.key))!
     expect(song.hasCover).toBe(true)
     song = await savePiece(song, new Blob(['abc']))
@@ -162,7 +162,7 @@ describe('covers', () => {
     await putCover(song.key, bytes('picture'), 'image/jpeg')
     await deleteItem(song.key)
     expect(await readCover(song.key)).toBeUndefined()
-    expect(await putCover(song.key, bytes('late'), 'image/jpeg')).toBe(false)
+    expect(await putCover(song.key, bytes('late'), 'image/jpeg')).toBeUndefined()
     expect(await getItem(song.key)).toBeUndefined()
     expect(await readCover(song.key)).toBeUndefined()
   })
