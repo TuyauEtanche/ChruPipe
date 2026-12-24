@@ -43,6 +43,17 @@ describe('the account menu', () => {
     expect(html).toContain('check for a new version')
   })
 
+  it('every row of the phone menu is at least 44 px to tap', () => {
+    auth.isAdmin = true
+    for (const mode of Object.keys(PAGES) as (keyof typeof PAGES)[]) {
+      const html = drawer(mode)
+      // The logo link at the top is taller already (a 36 px picture plus padding)
+      const rows = [...html.matchAll(/<(a|button)\b[^>]*>/g)].map(m => m[0]).filter(tag => !tag.includes(' home"'))
+      expect(rows.length).toBeGreaterThan(PAGES[mode].length + 2)
+      for (const row of rows) expect(row).toContain('min-h-11')
+    }
+  })
+
   it('shows Admin to admins only', () => {
     expect(shared()).not.toContain('href="/admin"')
     auth.isAdmin = true

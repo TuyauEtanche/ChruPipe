@@ -54,7 +54,7 @@ export default function VersionButton() {
       title={`StaveCast ${versionLabel}: ${status}`}
       aria-label={`${versionLabel}, ${status}`}
       data-state={shown}
-      className="flex items-center gap-1.5 px-6 pt-2 text-xs text-neutral-500 font-mono
+      className="flex min-h-11 md:min-h-0 items-center gap-1.5 px-6 pt-2 text-xs text-neutral-500 font-mono
                  hover:text-neutral-300 disabled:hover:text-neutral-500 disabled:cursor-default"
     >
       {IS_DEV_ENV && (

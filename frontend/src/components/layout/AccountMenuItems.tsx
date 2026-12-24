@@ -9,7 +9,7 @@ import { useAuth } from '../auth/AuthGate'
 import VersionButton from '../updates/VersionButton'
 import { useAppStore } from '../../store/useAppStore'
 
-const ITEM = 'mx-2 flex items-center gap-3 rounded-lg px-4 py-2.5 text-sm font-medium text-neutral-300 hover:bg-neutral-800 hover:text-primary'
+const ITEM = 'mx-2 flex min-h-11 md:min-h-0 items-center gap-3 rounded-lg px-4 py-2.5 text-sm font-medium text-neutral-300 hover:bg-neutral-800 hover:text-primary'
 
 /** `onNavigate` closes the menu; changing the theme leaves it open */
 export default function AccountMenuItems({ onNavigate }: { onNavigate: () => void }) {

@@ -75,7 +75,7 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
 
   const navLinkClassName = ({ isActive }: { isActive: boolean }) =>
     clsx(
-      'flex items-center gap-3 px-4 py-2.5 mx-2 rounded-lg',
+      'flex min-h-11 md:min-h-0 items-center gap-3 px-4 py-2.5 mx-2 rounded-lg',
       'text-sm font-medium transition-colors duration-150',
       isActive
         ? 'bg-red-600 text-white'
