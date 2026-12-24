@@ -33,7 +33,7 @@ ChruPipe is one self-hosted application with two distinct, integrated media expe
 | # | Decision | Source |
 |---|---|---|
 | D1 | **YouTube-only:** YouTube, YouTube Music and YouTube podcasts remain; SoundCloud, PeerTube, Bandcamp, media.ccc.de, Odysee are discontinued. Legacy records are preserved, not deleted. Podcasts only: an episode that isn't on YouTube may play the publisher's audio, clearly marked (`docs/agents/decisions/0014-podcast-publisher-audio.md`). | Owner, 2026-12-10; 2026-12-24 |
-| D2 | Keep the Videos/Music mode switch, the Music tab bar and the desktop three-panel Music layout. No generic bottom nav. | Owner, post-M0 |
+| D2 | Keep the Videos/Music mode switch, the Music tab bar and the desktop three-panel Music layout. No generic bottom nav. Matching tab bars on Videos and Archive are allowed (`docs/agents/decisions/0015-shared-navigation.md`). | Owner, post-M0; 2026-12-24 |
 | D3 | Podcasts belong inside Music, using the app-wide audio engine. | Owner, post-M0 |
 | D4 | One audio engine (`music/player.ts`), independent of page lifecycles; video keeps its own player (`Watch.tsx`). No merge. | M0, M2 |
 | D5 | Podcasts stream (no whole-file download); music keeps whole-song blob download + prefetch. | M2(b) |

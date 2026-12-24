@@ -9,12 +9,11 @@ import { persist } from 'zustand/middleware'
 import type { MusicTrack } from '../types'
 import type { RepeatMode } from './queue'
 import type { SleepTimer } from './sleepTimer'
+import type { SkipRange } from './skipRules'
 import type { LibraryFilter, LibrarySort, LibraryView } from './yourLibrary'
 
 export type SidePanel = 'playing' | 'queue' | 'hidden'
 
-
-import type { SkipRange } from './skipRules'
 export interface MusicState {
   queue: MusicTrack[]
   /** Position of the playing song in the queue, -1 for none */

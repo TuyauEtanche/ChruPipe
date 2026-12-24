@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactElement } from 'react'
 import Admin from '../Admin'
 import Sidebar from '../../components/layout/Sidebar'
-import profileMenu from '../../components/layout/ProfileMenu.tsx?raw'
+import accountMenu from '../../components/layout/AccountMenuItems.tsx?raw'
 import { modeForPath } from '../../mode/appMode'
 import { adminRedirect } from './routes'
 import { AddProfile, ManageProfile, RemoveConfirm } from './ProfileSheets'
@@ -60,7 +60,7 @@ describe('non-admins', () => {
     for (const path of ['/admin', '/admin/profiles', '/admin/server']) expect(page(path)).toBe('')
     expect(client.getQueryCache().getAll()).toHaveLength(0)
   })
-  it('have no Admin link in the Music menu', () => {
+  it('have no Admin link in the phone menu', () => {
     auth.isAdmin = false
     const html = render(<Sidebar isOpen onClose={() => {}} />)
     expect(html).toContain('href="/settings"')
@@ -69,10 +69,10 @@ describe('non-admins', () => {
 })
 
 describe('admins', () => {
-  it('have an Admin link in the Music menu and the profile menu', () => {
+  it('have an Admin link in the phone menu and the profile menu', () => {
     expect(render(<Sidebar isOpen onClose={() => {}} />)).toContain('href="/admin"')
-    // The profile menu is closed until tapped, so its guard is checked in the source
-    expect(profileMenu).toMatch(/\{user\.isAdmin && \(\s*<Link to="\/admin"/)
+    // The computer's menu is closed until tapped, so its guard is checked in the source
+    expect(accountMenu).toMatch(/\{user\.isAdmin && \(\s*<Link to="\/admin"/)
   })
   it('see the two tabs with the open one marked', () => {
     const html = page('/admin/server')

@@ -94,7 +94,7 @@ export default function App() {
       <div className="flex flex-col h-app bg-surface text-primary overflow-hidden pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
 
           {/* Top navigation bar */}
-          <Navbar onToggleSidebar={() => setSidebarOpen(open => !open)} />
+          <Navbar menuOpen={sidebarOpen} onToggleSidebar={() => setSidebarOpen(open => !open)} />
 
           {/* "You're offline": what still works */}
           <OfflineBanner />
