@@ -6,6 +6,17 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.68.0 — 2026-12-24
+
+- On phones, **Archive** now has tabs at the bottom: **Home, Search, Library**
+  and **Streamers** (#184).
+- Archive **Home** shows what you were watching, then the newest VODs of every
+  streamer. **Search** looks through all of them, and **Library** lists your
+  unfinished and watched VODs.
+- Videos and Music offer **Same search in Archive** when Archive is on.
+- Search suggestions are easier to tap, and closing the keyboard brings the
+  results back.
+
 ## 2.67.0 — 2026-12-24
 
 - On phones, Videos now has tabs at the bottom like Music: **Home, Search,

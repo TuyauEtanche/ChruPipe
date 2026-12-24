@@ -51,6 +51,8 @@ export default function Search() {
               value={search.query}
               onChange={e => { search.setQuery(e.target.value); search.setOpen(true) }}
               onFocus={() => search.setOpen(true)}
+              // Keyboard closed without new words: the results already there come back
+              onBlur={() => { if (query && search.query === query) search.setOpen(false) }}
               onKeyDown={search.onKeyDown}
               placeholder="Search videos"
               aria-label="Search videos"

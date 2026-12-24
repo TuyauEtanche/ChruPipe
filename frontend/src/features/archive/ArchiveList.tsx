@@ -7,6 +7,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import clsx from 'clsx'
 import { useArchiveSources, useArchiveVods } from './hooks'
 import VideoGrid from '../../components/video/VideoGrid'
+import Pager from './Pager'
 import { watchPath } from '../../utils/playback'
 import type { ArchiveVodModel } from './types'
 
@@ -84,15 +85,7 @@ export default function ArchiveList() {
       {vods && filtered.length === 0 && <p className="text-neutral-400">No VODs found.</p>}
       <VideoGrid videos={visible.map(v => v.video)} cardExtras={extras} />
 
-      {pages > 1 && (
-        <div className="flex items-center justify-center gap-3 pt-2">
-          <button type="button" disabled={page === 0} onClick={() => setPage(page - 1)}
-            className="rounded-lg bg-neutral-800 px-3 py-1.5 text-sm disabled:opacity-40">Previous</button>
-          <span className="text-sm text-neutral-400">Page {page + 1} of {pages}</span>
-          <button type="button" disabled={page >= pages - 1} onClick={() => setPage(page + 1)}
-            className="rounded-lg bg-neutral-800 px-3 py-1.5 text-sm disabled:opacity-40">Next</button>
-        </div>
-      )}
+      <Pager page={page} pages={pages} onPage={setPage} />
     </div>
   )
 }

@@ -3,7 +3,7 @@
  * Music are always there; an optional side is one a profile turns on in
  * Settings > Content. The server keeps its own list of the optional ids.
  */
-import { Archive, Home, Library, MonitorPlay, Music, Plus, Search, SquarePlay, type LucideIcon } from 'lucide-react'
+import { Archive, Home, Library, MonitorPlay, Music, Plus, Search, SquarePlay, Users, type LucideIcon } from 'lucide-react'
 import type { UserModel } from '../types'
 import { MUSIC_TAB_PATHS, musicTabFor } from '../music/tabs'
 import type { AppMode } from './appMode'
@@ -39,6 +39,25 @@ const MUSIC_TABS: Tab[] = [
   { id: 'create', label: 'Create', icon: Plus, action: 'create' },
 ]
 
+/** The Archive's own pages; no streamer may have one of these as its id */
+export const ARCHIVE_PAGES = ['search', 'library', 'streamers']
+
+/** A streamer's page: one step under /archive that isn't one of the Archive's own pages */
+const streamerPage = (pathname: string) => {
+  const id = /^\/archive\/([^/]+)$/.exec(pathname)?.[1]
+  return !!id && !ARCHIVE_PAGES.includes(id)
+}
+
+const ARCHIVE_TABS: Tab[] = [
+  { id: 'home', label: 'Home', icon: Home, path: '/archive', lit: p => p === '/archive' },
+  { id: 'search', label: 'Search', icon: Search, path: '/archive/search', lit: under('/archive/search') },
+  { id: 'library', label: 'Library', icon: Library, path: '/archive/library', lit: under('/archive/library') },
+  {
+    id: 'streamers', label: 'Streamers', icon: Users, path: '/archive/streamers',
+    lit: p => under('/archive/streamers')(p) || streamerPage(p),
+  },
+]
+
 export interface Side {
   id: AppMode
   /** Short name, in the switch and in Settings */
@@ -51,7 +70,7 @@ export interface Side {
   /** Pages under this path belong to the side; '/' takes every page no other side claims */
   basePath: string
   optional: boolean
-  /** The bar at the bottom on phones; none yet means the side keeps its pages in the menu */
+  /** The bar at the bottom on phones; a side without one keeps its pages in the menu */
   tabs: Tab[]
   /** Where this side's search for these words is, when it has one */
   search?: (query: string) => string
@@ -66,7 +85,8 @@ export const SIDES: Side[] = [
     tabs: MUSIC_TABS, search: q => `/music/search?q=${encodeURIComponent(q)}` },
   {
     id: 'archive', label: 'Archive', name: 'StaveCast Archive', icon: Archive, home: '/archive', basePath: '/archive',
-    optional: true, description: 'Recordings of past streams, kept by streamer archives', tabs: [],
+    optional: true, description: 'Recordings of past streams, kept by streamer archives', tabs: ARCHIVE_TABS,
+    search: q => `/archive/search?q=${encodeURIComponent(q)}`,
   },
 ]
 

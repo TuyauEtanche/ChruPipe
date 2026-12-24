@@ -28,8 +28,8 @@ describe('the Videos tab bar', () => {
 
   it.each(['/watch/abc', '/channel/x', '/settings', '/admin'])('%s lights nothing', path => expect(lit(path)).toEqual([]))
 
-  it('every side with its own page list gone has tabs (Archive gets its in the next step)', () => {
-    for (const side of SIDES.filter(s => !s.optional)) expect(side.tabs.length).toBeGreaterThan(0)
+  it('every side has tabs', () => {
+    for (const side of SIDES) expect(side.tabs.length).toBeGreaterThan(0)
   })
 })
 
@@ -46,6 +46,8 @@ describe('the same search on another side', () => {
   it('offers nothing without words, or a side that is off or has no search', () => {
     expect(link('videos', '')).toBe('')
     auth.enabledSides = ['archive']
+    expect(link('music', 'x')).toContain('href="/archive/search?q=x"')
+    auth.enabledSides = []
     expect(link('music', 'x')).not.toContain('Archive')
   })
 })

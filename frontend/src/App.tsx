@@ -32,6 +32,9 @@ import LocalPlayer   from './pages/LocalPlayer'
 import Settings      from './pages/Settings'
 import Admin         from './pages/Admin'
 import ArchivePicker from './features/archive/ArchivePicker'
+import ArchiveHome from './features/archive/ArchiveHome'
+import ArchiveSearch from './features/archive/ArchiveSearch'
+import ArchiveLibrary from './features/archive/ArchiveLibrary'
 import ArchiveList   from './features/archive/ArchiveList'
 import ArchivePlayer from './features/archive/ArchivePlayer'
 import PodcastAutoDownload from './music/PodcastAutoDownload'
@@ -108,8 +111,8 @@ export default function App() {
 
             {/* Main scrollable content area */}
             <main className={clsx('flex-1 overflow-y-auto overscroll-y-contain md:pb-0',
-              // Under Videos' pages the tab bar ends the screen; elsewhere some room at the bottom stays
-              mode !== 'videos' && 'pb-20', musicMode && 'md:rounded-lg md:bg-neutral-900')}>
+              // Elsewhere the tab bar ends the screen; Music keeps some room at the bottom
+              musicMode && 'pb-20 md:rounded-lg md:bg-neutral-900')}>
               <Routes>
                 <Route path="/"               element={<Home />}          />
                 <Route path="/popular"        element={<Popular />}       />
@@ -124,7 +127,10 @@ export default function App() {
                   <Route path="/music/podcast/:id"  element={<MusicPodcastShow />} />
                 </Route>
                 <Route element={<SideRoute side="archive" />}>
-                  <Route path="/archive"        element={<ArchivePicker />} />
+                  <Route path="/archive"        element={<ArchiveHome />}   />
+                  <Route path="/archive/search"    element={<ArchiveSearch />}  />
+                  <Route path="/archive/library"   element={<ArchiveLibrary />} />
+                  <Route path="/archive/streamers" element={<ArchivePicker />}  />
                   <Route path="/archive/:source" element={<ArchiveList />}  />
                   <Route path="/archive/:source/*" element={<ArchivePlayer />} />
                 </Route>
