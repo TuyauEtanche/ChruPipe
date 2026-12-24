@@ -604,6 +604,13 @@ object DownloadRepository {
         }
     }
 
+    /** At startup nothing is downloading: what still says so was cut off by the restart, and would say so forever */
+    fun failInterrupted(): Int = transaction {
+        DownloadsTable.update({ (DownloadsTable.status eq "PENDING") or (DownloadsTable.status eq "DOWNLOADING") }) {
+            it[status] = "FAILED"
+        }
+    }
+
     fun markPaused(id: Int) = transaction {
         DownloadsTable.update({ DownloadsTable.id eq id }) {
             it[status] = "PAUSED"
@@ -733,6 +740,7 @@ object FeedRepository {
         thumbnailUrl = row[FeedVideosTable.thumbnailUrl],
         isLive = row[FeedVideosTable.isLive],
         isShort = row[FeedVideosTable.isShort],
+        isMembersOnly = row[FeedVideosTable.isMembersOnly],
         url = row[FeedVideosTable.url],
         service = row[FeedVideosTable.service]
     )
@@ -761,6 +769,7 @@ object FeedRepository {
             this[FeedVideosTable.thumbnailUrl] = v.thumbnailUrl
             this[FeedVideosTable.isLive] = v.isLive
             this[FeedVideosTable.isShort] = v.isShort
+            this[FeedVideosTable.isMembersOnly] = v.isMembersOnly
             this[FeedVideosTable.service] = v.service
         }
         FeedChannelStateTable.upsert {

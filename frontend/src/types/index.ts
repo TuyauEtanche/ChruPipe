@@ -45,6 +45,7 @@ export interface VideoModel {
   description?: string
   isLive: boolean
   isShort?: boolean        // YouTube Short
+  isMembersOnly?: boolean | null // YouTube members-only; null = not known
   url: string
   service: string          // which platform this came from
 }
@@ -89,6 +90,8 @@ export interface StreamModel {
   thumbnailUrl: string
   /** Named sections of the video (YouTube chapters) */
   chapters?: Chapter[]
+  /** A live stream right now */
+  isLive?: boolean
 }
 
 export interface Chapter {
