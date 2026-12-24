@@ -1,45 +1,50 @@
 /**
- * Full-screen Now Playing: big cover, seek bar, controls, and the queue.
+ * Full-screen Now Playing: big cover, seek bar and controls. The queue is a sheet (QueueSheet).
  */
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import {
-  ChevronDown, Heart, ListMusic, ListPlus, Loader2, Pause, Play, Radio, Repeat, Repeat1,
-  Shuffle, SkipBack, SkipForward, X,
-} from 'lucide-react'
+import { ChevronDown, Heart, ListPlus, Loader2, MoreHorizontal, Radio, Tv } from 'lucide-react'
 import clsx from 'clsx'
 import { thumbnailUrl } from '../utils/playback'
-import {
-  clearQueue, cycleRepeat, jumpTo, next, previous, removeFromQueue, seek,
-  setNowPlayingOpen, startRadio, toggle, toggleShuffle,
-} from './player'
+import { seek, setNowPlayingOpen, startRadio } from './player'
 import { formatTrackTime } from './queue'
 import { selectCurrentTrack, useMusicStore } from './useMusicStore'
-import TrackRow from './TrackRow'
+import QueueSheet from './QueueSheet'
+import SpeedSheet from './SpeedSheet'
+import SleepSheet from './SleepSheet'
+import PlayerMenu from './PlayerMenu'
+import PodcastMainRow from './PodcastMainRow'
+import SongMainRow from './SongMainRow'
+import PlayerBottomRow from './PlayerBottomRow'
+import { sheetOpen } from '../components/ui/BottomSheet'
 import { useModeStore } from '../mode/appMode'
-import { DevicesButton } from './DevicesButton'
 import { addToMusicPlaylist, useIsLiked, useToggleLike } from './library'
 import { ownerPath } from './podcast'
-import { PodcastControls } from './PodcastParts'
+import { DownloadButton } from './PodcastParts'
+import { useEpisodeDownload } from './useEpisodeDownload'
 import EpisodeVideo from './EpisodeVideo'
+import type { MusicTrack } from '../types'
+
+function EpisodeDownloadButton({ track }: { track: MusicTrack }) {
+  const { canDownload, download, start, remove } = useEpisodeDownload(track)
+  if (!canDownload) return null
+  return <DownloadButton title={track.title} download={download} onDownload={start} onRemove={remove} className="p-3" />
+}
 
 export default function NowPlaying() {
   const musicMode = useModeStore(s => s.mode) === 'music'
   const open = useMusicStore(s => s.nowPlayingOpen)
   const track = useMusicStore(selectCurrentTrack)
-  const queue = useMusicStore(s => s.queue)
-  const index = useMusicStore(s => s.index)
-  const playing = useMusicStore(s => s.playing)
-  const loading = useMusicStore(s => s.loading)
   const position = useMusicStore(s => s.position)
   const duration = useMusicStore(s => s.duration)
-  const shuffle = useMusicStore(s => s.shuffle)
-  const repeat = useMusicStore(s => s.repeat)
   const error = useMusicStore(s => s.error)
   const needsTap = useMusicStore(s => s.needsTap)
   const radioLoading = useMusicStore(s => s.radioLoading)
   const videoOn = useMusicStore(s => s.episodeVideo)
-  const [showQueue, setShowQueue] = useState(false)
+  // One sheet at a time (the sleep timer also opens over the queue, from inside it)
+  const [sheet, setSheet] = useState<'queue' | 'speed' | 'sleep' | null>(null)
+  // The ⋯ menu acts on the episode it was opened for, and closes if another one takes its place
+  const [menuFor, setMenuFor] = useState<MusicTrack | null>(null)
   // While dragging the seek bar, show where it will go
   const [scrub, setScrub] = useState<number | null>(null)
   const navigate = useNavigate()
@@ -49,7 +54,7 @@ export default function NowPlaying() {
   // Close with Escape; stop the page behind from scrolling
   useEffect(() => {
     if (!open) return
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setNowPlayingOpen(false) }
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !sheetOpen()) setNowPlayingOpen(false) }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [open])
@@ -58,12 +63,16 @@ export default function NowPlaying() {
     if (open && !track) setNowPlayingOpen(false)
   }, [open, track])
 
+  // Leaving the player (e.g. "Go to artist" in the queue) closes its sheets with it
+  useEffect(() => {
+    if (!open) { setSheet(null); setMenuFor(null) }
+  }, [open])
+  useEffect(() => { setMenuFor(null) }, [track?.id])
+
   if (!open || !track) return null
 
   const total = duration > 0 ? duration : track.duration
   const shownPosition = scrub ?? position
-  const upcoming = queue.slice(index + 1)
-  const RepeatIcon = repeat === 'one' ? Repeat1 : Repeat
   // Episodes: no like, playlist or radio (those are for songs); speed, skip and sleep instead
   const episode = track.kind === 'podcast'
 
@@ -82,75 +91,44 @@ export default function NowPlaying() {
           <ChevronDown size={26} />
         </button>
         <span className="text-xs font-semibold uppercase tracking-widest text-neutral-400">
-          {showQueue ? 'Queue' : 'Now playing'}
+          Now playing
         </span>
-        <button type="button" onClick={() => setShowQueue(q => !q)}
-          aria-label={showQueue ? 'Show the song' : 'Show the queue'} aria-pressed={showQueue}
-          className={clsx('rounded-full p-2 hover:bg-white/10', showQueue && 'text-red-400')}>
-          <ListMusic size={22} />
-        </button>
+        {episode ? (
+          <button type="button" onClick={() => setMenuFor(track)} aria-label="More options" aria-haspopup="dialog"
+            className="rounded-full p-2 hover:bg-white/10">
+            <MoreHorizontal size={26} />
+          </button>
+        ) : <span aria-hidden className="w-[42px]" />}
       </div>
 
       <div className="mx-auto flex w-full max-w-md flex-1 flex-col overflow-hidden px-6">
-        {showQueue ? (
-          <div className="flex-1 overflow-y-auto overscroll-y-contain -mx-2 pb-4">
-            <p className="px-2 pb-1 text-xs uppercase tracking-wide text-neutral-500">Playing</p>
-            <TrackRow track={track} onPlay={() => setShowQueue(false)} />
-            <div className="flex items-center justify-between px-2 pb-1 pt-4">
-              <p className="text-xs uppercase tracking-wide text-neutral-500">
-                Up next{upcoming.length ? ` · ${upcoming.length}` : ''}
-              </p>
-              <div className="flex items-center gap-4">
-                <button type="button" onClick={() => addToMusicPlaylist(queue.slice(index))}
-                  className="text-xs text-neutral-400 hover:text-primary">Save as playlist</button>
-                {upcoming.length > 0 && (
-                  <button type="button" onClick={() => { clearQueue(); setNowPlayingOpen(false) }}
-                    className="text-xs text-neutral-400 hover:text-primary">Clear all</button>
-                )}
-              </div>
-            </div>
-            {upcoming.length === 0 && (
-              <p className="px-2 py-3 text-sm text-neutral-400">
-                {radioLoading ? 'Finding similar songs…' : 'Nothing queued. Start a radio to keep the music going.'}
-              </p>
-            )}
-            {upcoming.map((t, i) => (
-              <TrackRow
-                key={`${t.id}-${index + 1 + i}`}
-                track={t}
-                onPlay={() => jumpTo(index + 1 + i)}
-                trailing={
-                  <button type="button" onClick={() => removeFromQueue(index + 1 + i)}
-                    aria-label={`Remove ${t.title} from the queue`}
-                    className="rounded-full p-2 text-neutral-500 hover:bg-neutral-700 hover:text-primary">
-                    <X size={16} />
-                  </button>
-                }
-              />
-            ))}
-          </div>
-        ) : (
-          <div className="flex flex-1 items-center justify-center py-4 min-h-0">
-            {episode && videoOn ? <EpisodeVideo key={track.id} videoId={track.id} className="max-h-full" /> : (
-              <img
-                src={thumbnailUrl(track.thumbnailUrl)}
-                alt=""
-                className="aspect-square w-full max-h-full max-w-[min(100%,24rem)] rounded-xl object-cover bg-neutral-800 shadow-2xl"
-              />
-            )}
-          </div>
+        <div className="flex min-h-0 flex-1 items-center justify-center py-3">
+          {episode && videoOn ? <EpisodeVideo key={track.id} videoId={track.id} className="max-h-full" /> : (
+            <img
+              src={thumbnailUrl(track.thumbnailUrl)}
+              alt=""
+              className="aspect-square w-full max-h-full max-w-[min(100%,24rem)] rounded-xl object-cover bg-neutral-800 shadow-2xl"
+            />
+          )}
+        </div>
+        {episode && (
+          <button type="button" onClick={() => useMusicStore.setState({ episodeVideo: !videoOn })} aria-pressed={videoOn}
+            className="mb-3 flex min-h-11 shrink-0 items-center gap-2 self-center rounded-full bg-neutral-700/60 px-5 text-sm font-medium hover:bg-neutral-700">
+            <Tv size={16} aria-hidden />{videoOn ? 'Back to the cover' : 'Watch video'}
+          </button>
         )}
 
-        <div className="shrink-0 pb-6">
+        <div className="shrink-0 pb-4">
           <div className="flex items-end justify-between gap-3">
             <div className="min-w-0">
-              <h2 className="truncate text-xl font-bold">{track.title}</h2>
+              <h2 className={clsx('text-xl font-bold', episode ? 'line-clamp-2' : 'truncate')}>{track.title}</h2>
               <button type="button"
                 onClick={() => { setNowPlayingOpen(false); navigate(ownerPath(track)) }}
                 className="max-w-full truncate text-left text-sm text-neutral-400 hover:text-primary hover:underline">
                 {track.artist}
               </button>
             </div>
+            {episode && <EpisodeDownloadButton track={track} />}
             {!episode && <div className="flex shrink-0 items-center">
               <button type="button" onClick={() => toggleLike.mutate({ track, liked: !liked })}
                 aria-label={liked ? 'Remove from liked songs' : 'Like'} aria-pressed={liked} title={liked ? 'Liked' : 'Like'}
@@ -197,36 +175,20 @@ export default function NowPlaying() {
             </div>
           </div>
 
-          <div className="mt-3 flex items-center justify-between">
-            <button type="button" onClick={toggleShuffle} aria-label="Shuffle" aria-pressed={shuffle}
-              className={clsx('rounded-full p-2', shuffle ? 'text-red-400' : 'text-neutral-400 hover:text-primary')}>
-              <Shuffle size={20} />
-            </button>
-            <button type="button" onClick={() => { void previous() }} aria-label="Previous song"
-              className="rounded-full p-2 hover:bg-white/10">
-              <SkipBack size={28} fill="currentColor" />
-            </button>
-            <button type="button" onClick={() => { void toggle() }} aria-label={playing ? 'Pause' : 'Play'}
-              className="flex h-16 w-16 items-center justify-center rounded-full bg-white text-black hover:scale-105 transition-transform">
-              {loading ? <Loader2 size={28} className="animate-spin" />
-                : playing ? <Pause size={28} fill="currentColor" /> : <Play size={28} fill="currentColor" className="ml-1" />}
-            </button>
-            <button type="button" onClick={() => { void next(false) }} aria-label="Next song"
-              className="rounded-full p-2 hover:bg-white/10">
-              <SkipForward size={28} fill="currentColor" />
-            </button>
-            <button type="button" onClick={cycleRepeat}
-              aria-label={repeat === 'off' ? 'Repeat: off' : repeat === 'all' ? 'Repeat: all' : 'Repeat: this song'}
-              className={clsx('rounded-full p-2', repeat !== 'off' ? 'text-red-400' : 'text-neutral-400 hover:text-primary')}>
-              <RepeatIcon size={20} />
-            </button>
+          <div className="mt-3">
+            {episode
+              ? <PodcastMainRow onSpeed={() => setSheet('speed')} onSleep={() => setSheet('sleep')} />
+              : <SongMainRow />}
           </div>
-          <PodcastControls track={track} className="mt-3" />
-          <div className="mt-2 flex items-center justify-between">
-            <DevicesButton className="rounded-full p-2 hover:bg-white/10" size={20} />
+          <div className="mt-3">
+            <PlayerBottomRow episode={episode} onQueue={() => setSheet('queue')} />
           </div>
         </div>
       </div>
+      {sheet === 'queue' && <QueueSheet onClose={() => setSheet(null)} />}
+      {sheet === 'speed' && episode && <SpeedSheet onClose={() => setSheet(null)} />}
+      {sheet === 'sleep' && <SleepSheet episode={episode} onClose={() => setSheet(null)} />}
+      {menuFor && menuFor.id === track.id && <PlayerMenu track={menuFor} onClose={() => setMenuFor(null)} />}
     </div>
   )
 }

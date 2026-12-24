@@ -30,6 +30,7 @@ import Feed          from './pages/Feed'
 import Downloads     from './pages/Downloads'
 import LocalPlayer   from './pages/LocalPlayer'
 import Settings      from './pages/Settings'
+import Admin         from './pages/Admin'
 import ArchivePicker from './pages/ArchivePicker'
 import ArchiveList   from './pages/ArchiveList'
 import ArchivePlayer from './pages/ArchivePlayer'
@@ -64,6 +65,8 @@ import OfflineVideo  from './pages/OfflineVideo'
 import OfflineListPage from './pages/OfflineListPage'
 import OfflineBanner from './offline/OfflineBanner'
 import { ModeSync } from './mode/ModeSwitch'
+import VideoMenu     from './videoMenu/VideoMenu'
+import Snackbar      from './components/ui/Snackbar'
 
 export default function App() {
   const theme = useAppStore(s => s.theme)
@@ -136,6 +139,7 @@ export default function App() {
                 <Route path="/offline/video/:id" element={<OfflineVideo />} />
                 <Route path="/offline/list"   element={<OfflineListPage />} />
                 <Route path="/settings/*"     element={<Settings />}      />
+                <Route path="/admin/*"        element={<Admin />}         />
               </Routes>
             </main>
 
@@ -145,6 +149,9 @@ export default function App() {
             {/* ChruPipe Music on computers: full screen covers everything but the player bar */}
             {musicMode && <FullScreenPlayer />}
           </div>
+
+          {/* "Added to queue", with Undo where there is one: just above the banners below */}
+          <Snackbar />
 
           {/* Music keeps playing while you browse: its mini player */}
           <MiniPlayer />
@@ -159,6 +166,7 @@ export default function App() {
       <NowPlaying />
       <ConnectSheet />
       <PlaylistPicker />
+      <VideoMenu />
     </BrowserRouter>
     </AuthGate>
     </>

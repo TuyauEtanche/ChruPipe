@@ -963,3 +963,120 @@ describe('episodes saved on the phone', () => {
     expect(await lookups()).not.toHaveBeenCalled()
   })
 })
+
+describe('similar songs from the queue (#153)', () => {
+  const similar = [ep('r1', 'music'), ep('r2', 'music')]
+  const ids = () => store.getState().queue.map(t => t.id)
+
+  it('adding puts them at the end and keeps what was queued', async () => {
+    const client = await import('../api/client')
+    vi.mocked(client.musicApi.radio).mockResolvedValueOnce(similar as never)
+    await startPlaying([ep('a', 'music'), ep('b', 'music')])
+    await expect(p.addSimilarSongs()).resolves.toBe(2)
+    expect(ids()).toEqual(['a', 'b', 'r1', 'r2'])
+  })
+
+  it('starting a radio on the same song still replaces what was queued', async () => {
+    const client = await import('../api/client')
+    vi.mocked(client.musicApi.radio).mockResolvedValueOnce(similar as never)
+    await startPlaying([ep('a', 'music'), ep('b', 'music')])
+    p.startRadio(ep('a', 'music'))
+    await flush()
+    expect(ids()).toEqual(['a', 'r1', 'r2'])
+  })
+})
+
+describe('mark as played from the player (#153)', () => {
+  const playAt = async (tracks: ReturnType<typeof ep>[], at = 600) => {
+    const a = await startPlaying(tracks)
+    a.currentTime = at
+    a.fire('timeupdate')
+    return a
+  }
+  const later = (a: FakeAudio) => {
+    vi.advanceTimersByTime(2000)
+    a.fire('timeupdate')
+    a.fire('pause')
+  }
+
+  it('stays played when it is the last one: stopped at the start, and further updates and leaving do not undo it', async () => {
+    const a = await playAt([ep('a')])
+    await p.finishEpisode()
+    expect(a.paused).toBe(true)
+    expect(a.currentTime).toBe(0)
+    later(a)
+    expect(progress.get('a')?.done).toBe(true)
+    p.clearQueue()
+    expect(progress.get('a')?.done).toBe(true)
+  })
+
+  it('goes on to the next one, which records as usual', async () => {
+    const a = await playAt([ep('a'), ep('b')])
+    const done = p.finishEpisode()
+    await flush()
+    a.loaded(3600)
+    await done
+    expect(store.getState().index).toBe(1)
+    expect(progress.get('a')?.done).toBe(true)
+    vi.advanceTimersByTime(2000)
+    a.currentTime = 50
+    a.fire('timeupdate')
+    expect(progress.get('b')?.position).toBe(50)
+  })
+
+  it('a paused player moves on but stays paused', async () => {
+    const a = await playAt([ep('a'), ep('b')])
+    a.pause()
+    const done = p.finishEpisode()
+    await flush()
+    a.loaded(3600)
+    await done
+    expect(store.getState().index).toBe(1)
+    expect(a.paused).toBe(true)
+    expect(store.getState().playing).toBe(false)
+  })
+
+  it('"repeat one" does not start the same episode again', async () => {
+    await playAt([ep('a')])
+    store.setState({ repeat: 'one' })
+    await p.finishEpisode()
+    expect(store.getState().playing).toBe(false)
+    expect(progress.get('a')?.done).toBe(true)
+  })
+
+  it('an end-of-episode sleep timer stops with the next one ready but paused', async () => {
+    const a = await playAt([ep('a'), ep('b')])
+    p.sleepAtEndOfTrack()
+    const done = p.finishEpisode()
+    await flush()
+    a.loaded(3600)
+    await done
+    expect(store.getState().index).toBe(1)
+    expect(a.paused).toBe(true)
+    expect(store.getState().sleep).toBeNull()
+  })
+
+  it('records again once it is sought or played', async () => {
+    const a = await playAt([ep('a')])
+    await p.finishEpisode()
+    p.seek(100)
+    a.fire('timeupdate')
+    vi.advanceTimersByTime(2000)
+    a.fire('timeupdate')
+    a.fire('pause')
+    expect(progress.get('a')).toMatchObject({ position: 100, done: false })
+    await p.finishEpisode()
+    await a.play()
+    vi.advanceTimersByTime(2000)
+    a.currentTime = 200
+    a.fire('timeupdate')
+    expect(progress.get('a')).toMatchObject({ position: 200, done: false })
+  })
+
+  it('does nothing for a song', async () => {
+    await playAt([ep('s', 'music')])
+    await p.finishEpisode()
+    expect(store.getState().playing).toBe(true)
+    expect(progress.all()).toEqual({})
+  })
+})

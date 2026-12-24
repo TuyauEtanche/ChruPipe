@@ -3,6 +3,7 @@ package com.chrupipe.database.repositories
 import com.chrupipe.database.tables.QueueTable
 import com.chrupipe.services.ConnectVideo
 import kotlinx.serialization.Serializable
+import com.chrupipe.database.readTransaction
 import org.jetbrains.exposed.sql.*
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
 import org.jetbrains.exposed.sql.transactions.transaction
@@ -14,7 +15,7 @@ data class QueueItem(val id: Int, val video: ConnectVideo)
 object QueueRepository {
     const val MAX_ITEMS = 200
 
-    fun list(userId: Int): List<QueueItem> = transaction {
+    fun list(userId: Int): List<QueueItem> = readTransaction {
         QueueTable.selectAll()
             .where { QueueTable.userId eq userId }
             .orderBy(QueueTable.position)

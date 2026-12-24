@@ -2,6 +2,7 @@ package com.chrupipe.database.repositories
 
 import com.chrupipe.database.tables.*
 import com.chrupipe.models.UserModel
+import com.chrupipe.database.readTransaction
 import org.jetbrains.exposed.sql.*
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.inList
@@ -56,13 +57,13 @@ object UserRepository {
 
     // ── Users ──────────────────────────────────────────────────────────────
 
-    fun count(): Long = transaction { UsersTable.selectAll().count() }
+    fun count(): Long = readTransaction { UsersTable.selectAll().count() }
 
-    fun getAll(): List<UserModel> = transaction {
+    fun getAll(): List<UserModel> = readTransaction {
         UsersTable.selectAll().orderBy(UsersTable.id).map { it.toUser() }
     }
 
-    fun getById(id: Int): UserModel? = transaction {
+    fun getById(id: Int): UserModel? = readTransaction {
         UsersTable.selectAll().where { UsersTable.id eq id }.firstOrNull()?.toUser()
     }
 
@@ -76,7 +77,7 @@ object UserRepository {
     fun normalizeName(username: String): String =
         java.text.Normalizer.normalize(username.trim(), java.text.Normalizer.Form.NFKC).lowercase(java.util.Locale.ROOT)
 
-    fun findForLogin(username: String): Pair<UserModel, String>? = transaction {
+    fun findForLogin(username: String): Pair<UserModel, String>? = readTransaction {
         // Compared here rather than in SQL, whose lower() only handles A–Z.
         // There are only ever a handful of profiles, so reading them all is cheap.
         val wanted = normalizeName(username)
@@ -144,7 +145,7 @@ object UserRepository {
     }
 
     /** First admin, if any (used to claim ownerless data at startup) */
-    fun firstAdminId(): Int? = transaction {
+    fun firstAdminId(): Int? = readTransaction {
         UsersTable.select(UsersTable.id)
             .where { UsersTable.isAdmin eq true }
             .orderBy(UsersTable.id)
@@ -176,6 +177,7 @@ object UserRepository {
         PodcastUserStateRepository.deleteAll(userId)
         MusicLibraryRepository.deleteAll(userId)
         PopularHiddenRepository.deleteAll(userId)
+        HiddenVideosRepository.deleteAll(userId)
         SessionsTable.deleteWhere { SessionsTable.userId eq userId }
         UsersTable.deleteWhere { UsersTable.id eq userId }
     }
@@ -198,25 +200,44 @@ object UserRepository {
         token
     }
 
-    /** The user for a session token, extending the session while it's in use */
-    fun userForSession(token: String): UserModel? = transaction {
+    /**
+     * The user for a session token, extending the session while it's in use. This runs on every request,
+     * so it only takes the write lock when the session has expired or is due for renewal.
+     */
+    fun userForSession(token: String): UserModel? {
         val hash = sha256(token)
-        val now = System.currentTimeMillis()
-        val session = SessionsTable.selectAll()
-            .where { SessionsTable.tokenHash eq hash }
-            .firstOrNull() ?: return@transaction null
-        if (session[SessionsTable.expiresAt] <= now) {
-            SessionsTable.deleteWhere { SessionsTable.tokenHash eq hash }
-            return@transaction null
+        val (user, needsWrite) = readTransaction {
+            val expiresAt = sessionExpiry(hash) ?: return@readTransaction null to false
+            val now = System.currentTimeMillis()
+            if (expiresAt <= now || renewalDue(expiresAt, now)) null to true else sessionUser(hash) to false
         }
-        // Sliding expiry, written at most once a day
-        val renewed = now + SESSION_DAYS * dayMs
-        if (renewed - session[SessionsTable.expiresAt] > dayMs) {
-            SessionsTable.update({ SessionsTable.tokenHash eq hash }) { it[expiresAt] = renewed }
+        if (!needsWrite) return user
+        return transaction {
+            // Looked up again: it may have been signed out or renewed while this waited for the lock
+            val expiresAt = sessionExpiry(hash) ?: return@transaction null
+            val now = System.currentTimeMillis()
+            if (expiresAt <= now) {
+                SessionsTable.deleteWhere { SessionsTable.tokenHash eq hash }
+                return@transaction null
+            }
+            if (renewalDue(expiresAt, now)) {
+                SessionsTable.update({ SessionsTable.tokenHash eq hash }) { it[SessionsTable.expiresAt] = now + SESSION_DAYS * dayMs }
+            }
+            sessionUser(hash)
         }
-        UsersTable.selectAll()
-            .where { UsersTable.id eq session[SessionsTable.userId] }
-            .firstOrNull()?.toUser()
+    }
+
+    private fun sessionExpiry(hash: String): Long? =
+        SessionsTable.select(SessionsTable.expiresAt).where { SessionsTable.tokenHash eq hash }
+            .firstOrNull()?.get(SessionsTable.expiresAt)
+
+    /** Sliding expiry, written at most once a day */
+    private fun renewalDue(expiresAt: Long, now: Long): Boolean = now + SESSION_DAYS * dayMs - expiresAt > dayMs
+
+    private fun sessionUser(hash: String): UserModel? {
+        val userId = SessionsTable.select(SessionsTable.userId).where { SessionsTable.tokenHash eq hash }
+            .firstOrNull()?.get(SessionsTable.userId) ?: return null
+        return UsersTable.selectAll().where { UsersTable.id eq userId }.firstOrNull()?.toUser()
     }
 
     fun deleteSession(token: String) = transaction {

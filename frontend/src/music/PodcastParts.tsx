@@ -1,8 +1,8 @@
 /**
  * Podcasts in ChruPipe Music: the pieces the screens share. A show row
  * (search results, Your Library), an episode row (show page), the "Watch
- * video" action and the podcast controls under the player (speed, 15 s back,
- * 30 s forward, sleep timer).
+ * video" action and the buttons the players share (speed, 15 s back, 30 s
+ * forward, sleep timer, download).
  */
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
@@ -12,7 +12,8 @@ import type { MusicTrack, PodcastEpisode } from '../types'
 import { thumbnailUrl } from '../utils/playback'
 import { cancelSleepTimer, cycleRate, forward, rewind, sleepAtEndOfTrack, startSleepTimer, toggle } from './player'
 import { FORWARD_S, REWIND_S, formatRate } from './playbackKind'
-import { SLEEP_MINUTES, formatRemaining, remainingMs } from './sleepTimer'
+import { SLEEP_MINUTES } from './sleepTimer'
+import { useSleepLabel } from './useSleepLabel'
 import { selectCurrentTrack, useMusicStore } from './useMusicStore'
 import { episodeProgress } from './episodeProgress'
 import { episodeState, formatMinutes, podcastShowPath, watchEpisodePath, type EpisodeState } from './podcast'
@@ -124,10 +125,10 @@ export function EpisodeRow({
 }
 
 /** Not saved (download icon) · downloading (ring) · saved (green check, tap to remove) · failed (retry) */
-function DownloadButton({ title, download, onDownload, onRemove }: {
-  title: string; download: EpisodeDownload; onDownload?: () => void; onRemove?: () => void
+export function DownloadButton({ title, download, onDownload, onRemove, className }: {
+  title: string; download: EpisodeDownload; onDownload?: () => void; onRemove?: () => void; className?: string
 }) {
-  const base = 'shrink-0 rounded-full p-2 hover:bg-neutral-700'
+  const base = clsx('shrink-0 rounded-full hover:bg-neutral-700', className ?? 'p-2')
   switch (download.state) {
     case 'saved':
       return (
@@ -249,7 +250,7 @@ export function SkipButton({ direction, size }: { direction: 'back' | 'forward';
     <button type="button" onClick={back ? rewind : forward} aria-label={`${back ? 'Back' : 'Forward'} ${s} seconds`}
       title={`${back ? 'Back' : 'Forward'} ${s} s`} className="relative rounded-full p-2 text-neutral-200 hover:bg-white/10">
       <Icon size={size} />
-      <span className="absolute inset-0 flex items-center justify-center text-[9px] font-bold">{s}</span>
+      <span className={clsx('absolute inset-0 flex items-center justify-center font-bold', size >= 30 ? 'text-xs' : 'text-[9px]')}>{s}</span>
     </button>
   )
 }
@@ -269,35 +270,10 @@ export function WatchButton({ track, size, inline = false }: { track: MusicTrack
   )
 }
 
-/**
- * Phones (Now Playing): speed, 15 s back, 30 s forward, sleep timer and
- * Watch video for the episode in the player. Renders nothing for songs.
- */
-export function PodcastControls({ track, className }: { track: MusicTrack | null; className?: string }) {
-  if (!track || track.kind !== 'podcast') return null
-  return (
-    <div data-testid="podcast-controls" className={clsx('flex items-center justify-between', className)}>
-      <RateButton />
-      <SkipButton direction="back" size={22} />
-      <SkipButton direction="forward" size={22} />
-      <SleepButton size={20} />
-      <WatchButton track={track} size={20} inline />
-    </div>
-  )
-}
-
 export function SleepButton({ size }: { size: number }) {
-  const sleep = useMusicStore(s => s.sleep)
+  const { sleep, short: label } = useSleepLabel()
   const [open, setOpen] = useState(false)
-  const [now, setNow] = useState(() => Date.now())
   const ref = useRef<HTMLDivElement>(null)
-
-  // The minutes left tick down while a timed sleep runs
-  useEffect(() => {
-    if (sleep?.mode !== 'time') return
-    const t = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(t)
-  }, [sleep])
 
   useEffect(() => {
     if (!open) return
@@ -306,8 +282,6 @@ export function SleepButton({ size }: { size: number }) {
     return () => document.removeEventListener('pointerdown', close)
   }, [open])
 
-  const label = sleep?.mode === 'time' ? formatRemaining(remainingMs(sleep, now))
-    : sleep?.mode === 'track' ? 'End' : null
   const pick = (fn: () => void) => { fn(); setOpen(false) }
   return (
     <div ref={ref} className="relative">

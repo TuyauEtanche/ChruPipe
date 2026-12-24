@@ -30,15 +30,11 @@ const NAMES = ['Account', 'Appearance', 'Video playback', 'Music &amp; podcasts'
   'Remote playback', 'Privacy &amp; data', 'About']
 
 describe('category list', () => {
-  it('lists every category, without Server for non-admins', () => {
+  it.each([false, true])('lists every category and no Server (admin: %s)', isAdmin => {
+    auth.isAdmin = isAdmin
     const html = render('/settings')
     for (const name of NAMES) expect(html).toContain(`>${name}<`)
     expect(html).not.toContain('href="/settings/server"')
-  })
-  it('has Server last for admins', () => {
-    auth.isAdmin = true
-    const html = render('/settings')
-    expect(html.indexOf('href="/settings/server"')).toBeGreaterThan(html.indexOf('href="/settings/about"'))
   })
 })
 
@@ -51,9 +47,8 @@ describe('each category page', () => {
     content: ['Hide YouTube Shorts', 'Hide members-only videos', 'Hidden from Popular'],
     sponsorblock: ['Enable SponsorBlock'],
     remote: ['Use remote playback on this device'],
-    privacy: ['Watch history', 'Recent searches', 'Export all local data', 'Import all local data'],
+    privacy: ['Watch history', 'Recent searches', 'Export your data', 'Import your data'],
     about: ['NewPipeExtractor', 'Music diagnostics'],
-    server: ['Profiles', 'Trending country', 'Video downloads'],
   }
   it.each(CATEGORIES.map(c => c.id))('%s shows its rows', id => {
     auth.isAdmin = true
@@ -88,11 +83,15 @@ describe('addresses', () => {
       expect(settingsRedirect('', '#hidden-channels', wide, false)).toBe('/settings/content#hidden-channels')
     }
   })
-  it('sends unknown pages, and Server for non-admins, back to the list', () => {
+  it('sends unknown pages back to the list', () => {
     expect(settingsRedirect('nope', '', false, true)).toBe('/settings')
     expect(settingsRedirect('playback/more', '', false, true)).toBe('/settings')
-    expect(settingsRedirect('server', '', true, false)).toBe('/settings')
-    expect(settingsRedirect('server', '', true, true)).toBeNull()
+  })
+  it('sends the old Server address to the admin area, or to Settings for non-admins', () => {
+    for (const wide of [false, true]) {
+      expect(settingsRedirect('server', '', wide, true)).toBe('/admin/server')
+      expect(settingsRedirect('server', '', wide, false)).toBe('/settings')
+    }
   })
   it('keeps whichever mode you were in', () => {
     expect(modeForPath('/settings/playback')).toBeNull()

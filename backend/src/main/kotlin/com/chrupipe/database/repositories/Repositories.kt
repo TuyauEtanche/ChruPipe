@@ -2,6 +2,7 @@ package com.chrupipe.database.repositories
 
 import com.chrupipe.database.tables.*
 import com.chrupipe.models.*
+import com.chrupipe.database.readTransaction
 import org.jetbrains.exposed.sql.*
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.notInList
@@ -17,7 +18,7 @@ private val formatter = DateTimeFormatter.ISO_LOCAL_DATE_TIME
 
 object HistoryRepository {
 
-    fun getAll(userId: Int): List<HistoryModel> = transaction {
+    fun getAll(userId: Int): List<HistoryModel> = readTransaction {
         HistoryTable.selectAll()
             .where { HistoryTable.userId eq userId }
             .orderBy(HistoryTable.watchedAt, SortOrder.DESC)
@@ -129,7 +130,7 @@ object HistoryRepository {
 
 object WatchlistRepository {
 
-    fun getAll(userId: Int): List<WatchlistModel> = transaction {
+    fun getAll(userId: Int): List<WatchlistModel> = readTransaction {
         WatchlistTable.selectAll()
             .where { WatchlistTable.userId eq userId }
             .orderBy(WatchlistTable.addedAt, SortOrder.DESC)
@@ -199,13 +200,13 @@ object WatchlistRepository {
 object PlaylistRepository {
 
     /** Whether the playlist exists and belongs to this user */
-    fun owns(userId: Int, playlistId: Int): Boolean = transaction {
+    fun owns(userId: Int, playlistId: Int): Boolean = readTransaction {
         PlaylistsTable.selectAll()
             .where { (PlaylistsTable.id eq playlistId) and (PlaylistsTable.userId eq userId) }
             .count() > 0
     }
 
-    fun getAll(userId: Int): List<PlaylistModel> = transaction {
+    fun getAll(userId: Int): List<PlaylistModel> = readTransaction {
         PlaylistsTable.selectAll()
             .where { PlaylistsTable.userId eq userId }
             .orderBy(PlaylistsTable.createdAt, SortOrder.DESC)
@@ -233,7 +234,7 @@ object PlaylistRepository {
             }
     }
 
-    fun getAllWithVideos(userId: Int): List<PlaylistWithVideos> = transaction {
+    fun getAllWithVideos(userId: Int): List<PlaylistWithVideos> = readTransaction {
         PlaylistsTable.selectAll()
             .where { PlaylistsTable.userId eq userId }
             .orderBy(PlaylistsTable.createdAt, SortOrder.DESC)
@@ -266,10 +267,10 @@ object PlaylistRepository {
             }
     }
 
-    fun getById(userId: Int, id: Int): PlaylistWithVideos? = transaction {
+    fun getById(userId: Int, id: Int): PlaylistWithVideos? = readTransaction {
         val playlist = PlaylistsTable.selectAll()
             .where { (PlaylistsTable.id eq id) and (PlaylistsTable.userId eq userId) }
-            .firstOrNull() ?: return@transaction null
+            .firstOrNull() ?: return@readTransaction null
 
         val videos = PlaylistItemsTable.selectAll()
             .where { PlaylistItemsTable.playlistId eq id }
@@ -352,9 +353,22 @@ object PlaylistRepository {
         PlaylistsTable.deleteWhere { PlaylistsTable.id eq id }
     }
 
-    /** Returns false if the playlist isn't this user's */
+    /** This user's playlists that hold the video, with the ids of its entries (old playlists can hold it twice) */
+    fun containing(userId: Int, videoId: String): List<PlaylistMembership> = transaction {
+        (PlaylistItemsTable innerJoin PlaylistsTable)
+            .select(PlaylistItemsTable.playlistId, PlaylistItemsTable.id)
+            .where { (PlaylistsTable.userId eq userId) and (PlaylistItemsTable.videoId eq videoId) }
+            .groupBy({ it[PlaylistItemsTable.playlistId] }, { it[PlaylistItemsTable.id] })
+            .map { (playlistId, itemIds) -> PlaylistMembership(playlistId, itemIds) }
+    }
+
+    /** Returns false if the playlist isn't this user's. A video already in the playlist is not added again. */
     fun addVideo(userId: Int, playlistId: Int, request: AddToPlaylistRequest): Boolean = transaction {
         if (!owns(userId, playlistId)) return@transaction false
+        val alreadyThere = PlaylistItemsTable.selectAll()
+            .where { (PlaylistItemsTable.playlistId eq playlistId) and (PlaylistItemsTable.videoId eq request.videoId) }
+            .count() > 0
+        if (alreadyThere) return@transaction true
         // After the last one, even if videos were removed (a count would reuse
         // a position that's still taken and scramble the order)
         val last = PlaylistItemsTable.position.max()
@@ -392,7 +406,7 @@ object PlaylistRepository {
 
 object SubscriptionRepository {
 
-    fun getAll(userId: Int): List<SubscriptionModel> = transaction {
+    fun getAll(userId: Int): List<SubscriptionModel> = readTransaction {
         SubscriptionsTable.selectAll()
             .where { SubscriptionsTable.userId eq userId }
             .orderBy(SubscriptionsTable.channelName)
@@ -412,14 +426,14 @@ object SubscriptionRepository {
         .joinToString(separator = "\n") { it.channelUrl.trim() }
 
     /** Every channel anyone is subscribed to (for the background feed refresh) */
-    fun allChannelUrls(): List<String> = transaction {
+    fun allChannelUrls(): List<String> = readTransaction {
         SubscriptionsTable.select(SubscriptionsTable.channelUrl)
             .withDistinct()
             .map { it[SubscriptionsTable.channelUrl] }
     }
 
     /** Channel URLs (across all users) saved without a picture, e.g. subscribed from a video page. */
-    fun missingAvatars(): List<String> = transaction {
+    fun missingAvatars(): List<String> = readTransaction {
         SubscriptionsTable.select(SubscriptionsTable.channelUrl)
             .where { SubscriptionsTable.avatarUrl eq "" }
             .withDistinct()
@@ -531,7 +545,7 @@ object SubscriptionRepository {
 object DownloadRepository {
 
     /** The Downloads page: this user's downloads, without the ones being made for a phone */
-    fun getAll(userId: Int): List<DownloadModel> = transaction {
+    fun getAll(userId: Int): List<DownloadModel> = readTransaction {
         DownloadsTable.selectAll()
             .where { (DownloadsTable.userId eq userId) and (DownloadsTable.forPhone eq false) }
             .orderBy(DownloadsTable.createdAt, SortOrder.DESC)
@@ -539,7 +553,7 @@ object DownloadRepository {
     }
 
     /** Internal use (background jobs). Routes use [getForUser]. */
-    fun getById(id: Int): DownloadModel? = transaction {
+    fun getById(id: Int): DownloadModel? = readTransaction {
         DownloadsTable.selectAll()
             .where { DownloadsTable.id eq id }
             .firstOrNull()
@@ -547,21 +561,21 @@ object DownloadRepository {
     }
 
     /** Who a download belongs to */
-    fun ownerOf(id: Int): Int? = transaction {
+    fun ownerOf(id: Int): Int? = readTransaction {
         DownloadsTable.select(DownloadsTable.userId)
             .where { DownloadsTable.id eq id }
             .firstOrNull()?.get(DownloadsTable.userId)
     }
 
     /** File paths of this user's downloads */
-    fun filePaths(userId: Int): List<String> = transaction {
+    fun filePaths(userId: Int): List<String> = readTransaction {
         DownloadsTable.select(DownloadsTable.filePath)
             .where { DownloadsTable.userId eq userId }
             .map { it[DownloadsTable.filePath] }
     }
 
     /** The download, if it belongs to this user */
-    fun getForUser(userId: Int, id: Int): DownloadModel? = transaction {
+    fun getForUser(userId: Int, id: Int): DownloadModel? = readTransaction {
         DownloadsTable.selectAll()
             .where { (DownloadsTable.id eq id) and (DownloadsTable.userId eq userId) }
             .firstOrNull()
@@ -642,7 +656,7 @@ object DownloadRepository {
     }
 
     /** This user's videos made for a phone that were started before [before] (left behind) */
-    fun phoneDownloadsStartedBefore(userId: Int, before: LocalDateTime): List<DownloadModel> = transaction {
+    fun phoneDownloadsStartedBefore(userId: Int, before: LocalDateTime): List<DownloadModel> = readTransaction {
         DownloadsTable.selectAll()
             .where {
                 (DownloadsTable.userId eq userId) and (DownloadsTable.forPhone eq true) and
@@ -712,8 +726,8 @@ object DownloadRepository {
 object FeedRepository {
 
     /** Newest cached videos across the given channels. */
-    fun getFeed(channelUrls: Collection<String>, limit: Int): List<VideoModel> = transaction {
-        if (channelUrls.isEmpty()) return@transaction emptyList()
+    fun getFeed(channelUrls: Collection<String>, limit: Int): List<VideoModel> = readTransaction {
+        if (channelUrls.isEmpty()) return@readTransaction emptyList()
         FeedVideosTable.selectAll()
             .where { FeedVideosTable.channelUrl inList channelUrls }
             .orderBy(FeedVideosTable.uploadDateTimestamp, SortOrder.DESC_NULLS_LAST)
@@ -722,7 +736,7 @@ object FeedRepository {
     }
 
     /** Cached videos for one channel (used to carry known durations over between refreshes). */
-    fun getChannelVideos(channelKey: String): List<VideoModel> = transaction {
+    fun getChannelVideos(channelKey: String): List<VideoModel> = readTransaction {
         FeedVideosTable.selectAll()
             .where { FeedVideosTable.channelUrl eq channelKey }
             .map(::rowToVideo)
@@ -746,7 +760,7 @@ object FeedRepository {
     )
 
     /** channelUrl -> last successful or failed fetch time (epoch ms). */
-    fun lastFetchedTimes(): Map<String, Long> = transaction {
+    fun lastFetchedTimes(): Map<String, Long> = readTransaction {
         FeedChannelStateTable.selectAll().associate {
             it[FeedChannelStateTable.channelUrl] to it[FeedChannelStateTable.lastFetchedAt]
         }

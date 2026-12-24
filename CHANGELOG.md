@@ -6,13 +6,71 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
-## 2.51.0 — 2026-12-24
+## 2.57.0 — 2026-12-24
 
 - Groundwork for finding each podcast once, with its publisher (#157); nothing
   changes on screen yet. The server now keeps its own copy of Podcast Index's
   public show list, refreshed weekly. To get it, it contacts
   public.podcastindex.org and names itself there as StaveCast with its version.
   A refresh needs 15 GB of free disk. The list is left out of update backups.
+
+## 2.56.0 — 2026-12-24
+
+- **Hide this video** in the **⋮** menu takes a video out of Home, Subscriptions,
+  Popular, Related and autoplay, with **Undo**. Search, channel pages and playlists
+  still show it. Settings → Content lists hidden videos, each with **Show again**. The
+  list belongs to your profile (#150).
+
+## 2.55.0 — 2026-12-24
+
+- A new podcast player on the phone: large Back 15, Play and Forward 30 buttons,
+  with speed and the sleep timer beside them. All speeds are in one sheet, the
+  title has two lines, a download button sits next to it, and **Watch video** is
+  under the cover (#153).
+- A **⋯** menu in the podcast player: Open in Videos, **Mark as played**, download
+  and Go to show.
+- For songs and episodes, the device's name is bottom left and the queue bottom
+  right. The queue button turns red when an episode has shuffle or repeat on.
+- Podcast episodes are no longer offered Like, radio or playlists in track menus
+  and the side panel.
+
+## 2.54.1 — 2026-12-24
+
+- The trending country list on the Admin page now has every country YouTube offers.
+- Clearing all recent searches asks first. The backup buttons are now called "Export your
+  data" and "Import your data", since the data is kept on the server (#92).
+
+## 2.54.0 — 2026-12-24
+
+- The **⋮** menu has **Add to playlist**: your playlists with a check on those that
+  already hold the video, and a way to make a new one. Tapping a checked playlist
+  takes the video out, on the Watch page too, and a video is never added twice (#150).
+
+## 2.53.0 — 2026-12-24
+
+- On the phone, the queue is now a sheet you pull up from the player and push down
+  to close. Shuffle, Repeat and Sleep timer are at its bottom, songs have an
+  **Add similar songs** button, and tracks that already played are listed under
+  **Earlier in the queue** (#153).
+
+## 2.52.1 — 2026-12-24
+
+- Requests no longer fail with "database is locked" while the server refreshes feeds
+  or saves a video. The database now uses SQLite's WAL mode, so reading doesn't wait
+  for writing, and writers wait their turn (#156).
+
+## 2.52.0 — 2026-12-24
+
+- Server settings and profiles moved to a new Admin area, in the profile menu for admins
+  (Refs #92). Removing a profile now asks you to type its name.
+
+## 2.51.0 — 2026-12-24
+
+- Every suggested video now has a **⋮** menu: Play next, Add to queue, Watch later,
+  Download to this device (720p or 480p), Share, Mark as watched and, on Popular,
+  Don't show this channel. It replaces the small buttons on the card. A short message
+  confirms what happened, with **Undo** for watched; undoing also brings back where
+  you had stopped (#150).
 
 ## 2.50.1 — 2026-12-24
 

@@ -8,7 +8,7 @@ export default function AboutSettings() {
       <section>
         <div className="bg-neutral-900 rounded-xl p-4 space-y-2 text-sm text-neutral-400">
           <p><span className="text-neutral-200 font-medium">StaveCast</span> {versionLabel}</p>
-          <p>Powered by <span className="text-neutral-200">NewPipeExtractor v0.26.4</span></p>
+          <p>Powered by <span className="text-neutral-200">NewPipeExtractor v0.27.1</span></p>
           <p>
             <a
               href="https://github.com/chukjosh/ChruPipe"
