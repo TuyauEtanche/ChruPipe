@@ -65,7 +65,7 @@ async function isWholeFile(blob: Blob) {
 beforeEach(async () => {
   await resetDatabaseForTests()
   vi.stubGlobal('document', { hidden: true, addEventListener: () => {} })
-  useOfflineStore.setState({ owner: OWNER, canSaveVideos: true, items: {}, lists: {}, loaded: true, songQuality: 'normal' })
+  useOfflineStore.setState({ owner: OWNER, canSaveVideos: true, items: {}, lists: {}, waiting: {}, loaded: true, songQuality: 'normal' })
   api.getStreamById.mockResolvedValue({
     audioStreams: [{ url: 'https://rr.googlevideo.com/videoplayback?itag=140&dur=201.5', quality: '128kbps', format: 'M4A', isVideoOnly: false, codec: 'mp4a.40.2' }],
     videoStreams: [{ url: 'https://rr.googlevideo.com/v720', quality: '720p', format: 'MPEG_4', isVideoOnly: true, codec: 'avc1.4d401f' }],
@@ -528,5 +528,119 @@ describe('covers', () => {
     expect(useOfflineStore.getState().items[songKey]).toMatchObject({ alone: true, hasCover: true })
     await removeList(list.key)
     expect(await getItem(songKey)).toBeDefined()
+  })
+})
+
+describe("when this device can't store a download (#146)", () => {
+  const put = IDBObjectStore.prototype.put
+  afterEach(() => { IDBObjectStore.prototype.put = put })
+
+  /** Storage that refuses to write an item again once it's queued (pieces and other songs still work) */
+  function refuseWrites(key: string, name = 'UnknownError') {
+    let refusing = true
+    IDBObjectStore.prototype.put = function (this: IDBObjectStore, value: OfflineItem, ...rest: []) {
+      if (refusing && value.key === key && value.owner !== undefined) throw new DOMException('refused', name)
+      return put.call(this, value, ...rest)
+    }
+    return () => { refusing = false }
+  }
+  const shown = (key = songKey) => useOfflineStore.getState().items[key]
+  async function queued(...tracks: MusicTrack[]) {
+    vi.stubGlobal('navigator', { onLine: false }) // only queues them
+    await saveSongs(tracks)
+    await settle()
+    vi.stubGlobal('navigator', { onLine: true })
+  }
+  async function tries(n: number) {
+    for (let i = 0; i < n; i++) { await testing.run(); await settle() }
+  }
+
+  it('says so after 3 tries, then stops trying', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => rangeResponse(url, init)))
+    await queued(song)
+    refuseWrites(songKey)
+    await tries(2)
+    expect(shown().status).toBe('queued')
+    await tries(1)
+    expect(shown()).toMatchObject({ status: 'failed', error: expect.stringContaining("couldn't store") })
+
+    api.getStreamById.mockClear()
+    await tries(3)
+    expect(api.getStreamById).not.toHaveBeenCalled()
+    expect(shown().status).toBe('failed')
+  })
+
+  it('Try again finishes it once the storage works', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => rangeResponse(url, init)))
+    await queued(song)
+    const allow = refuseWrites(songKey)
+    await tries(3)
+    expect(shown().status).toBe('failed')
+
+    allow()
+    await retrySaved(songKey)
+    await settle()
+    expect(shown().status).toBe('done')
+    expect(await isWholeFile(await readFile((await getItem(songKey))!))).toBe(true)
+  })
+
+  it('Try again fails again, with the reason, if it still does not', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => rangeResponse(url, init)))
+    await queued(song)
+    refuseWrites(songKey)
+    await tries(3)
+    await retrySaved(songKey)
+    await settle()
+    expect(shown().status).toBe('queued')
+    await tries(2)
+    expect(shown().status).toBe('failed')
+  })
+
+  it('says when the space ran out', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => rangeResponse(url, init)))
+    await queued(song)
+    refuseWrites(songKey, 'QuotaExceededError')
+    await tries(3)
+    expect(shown().error).toContain('Not enough space')
+  })
+
+  it('does not hold up the downloads after it', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => rangeResponse(url, init)))
+    const other = { ...song, id: 'song2' }
+    await queued(song, other)
+    refuseWrites(songKey)
+    await tries(3)
+    expect(shown().status).toBe('failed')
+    expect(shown(offlineKey(OWNER, 'song', 'song2')).status).toBe('done')
+  })
+
+  it('a video the server finished fails with the reason too, and is not made again', async () => {
+    api.start.mockResolvedValue({ id: 5 })
+    api.getById.mockResolvedValue({ status: 'COMPLETED', downloadedBytes: 10 })
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Load failed') }))
+    await saveVideo({ id: 'vid1', title: 'V', uploader: 'U', duration: 10, thumbnailUrl: '' }, '720p')
+    await settle()
+    refuseWrites(videoKey)
+    await tries(3)
+    expect(shown(videoKey).status).toBe('failed')
+    expect(api.start).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('waiting for the connection', () => {
+  it('is marked while it lasts and cleared when the download moves on', async () => {
+    let down = true
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      if (down) throw new TypeError('Load failed')
+      return rangeResponse(url, init)
+    }))
+    await saveSongs([song])
+    await settle()
+    expect(useOfflineStore.getState().waiting).toEqual({ [songKey]: true })
+    down = false
+    await testing.run()
+    await settle()
+    expect(useOfflineStore.getState().waiting).toEqual({})
+    expect(useOfflineStore.getState().items[songKey]?.status).toBe('done')
   })
 })

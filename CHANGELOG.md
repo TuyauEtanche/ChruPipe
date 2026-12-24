@@ -6,6 +6,12 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.44.4 — 2026-12-24
+
+- A download this device can't store no longer starts over forever without a
+  word: after 3 tries it shows as failed, with the reason and a "Try again"
+  button. One that lost the connection says it's trying again (#146).
+
 ## 2.44.2 — 2026-12-24
 
 - Songs and videos saved on an iPhone no longer lose their cover (the blue square
