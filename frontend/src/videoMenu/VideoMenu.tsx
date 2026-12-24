@@ -15,7 +15,7 @@ import { useSaved } from '../offline/useOfflineStore'
 import { showMessage } from '../components/ui/snackbarStore'
 import { shareVideo } from '../utils/share'
 import { isWatched } from '../utils/watched'
-import { playNext, setWatched, toggleQueue, toggleWatchLater } from './actions'
+import { oneChoice, playNext, setWatched, startDownload, toggleQueue, toggleWatchLater } from './actions'
 import { menuEntries, type MenuEntryId } from './menuEntries'
 import { closeVideoMenu, useVideoMenu, type MenuTarget } from './videoMenuStore'
 
@@ -39,6 +39,7 @@ function MenuSheet({ target }: { target: MenuTarget }) {
   const navigate = useNavigate()
   const client = useQueryClient()
   const { user } = useAuth()
+  const [once] = useState(oneChoice)
 
   const { data: queue } = useQueue()
   const queueActions = useQueueActions()
@@ -84,30 +85,30 @@ function MenuSheet({ target }: { target: MenuTarget }) {
   const goTo = (path: string) => { closeVideoMenu(); navigate(path) }
 
   const choose = (id: MenuEntryId, close: () => void) => {
-    if (id === 'download') {
-      if (saved?.status === 'done') goTo(`/offline/video/${encodeURIComponent(video.id)}`)
-      else if (saved && isActive(saved.status)) goTo('/offline')
-      else setPage('quality')
-      return
-    }
-    switch (id) {
-      case 'playNext': void playNext(queueActions.add.mutateAsync, video); break
-      case 'queue': void toggleQueue({ add: queueActions.add.mutateAsync, remove: queueActions.remove.mutateAsync }, video, queued); break
-      case 'watchLater': void toggleWatchLater({ add: addLater.mutateAsync, remove: removeLater.mutateAsync }, video, later); break
-      // Not after an await or the closing animation: Safari only shares straight from the tap
-      case 'share': void shareVideo(video).then(result => { if (result === 'copied') showMessage('Link copied') }); break
-      case 'watched': void setWatched({ client, add: addHistory.mutateAsync, remove: removeHistory.mutateAsync }, video, !watched); break
-      // Popular says so itself, with its own Undo
-      case 'hideChannel': onHideChannel?.(video); break
-    }
-    close()
+    // Going to the quality page is not a final choice
+    if (id === 'download' && (!saved || saved.status === 'failed')) { setPage('quality'); return }
+    once(() => {
+      switch (id) {
+        case 'download':
+          goTo(saved?.status === 'done' ? `/offline/video/${encodeURIComponent(video.id)}` : '/offline')
+          return
+        case 'playNext': void playNext(queueActions.add.mutateAsync, video); break
+        case 'queue': void toggleQueue({ add: queueActions.add.mutateAsync, remove: queueActions.remove.mutateAsync }, video, queued); break
+        case 'watchLater': void toggleWatchLater({ add: addLater.mutateAsync, remove: removeLater.mutateAsync }, video, later); break
+        // Not after an await or the closing animation: Safari only shares straight from the tap
+        case 'share': void shareVideo(video).then(result => { if (result === 'copied') showMessage('Link copied') }); break
+        case 'watched': void setWatched({ client, add: addHistory.mutateAsync, remove: removeHistory.mutateAsync }, video, !watched); break
+        // Popular says so itself, with its own Undo
+        case 'hideChannel': onHideChannel?.(video); break
+      }
+      close()
+    })
   }
 
-  const download = (quality: VideoQuality, close: () => void) => {
-    void saveVideo(video, quality)
-    showMessage('Downloading to this device')
+  const download = (quality: VideoQuality, close: () => void) => once(() => {
+    void startDownload(() => saveVideo(video, quality))
     close()
-  }
+  })
 
   return (
     <BottomSheet onClose={closeVideoMenu} label={video.title} zClass="z-[70]" panelRef={panel}

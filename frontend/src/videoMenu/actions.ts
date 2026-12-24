@@ -44,6 +44,24 @@ export function toggleWatchLater(
   }), 'Added to Watch later', "Couldn't add to Watch later")
 }
 
+/**
+ * One final choice per opened menu: entries stay tappable while the sheet slides away, and a second tap must not run
+ * a second action.
+ */
+export function oneChoice(): (action: () => void) => void {
+  let taken = false
+  return action => {
+    if (taken) return
+    taken = true
+    action()
+  }
+}
+
+/** Says the download started only once it has */
+export function startDownload(save: () => Promise<unknown>) {
+  return attempt(save, 'Downloading to this device', "Couldn't start the download")
+}
+
 export interface WatchedDeps {
   client: QueryClient
   add: (payload: HistoryPayload) => Promise<unknown>

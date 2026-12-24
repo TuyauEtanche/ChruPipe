@@ -14,6 +14,15 @@ menu. When releasing, bump `version` in `frontend/package.json` and
   confirms what happened, with **Undo** for watched; undoing also brings back where
   you had stopped (#150).
 
+## 2.49.1 — 2026-12-24
+
+- Home no longer jumps back to the first 40 videos when your subscriptions are
+  refreshed in the background. What you've loaded stays where it is; if there is
+  something new while you're further down, a **New videos** button appears. At
+  the top of the page new videos simply show up.
+- Reloading Home, or going back to it from a video, brings you back to the video
+  you were looking at.
+
 ## 2.49.0 — 2026-12-24
 
 - Podcast episode cards show the episode's story instead of ads (#87). Some shows,

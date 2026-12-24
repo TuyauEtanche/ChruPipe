@@ -288,14 +288,20 @@ export const HOME_PAGE_SIZE = 40
 export function useHomeFeed() {
   const { data: status } = useFeedStatus()
   return useInfiniteQuery({
-    // Re-rank whenever the background feed refresh finishes
-    queryKey: ['home-feed', status?.lastRefreshAt ?? 0],
+    // One cache entry whatever the background refresh does, so the loaded pages
+    // are never thrown away (useHomeRefresh decides when to re-rank them)
+    queryKey: ['home-feed'],
+    // Kept while a video plays, so coming back finds the same pages
+    gcTime: 1000 * 60 * 30,
+    // A network blip must not re-rank the list under the reader
+    refetchOnReconnect: false,
     queryFn: ({ pageParam }) => feedApi.getHome(pageParam, HOME_PAGE_SIZE),
     initialPageParam: 0,
     getNextPageParam: (lastPage, allPages) =>
       lastPage.length < HOME_PAGE_SIZE ? undefined : allPages.length * HOME_PAGE_SIZE,
-    placeholderData: (previous) => previous,
-    refetchInterval: status?.refreshing ? 5000 : false,
+    // While new subscriptions are being fetched, fill a first page that is still short
+    refetchInterval: (query) =>
+      status?.refreshing && (query.state.data?.pages.flat().length ?? 0) < HOME_PAGE_SIZE ? 5000 : false,
   })
 }
 

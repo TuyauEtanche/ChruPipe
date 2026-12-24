@@ -4,7 +4,7 @@ import type { HistoryModel, VideoModel } from '../types'
 import type { HistoryPayload } from '../utils/watched'
 import { hideMessage, useSnackbar } from '../components/ui/snackbarStore'
 import { historyApi } from '../api/client'
-import { playNext, setWatched, toggleQueue, toggleWatchLater } from './actions'
+import { oneChoice, playNext, setWatched, startDownload, toggleQueue, toggleWatchLater } from './actions'
 
 const video = { id: 'abc', title: 'T', uploader: 'U', duration: 100, thumbnailUrl: '', url: 'https://www.youtube.com/watch?v=abc', service: 'youtube' } as VideoModel
 
@@ -95,6 +95,35 @@ describe('queue and Watch later', () => {
     await toggleWatchLater({ add, remove: vi.fn() }, video, undefined)
     expect(add).toHaveBeenCalledWith(expect.objectContaining({ url: video.url, service: 'youtube' }))
     expect(message()?.text).toBe('Added to Watch later')
+  })
+})
+
+describe('one choice per opened menu', () => {
+  it('ignores a second tap while the menu closes', () => {
+    const once = oneChoice()
+    const first = vi.fn()
+    const second = vi.fn()
+    once(first)
+    once(second)
+    expect(first).toHaveBeenCalledOnce()
+    expect(second).not.toHaveBeenCalled()
+  })
+})
+
+describe('starting a download', () => {
+  it('says so only once it has started', async () => {
+    let started = () => {}
+    const done = startDownload(() => new Promise<void>(resolve => { started = resolve }))
+    expect(message()).toBeNull()
+    started()
+    await done
+    expect(message()?.text).toBe('Downloading to this device')
+  })
+
+  it('says when it could not start', async () => {
+    await startDownload(() => Promise.reject(new Error('no space')))
+    expect(message()?.text).not.toBe('Downloading to this device')
+    expect(message()?.text).toBeTruthy()
   })
 })
 
