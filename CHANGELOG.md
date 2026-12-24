@@ -12,6 +12,15 @@ menu. When releasing, bump `version` in `frontend/package.json` and
   "–:–– / –:––" until the length is known, and "LIVE" only for a real live
   stream (#149).
 
+## 2.44.4 — 2026-12-24
+
+- A download this device can't store no longer starts over forever without a
+  word: after 3 tries it shows as failed, with the reason and a "Try again"
+  button. One that lost the connection says it's trying again (#146).
+- Saving a video no longer stalls on the server when its database is busy for a
+  moment: the download carries on. One that does fail, or that a server restart
+  cut off, is now reported as failed instead of "preparing" forever (#146).
+
 ## 2.44.2 — 2026-12-24
 
 - Songs and videos saved on an iPhone no longer lose their cover (the blue square

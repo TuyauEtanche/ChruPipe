@@ -1,5 +1,6 @@
 package com.chrupipe.database
 
+import com.chrupipe.database.repositories.DownloadRepository
 import com.chrupipe.database.tables.*
 import com.chrupipe.util.resolveDataDir
 import org.jetbrains.exposed.sql.Database
@@ -7,6 +8,7 @@ import org.jetbrains.exposed.sql.SchemaUtils
 import org.jetbrains.exposed.sql.transactions.TransactionManager
 import org.jetbrains.exposed.sql.transactions.transaction
 import java.io.File
+import java.sql.SQLException
 
 object DatabaseFactory {
 
@@ -77,6 +79,13 @@ object DatabaseFactory {
                 PodcastSavedTable,
                 PodcastHistoryTable
             )
+        }
+
+        // Only tidying up: never a reason not to start
+        try {
+            DownloadRepository.failInterrupted()
+        } catch (e: SQLException) {
+            println("Downloads cut off by the restart couldn't be marked as failed (${e.javaClass.simpleName})")
         }
     }
 }
