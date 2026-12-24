@@ -66,7 +66,7 @@ export default function Home() {
   // Screens without the grid keep the chips on phones: they are the way to Popular
   const withChips = (screen: React.ReactNode) => (
     <>
-      <HomeChips selected={recency} onPick={setRecency} className="px-6 pt-4 md:hidden" />
+      <HomeChips selected={recency} onPick={setRecency} className="px-6 pt-4" />
       {screen}
     </>
   )

@@ -6,6 +6,15 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.71.0 — 2026-12-24
+
+- On computers, every side now has the same frame: back and forward, a Home
+  button and a search box at the top, and your library in a panel on the left
+  (#184).
+- **Videos' panel** has your playlists and channels with a link to
+  Subscriptions; **Archive's** has your unfinished VODs and a link to Streamers.
+- **Popular** is a chip on Home on computers too.
+
 ## 2.70.0 — 2026-12-24
 
 - A picked filter now looks the same on every page: the text colour on the page

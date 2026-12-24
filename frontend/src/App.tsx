@@ -104,15 +104,15 @@ export default function App() {
           {/* "You're offline": what still works */}
           <OfflineBanner />
 
-          {/* ChruPipe Music on computers: rounded panels with gaps (Library | page | Now playing) */}
-          <div className={clsx('relative flex flex-1 overflow-hidden', musicMode && 'md:gap-2 md:bg-neutral-950 md:p-2 md:pb-0')}>
+          {/* Computers: rounded panels with gaps (Library | page, and Now playing in Music) */}
+          <div className="relative flex flex-1 overflow-hidden md:gap-2 md:bg-neutral-950 md:p-2 md:pb-0">
             {/* Left sidebar */}
             <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
             {/* Main scrollable content area */}
-            <main className={clsx('flex-1 overflow-y-auto overscroll-y-contain md:pb-0',
+            <main className={clsx('flex-1 overflow-y-auto overscroll-y-contain md:rounded-lg md:pb-0',
               // Elsewhere the tab bar ends the screen; Music keeps some room at the bottom
-              musicMode && 'pb-20 md:rounded-lg md:bg-neutral-900')}>
+              musicMode && 'pb-20 md:bg-neutral-900', !musicMode && 'md:bg-surface')}>
               <Routes>
                 <Route path="/"               element={<Home />}          />
                 <Route path="/popular"        element={<Popular />}       />

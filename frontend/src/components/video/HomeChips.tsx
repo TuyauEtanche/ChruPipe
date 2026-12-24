@@ -1,6 +1,6 @@
 /**
- * The row of chips on Home: how recent, and (phones, which have no Popular in
- * a menu) Popular. Popular shows the same row with itself selected.
+ * The row of chips on Home: how recent, and Popular. Popular shows the same row
+ * with itself selected.
  */
 import { useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
@@ -24,7 +24,7 @@ export default function HomeChips({ selected, onPick, className = '' }: {
           {RECENCY_LABELS[id]}
         </button>
       ))}
-      <Link to="/popular" aria-current={selected === 'popular' ? 'page' : undefined} className={`md:hidden ${chipClass(selected === 'popular')}`}>
+      <Link to="/popular" aria-current={selected === 'popular' ? 'page' : undefined} className={chipClass(selected === 'popular')}>
         Popular
       </Link>
     </div>

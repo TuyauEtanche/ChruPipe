@@ -13,14 +13,14 @@
 
 import { useState } from 'react'
 import { useAuth } from '../auth/AuthGate'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { Search } from 'lucide-react'
 import { useVideoSearch } from './useVideoSearch'
 import SearchEntries from './SearchEntries'
 import ServiceSelector from '../common/ServiceSelector'
 import { MODE_HOME, MODE_NAMES, useModeStore } from '../../mode/appMode'
 import ModeSwitch from '../../mode/ModeSwitch'
-import { HistoryArrows, MusicSearchBox } from '../../music/desktop/TopBarParts'
+import { HistoryArrows, HomeButton, SEARCH_INPUT, SEARCH_ROW, SideSearchBox } from '../../music/desktop/TopBarParts'
 import ProfileMenu from './ProfileMenu'
 
 /** The phone menu button, which gets the focus back when the menu closes */
@@ -37,6 +37,7 @@ export default function Navbar({ onToggleSidebar, menuOpen = false }: NavbarProp
   const mode = useModeStore(s => s.mode)
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
+  const { pathname } = useLocation()
 
   // Preserve the currently selected service across searches
   const [service, setService] = useState(
@@ -60,7 +61,7 @@ export default function Navbar({ onToggleSidebar, menuOpen = false }: NavbarProp
             On wider screens this wrapper "dissolves" (md:contents) so logo,
             search and actions sit in one row with the actions at the far right. */}
         <div className="flex items-center justify-between gap-2 md:contents">
-          <div className="flex items-center gap-2 md:order-1">
+          <div className="flex items-center gap-2 md:order-1 md:shrink-0">
             {/* Phones: your profile circle opens the menu, on every side */}
             <button
               id={MENU_BUTTON_ID}
@@ -90,9 +91,9 @@ export default function Navbar({ onToggleSidebar, menuOpen = false }: NavbarProp
             {/* Videos | Music, always in sight */}
             <ModeSwitch />
 
-            {/* ChruPipe Music on computers: back and forward, after the switch so
-                the logo and switch line up the same on both sides */}
-            {mode === 'music' && <HistoryArrows />}
+            {/* Computers: back and forward, after the switch so the logo and switch
+                line up the same on every side. Videos' picker and box need the room below lg. */}
+            <HistoryArrows className={mode === 'videos' ? 'lg:flex' : 'md:flex'} />
           </div>
 
           {/* Computers: the profile circle at the far right */}
@@ -101,15 +102,26 @@ export default function Navbar({ onToggleSidebar, menuOpen = false }: NavbarProp
           </div>
         </div>
 
-        {mode === 'music' && <MusicSearchBox />}
+        {mode === 'music' && (
+          <SideSearchBox home="/music" homeLabel="Music home" label="Search music" placeholder="What do you want to listen to?"
+            search={q => q ? `/music/search?q=${encodeURIComponent(q)}&type=songs` : '/music/search'} />
+        )}
+        {mode === 'archive' && (
+          <SideSearchBox home="/archive" homeLabel="Archive home" label="Search VODs" placeholder="Search VODs"
+            current={pathname === '/archive/search' ? searchParams.get('q') ?? '' : ''}
+            search={q => q ? `/archive/search?q=${encodeURIComponent(q)}` : '/archive/search'} />
+        )}
 
         {/* Service selector + search bar (videos only) */}
-        {mode === 'videos' && <form onSubmit={handleSearch} className="hidden w-full gap-2 md:flex md:order-2 md:flex-1 md:max-w-2xl md:mx-auto">
-          <div className="md:min-w-[150px] shrink-0">
-            <ServiceSelector value={service} onChange={setService} className="h-10 md:h-auto" />
+        {mode === 'videos' && <div className={SEARCH_ROW}>
+          <HomeButton to="/" label="Videos home" />
+          <form onSubmit={handleSearch} className="flex min-w-0 flex-1 gap-2">
+          <div className="shrink-0 lg:min-w-[150px]">
+            <ServiceSelector value={service} onChange={setService} className="h-10 !rounded-full md:w-28 lg:w-full" />
           </div>
 
           <div className="relative flex-1 min-w-0">
+            <Search size={18} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" />
             <input
               type="text"
               value={query}
@@ -127,7 +139,7 @@ export default function Navbar({ onToggleSidebar, menuOpen = false }: NavbarProp
               autoComplete="off"
               onBlur={() => setTimeout(() => setOpen(false), 150)}
               placeholder={`Search ${service === 'youtube' ? 'YouTube' : service}...`}
-              className="input pr-12 h-10 md:h-auto"
+              className={SEARCH_INPUT}
               aria-label="Search"
             />
             {showList && (
@@ -136,16 +148,9 @@ export default function Navbar({ onToggleSidebar, menuOpen = false }: NavbarProp
                 <SearchEntries search={search} idPrefix="video-search" />
               </div>
             )}
-            <button
-              type="submit"
-              className="absolute right-2 top-1/2 -translate-y-1/2
-                         p-1.5 hover:bg-neutral-700 rounded-lg transition-colors"
-              aria-label="Submit search"
-            >
-              <Search size={18} className="text-neutral-400" />
-            </button>
           </div>
-        </form>}
+          </form>
+        </div>}
       </div>
     </nav>
   )

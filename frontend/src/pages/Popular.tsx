@@ -74,8 +74,8 @@ export default function Popular() {
   return (
     <div className="p-6">
 
-      {/* Phones: Home's chips, with Popular selected */}
-      <HomeChips selected="popular" onPick={recency => navigate('/', { state: { recency } })} className="-mt-2 mb-4 md:hidden" />
+      {/* Home's chips, with Popular selected */}
+      <HomeChips selected="popular" onPick={recency => navigate('/', { state: { recency } })} className="-mt-2 mb-4" />
 
       {/* Service tab bar */}
       {trendingServices.length > 1 && (
