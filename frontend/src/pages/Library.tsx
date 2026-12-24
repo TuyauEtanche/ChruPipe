@@ -107,7 +107,7 @@ export default function Library() {
 
       <FilterChips options={VIDEO_LIBRARY_FILTERS} value={filter}
         onChange={videoLibraryFilter => useAppStore.setState({ videoLibraryFilter })}
-        className="-mx-4 mt-3 overflow-x-auto px-4 pb-1 md:mx-0 md:px-0 [&>button]:min-h-11 md:[&>button]:min-h-0" />
+        className="-mx-4 mt-3 overflow-x-auto px-4 pb-1 md:mx-0 md:px-0" />
 
       <div className="mt-1 flex items-center justify-between [&>button]:min-h-11 [&>button]:min-w-11">
         <SortButton value={sort} onChange={videoLibrarySort => useAppStore.setState({ videoLibrarySort })} />

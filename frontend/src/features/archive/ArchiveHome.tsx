@@ -4,12 +4,11 @@ import { Link } from 'react-router-dom'
 import VideoCard from '../../components/video/VideoCard'
 import VideoGrid from '../../components/video/VideoGrid'
 import { useHistory } from '../../hooks'
+import { chipClass } from '../../components/ui/chip'
 import { useAllVods, vodExtras } from './allVods'
 import { continueWatching, historyVideo } from './history'
 import { PAGE_SIZE } from './ArchiveList'
 import Pager from './Pager'
-
-const chip = 'flex min-h-11 shrink-0 items-center rounded-full px-4 text-sm font-medium md:min-h-9'
 
 export default function ArchiveHome() {
   const { sources, vods, isLoading, isError } = useAllVods()
@@ -24,9 +23,9 @@ export default function ArchiveHome() {
     <div className="space-y-6 p-4 md:p-6">
       {sources && sources.length > 1 && (
         <nav aria-label="Streamers" className="flex gap-2 overflow-x-auto overscroll-x-contain">
-          <Link to="/archive" aria-current="page" className={`${chip} bg-red-600 text-white`}>All</Link>
+          <Link to="/archive" aria-current="page" className={chipClass(true)}>All</Link>
           {sources.map(source => (
-            <Link key={source.id} to={`/archive/${encodeURIComponent(source.id)}`} className={`${chip} bg-neutral-800 text-neutral-400`}>
+            <Link key={source.id} to={`/archive/${encodeURIComponent(source.id)}`} className={chipClass(false)}>
               {source.displayName}
             </Link>
           ))}

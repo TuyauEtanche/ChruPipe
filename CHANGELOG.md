@@ -6,6 +6,11 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.70.0 — 2026-12-24
+
+- A picked filter now looks the same on every page: the text colour on the page
+  colour, instead of red on some pages and white on others (#184).
+
 ## 2.69.0 — 2026-12-24
 
 - Videos' **Library** is now one list, like Music's: Watch later, History and

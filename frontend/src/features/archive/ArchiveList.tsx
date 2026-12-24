@@ -4,10 +4,10 @@
  */
 import { useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import clsx from 'clsx'
 import { useArchiveSources, useArchiveVods } from './hooks'
 import VideoGrid from '../../components/video/VideoGrid'
 import Pager from './Pager'
+import { chipClass } from '../../components/ui/chip'
 import { watchPath } from '../../utils/playback'
 import type { ArchiveVodModel } from './types'
 
@@ -73,8 +73,7 @@ export default function ArchiveList() {
       <div className="flex flex-wrap gap-2" role="group" aria-label="Year">
         {[null, ...years].map(y => (
           <button key={y ?? 'all'} type="button" onClick={() => choose(y)} aria-pressed={year === y}
-            className={clsx('rounded-full px-3 py-1 text-sm font-medium transition-colors',
-              year === y ? 'bg-red-600 text-white' : 'bg-neutral-800 text-neutral-300 hover:bg-neutral-700')}>
+            className={chipClass(year === y)}>
             {y ?? 'All'}
           </button>
         ))}

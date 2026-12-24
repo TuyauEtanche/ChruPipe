@@ -4,11 +4,11 @@
  * podcast link). Reads ?q= and ?type= from the URL so results
  * survive going back.
  */
+import { chipClass } from '../components/ui/chip'
 import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { Search, X } from 'lucide-react'
-import clsx from 'clsx'
 import { apiErrorMessage, musicApi } from '../api/client'
 import type { MusicSearchType } from '../types'
 import { LoadingSpinner, ErrorMessage } from '../components/common'
@@ -86,10 +86,7 @@ export default function MusicSearch() {
               role="tab"
               aria-selected={t.id === type}
               onClick={() => search(query, t.id)}
-              className={clsx(
-                'shrink-0 rounded-full px-4 py-1.5 text-sm font-medium transition-colors',
-                t.id === type ? 'bg-white text-black' : 'bg-neutral-800 text-neutral-300 hover:bg-neutral-700',
-              )}
+              className={chipClass(t.id === type)}
             >
               {t.label}
             </button>
