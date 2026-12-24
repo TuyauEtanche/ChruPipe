@@ -12,6 +12,16 @@ menu. When releasing, bump `version` in `frontend/package.json` and
   server fetching it from YouTube, then the copy from the server to your device
   (#132).
 
+## 2.45.0 — 2026-12-24
+
+- New setting "Hide members-only videos", on by default: videos reserved for a
+  channel's paying members no longer show in Home, Subscriptions, channels,
+  playlists, search, Popular, suggestions or autoplay (#131). History, Watch
+  later and your own playlists are unchanged. Videos already in your feed are
+  checked at the next feed refresh.
+- "Play all" on a YouTube playlist now skips Shorts when "Hide Shorts" is on,
+  matching what the page shows.
+
 ## 2.44.8 — 2026-12-24
 
 - The "Up next" suggestion shows after every video, not only the first one, in

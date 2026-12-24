@@ -12,7 +12,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useFeedStatus, useHomeFeed, useSubscriptions } from '../hooks'
 import { useLoadMoreOnScroll } from '../hooks/useLoadMoreOnScroll'
-import VideoGrid, { useWithoutShorts, VideoGridSkeleton } from '../components/video/VideoGrid'
+import VideoGrid, { useVisibleVideos, VideoGridSkeleton } from '../components/video/VideoGrid'
 import { filterByRecency, RECENCY_LABELS, RECENCY_ORDER, type Recency } from './homeRecency'
 import { LoadingSpinner, EmptyState, ErrorMessage } from '../components/common'
 
@@ -30,7 +30,7 @@ export default function Home() {
     const seen = new Set<string>()
     return (data?.pages ?? []).flat().filter(v => !seen.has(v.id) && seen.add(v.id))
   }, [data])
-  const visible = useWithoutShorts(videos)
+  const visible = useVisibleVideos(videos)
   // The recency chips only filter what is already loaded: no extra requests
   const [recency, setRecency] = useState<Recency>('all')
   const shown = useMemo(() => filterByRecency(visible, recency, Date.now()), [visible, recency])
