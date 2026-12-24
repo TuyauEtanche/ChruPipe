@@ -962,6 +962,8 @@ components:
           type: string
         thumbnailUrl:
           type: string
+        isLive:
+          type: boolean
 
     ChannelModel:
       type: object
