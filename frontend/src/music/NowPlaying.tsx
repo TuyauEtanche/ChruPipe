@@ -9,6 +9,7 @@ import { ChevronDown, Heart, MoreHorizontal, Tv } from 'lucide-react'
 import clsx from 'clsx'
 import { thumbnailUrl } from '../utils/playback'
 import { seek, setNowPlayingOpen } from './player'
+import { skipMarks, skipSummary } from './skipRules'
 import { formatTrackTime } from './queue'
 import { selectCurrentTrack, useMusicStore } from './useMusicStore'
 import QueueSheet from './QueueSheet'
@@ -48,6 +49,7 @@ export default function NowPlaying() {
   const error = useMusicStore(s => s.error)
   const needsTap = useMusicStore(s => s.needsTap)
   const videoOn = useMusicStore(s => s.episodeVideo)
+  const skips = useMusicStore(s => s.skips)
   // One sheet at a time (the sleep timer also opens over the queue, from inside it)
   const [sheet, setSheet] = useState<'queue' | 'speed' | 'sleep' | null>(null)
   // The ⋯ menu acts on the episode it was opened for, and closes if another one takes its place
@@ -93,6 +95,9 @@ export default function NowPlaying() {
   // Episodes: no like, playlist or radio (those are for songs); speed, skip and sleep instead
   const episode = track.kind === 'podcast'
   const videoId = youtubeIdOf(track)
+  // Marks and total are for episodes; a song's skips only get the message
+  const marks = episode && skips ? skipMarks(skips, total) : undefined
+  const summary = episode && skips ? skipSummary(skips, total) : null
 
   return (
     <div
@@ -183,10 +188,11 @@ export default function NowPlaying() {
               onBlur={() => { if (scrub != null) { seek(scrub); setScrub(null) } }}
               aria-label="Seek"
               className="music-seek w-full"
-              style={{ ['--progress' as string]: `${total > 0 ? (shownPosition / total) * 100 : 0}%` }}
+              style={{ ['--progress' as string]: `${total > 0 ? (shownPosition / total) * 100 : 0}%`, ['--marks' as string]: marks }}
             />
             <div className="mt-1 flex justify-between text-xs tabular-nums text-neutral-400">
               <span>{formatTrackTime(shownPosition)}</span>
+              {summary && <span className="min-w-0 truncate px-2 text-amber-400">{summary}</span>}
               <span>{formatTrackTime(total)}</span>
             </div>
           </div>

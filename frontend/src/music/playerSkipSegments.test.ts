@@ -166,3 +166,89 @@ describe('SponsorBlock skipping', () => {
     expect(a.currentTime).toBe(50)
   })
 })
+
+describe('hearing a skipped part after all (#153 step 6)', () => {
+  const found = [{ startTime: 100, endTime: 160, category: 'sponsor', actionType: 'skip', UUID: 'x' }]
+  const snackbar = async () => (await import('../components/ui/snackbarStore'))
+  const playWithAd = async (tracks = [ep('a'), ep('b')]) => {
+    const { fetchSeg } = await mocks()
+    fetchSeg.mockResolvedValue(found)
+    const a = await startPlaying(tracks)
+    await flush()
+    return a
+  }
+  const message = async () => (await snackbar()).useSnackbar.getState().message
+
+  it('says what was skipped; Undo goes back and plays through', async () => {
+    const a = await playWithAd()
+    tick(a, 100)
+    expect(a.currentTime).toBe(160)
+    expect(store.getState().position).toBe(160)
+    expect((await message())?.text).toBe('Skipped an ad (1 min)')
+    ;(await message())!.action!.run()
+    expect(a.currentTime).toBe(100)
+    tick(a, 110)
+    expect(a.currentTime).toBe(110)
+    expect(store.getState().skips[0].allowed).toBe(true)
+  })
+
+  it('stays allowed when the same episode loads again, and is forgotten for the next one', async () => {
+    const a = await playWithAd()
+    tick(a, 100)
+    ;(await message())!.action!.run()
+    p.jumpTo(0) // the same track, loaded afresh
+    await flush()
+    a.loaded(3600)
+    await flush()
+    expect(store.getState().skips[0].allowed).toBe(true)
+    p.jumpTo(1)
+    await flush()
+    a.loaded(3600)
+    await flush()
+    expect(store.getState().skips[0].allowed).toBe(false)
+  })
+
+  it('Undo after the track changed does nothing', async () => {
+    const a = await playWithAd()
+    tick(a, 100)
+    const undo = (await message())!.action!
+    void p.next(false)
+    await flush()
+    a.loaded(3600)
+    await flush()
+    a.currentTime = 5
+    undo.run()
+    expect(a.currentTime).toBe(5)
+    expect(store.getState().skips[0].allowed).toBe(false)
+  })
+
+  it('stays silent for a tiny jump or a hidden page', async () => {
+    const a = await playWithAd()
+    tick(a, 158)
+    expect(a.currentTime).toBe(160)
+    expect(await message()).toBeNull()
+    vi.stubGlobal('document', { hidden: true, querySelectorAll: () => [], addEventListener() {} })
+    tick(a, 100)
+    expect(a.currentTime).toBe(160)
+    expect(await message()).toBeNull()
+  })
+
+  it("leaves another feature's Undo showing, and replaces an older skip's", async () => {
+    const a = await playWithAd()
+    const { showMessage, hideMessage } = await snackbar()
+    showMessage('Video hidden', { undo: () => {} })
+    tick(a, 100)
+    expect((await message())?.text).toBe('Video hidden')
+    hideMessage()
+    tick(a, 100)
+    tick(a, 130)
+    expect((await message())?.text).toBe('Skipped an ad (30 s)')
+  })
+
+  it('Back 15 just after the ad lands before it', async () => {
+    const a = await playWithAd()
+    a.currentTime = 165
+    p.rewind()
+    expect(a.currentTime).toBe(90)
+  })
+})

@@ -13,6 +13,8 @@ import type { LibraryFilter, LibrarySort, LibraryView } from './yourLibrary'
 
 export type SidePanel = 'playing' | 'queue' | 'hidden'
 
+
+import type { SkipRange } from './skipRules'
 export interface MusicState {
   queue: MusicTrack[]
   /** Position of the playing song in the queue, -1 for none */
@@ -54,6 +56,8 @@ export interface MusicState {
   sleep: SleepTimer | null
   /** Now Playing shows the video of the episode that is playing (muted; the audio stays the master). Not kept across reloads. */
   episodeVideo: boolean
+  /** The parts of the current track that are jumped over (skipRules.ts). Not kept across reloads. */
+  skips: SkipRange[]
 }
 
 export const useMusicStore = create<MusicState>()(
@@ -84,6 +88,7 @@ export const useMusicStore = create<MusicState>()(
       radioLoading: false,
       sleep: null,
       streamRanges: null,
+      skips: [],
     }),
     {
       name: 'chrupipe-music',
