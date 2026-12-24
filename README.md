@@ -691,6 +691,10 @@ See [SponsorBlock categories](https://wiki.sponsor.ajay.app/w/Segment_Categories
 | Clear history | Deletes all watch history from the database |
 | Clear recent searches | Clears the local search history shown in the search bar |
 
+**Podcast episode texts:** for shows a profile follows, the server reads the show's own podcast feed. It asks
+Apple's public directory (`itunes.apple.com`) for the feed's address, using the show's Apple Podcasts id, and then
+the feed's host. No account, profile or listening data is sent, and your browser never contacts them.
+
 ### Export / Import All
 
 | Action | Description |

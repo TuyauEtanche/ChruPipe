@@ -352,6 +352,9 @@ object PodcastShowsTable : Table("podcast_shows") {
     // Whether `position` 0 is the NEWEST episode (YouTube lists some shows newest first, some oldest first). Worked out
     // from the episodes' publish dates at each complete refresh; NULL = not known yet (treated as oldest first).
     val positionsNewestFirst = bool("positions_newest_first").nullable()
+    // The show's own RSS feed, learned from Apple's directory (NULL = not found), and when that was last looked up
+    val feedUrl = varchar("feed_url", 1000).nullable()
+    val feedLookupAt = datetime("feed_lookup_at").nullable()
     override val primaryKey = PrimaryKey(id)
     init { uniqueIndex("podcast_shows_source_unique", sourceType, sourceId) }
 }
@@ -389,6 +392,8 @@ object PodcastShowEpisodesTable : Table("podcast_show_episodes") {
     // `published_precision` is day | week | month | year. Only replaced by a strictly finer value.
     val publishedAt = date("published_at").nullable()
     val publishedPrecision = varchar("published_precision", 8).nullable()
+    // The episode's text in the show's own feed; plain text, never HTML. NULL = not matched yet, "" = matched, no text.
+    val feedDescription = varchar("feed_description", 2000).nullable()
     override val primaryKey = PrimaryKey(id)
     init { uniqueIndex("podcast_show_episodes_unique", showId, videoId) }
 }

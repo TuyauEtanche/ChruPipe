@@ -6,6 +6,15 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.49.0 — 2026-12-24
+
+- Podcast episode cards show the episode's story instead of ads (#87). Some shows,
+  like CreepCast, put only sponsors in their YouTube descriptions, so the server
+  now reads the text from the show's own podcast feed, the one podcast apps use.
+  It finds the feed through the Apple Podcasts link in the YouTube descriptions,
+  so for followed shows it contacts Apple's directory and the feed's host. A card
+  with nothing but ads to show has no description.
+
 ## 2.44.2 — 2026-12-24
 
 - Songs and videos saved on an iPhone no longer lose their cover (the blue square

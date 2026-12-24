@@ -76,7 +76,7 @@ export function EpisodeRow({
   onPlay, onWatch, onDownload, onRemoveDownload, onMarkPlayed, onMarkUnplayed,
 }: EpisodeRowProps) {
   const meta = episodeMetaLine(dateText, state, episode.durationSeconds)
-  const { summary, full } = episodeSummary(episode.description)
+  const { summary, full } = episodeSummary(episode.description, episode.feedDescription)
   const [expanded, setExpanded] = useState(false)
   const canExpand = full.length > summary.length
   return (

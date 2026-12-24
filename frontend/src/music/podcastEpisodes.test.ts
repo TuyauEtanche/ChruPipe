@@ -157,9 +157,9 @@ describe('episodeSummary', () => {
     expect(episodeSummary(d).summary).toBe(story)
     expect(episodeSummary(d).full).toBe(d)
   })
-  it('keeps the first paragraph when everything is promo', () => {
+  it('shows nothing when everything is promo, but keeps the full text', () => {
     const d = 'Subscribe and hit the bell for more of everything.\n\nVisit shop.example.com for merch and more.'
-    expect(episodeSummary(d).summary).toBe('Subscribe and hit the bell for more of everything.')
+    expect(episodeSummary(d)).toEqual({ summary: '', full: d })
   })
   it('leaves a plain story as it is', () => {
     expect(episodeSummary(story)).toEqual({ summary: story, full: story })
@@ -192,5 +192,42 @@ describe('episodeSummary does not mistake story text for ads', () => {
     for (const ad of ['Get it with code CREEPCAST today.', 'Visit acme.com for more.', 'New merch is out now.']) {
       expect(episodeSummary(`${story} ${ad}`).summary).toBe(story)
     }
+  })
+})
+
+describe('episodeSummary with the text of the show\'s own feed (CreepCast)', () => {
+  // Shaped like the real thing: YouTube has only ads and links, the feed opens with the story
+  const youtube = [
+    "Tidy Wallet's biggest sale of the year is here! Head to https://wallet.example.com/CREEPCAST to get up to 49% off.",
+    'Download Money App Today: https://money.example.com/x #MoneyPod.\nMoney App is a financial services platform, not a bank. Prepaid debit cards issued by Some Bank.',
+    "Get 35% off blankets at https://blanket.example.com by using code CREEPCAST at checkout. Experience the world's number one blanket with Blanket Co.",
+    'Join the patreon to get exclusive content, interviews and more! https://www.patreon.com/x',
+    'Read the story here: https://stories.example.com/a',
+    '00:00 - 07:36 Never Forget\n07:37 - 19:22 story starts',
+    'Producer: Someone\nVideo Editor: https://x.com/someone',
+  ].join('\n\n')
+  const feed = 'Blog posts from the end of humanity. Buckle in, this is a long one.\n\n' +
+    'Spend less time searching and more time with the people who matter most. Head to https://doc.example.com/CREEPCAST today.\n\n' +
+    'Learn more about your ad choices. Visit megaphone.fm/adchoices'
+  const story = 'Blog posts from the end of humanity. Buckle in, this is a long one.'
+
+  it('shows the feed\'s story line and keeps the YouTube text for the open card', () => {
+    expect(episodeSummary(youtube, feed)).toEqual({ summary: story, full: `${story}\n\n${youtube}` })
+  })
+  it('finds the story after the ads', () => {
+    expect(episodeSummary(youtube, `Use code CREEP to get 50% OFF at https://food.example.com/CREEP\n\n${story}`).summary).toBe(story)
+  })
+  it('never shows an ad when neither text has a story', () => {
+    expect(episodeSummary(youtube, 'Learn more about your ad choices. Visit megaphone.fm/adchoices').summary).toBe('')
+    expect(episodeSummary(youtube, '').summary).toBe('')
+    expect(episodeSummary(youtube, null).summary).toBe('')
+  })
+  it('keeps a short or one-line description, but not a one-line ad', () => {
+    expect(episodeSummary('A new episode.').summary).toBe('A new episode.')
+    expect(episodeSummary('Notes: https://notes.example.com/1').summary).toBe('Notes: https://notes.example.com/1')
+    expect(episodeSummary('Head to https://doc.example.com/CREEPCAST today.').summary).toBe('')
+  })
+  it('uses the feed alone when YouTube has no description', () => {
+    expect(episodeSummary(null, story)).toEqual({ summary: story, full: story })
   })
 })

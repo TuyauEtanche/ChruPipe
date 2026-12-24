@@ -523,6 +523,8 @@ export interface PodcastEpisode {
   publishedPrecision?: string | null
   /** Plain text, filled in by the server after a refresh (never HTML) */
   description?: string | null
+  /** The text in the show's own podcast feed (plain text): null without a feed or a match, '' when it has none there */
+  feedDescription?: string | null
 }
 
 export interface PodcastEpisodePage {
