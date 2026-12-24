@@ -963,3 +963,25 @@ describe('episodes saved on the phone', () => {
     expect(await lookups()).not.toHaveBeenCalled()
   })
 })
+
+describe('similar songs from the queue (#153)', () => {
+  const similar = [ep('r1', 'music'), ep('r2', 'music')]
+  const ids = () => store.getState().queue.map(t => t.id)
+
+  it('adding puts them at the end and keeps what was queued', async () => {
+    const client = await import('../api/client')
+    vi.mocked(client.musicApi.radio).mockResolvedValueOnce(similar as never)
+    await startPlaying([ep('a', 'music'), ep('b', 'music')])
+    await expect(p.addSimilarSongs()).resolves.toBe(2)
+    expect(ids()).toEqual(['a', 'b', 'r1', 'r2'])
+  })
+
+  it('starting a radio on the same song still replaces what was queued', async () => {
+    const client = await import('../api/client')
+    vi.mocked(client.musicApi.radio).mockResolvedValueOnce(similar as never)
+    await startPlaying([ep('a', 'music'), ep('b', 'music')])
+    p.startRadio(ep('a', 'music'))
+    await flush()
+    expect(ids()).toEqual(['a', 'r1', 'r2'])
+  })
+})

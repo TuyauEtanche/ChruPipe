@@ -6,6 +6,13 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.51.0 — 2026-12-24
+
+- On the phone, the queue is now a sheet you pull up from the player and push down
+  to close. Shuffle, Repeat and Sleep timer are at its bottom, songs have an
+  **Add similar songs** button, and tracks that already played are listed under
+  **Earlier in the queue** (#153).
+
 ## 2.50.1 — 2026-12-24
 
 - The mini player no longer lets you like a podcast episode as a song. Episodes get
