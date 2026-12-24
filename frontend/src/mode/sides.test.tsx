@@ -96,7 +96,7 @@ describe('Settings > Content, shown at the top', () => {
 })
 
 describe('History', () => {
-  // As the server sends them: always "youtube", with the source in an Archive id
+  // The id alone says where a row is from
   const entry = (id: number, title: string, videoId: string) =>
     ({ id, videoId, url: '', title, uploader: 'U', thumbnailUrl: '', duration: 10, watchedSeconds: 1, watchedAt: '2026-12-01T00:00:00', service: 'youtube' })
   const withHistory = (...items: ReturnType<typeof entry>[]) => {
