@@ -41,7 +41,7 @@ export default function OfflineBanner() {
     <div role="status" className="flex items-center gap-2 border-b border-neutral-800 bg-neutral-900 px-4 py-2 text-xs text-neutral-300">
       <WifiOff size={14} className="shrink-0 text-amber-400" />
       <span className="flex-1">
-        {online ? "Can't reach the ChruPipe server." : "You're offline."} Songs and videos saved on this device still play.
+        {online ? "Can't reach the StaveCast server." : "You're offline."} Songs and videos saved on this device still play.
       </span>
       {location.pathname !== '/offline' && (
         <Link to="/offline" className="shrink-0 font-medium text-red-400">On this device</Link>

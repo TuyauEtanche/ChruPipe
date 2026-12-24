@@ -1,5 +1,5 @@
 /*
- * ChruPipe's service worker: keeps a copy of the app itself (the page, its
+ * StaveCast's service worker: keeps a copy of the app itself (the page, its
  * scripts and styles, the icons) so the app opens with no connection, and
  * what's saved on the phone can be played. Nothing else is cached: /api/
  * requests, videos and songs always go to the network as before.
@@ -14,7 +14,7 @@
 
 const SHELL = 'chrupipe-shell-v1'
 const PAGE = '/index.html'
-const STATIC = ['/manifest.webmanifest', '/icon.svg', '/apple-touch-icon.png', '/icon-192.png', '/favicon.ico']
+const STATIC = ['/manifest.webmanifest', '/icon.svg', '/favicon.svg', '/apple-touch-icon.png', '/icon-192.png', '/favicon.ico']
 /** Use the saved page if the network takes longer than this */
 const NETWORK_TIMEOUT_MS = 4000
 
@@ -49,7 +49,8 @@ async function refreshShell() {
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(SHELL)
-    await Promise.all(STATIC.map(url => cache.add(url).catch(() => {})))
+    // 'reload' skips the browser's own copy, which may still hold an old icon
+    await Promise.all(STATIC.map(url => cache.add(new Request(url, { cache: 'reload' })).catch(() => {})))
     await refreshShell().catch(() => {})
     await self.skipWaiting()
   })())

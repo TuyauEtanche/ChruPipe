@@ -67,7 +67,7 @@ describe('ModeSwitch', () => {
   it('phones: the logo and name are at the top of the menu, not in the top bar', () => {
     expect(navbar).toMatch(/className="hidden shrink-0 md:block"\s*aria-label="Go home"/)
     expect(sidebar).toContain('src="/icon.svg"')
-    expect(sidebar).toMatch(/>ChruPipe<\/span>/)
+    expect(sidebar).toMatch(/>StaveCast<\/span>/)
     expect(profileMenu).not.toContain('ModeSwitch')
   })
 })

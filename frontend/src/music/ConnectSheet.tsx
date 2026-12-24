@@ -86,7 +86,7 @@ export default function ConnectSheet() {
           )}
           <p className="px-2 pt-2 text-xs text-neutral-400">
             {!enabled ? 'Your other devices are hidden: device connections are turned off in Settings.'
-              : others.length === 0 ? 'Open ChruPipe on another device signed in to your profile and it shows up here.'
+              : others.length === 0 ? 'Open StaveCast on another device signed in to your profile and it shows up here.'
               : 'Music plays on this device. Videos can be sent to your other devices from the video player.'}
           </p>
         </div>
