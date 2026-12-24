@@ -16,6 +16,7 @@ import { useQuery } from '@tanstack/react-query'
 import { archiveApi } from '../api/client'
 import Hls from 'hls.js'
 import { useWatchProgress } from '../hooks/useWatchProgress'
+import { copyText } from '../utils/copyText'
 import type { ArchiveChainPart, HistoryModel } from '../types'
 
 const PLATFORMS: Record<string, string> = { kick: 'Kick', twitch: 'Twitch', both: 'Kick → Twitch' }
@@ -41,29 +42,6 @@ export const HLS_START_TIMEOUT_MS = 25_000
 export function prefersNativeHls(nav: Pick<Navigator, 'userAgent' | 'platform' | 'maxTouchPoints'> = navigator): boolean {
   if (isIos(nav)) return true
   return /Safari\//.test(nav.userAgent) && !/Chrome|Chromium|CriOS|Edg|OPR|Android|Firefox|FxiOS/.test(nav.userAgent)
-}
-
-/** Copies text; the Clipboard API first, then a selected textarea (older iOS, plain-http addresses), then a prompt. Returns whether it copied. */
-export async function copyText(text: string): Promise<boolean> {
-  try {
-    await navigator.clipboard.writeText(text)
-    return true
-  } catch { /* fall through */ }
-  try {
-    const area = document.createElement('textarea')
-    area.value = text
-    area.setAttribute('readonly', '')
-    area.style.cssText = 'position:fixed;top:0;left:0;opacity:0'
-    document.body.appendChild(area)
-    area.focus()
-    area.select()
-    area.setSelectionRange(0, text.length)
-    const ok = document.execCommand('copy')
-    document.body.removeChild(area)
-    if (ok) return true
-  } catch { /* fall through */ }
-  window.prompt('Copy this video link', text)
-  return false
 }
 
 /**

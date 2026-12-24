@@ -1,7 +1,7 @@
 /**
  * WatchedButton.tsx
  *
- * The eye button on video cards and list rows: marks a video as watched
+ * The eye button on list rows (video cards have it in their ⋮ menu): marks a video as watched
  * (saves it to History as fully watched) or, if it's watched (80% or more,
  * see utils/watched.ts), marks it unwatched again (removes it from History,
  * including any saved resume position). Watched videos drop off the Home
@@ -16,17 +16,9 @@ import { Eye, EyeOff } from 'lucide-react'
 import clsx from 'clsx'
 import { useAddToHistory, useDeleteHistory, useHistory } from '../../hooks'
 import type { HistoryModel } from '../../types'
-import { isWatched } from '../../utils/watched'
+import { historyPayload, isWatched, type WatchableVideo } from '../../utils/watched'
 
-export interface WatchableVideo {
-  id: string             // the video id History uses (YouTube id, or URL for other services)
-  title: string
-  uploader: string
-  thumbnailUrl: string
-  duration: number
-  url?: string
-  service?: string
-}
+export type { WatchableVideo }
 
 // One lookup table per History response, shared by every card on the page
 const lookupCache = new WeakMap<HistoryModel[], Map<string, HistoryModel>>()
@@ -61,16 +53,7 @@ export default function WatchedButton({ video, className }: { video: WatchableVi
     if (entry && watched) {
       remove.mutate(entry.id)
     } else {
-      add.mutate({
-        videoId: video.id,
-        title: video.title,
-        uploader: video.uploader,
-        thumbnailUrl: video.thumbnailUrl,
-        duration: video.duration > 0 ? video.duration : entry?.duration ?? 0,
-        watchedSeconds: Math.max(0, video.duration > 0 ? video.duration : entry?.duration ?? 0),
-        service: video.service,
-        url: video.url,
-      })
+      add.mutate(historyPayload(video, entry))
     }
   }
 

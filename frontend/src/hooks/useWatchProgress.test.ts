@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { progressPayload, resumePosition } from './useWatchProgress'
 import { continueWatching } from '../pages/ArchivePicker'
 import { filterVods, latestArchiveVod } from '../pages/ArchiveList'
-import { formatBytes, vlcStreamLink, isIos, prefersNativeHls, copyText } from '../pages/ArchivePlayer'
+import { formatBytes, vlcStreamLink, isIos, prefersNativeHls } from '../pages/ArchivePlayer'
+import { copyText } from '../utils/copyText'
 import type { ArchiveVodModel, HistoryModel } from '../types'
 
 describe('resumePosition', () => {

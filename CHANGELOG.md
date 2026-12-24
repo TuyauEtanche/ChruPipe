@@ -6,7 +6,7 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
-## 2.52.0 — 2026-12-24
+## 2.53.0 — 2026-12-24
 
 - Groundwork for complete podcast episode lists (#157); the screens come next.
   A show followed from the public list gets its episodes from its own feed,
@@ -14,13 +14,21 @@ menu. When releasing, bump `version` in `frontend/package.json` and
   YouTube can be played from the publisher's audio, which the server fetches
   for you from the publisher's host.
 
-## 2.51.0 — 2026-12-24
+## 2.52.0 — 2026-12-24
 
 - Groundwork for finding each podcast once, with its publisher (#157); nothing
   changes on screen yet. The server now keeps its own copy of Podcast Index's
   public show list, refreshed weekly. To get it, it contacts
   public.podcastindex.org and names itself there as StaveCast with its version.
   A refresh needs 15 GB of free disk. The list is left out of update backups.
+
+## 2.51.0 — 2026-12-24
+
+- Every suggested video now has a **⋮** menu: Play next, Add to queue, Watch later,
+  Download to this device (720p or 480p), Share, Mark as watched and, on Popular,
+  Don't show this channel. It replaces the small buttons on the card. A short message
+  confirms what happened, with **Undo** for watched; undoing also brings back where
+  you had stopped (#150).
 
 ## 2.50.1 — 2026-12-24
 
