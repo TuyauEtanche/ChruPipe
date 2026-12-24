@@ -19,7 +19,8 @@
 import { ALL_SESSION_ACTIONS, plannedActions, plannedMetadata, type SessionAction } from './mediaSessionPlan'
 import { extractorApi, musicApi } from '../api/client'
 import { fetchSponsorSegments } from '../api/sponsorblock'
-import { skipCategories, sponsorSkips } from './skipRules'
+import { backTarget, mergeSkips, skipCategories, skippedText, sponsorSkips, type SkipRange } from './skipRules'
+import { showMessage, useSnackbar } from '../components/ui/snackbarStore'
 import { useAppStore } from '../store/useAppStore'
 import { pickAudioStream, proxyMediaUrl } from '../utils/playback'
 import type { MusicTrack } from '../types'
@@ -69,7 +70,10 @@ let loadToken = 0
 /** The song the user just started: the first 'playing' event reports tap-to-sound time (P1) */
 let firstPlay: { token: number; song: string; at: number; from: string; wait: string } | null = null
 let retried = false
-let skipSegments: { start: number; end: number }[] = []
+/** The parts the listener asked to hear in one track: kept while that track is loaded again (recovery, retry, Play) */
+let heard: { trackId: string; ranges: { start: number; end: number }[] } = { trackId: '', ranges: [] }
+/** The last message about a skip: only that one may be replaced by the next while it shows its button */
+let skipMessageId = 0
 let lastPositionUpdate = 0
 let lastResumeSave = 0
 const links = new Map<string, { url: string; at: number }>()
@@ -255,8 +259,8 @@ function onTimeUpdate() {
   if (swapping) return
   const now = Date.now()
   sleep.check()
-  // Skip non-music parts of music videos (SponsorBlock "music_offtopic")
-  const t = a.currentTime
+  // Jump over sponsor parts and the like (SponsorBlock)
+  let t = a.currentTime
   const real = realDuration()
   // The file says it's longer than the song really is (Safari doubles the
   // length of YouTube's audio files): end the song at its real length
@@ -268,10 +272,15 @@ function onTimeUpdate() {
     }
     return
   }
-  const segment = skipSegments.find(s => t >= s.start && t < s.end - 0.5)
+  const segment = get().skips.find(s => !s.allowed && t >= s.start && t < s.end - 0.5)
   if (segment) {
     if (segment.end >= real - 1) { void next(true); return }
     a.currentTime = segment.end
+    announceSkip(segment, t)
+    // Show and remember where playback is now, not where it was
+    t = segment.end
+    streamPos = t
+    lastPositionUpdate = 0
   }
   if (now - lastPositionUpdate > 250) {
     lastPositionUpdate = now
@@ -747,9 +756,9 @@ async function load(track: MusicTrack, play: boolean, startAt = 0, isRetry = fal
   // Podcasts pick up where that episode was left (0 when new or finished)
   if (startAt === 0 && kindOf(track) === 'podcast') startAt = episodeProgress.resumePosition(track.id)
   sleep.trackChanged(track.id)
-  skipSegments = []
+  if (heard.trackId !== track.id) heard = { trackId: track.id, ranges: [] }
   streamPos = startAt
-  set({ loading: true, error: null, streamRanges: null, position: startAt, duration: track.duration || 0, needsTap: false })
+  set({ skips: [], loading: true, error: null, streamRanges: null, position: startAt, duration: track.duration || 0, needsTap: false })
   setMetadata(track)
   registerLockScreenButtons() // buttons differ per kind
   // Restart the lock screen's timer now; otherwise it keeps counting on from
@@ -839,12 +848,37 @@ async function loadSkipSegments(track: MusicTrack, token: number) {
   // Saved on this phone: use what was kept with it (works with no connection)
   const kept = await savedSegments('song', track.id).catch(() => undefined)
   if (token !== loadToken) return
-  if (kept) { skipSegments = sponsorSkips(kind, prefs, kept); return }
+  if (kept) { setSkips(track.id, sponsorSkips(kind, prefs, kept)); return }
   const youtubeId = youtubeIdOf(track)
   if (youtubeId === null || navigator.onLine === false) return
   const found = await fetchSponsorSegments(youtubeId, wanted)
   if (token !== loadToken) return
-  skipSegments = sponsorSkips(kind, prefs, found.map(s => ({ start: s.startTime, end: s.endTime, category: s.category })))
+  setSkips(track.id, sponsorSkips(kind, prefs, found.map(s => ({ start: s.startTime, end: s.endTime, category: s.category }))))
+}
+
+function setSkips(trackId: string, ranges: ReturnType<typeof sponsorSkips>) {
+  const wanted = heard.trackId === trackId ? heard.ranges : []
+  set({ skips: mergeSkips(ranges).map(r => ({ ...r, allowed: wanted.some(h => h.start < r.end && h.end > r.start) })) })
+}
+
+/** Says what was jumped over, with a way back */
+function announceSkip(range: SkipRange, from: number) {
+  const trackId = loadedId
+  // Nobody to tell, or too short to be worth it
+  if (!trackId || document.hidden || range.end - from < 3) return
+  const showing = useSnackbar.getState().message
+  // Another feature's button (the Undo after hiding a video) is not pushed away
+  if (showing?.action && showing.id !== skipMessageId) return
+  showMessage(skippedText(range.categories, range.end - from), { undo: () => undoSkip(trackId, range, from) })
+  skipMessageId = useSnackbar.getState().message?.id ?? 0
+}
+
+/** Hear a skipped part after all: allow it until the track changes, and go back to where it was jumped from */
+export function undoSkip(trackId: string, range: { start: number; end: number }, from: number) {
+  if (selectCurrentTrack(get())?.id !== trackId || heard.trackId !== trackId) return
+  heard.ranges.push({ start: range.start, end: range.end })
+  set({ skips: get().skips.map(r => r.start < range.end && r.end > range.start ? { ...r, allowed: true } : r) })
+  seek(from)
 }
 
 /** Fetches the next song's link ahead of time, so it starts right away */
@@ -1264,13 +1298,14 @@ export function clearQueue() {
   sleep.cancel()
   loadToken++
   loadedId = null
+  heard = { trackId: '', ranges: [] }
   interruption = idleInterruption()
   if (audio) {
     pauseDeliberately()
     audio.removeAttribute('src')
     audio.load()
   }
-  set({ queue: [], index: -1, playing: false, position: 0, duration: 0, resumeAt: 0, error: null, loading: false })
+  set({ queue: [], index: -1, playing: false, position: 0, duration: 0, resumeAt: 0, error: null, loading: false, skips: [] })
   for (const url of downloaded.values()) URL.revokeObjectURL(url)
   downloaded.clear()
   clearMediaSession()
@@ -1317,7 +1352,8 @@ export function cycleRate() {
 /** Moves the playing song/episode by `seconds` (negative goes back) */
 export function skip(seconds: number) {
   if (!loadedId) return
-  seek(skipTarget(el().currentTime, seconds, realDuration() || get().duration))
+  const target = skipTarget(el().currentTime, seconds, realDuration() || get().duration)
+  seek(seconds < 0 ? backTarget(target, get().skips) : target)
 }
 
 /** Where the audio really is (seconds), for things that follow it, like the episode video */

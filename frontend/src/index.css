@@ -117,12 +117,14 @@
 .music-seek::-webkit-slider-runnable-track {
   height: 4px;
   border-radius: 9999px;
-  background: linear-gradient(to right, rgb(var(--color-text-primary)) var(--progress, 0%), rgb(var(--color-text-primary) / 0.2) var(--progress, 0%));
+  /* --marks: the parts that will be skipped (music/skipRules.ts), over the bar */
+  background: var(--marks, none), linear-gradient(to right, rgb(var(--color-text-primary)) var(--progress, 0%), rgb(var(--color-text-primary) / 0.2) var(--progress, 0%));
 }
 .music-seek::-moz-range-track {
   height: 4px;
   border-radius: 9999px;
-  background: linear-gradient(to right, rgb(var(--color-text-primary)) var(--progress, 0%), rgb(var(--color-text-primary) / 0.2) var(--progress, 0%));
+  /* --marks: the parts that will be skipped (music/skipRules.ts), over the bar */
+  background: var(--marks, none), linear-gradient(to right, rgb(var(--color-text-primary)) var(--progress, 0%), rgb(var(--color-text-primary) / 0.2) var(--progress, 0%));
 }
 .music-seek::-webkit-slider-thumb {
   -webkit-appearance: none;
