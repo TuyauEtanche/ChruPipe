@@ -31,7 +31,7 @@ export function FilterChips<T extends string>({ className, options, value: filte
       {options.filter(f => filter === 'all' || f.id === filter).map(f => (
         <button key={f.id} type="button" aria-pressed={filter === f.id}
           onClick={() => onChange(filter === f.id ? 'all' : f.id)}
-          className={chipClass(filter === f.id)}>
+          className={chipClass(filter === f.id, 'px-3')}>
           {f.label}
         </button>
       ))}
