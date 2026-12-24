@@ -121,6 +121,8 @@ data class PodcastEpisodeModel(
     val publishedPrecision: String? = null,
     /** Plain text, filled in by the server after a refresh; null until then. Never rendered as HTML. */
     val description: String? = null,
+    /** The episode's text in the show's own feed (plain text); null when it has no feed or no match, "" when it has no text there */
+    val feedDescription: String? = null,
 )
 
 @Serializable

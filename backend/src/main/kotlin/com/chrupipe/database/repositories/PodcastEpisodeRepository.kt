@@ -211,6 +211,50 @@ object PodcastEpisodeRepository {
         }
     }
 
+    // ── The show's own feed ──────────────────────────────────
+
+    data class FeedState(val url: String?, val lookupAt: LocalDateTime?)
+
+    fun feedState(showId: Int): FeedState? = transaction {
+        PodcastShowsTable.selectAll().where { PodcastShowsTable.id eq showId }.firstOrNull()
+            ?.let { FeedState(it[PodcastShowsTable.feedUrl], it[PodcastShowsTable.feedLookupAt]) }
+    }
+
+    /** Records a finished lookup. A lookup that found nothing keeps the address already known. */
+    fun setFeedLookup(showId: Int, url: String?, now: LocalDateTime) = transaction {
+        PodcastShowsTable.update({ PodcastShowsTable.id eq showId }) {
+            if (url != null) it[feedUrl] = url
+            it[feedLookupAt] = now
+        }
+    }
+
+    /** The YouTube descriptions of the most recently added episodes of a show, at most [limit] */
+    fun someDescriptions(showId: Int, limit: Int): List<String> = transaction {
+        val p = PodcastShowEpisodesTable
+        p.join(PodcastEpisodesTable, JoinType.INNER, additionalConstraint = { p.videoId eq PodcastEpisodesTable.videoId })
+            .select(PodcastEpisodesTable.description)
+            .where { (p.showId eq showId) and (p.hidden eq false) and PodcastEpisodesTable.description.isNotNull() }
+            .orderBy(PodcastEpisodesTable.updatedAt to SortOrder.DESC, p.id to SortOrder.DESC)
+            .limit(limit)
+            .mapNotNull { it[PodcastEpisodesTable.description]?.takeIf(String::isNotEmpty) }
+    }
+
+    /** The visible episodes of a show that no feed item was matched to yet */
+    fun episodesLackingFeedText(showId: Int): List<FeedCandidate> = transaction {
+        val p = PodcastShowEpisodesTable
+        p.join(PodcastEpisodesTable, JoinType.INNER, additionalConstraint = { p.videoId eq PodcastEpisodesTable.videoId })
+            .select(p.videoId, PodcastEpisodesTable.title, p.publishedAt, p.publishedPrecision)
+            .where { (p.showId eq showId) and (p.hidden eq false) and p.feedDescription.isNull() }
+            .map { FeedCandidate(it[p.videoId], it[PodcastEpisodesTable.title], it[p.publishedAt], it[p.publishedPrecision]) }
+    }
+
+    fun setFeedTexts(showId: Int, texts: Map<String, String>) = transaction {
+        val p = PodcastShowEpisodesTable
+        for ((videoId, text) in texts) {
+            p.update({ (p.showId eq showId) and (p.videoId eq videoId) }) { it[feedDescription] = text.take(FeedParser.MAX_TEXT) }
+        }
+    }
+
     private fun membersOf(showId: Int): List<Member> =
         PodcastShowEpisodesTable.selectAll().where { PodcastShowEpisodesTable.showId eq showId }.map {
             Member(
@@ -483,6 +527,7 @@ object PodcastEpisodeRepository {
                     firstSeenAt = it[p.firstSeenAt]?.toString(),
                     publishedAt = it[p.publishedAt]?.toString(), publishedPrecision = it[p.publishedPrecision],
                     description = it[PodcastEpisodesTable.description],
+                    feedDescription = it[p.feedDescription],
                 )
             },
             next,

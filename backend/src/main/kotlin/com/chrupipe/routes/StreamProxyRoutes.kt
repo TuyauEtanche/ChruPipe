@@ -603,7 +603,7 @@ fun Route.streamProxyRoutes() {
 }
 
 /**
- * Fetches [url], following up to [MAX_REDIRECTS] redirects by hand. Every hop passes [proxyUrlGuard] and then
+ * Fetches [url], following up to [MAX_REDIRECTS] redirects by hand. Every redirect passes [guard] ([proxyUrlGuard]) and then
  * the same client, so [ProxyDns] and [PeerGuard] apply to each of them. The final response is handed to
  * [block] INSIDE the engine's execute { } block, so its body streams. Intermediate 3xx answers are never
  * read. The upstream body is cancelled on every exit path (normal, exception, cancellation).
@@ -613,6 +613,7 @@ internal suspend fun <T> fetchChecked(
     url: String,
     firstHeaders: HeadersBuilder.() -> Unit,
     hopHeaders: HeadersBuilder.() -> Unit,
+    guard: (String) -> Boolean = { proxyUrlGuard(it) },
     block: suspend (HttpResponse) -> T,
 ): T? {
     var current = url
@@ -648,7 +649,7 @@ internal suspend fun <T> fetchChecked(
         when (step) {
             is Hop.Done -> return step.value
             is Hop.Redirect -> {
-                if (!proxyUrlGuard(step.url)) return null
+                if (!guard(step.url)) return null
                 hops++
                 current = step.url
             }
