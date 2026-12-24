@@ -6,6 +6,12 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.44.3 — 2026-12-24
+
+- The "Up next" suggestion shows after every video, not only the first one, in
+  the page and in fullscreen (#139). From the second video in a row, progress is
+  also saved again when you pause or reach the end.
+
 ## 2.44.0 — 2026-12-23
 
 - Turning a phone sideways while watching a video fills the screen with it, and
