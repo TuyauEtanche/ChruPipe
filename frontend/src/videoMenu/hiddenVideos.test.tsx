@@ -7,7 +7,7 @@ import { hideMessage, useSnackbar } from '../components/ui/snackbarStore'
 import { useAppStore } from '../store/useAppStore'
 import type { VideoModel } from '../types'
 import { HiddenVideosList } from './HiddenVideosSettings'
-import { HIDDEN_IDS_KEY, hideVideo, idsSettled, useSuggestedVideos, withoutHidden } from './hiddenVideos'
+import { HIDDEN_IDS_KEY, hideVideo, idsSettled, showInSuggestionsAgain, useSuggestedVideos, withoutHidden } from './hiddenVideos'
 import home from '../pages/Home.tsx?raw'
 import feed from '../pages/Feed.tsx?raw'
 import popular from '../pages/Popular.tsx?raw'
@@ -43,6 +43,15 @@ describe('hiding a video', () => {
     await (message()!.undo!() as unknown as Promise<void>)
     expect(hiddenVideoApi.unhide).toHaveBeenCalledWith('a')
     expect(cached()).toEqual(['old'])
+  })
+
+  it('says so when the menu shows it in suggestions again, or could not', async () => {
+    await showInSuggestionsAgain(client, 'old')
+    expect(cached()).toEqual([])
+    expect(message()?.text).toBe('Video can be suggested again')
+    vi.mocked(hiddenVideoApi.unhide).mockRejectedValue(new Error('down'))
+    await showInSuggestionsAgain(client, 'x')
+    expect(message()?.text).not.toBe('Video can be suggested again')
   })
 
   it('puts the card back when the server refuses', async () => {

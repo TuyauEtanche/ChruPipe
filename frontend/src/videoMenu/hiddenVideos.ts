@@ -78,6 +78,16 @@ export async function hideVideo(client: QueryClient, video: Pick<VideoModel, 'id
   }
 }
 
+/** The menu's "Show in suggestions again": nothing else on screen changes, so say it happened */
+export async function showInSuggestionsAgain(client: QueryClient, videoId: string) {
+  try {
+    await change(client, videoId, false, () => hiddenVideoApi.unhide(videoId))
+    showMessage('Video can be suggested again')
+  } catch (error) {
+    showMessage(apiErrorMessage(error, "Couldn't show the video again"))
+  }
+}
+
 export function useHideVideo() {
   const client = useQueryClient()
   return (video: VideoModel) => hideVideo(client, video)

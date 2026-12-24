@@ -16,9 +16,9 @@ interface VideoGridProps {
   title?: string
   /** Adds "Don't show this channel" to each card's menu */
   onHideChannel?: (video: VideoModel) => void
-  /** Extra card details for items that have them (archive VODs) */
   /** A screen that suggests videos; filter the list with useSuggestedVideos */
   suggestion?: boolean
+  /** Extra card details for items that have them (archive VODs) */
   cardExtras?: (video: VideoModel) => { originalTitle?: string | null; avatarUrl?: string; notOnArchive?: boolean; parts?: number }
 }
 
