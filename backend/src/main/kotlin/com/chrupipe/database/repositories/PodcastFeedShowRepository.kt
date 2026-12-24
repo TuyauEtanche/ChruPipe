@@ -1,5 +1,6 @@
 package com.chrupipe.database.repositories
 
+import com.chrupipe.database.readTransaction
 import com.chrupipe.database.tables.PodcastEpisodesTable
 import com.chrupipe.database.tables.PodcastShowEpisodesTable
 import com.chrupipe.database.tables.PodcastShowsTable
@@ -33,10 +34,10 @@ object PodcastFeedShowRepository {
         val playlistLookupAt: LocalDateTime?, val failures: Int,
     )
 
-    fun info(showId: Int): Info? = transaction {
-        val row = PodcastShowsTable.selectAll().where { PodcastShowsTable.id eq showId }.firstOrNull() ?: return@transaction null
-        val mode = row[PodcastShowsTable.feedMode] ?: return@transaction null
-        val url = row[PodcastShowsTable.feedUrl] ?: return@transaction null
+    fun info(showId: Int): Info? = readTransaction {
+        val row = PodcastShowsTable.selectAll().where { PodcastShowsTable.id eq showId }.firstOrNull() ?: return@readTransaction null
+        val mode = row[PodcastShowsTable.feedMode] ?: return@readTransaction null
+        val url = row[PodcastShowsTable.feedUrl] ?: return@readTransaction null
         Info(
             row[PodcastShowsTable.title], mode, url, row[PodcastShowsTable.youtubePlaylistId],
             row[PodcastShowsTable.youtubeLookupAt], row[PodcastShowsTable.refreshFailures],
@@ -93,12 +94,12 @@ object PodcastFeedShowRepository {
     // ── Dates ────────────────────────────────────────────────
 
     /** Listed video ids of a show, including videos a feed episode is linked to */
-    fun listedVideos(showId: Int): Set<String> = transaction {
+    fun listedVideos(showId: Int): Set<String> = readTransaction {
         members(showId).flatMapTo(HashSet()) { listOfNotNull(it.id, it.youtubeId) }
     }
 
     /** Listed videos that have no exact date yet, newest first */
-    fun videosLackingDate(showId: Int): List<String> = transaction {
+    fun videosLackingDate(showId: Int): List<String> = readTransaction {
         members(showId).filter { !it.hidden && !it.dateExact && !isFeedId(it.id) }
             .sortedWith(compareByDescending<Member> { it.date ?: LocalDate.MAX }.thenBy { it.rowId })
             .map { it.id }
@@ -359,11 +360,11 @@ object PodcastFeedShowRepository {
      */
     fun audioFor(userId: Int, episodeId: String): Audio? {
         if (!isFeedId(episodeId)) return null
-        val (url, shows) = transaction {
+        val (url, shows) = readTransaction {
             val row = PodcastEpisodesTable.selectAll().where { PodcastEpisodesTable.videoId eq episodeId }.firstOrNull()
-                ?: return@transaction null
-            if (row[PodcastEpisodesTable.youtubeVideoId] != null) return@transaction null
-            val url = row[PodcastEpisodesTable.audioUrl] ?: return@transaction null
+                ?: return@readTransaction null
+            if (row[PodcastEpisodesTable.youtubeVideoId] != null) return@readTransaction null
+            val url = row[PodcastEpisodesTable.audioUrl] ?: return@readTransaction null
             url to PodcastShowEpisodesTable.selectAll().where { PodcastShowEpisodesTable.videoId eq episodeId }
                 .map { it[PodcastShowEpisodesTable.showId] }
         } ?: return null

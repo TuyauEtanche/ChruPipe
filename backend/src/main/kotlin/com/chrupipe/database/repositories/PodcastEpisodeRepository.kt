@@ -6,6 +6,7 @@ import com.chrupipe.database.tables.PodcastShowsTable
 import com.chrupipe.database.tables.PodcastSubscriptionsTable
 import com.chrupipe.models.PodcastEpisodeModel
 import com.chrupipe.services.podcast.*
+import com.chrupipe.database.readTransaction
 import org.jetbrains.exposed.sql.*
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.greater
@@ -201,7 +202,7 @@ object PodcastEpisodeRepository {
      * The newest visible episodes of a show that have no description yet, at most [limit], in the same newest-first order
      * as [list] (unplaced episodes first, then by position in the list's own direction)
      */
-    fun videosLackingDescription(showId: Int, limit: Int): List<String> = transaction {
+    fun videosLackingDescription(showId: Int, limit: Int): List<String> = readTransaction {
         val listNewestFirst = PodcastShowsTable.selectAll().where { PodcastShowsTable.id eq showId }.firstOrNull()
             ?.get(PodcastShowsTable.positionsNewestFirst) == true
         val dir = if (listNewestFirst) SortOrder.ASC else SortOrder.DESC   // newest first
@@ -224,7 +225,7 @@ object PodcastEpisodeRepository {
 
     data class FeedState(val url: String?, val lookupAt: LocalDateTime?)
 
-    fun feedState(showId: Int): FeedState? = transaction {
+    fun feedState(showId: Int): FeedState? = readTransaction {
         PodcastShowsTable.selectAll().where { PodcastShowsTable.id eq showId }.firstOrNull()
             ?.let { FeedState(it[PodcastShowsTable.feedUrl], it[PodcastShowsTable.feedLookupAt]) }
     }
@@ -238,7 +239,7 @@ object PodcastEpisodeRepository {
     }
 
     /** The YouTube descriptions of the most recently added episodes of a show, at most [limit] */
-    fun someDescriptions(showId: Int, limit: Int): List<String> = transaction {
+    fun someDescriptions(showId: Int, limit: Int): List<String> = readTransaction {
         val p = PodcastShowEpisodesTable
         p.join(PodcastEpisodesTable, JoinType.INNER, additionalConstraint = { p.videoId eq PodcastEpisodesTable.videoId })
             .select(PodcastEpisodesTable.description)
@@ -249,7 +250,7 @@ object PodcastEpisodeRepository {
     }
 
     /** The visible episodes of a show that no feed item was matched to yet */
-    fun episodesLackingFeedText(showId: Int): List<FeedCandidate> = transaction {
+    fun episodesLackingFeedText(showId: Int): List<FeedCandidate> = readTransaction {
         val p = PodcastShowEpisodesTable
         p.join(PodcastEpisodesTable, JoinType.INNER, additionalConstraint = { p.videoId eq PodcastEpisodesTable.videoId })
             .select(p.videoId, PodcastEpisodesTable.title, p.publishedAt, p.publishedPrecision)
@@ -407,7 +408,7 @@ object PodcastEpisodeRepository {
         val generation: Int,
     )
 
-    fun refreshState(showId: Int): RefreshState? = transaction {
+    fun refreshState(showId: Int): RefreshState? = readTransaction {
         PodcastShowsTable.selectAll().where { PodcastShowsTable.id eq showId }.firstOrNull()?.let(::toState)
     }
 
@@ -418,7 +419,7 @@ object PodcastEpisodeRepository {
     )
 
     /** Shows somebody follows whose refresh is due (never tried first, then the longest overdue) */
-    fun dueShows(now: LocalDateTime, limit: Int): List<Int> = transaction {
+    fun dueShows(now: LocalDateTime, limit: Int): List<Int> = readTransaction {
         PodcastShowsTable.selectAll()
             .where {
                 (PodcastShowsTable.sourceType inList listOf(SourceType.YT_PLAYLIST, SourceType.PODCAST_FEED)) and
@@ -437,7 +438,7 @@ object PodcastEpisodeRepository {
         }) { it[nextRefreshAt] = now }
     }
 
-    fun hasSubscribers(showId: Int): Boolean = transaction {
+    fun hasSubscribers(showId: Int): Boolean = readTransaction {
         !PodcastSubscriptionsTable.selectAll().where { PodcastSubscriptionsTable.showId eq showId }.limit(1).empty()
     }
 
@@ -487,15 +488,15 @@ object PodcastEpisodeRepository {
         showId: Int, includeAll: Boolean, limit: Int, cursor: String?, newestFirst: Boolean = true,
         /** Also the episodes with a feed id ("rss_…"), which only an app that knows about publisher audio can play */
         withFeed: Boolean = false,
-    ): Page = transaction {
+    ): Page = readTransaction {
         val showRow = PodcastShowsTable.selectAll().where { PodcastShowsTable.id eq showId }.firstOrNull()
-            ?: return@transaction Page.NoShow
+            ?: return@readTransaction Page.NoShow
         val generation = showRow[PodcastShowsTable.episodeGeneration]
         val after = if (cursor == null) null else {
-            if (isV1(cursor)) return@transaction Page.Stale(generation)
+            if (isV1(cursor)) return@readTransaction Page.Stale(generation)
             val c = decode(cursor)
-            if (c == null || c.showId != showId || c.all != includeAll || c.feed != withFeed || c.newest != newestFirst) return@transaction Page.BadCursor
-            if (c.generation != generation) return@transaction Page.Stale(generation)
+            if (c == null || c.showId != showId || c.all != includeAll || c.feed != withFeed || c.newest != newestFirst) return@readTransaction Page.BadCursor
+            if (c.generation != generation) return@readTransaction Page.Stale(generation)
             c
         }
 

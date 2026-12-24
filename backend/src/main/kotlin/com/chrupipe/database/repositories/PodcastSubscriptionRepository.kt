@@ -6,6 +6,7 @@ import com.chrupipe.models.PodcastDirectoryShow
 import com.chrupipe.models.PodcastShowModel
 import com.chrupipe.services.podcast.ParsedShow
 import com.chrupipe.services.podcast.SourceType
+import com.chrupipe.database.readTransaction
 import org.jetbrains.exposed.sql.*
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
 import org.jetbrains.exposed.sql.transactions.TransactionManager
@@ -114,7 +115,7 @@ object PodcastSubscriptionRepository {
 
     // ── Reading and removing ─────────────────────────────────
 
-    fun find(userId: Int, showId: Int): Subscription? = transaction {
+    fun find(userId: Int, showId: Int): Subscription? = readTransaction {
         PodcastSubscriptionsTable.selectAll()
             .where { (PodcastSubscriptionsTable.userId eq userId) and (PodcastSubscriptionsTable.showId eq showId) }
             .firstOrNull()?.let(::toSubscription)
@@ -123,7 +124,7 @@ object PodcastSubscriptionRepository {
     fun isSubscribed(userId: Int, showId: Int): Boolean = find(userId, showId) != null
 
     /** The profile's follows, newest first, with each show */
-    fun list(userId: Int): List<Pair<Subscription, PodcastShowModel>> = transaction {
+    fun list(userId: Int): List<Pair<Subscription, PodcastShowModel>> = readTransaction {
         PodcastSubscriptionsTable.selectAll().where { PodcastSubscriptionsTable.userId eq userId }
             .orderBy(PodcastSubscriptionsTable.subscribedAt to SortOrder.DESC, PodcastSubscriptionsTable.id to SortOrder.DESC)
             .mapNotNull { row ->
@@ -136,7 +137,7 @@ object PodcastSubscriptionRepository {
         PodcastSubscriptionsTable.deleteWhere { (PodcastSubscriptionsTable.userId eq userId) and (PodcastSubscriptionsTable.showId eq showId) } > 0
     }
 
-    fun count(userId: Int): Long = transaction {
+    fun count(userId: Int): Long = readTransaction {
         PodcastSubscriptionsTable.selectAll().where { PodcastSubscriptionsTable.userId eq userId }.count()
     }
 
