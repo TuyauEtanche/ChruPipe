@@ -3,7 +3,7 @@
  */
 import { isPublisherAudio, youtubeIdOf } from './playbackKind'
 import { PublisherBadge } from './PodcastParts'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ChevronDown, Heart, MoreHorizontal, Tv } from 'lucide-react'
 import clsx from 'clsx'
@@ -27,6 +27,8 @@ import { ownerPath } from './podcast'
 import { DownloadButton } from './PodcastParts'
 import { useTrackDownload } from './useTrackDownload'
 import EpisodeVideo from './EpisodeVideo'
+import PlayerCards from './PlayerCards'
+import { useMediaQuery } from '../hooks/useMediaQuery'
 import type { MusicTrack } from '../types'
 
 function EpisodeDownloadButton({ track }: { track: MusicTrack }) {
@@ -37,6 +39,7 @@ function EpisodeDownloadButton({ track }: { track: MusicTrack }) {
 
 export default function NowPlaying() {
   const musicMode = useModeStore(s => s.mode) === 'music'
+  const wide = useMediaQuery('(min-width: 768px)')
   const open = useMusicStore(s => s.nowPlayingOpen)
   const track = useMusicStore(selectCurrentTrack)
   const position = useMusicStore(s => s.position)
@@ -54,10 +57,16 @@ export default function NowPlaying() {
   const liked = useIsLiked(track?.id)
   const toggleLike = useToggleLike()
 
+  // Back to the top for another track (opening the player mounts the area afresh)
+  const scroller = useRef<HTMLDivElement>(null)
+  useEffect(() => { if (scroller.current) scroller.current.scrollTop = 0 }, [track?.id])
+  const openQueue = useCallback(() => setSheet('queue'), [])
+
   // Close with Escape; stop the page behind from scrolling
   useEffect(() => {
     if (!open) return
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !sheetOpen()) setNowPlayingOpen(false) }
+    const onKey = (e: KeyboardEvent) => { // Not with a track's ⋮ menu open in one of the cards
+      if (e.key === 'Escape' && !sheetOpen() && !document.querySelector('[role=menu]')) setNowPlayingOpen(false) }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [open])
@@ -107,7 +116,9 @@ export default function NowPlaying() {
         </button>
       </div>
 
-      <div className="mx-auto flex w-full max-w-md flex-1 flex-col overflow-hidden px-6">
+      <div ref={scroller} data-testid="player-scroll" className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain">
+      {/* The first screen: a little short of the area, so the first card's top shows. With no card, all of it. */}
+      <div className="mx-auto flex h-[calc(100%-1.5rem)] w-full max-w-md flex-col px-6 [&:has(+[data-cards]:empty)]:h-full">
         <div className="flex min-h-0 flex-1 items-center justify-center py-3">
           {episode && videoOn && videoId ? <EpisodeVideo key={track.id} videoId={videoId} className="max-h-full" /> : (
             <img
@@ -165,6 +176,8 @@ export default function NowPlaying() {
               value={Math.min(shownPosition, Math.max(total, 1))}
               onChange={e => setScrub(Number(e.target.value))}
               onPointerUp={() => { if (scrub != null) { seek(scrub); setScrub(null) } }}
+              // A vertical move turns the touch into a scroll of the page: the drag is off
+              onPointerCancel={() => setScrub(null)}
               onKeyUp={() => { if (scrub != null) { seek(scrub); setScrub(null) } }}
               onBlur={() => { if (scrub != null) { seek(scrub); setScrub(null) } }}
               aria-label="Seek"
@@ -182,15 +195,18 @@ export default function NowPlaying() {
               ? <PodcastMainRow onSpeed={() => setSheet('speed')} onSleep={() => setSheet('sleep')} />
               : <SongMainRow />}
           </div>
-          {/* Messages show over the bottom row here: the app's own place for them is under this screen */}
-          <div className="relative z-10 h-0">
-            <SnackbarView className="top-2" />
-          </div>
           <div className="mt-3">
             <PlayerBottomRow episode={episode} onQueue={() => setSheet('queue')} />
           </div>
         </div>
       </div>
+      <div data-cards className="mx-auto w-full max-w-md space-y-3 px-6 pb-6 empty:hidden">
+        {/* Not while hidden behind the computer's own view: the cards would look things up for nobody */}
+        {!(musicMode && wide) && <PlayerCards key={track.id} track={track} onOpenQueue={openQueue} />}
+      </div>
+      </div>
+      {/* Messages show over the bottom of the screen: the app's own place for them is under this player */}
+      <SnackbarView className="bottom-[calc(env(safe-area-inset-bottom)+0.5rem)] z-10" />
       {sheet === 'queue' && <QueueSheet onClose={() => setSheet(null)} />}
       {sheet === 'speed' && episode && <SpeedSheet onClose={() => setSheet(null)} />}
       {sheet === 'sleep' && <SleepSheet episode={episode} onClose={() => setSheet(null)} />}

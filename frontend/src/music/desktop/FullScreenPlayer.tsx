@@ -65,7 +65,7 @@ export default function FullScreenPlayer() {
               className="aspect-square w-full max-w-[min(36rem,60vh)] rounded-xl object-cover bg-neutral-800 shadow-2xl" />}
       </div>
       <div className="mx-auto grid max-w-5xl gap-4 px-6 pb-6 pt-4 md:grid-cols-2">
-        <ArtistCard className="bg-neutral-900" />
+        {track.kind !== 'podcast' && <ArtistCard className="bg-neutral-900" />}
         <NextInQueueCard className="bg-neutral-900" onOpenQueue={() => { leaveFullScreen(); useMusicStore.setState({ panel: 'queue' }) }} />
       </div>
     </div>
