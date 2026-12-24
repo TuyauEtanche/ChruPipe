@@ -28,8 +28,8 @@ vi.mock('../api/sponsorblock', () => ({
 import {
   needsSegments, pickNext, removeList, removeSaved, retrySaved, saveList, saveSongs, saveVideo, songsOnlyIn, testing,
 } from './downloader'
-import { getItem, listLists, readFile, resetDatabaseForTests } from './db'
-import { setSongQuality, useOfflineStore } from './useOfflineStore'
+import { getItem, listLists, putItem, putList, readCover, readFile, resetDatabaseForTests } from './db'
+import { refreshOffline, setSongQuality, useOfflineStore } from './useOfflineStore'
 import { listKey, offlineKey, type OfflineItem, type OfflineList } from './types'
 
 const OWNER = 7
@@ -473,5 +473,60 @@ describe('SponsorBlock segments kept with a saved item', () => {
     await testing.refreshSegments()
     expect(sb.fetch).toHaveBeenCalledTimes(20)
     expect(overlap).toBe(false)
+  })
+})
+
+describe('covers', () => {
+  const thumbnailUrl = 'https://i.ytimg.com/vi/song1/hqdefault.jpg'
+  const picture = () => new Response('picture', { headers: { 'content-type': 'image/jpeg' } })
+
+  it('are kept apart from the item, so progress updates never touch them', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => (url.includes('hqdefault') ? picture() : rangeResponse(url, init))))
+    await saveSongs([{ ...song, thumbnailUrl }])
+    await settle()
+    const saved = (await getItem(songKey))!
+    expect(saved.status).toBe('done')
+    expect(saved.hasCover).toBe(true)
+    expect(Object.values(saved).some(v => v instanceof Blob)).toBe(false)
+    expect(useOfflineStore.getState().items[songKey].hasCover).toBe(true)
+    expect(await (await readCover(songKey))?.text()).toBe('picture')
+  })
+
+  it('that are missing are fetched again at app start, once', async () => {
+    const fetchMock = vi.fn(async () => picture())
+    vi.stubGlobal('fetch', fetchMock)
+    const saved: OfflineItem = {
+      key: songKey, kind: 'song', id: 'song1', owner: OWNER, title: 'Song', artist: 'Band', duration: 1, thumbnailUrl,
+      status: 'done', bytes: 1, total: 1, pieces: 1, mimeType: 'audio/mp4', addedAt: 1, attempts: 0, hasCover: false,
+    }
+    await putItem(saved)
+    await testing.repairCovers()
+    await testing.repairCovers()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(await getItem(songKey)).toEqual({ ...saved, hasCover: true })
+    expect(await (await readCover(songKey))?.text()).toBe('picture')
+  })
+
+  it('fetched at app start never undo a change made meanwhile', async () => {
+    const list: OfflineList = { key: listKey(OWNER, 'PL'), owner: OWNER, id: 'PL', label: 'Playlist', title: 'PL', trackIds: ['song1'], addedAt: 1 }
+    await putItem({
+      key: songKey, kind: 'song', id: 'song1', owner: OWNER, title: 'Song', artist: 'Band', duration: 1, thumbnailUrl,
+      status: 'done', bytes: 1, total: 1, pieces: 1, mimeType: 'audio/mp4', addedAt: 1, attempts: 0, alone: false,
+    })
+    await putList(list)
+    await refreshOffline()
+    let arrive!: (r: Response) => void
+    const fetchMock = vi.fn(() => new Promise<Response>(resolve => { arrive = resolve }))
+    vi.stubGlobal('fetch', fetchMock)
+    const repair = testing.repairCovers()
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled())
+    // Saved for itself while its cover is on the way
+    await saveSongs([song], { alone: true })
+    arrive(picture())
+    await repair
+
+    expect(useOfflineStore.getState().items[songKey]).toMatchObject({ alone: true, hasCover: true })
+    await removeList(list.key)
+    expect(await getItem(songKey)).toBeDefined()
   })
 })
