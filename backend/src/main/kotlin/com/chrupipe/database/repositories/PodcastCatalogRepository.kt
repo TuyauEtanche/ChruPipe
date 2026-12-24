@@ -8,6 +8,7 @@ import com.chrupipe.services.podcast.ParsedLockup
 import com.chrupipe.services.podcast.ParsedShow
 import com.chrupipe.services.podcast.ShowRef
 import com.chrupipe.services.podcast.SourceType
+import com.chrupipe.database.readTransaction
 import org.jetbrains.exposed.sql.*
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
 import org.jetbrains.exposed.sql.transactions.transaction
@@ -93,11 +94,11 @@ object PodcastCatalogRepository {
      * Flagged shows are public. Any other show (added by link) can be read only by someone who
      * follows it, so a pasted unlisted playlist can't be found by walking show ids.
      */
-    fun findVisible(id: Int, userId: Int): PodcastShowModel? = transaction {
+    fun findVisible(id: Int, userId: Int): PodcastShowModel? = readTransaction {
         findById(id)?.takeIf { it.flaggedPodcast || isFollowedBy(id, userId) }
     }
 
-    fun findBySourceVisible(ref: ShowRef, userId: Int): PodcastShowModel? = transaction {
+    fun findBySourceVisible(ref: ShowRef, userId: Int): PodcastShowModel? = readTransaction {
         findBySource(ref)?.takeIf { it.flaggedPodcast || isFollowedBy(it.id, userId) }
     }
 
@@ -106,11 +107,11 @@ object PodcastCatalogRepository {
             .where { (PodcastSubscriptionsTable.showId eq showId) and (PodcastSubscriptionsTable.userId eq userId) }
             .limit(1).empty()
 
-    fun findById(id: Int): PodcastShowModel? = transaction {
+    fun findById(id: Int): PodcastShowModel? = readTransaction {
         PodcastShowsTable.selectAll().where { PodcastShowsTable.id eq id }.firstOrNull()?.let(::toModel)
     }
 
-    fun findBySource(ref: ShowRef): PodcastShowModel? = transaction {
+    fun findBySource(ref: ShowRef): PodcastShowModel? = readTransaction {
         PodcastShowsTable.selectAll().where { sourceIs(ref) }.firstOrNull()?.let(::toModel)
     }
 
