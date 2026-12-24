@@ -6,6 +6,12 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.54.0 — 2026-12-24
+
+- The **⋮** menu has **Add to playlist**: your playlists with a check on those that
+  already hold the video, and a way to make a new one. Tapping a checked playlist
+  takes the video out, on the Watch page too, and a video is never added twice (#150).
+
 ## 2.53.0 — 2026-12-24
 
 - On the phone, the queue is now a sheet you pull up from the player and push down
