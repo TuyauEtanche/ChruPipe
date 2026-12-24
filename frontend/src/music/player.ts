@@ -13,8 +13,8 @@
  * silence. So each song is downloaded whole into memory and played from
  * there, and the next one is downloaded while the current one plays.
  *
- * Songs saved on the phone (src/offline) play from there instead, with no
- * connection needed.
+ * Songs and episodes saved on the phone (src/offline) play from there instead,
+ * with no connection needed.
  */
 import { ALL_SESSION_ACTIONS, plannedActions, plannedMetadata, type SessionAction } from './mediaSessionPlan'
 import { extractorApi, musicApi } from '../api/client'
@@ -105,13 +105,17 @@ let attached: { id: string; kind: PlaybackKind } | null = null
 let lastProgressRecord = 0
 
 /**
- * Podcasts stream: the audio element plays the server's link directly (the
- * browser fetches ranges as needed) instead of the whole file being
+ * Podcasts that aren't saved on the phone stream: the audio element plays the
+ * server's link directly (the browser fetches ranges as needed) instead of the whole file being
  * downloaded into memory like songs. These track dropped-connection recovery.
  */
 let recovery: RecoveryState = freshRecovery()
 let recoveringId: string | null = null
 let recoveryInFlight = false
+/** Episodes whose copy on the phone wouldn't play: they are streamed instead */
+const badSaved = new Set<string>()
+/** How long the phone's storage may take to hand over a saved episode before it is streamed instead */
+const SAVED_WAIT_MS = 4000
 /** Where the listener is in a streamed episode: browsers can reset currentTime to 0 when a seek's request fails */
 let streamPos = 0
 let stallTimer: ReturnType<typeof setTimeout> | null = null
@@ -290,6 +294,24 @@ function streamSource(track: MusicTrack): Promise<string> {
   return streamResolver ? streamResolver(track) : songLink(track.id)
 }
 
+/** The episode as saved on this phone, or null when it has to be streamed */
+async function savedEpisode(id: string): Promise<string | null> {
+  if (badSaved.has(id)) return null
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const tooSlow = new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), SAVED_WAIT_MS) })
+  try { return await Promise.race([localCopy(id), tooSlow]) } finally { clearTimeout(timer) }
+}
+
+/** The copy on the phone broke while playing: stop using it */
+function dropBadSaved(id: string) {
+  const url = downloaded.get(id)
+  if (!url || audio?.src !== url) return
+  musicLog('saved copy failed', { song: id })
+  badSaved.add(id)
+  downloaded.delete(id)
+  URL.revokeObjectURL(url)
+}
+
 /** For podcast sources that aren't looked up like songs (M5 sets this) */
 export function setStreamSourceResolver(resolver: ((track: MusicTrack) => Promise<string>) | null) {
   streamResolver = resolver
@@ -382,6 +404,7 @@ async function recoverStream(track: MusicTrack, playAfter?: boolean) {
   const token = loadToken
   const position = streamPos
   const wasPlaying = playAfter ?? (!a.paused || get().playing)
+  dropBadSaved(track.id)
   const result = recordFailure(recovery, position)
   recovery = result.state
   musicLog('stream recovery', { song: track.id, attempt: recovery.attempts, at: position, giveUp: result.giveUp })
@@ -418,7 +441,8 @@ async function onEnded() {
     const known = lengths.get(track.id) || track.duration || 0
     const t = audio.currentTime
     const justRetried = recovery.attempts > 0 && t - recovery.failedAt < 5
-    if (known > 0 && known - t > 30 && !justRetried) { void recoverStream(track); return }
+    // A copy on the phone can't be cut off: its end is the end
+    if (!audio.src.startsWith('blob:') && known > 0 && known - t > 30 && !justRetried) { void recoverStream(track); return }
   }
   await next(true)
 }
@@ -642,7 +666,7 @@ async function load(track: MusicTrack, play: boolean, startAt = 0) {
     const streaming = kindOf(track) === 'podcast'
     let wait = 'n/a'
     let url: string
-    if (streaming) url = await streamSource(track)
+    if (streaming) url = await savedEpisode(track.id) ?? await streamSource(track)
     else if (retried) { url = await songLink(track.id); wait = 'retry' }
     else if (play) {
       // Playing now: the memory copy when there is one, otherwise the stream right away while the copy downloads
@@ -667,7 +691,10 @@ async function load(track: MusicTrack, play: boolean, startAt = 0) {
     swapping = false
     a.src = url
     applyRate(track)
-    if (streaming) void probeStream(url, track.id, token)
+    if (streaming && from === 'memory') {
+      set({ streamRanges: true }) // a file on the phone can always seek
+      registerLockScreenButtons()
+    } else if (streaming) void probeStream(url, track.id, token)
     if (startAt > 0) {
       a.addEventListener('loadedmetadata', () => { a.currentTime = startAt }, { once: true })
       // Only after the jump to startAt: until then the time reads 0
@@ -723,8 +750,11 @@ async function prefetchNext() {
   if (firstPlay && firstPlay.token === loadToken) return
   const { queue, index, repeat } = get()
   const n = nextIndex(queue.length, index, repeat, false)
-  // Episodes are never downloaded whole: only their link is made ready
-  if (n >= 0 && n !== index && kindOf(queue[n]) === 'podcast') void streamSource(queue[n]).catch(() => {})
+  // Episodes are never downloaded whole: only their link is made ready (not even that when saved on the phone)
+  if (n >= 0 && n !== index && kindOf(queue[n]) === 'podcast') {
+    const episode = queue[n]
+    void savedEpisode(episode.id).then(saved => saved ?? streamSource(episode)).catch(() => {})
+  }
   else if (n >= 0 && n !== index) await download(queue[n].id, true).catch(() => {})
   freeOldSongs()
 }

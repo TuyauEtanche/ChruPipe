@@ -610,13 +610,13 @@ describe('streaming long episodes (M2b)', () => {
   const fetchSpy = vi.fn(async () => ({ status: 206, headers: new Headers({ 'content-range': 'bytes 0-0/90000000' }), body: null }))
   beforeEach(() => { fetchSpy.mockClear(); vi.stubGlobal('fetch', fetchSpy) })
   const savedSongFile = async () => (await import('../offline/files')).savedSongFile as unknown as ReturnType<typeof vi.fn>
+  // Nothing is saved on the phone here
+  beforeEach(async () => { (await savedSongFile()).mockImplementation(async () => null) })
+  afterEach(async () => { (await savedSongFile()).mockImplementation(async () => ({ url: 'blob:saved', duration: 3600 })) })
 
   it('plays an episode straight from the server: no whole-file download, no blob', async () => {
-    const saved = await savedSongFile()
-    saved.mockClear()
     const a = await startPlaying([ep('a')])
     expect(a.src).toBe('u')
-    expect(saved).not.toHaveBeenCalled()
     // the only request is the 1-byte range probe, never 1 MB pieces
     for (const [, init] of fetchSpy.mock.calls as unknown as [string, RequestInit][]) {
       expect((init.headers as Record<string, string>).Range).toBe('bytes=0-0')
@@ -625,14 +625,15 @@ describe('streaming long episodes (M2b)', () => {
   })
 
   it('does not download the next episode either, only readies its link', async () => {
-    const saved = await savedSongFile()
-    saved.mockClear()
     await startPlaying([ep('a'), ep('b')])
     await flush()
-    expect(saved).not.toHaveBeenCalled()
+    for (const [, init] of fetchSpy.mock.calls as unknown as [string, RequestInit][]) {
+      expect((init.headers as Record<string, string>).Range).toBe('bytes=0-0')
+    }
   })
 
   it('songs are still downloaded into memory as before', async () => {
+    (await savedSongFile()).mockImplementation(async () => ({ url: 'blob:saved', duration: 3600 }))
     const a = await startPlaying([ep('song', 'music')])
     expect(a.src).toBe('blob:saved')
     expect(store.getState().streamRanges).toBeNull()
@@ -819,5 +820,60 @@ describe('streaming long episodes (M2b)', () => {
     expect(store.getState().error).toBe("Couldn't play this song")
     await vi.advanceTimersByTimeAsync(2600)
     expect(store.getState().index).toBe(1)
+  })
+})
+
+describe('episodes saved on the phone', () => {
+  const lookups = async () => (await import('../api/client')).extractorApi.getStreamById as unknown as ReturnType<typeof vi.fn>
+  const savedSongFile = async () => (await import('../offline/files')).savedSongFile as unknown as ReturnType<typeof vi.fn>
+  beforeEach(async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('offline') }))
+    ;(await lookups()).mockClear()
+  })
+  afterEach(async () => { (await savedSongFile()).mockImplementation(async () => ({ url: 'blob:saved', duration: 3600 })) })
+
+  it('play from the phone, without asking the server for anything', async () => {
+    const a = await startPlaying([ep('a'), ep('b')])
+    expect(a.src).toBe('blob:saved')
+    expect(await lookups()).not.toHaveBeenCalled()
+    expect(fetch).not.toHaveBeenCalled()
+    expect(store.getState().streamRanges).toBe(true) // seeking stays on the lock screen
+    expect(store.getState().error).toBeNull()
+  })
+
+  it('resume where they were left', async () => {
+    progress.record('a', 1200, 3600)
+    const a = await startPlaying([ep('a')])
+    expect(a.src).toBe('blob:saved')
+    expect(a.currentTime).toBe(1200)
+  })
+
+  it('are streamed at the same spot when the saved copy will not play', async () => {
+    const a = await startPlaying([ep('a')])
+    a.currentTime = 500
+    a.fire('timeupdate')
+    a.fire('error')
+    await vi.advanceTimersByTimeAsync(1500)
+    await flush()
+    a.loaded(3600)
+    expect(a.src).toBe('u')
+    expect(a.currentTime).toBe(500)
+  })
+
+  it('are streamed when the phone storage does not answer', async () => {
+    (await savedSongFile()).mockImplementation(() => new Promise(() => {}))
+    p.playTracks([ep('a')], 0)
+    await vi.advanceTimersByTimeAsync(5000)
+    await flush()
+    expect(FakeAudio.last.src).toBe('u')
+  })
+
+  it('a saved copy shorter than expected just ends (it cannot be a dropped connection)', async () => {
+    const a = await startPlaying([ep('a'), ep('b')])
+    a.currentTime = 3000
+    a.fire('ended')
+    await flush()
+    expect(store.getState().index).toBe(1)
+    expect(await lookups()).not.toHaveBeenCalled()
   })
 })

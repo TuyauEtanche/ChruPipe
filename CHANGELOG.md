@@ -6,6 +6,14 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.44.6 — 2026-12-24
+
+- Podcast episodes no longer load forever on an iPhone. The phone asks for the rest
+  of the file in one go, which YouTube can send at a trickle; the server now fetches
+  YouTube audio in 1 MB pieces and passes it on as the one answer the phone wants.
+- An episode saved on this device now plays from the device, also with no connection.
+  Until now it was streamed again each time.
+
 ## 2.44.4 — 2026-12-24
 
 - A download this device can't store no longer starts over forever without a
