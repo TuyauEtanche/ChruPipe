@@ -2,6 +2,8 @@
  * One song in a list: tap to play, ⋮ for Play next, Add to queue, Start radio,
  * Like, Add to playlist, Download to device and Go to artist.
  */
+import { isPublisherAudio } from './playbackKind'
+import { PublisherBadge } from './PodcastParts'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowDownToLine, CircleArrowDown, Heart, HeartOff, ListEnd, ListPlus, ListStart, Loader, MoreVertical, Radio, Trash2, User } from 'lucide-react'
@@ -92,6 +94,7 @@ export default function TrackRow({ track, onPlay, number, trailing, menuExtra, c
           <span className="flex items-center gap-1 text-xs text-neutral-400">
             {savedDone && <CircleArrowDown size={13} className="shrink-0 text-green-500" aria-label="On this device" />}
             {saving && <Loader size={13} className="shrink-0 animate-spin text-neutral-400" aria-label="Downloading to this device" />}
+            {isPublisherAudio(track) && <PublisherBadge />}
             <span className="truncate">{track.artist}{track.duration > 0 ? ` · ${formatTrackTime(track.duration)}` : ''}</span>
           </span>
         </span>

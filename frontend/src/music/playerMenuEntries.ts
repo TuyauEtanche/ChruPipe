@@ -10,6 +10,8 @@ export interface PlayerMenuState {
   canDownload: boolean
   download: EpisodeDownload['state']
   hasShow: boolean
+  /** False for publisher audio, which has no video */
+  hasVideo?: boolean
 }
 
 const DOWNLOAD_LABEL: Record<EpisodeDownload['state'], string> = {
@@ -20,11 +22,11 @@ const DOWNLOAD_LABEL: Record<EpisodeDownload['state'], string> = {
 }
 
 export function playerMenuEntries(state: PlayerMenuState): PlayerMenuEntry[] {
-  const entries: PlayerMenuEntry[] = [
-    { id: 'video', label: state.videoOn ? 'Back to the cover' : 'Watch video' },
-    { id: 'openVideos', label: 'Open in Videos' },
-    { id: 'played', label: 'Mark as played' },
-  ]
+  const entries: PlayerMenuEntry[] = []
+  if (state.hasVideo !== false) {
+    entries.push({ id: 'video', label: state.videoOn ? 'Back to the cover' : 'Watch video' }, { id: 'openVideos', label: 'Open in Videos' })
+  }
+  entries.push({ id: 'played', label: 'Mark as played' })
   if (state.canDownload) entries.push({ id: 'download', label: DOWNLOAD_LABEL[state.download] })
   if (state.hasShow) entries.push({ id: 'show', label: 'Go to show' })
   return entries

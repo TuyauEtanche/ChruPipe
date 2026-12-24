@@ -22,7 +22,7 @@ private val audioLog = org.slf4j.LoggerFactory.getLogger("com.chrupipe.PodcastAu
 private const val AUDIO_REDIRECTS = 10
 
 /**
- *   GET /podcasts/episodes/{id}/audio   the publisher's own audio of an episode that isn't on YouTube
+ *   GET /podcasts/episodes/{id}/audio   the publisher's own audio of a feed episode ("rss_…"), for one that isn't on YouTube
  *
  * The client sends only the episode's id. The address comes from the show's feed, so it is not ours: every hop must be
  * https to a public address. Ranges are passed through, the body is streamed, and it takes one of the profile's stream slots.

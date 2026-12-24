@@ -351,6 +351,8 @@ export interface MusicTrack {
   kind?: PlaybackKind
   /** Podcast episodes: the catalog show it belongs to (for the show page link) */
   showId?: number
+  /** Podcast episodes whose video isn't `id`: the YouTube id, or null when there is only the publisher's audio */
+  youtubeId?: string | null
 }
 
 export interface MusicCollection {
@@ -544,6 +546,20 @@ export interface PodcastEpisode {
   description?: string | null
   /** The text in the show's own podcast feed (plain text): null without a feed or a match, '' when it has none there */
   feedDescription?: string | null
+  /** The YouTube video (null: none). `videoId` is only the episode's identity */
+  youtubeId?: string | null
+  audioSource?: 'youtube' | 'publisher'
+}
+
+/** A show of the public podcast list the server keeps a copy of */
+export interface PodcastDirectoryShow {
+  indexId: number
+  title: string
+  publisher: string
+  artworkUrl?: string | null
+  episodeCount: number
+  /** The YouTube playlist the server has matched with this show */
+  youtubePlaylistId?: string | null
 }
 
 export interface PodcastEpisodePage {
