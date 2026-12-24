@@ -6,14 +6,17 @@ import { libraryPageOf, searchLibrary, sortLibrary } from '../../music/yourLibra
 import Library from '../../pages/Library'
 import Watchlist from '../../pages/Watchlist'
 import History from '../../pages/History'
-import Subscriptions from '../../pages/Subscriptions'
+import Subscriptions, { exportChannels, importChannels } from '../../pages/Subscriptions'
 import PlaylistView from '../../pages/PlaylistView'
+import { useSnackbar } from '../ui/snackbarStore'
+import { subscriptionApi } from '../../api/client'
 import type { PlaylistModel, SubscriptionModel } from '../../types'
 
 const data = vi.hoisted(() => ({
   filter: 'all' as string,
   menu: [] as string[],
   videos: [] as unknown[],
+  offline: false,
 }))
 
 vi.mock('../ui/PageMenu', () => ({
@@ -27,7 +30,7 @@ vi.mock('../../hooks', () => {
   const idle = { mutate: () => {}, mutateAsync: async () => {}, isPending: false }
   const query = (value: unknown) => ({ data: value, isLoading: false, isError: false, refetch: () => {} })
   return {
-    usePlaylists: () => query([]), useSubscriptions: () => query([]), useWatchlist: () => query([]),
+    usePlaylists: () => query(data.offline ? undefined : []), useSubscriptions: () => query(data.offline ? undefined : []), useWatchlist: () => query([]),
     useHistory: () => query([]), usePlaylist: () => query({ id: 1, name: 'Mine', description: '', videos: data.videos }),
     useCreatePlaylist: () => idle, useDeletePlaylist: () => idle, useClearHistory: () => idle, useDeleteHistory: () => idle,
     useRemoveFromWatchlist: () => idle, useRemoveVideoFromPlaylist: () => idle, useUnsubscribe: () => idle,
@@ -98,6 +101,28 @@ describe('every action is still there', () => {
     for (const to of ['/watchlist', '/history', '/offline']) expect(html).toContain(`href="${to}"`)
     data.filter = 'channels'
     expect(render(<Library />)).toContain('href="/subscriptions"')
+  })
+
+  it('does not say you have nothing while the lists have not arrived', () => {
+    data.offline = true
+    const html = render(<Library />)
+    data.offline = false
+    expect(html).toContain('need a connection')
+    expect(html).not.toContain('subscribe to a channel')
+    expect(html).toContain('href="/watchlist"')
+  })
+
+  it('says when importing or exporting channels fails, and clears the file box', async () => {
+    vi.spyOn(subscriptionApi, 'import').mockRejectedValue(new Error('no'))
+    vi.spyOn(subscriptionApi, 'export').mockRejectedValue(new Error('no'))
+    const input = { value: 'x.txt', files: [{ name: 'x.txt', text: async () => 'junk' }] }
+    const imported = vi.fn()
+    await importChannels(input as unknown as HTMLInputElement, false, imported)
+    expect(useSnackbar.getState().message?.text).toBe('Import failed')
+    expect(input.value).toBe('')
+    expect(imported).not.toHaveBeenCalled()
+    await exportChannels('json')
+    expect(useSnackbar.getState().message?.text).toBe('Export failed')
   })
 
   it.each([

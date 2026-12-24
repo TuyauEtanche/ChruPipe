@@ -46,6 +46,8 @@ export default function Library() {
     return searchLibrary(sortLibrary(all, sort, opened), query)
   }, [playlists.data, channels.data, watchlist.data, filter, sort, opened, query])
 
+  // With no connection a request waits instead of failing: nothing is known until both lists are here
+  const arrived = !!playlists.data && !!channels.data
   const loading = playlists.isLoading || channels.isLoading
   const failed = playlists.isError || channels.isError
   const nothingOfYourOwn = !items.some(item => !item.pinned)
@@ -133,7 +135,10 @@ export default function Library() {
           : <LibraryRow key={item.key} item={item} size="lg" />)}
       </div>
 
-      {!loading && !failed && nothingOfYourOwn && (
+      {!arrived && !loading && !failed && (
+        <p className="mt-2 text-sm text-neutral-400">Your playlists and channels need a connection.</p>
+      )}
+      {arrived && !failed && nothingOfYourOwn && (
         <p className="mt-4 text-sm text-neutral-400">
           {query ? (items.length ? '' : 'Nothing in your library matches that.') : 'Tap + to make a playlist, or subscribe to a channel.'}
         </p>

@@ -20,6 +20,37 @@ function formatSubscribedAt(value: string) {
   })}`
 }
 
+export async function exportChannels(format: 'json' | 'txt') {
+  try {
+    const payload = await subscriptionApi.export(format)
+    downloadFile(
+      `subscriptions.${format}`,
+      format === 'json' ? JSON.stringify(payload, null, 2) : String(payload),
+      format === 'json' ? 'application/json' : 'text/plain;charset=utf-8',
+    )
+  } catch {
+    showMessage('Export failed')
+  }
+}
+
+export async function importChannels(input: HTMLInputElement, replace: boolean, onImported: () => void) {
+  const file = input.files?.[0]
+  if (!file) return
+  try {
+    const format = file.name.toLowerCase().endsWith('.json') ? 'json' : 'txt'
+    const payload = await file.text()
+    if (replace && !window.confirm('Replace all existing subscriptions with this import?')) return
+    const summary = await subscriptionApi.import(format, payload, replace)
+    showMessage(`${summary.added} added, ${summary.updated} updated, ${summary.removed} removed, ${summary.alreadySubscribed} already subscribed`)
+    onImported()
+  } catch {
+    showMessage('Import failed')
+  } finally {
+    // So that choosing the same file again works
+    input.value = ''
+  }
+}
+
 export default function Subscriptions() {
   const { data, isLoading } = useSubscriptions()
   const unsubscribe = useUnsubscribe()
@@ -30,33 +61,14 @@ export default function Subscriptions() {
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set())
   const [replaceOnImport, setReplaceOnImport] = useState(false)
 
-  const handleExport = async (format: 'json' | 'txt') => {
-    const payload = await subscriptionApi.export(format)
-    downloadFile(
-      `subscriptions.${format}`,
-      format === 'json' ? JSON.stringify(payload, null, 2) : String(payload),
-      format === 'json' ? 'application/json' : 'text/plain;charset=utf-8',
-    )
-  }
+  const handleExport = (format: 'json' | 'txt') => exportChannels(format)
 
-  const handleImportFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0]
-    if (!file) return
-
-    const format = file.name.toLowerCase().endsWith('.json') ? 'json' : 'txt'
-    const payload = await file.text()
-    if (replaceOnImport && !window.confirm('Replace all existing subscriptions with this import?')) {
-      event.target.value = ''
-      return
-    }
-    const summary = await subscriptionApi.import(format, payload, replaceOnImport)
-
-    showMessage(`${summary.added} added, ${summary.updated} updated, ${summary.removed} removed, ${summary.alreadySubscribed} already subscribed`)
-    setSelectedIds(new Set())
-    queryClient.invalidateQueries({ queryKey: ['subscriptions'] })
-    queryClient.invalidateQueries({ queryKey: ['feed'] })
-    event.target.value = ''
-  }
+  const handleImportFile = (event: React.ChangeEvent<HTMLInputElement>) =>
+    importChannels(event.target, replaceOnImport, () => {
+      setSelectedIds(new Set())
+      queryClient.invalidateQueries({ queryKey: ['subscriptions'] })
+      queryClient.invalidateQueries({ queryKey: ['feed'] })
+    })
 
   const toggleSelection = (id: number) => {
     setSelectedIds(current => {
