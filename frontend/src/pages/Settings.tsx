@@ -139,6 +139,7 @@ export default function Settings() {
     sponsorBlockCategories, setSponsorBlockCategories,
     recentSearches, removeRecentSearch, clearRecentSearches,
     hideShorts, setHideShorts,
+    hideMembersOnly, setHideMembersOnly,
     autoplay, setAutoplay,
     musicSkipNonMusic, setMusicSkipNonMusic,
   } = useAppStore()
@@ -193,6 +194,13 @@ export default function Settings() {
           scope="device"
           checked={hideShorts}
           onChange={() => setHideShorts(!hideShorts)}
+        />
+        <ToggleRow
+          label="Hide members-only videos"
+          description="Remove videos reserved for a channel's paying members, which can't be played here"
+          scope="device"
+          checked={hideMembersOnly}
+          onChange={() => setHideMembersOnly(!hideMembersOnly)}
         />
         <HiddenChannelsSettings />
       </SettingsCard>

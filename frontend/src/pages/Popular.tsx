@@ -16,7 +16,7 @@ import { Link } from 'react-router-dom'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { Shuffle } from 'lucide-react'
 import { extractorApi, servicesApi } from '../api/client'
-import VideoGrid, { useWithoutShorts, VideoGridSkeleton } from '../components/video/VideoGrid'
+import VideoGrid, { useVisibleVideos, VideoGridSkeleton } from '../components/video/VideoGrid'
 import { ErrorMessage } from '../components/common'
 import { joinPages, useHideChannel, usePopularSeed, useUnhideChannel } from '../popular/hidden'
 import { useLoadMoreOnScroll } from '../hooks/useLoadMoreOnScroll'
@@ -50,7 +50,7 @@ export default function Popular() {
     gcTime: 1000 * 60 * 30, // keep the loaded pages while a video plays
   })
   const videos = useMemo(() => joinPages(data?.pages ?? []), [data])
-  const visible = useWithoutShorts(videos)
+  const visible = useVisibleVideos(videos)
   const canLoadMore = !!hasNextPage && !isFetchNextPageError
   const sentinel = useLoadMoreOnScroll(canLoadMore, isFetching, fetchNextPage, visible.length)
 

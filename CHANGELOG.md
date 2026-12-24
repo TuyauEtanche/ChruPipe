@@ -6,6 +6,22 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.45.0 — 2026-12-24
+
+- New setting "Hide members-only videos", on by default: videos reserved for a
+  channel's paying members no longer show in Home, Subscriptions, channels,
+  playlists, search, Popular, suggestions or autoplay (#131). History, Watch
+  later and your own playlists are unchanged. Videos already in your feed are
+  checked at the next feed refresh.
+- "Play all" on a YouTube playlist now skips Shorts when "Hide Shorts" is on,
+  matching what the page shows.
+
+## 2.44.8 — 2026-12-24
+
+- The "Up next" suggestion shows after every video, not only the first one, in
+  the page and in fullscreen (#139). From the second video in a row, progress is
+  also saved again when you pause or reach the end.
+
 ## 2.44.7 — 2026-12-24
 
 - Podcast episodes that aren't downloaded should now start right away on an iPhone and
