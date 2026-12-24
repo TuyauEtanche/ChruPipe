@@ -3,7 +3,7 @@ import { rowVideo } from '../videoMenu/rowVideo'
 
 export const HIDDEN_HISTORY_WARNING = 'This also clears your Archive history, which is hidden while Archive is off.'
 
-/** The server calls every history row "youtube": only the id tells an Archive one ("<source>:<key>") */
+/** An Archive row is told by its id ("<source>:<key>"), the same rule the server uses */
 const fromArchive = (item: Pick<HistoryModel, 'videoId'>) => rowVideo(item as HistoryModel).service === 'archive'
 
 /** The entries History shows: Archive ones only while the side is on */

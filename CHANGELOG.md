@@ -12,6 +12,11 @@ menu. When releasing, bump `version` in `frontend/package.json` and
   says which list a song is playing from, such as **Liked songs**; tap the name to open it (#153).
 - The artist name, the seek bar and a song row's **⋮** in the player are easier to tap.
 
+## 2.65.1 — 2026-12-24
+
+- Archive videos under **Continue watching** show up again, and tapping one in
+  History opens it in the Archive at its saved position (#190).
+
 ## 2.65.0 — 2026-12-24
 
 - Skipped parts are now shown. The player's bar marks where they are and how long they take,
