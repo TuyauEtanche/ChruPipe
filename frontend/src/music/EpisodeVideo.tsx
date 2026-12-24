@@ -102,6 +102,8 @@ function Picture({ src, className, onClose, onBroken }: { src: string; className
         ref={ref}
         src={src}
         muted
+        // The player's own picture, not a video that takes over from it (player.ts)
+        data-episode-picture
         playsInline
         preload="auto"
         disablePictureInPicture

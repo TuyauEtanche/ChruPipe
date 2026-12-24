@@ -11,6 +11,12 @@ menu. When releasing, bump `version` in `frontend/package.json` and
 - No visible change. The app code for streamer archives now lives in one folder
   (#108).
 
+## 2.61.2 — 2026-12-24
+
+- A pause now always holds. Music or a podcast no longer starts by itself when you pause,
+  or the sleep timer runs out, while the next one is loading or a broken stream is being
+  reloaded. Tapping pause during loading pauses too (#153).
+
 ## 2.61.1 — 2026-12-24
 
 - No visible change. The server code for streamer archives now lives in one folder
