@@ -359,6 +359,9 @@ const SEGMENTS_MAX_AGE_MS = 7 * 24 * 60 * 60_000
 const SEGMENTS_PER_START = 20
 const YOUTUBE_ID = /^[\w-]{11}$/
 
+/** Times a publisher's file may change while it is being saved */
+const MAX_RESTARTS = 2
+
 /** A saved song is its own video; a saved episode may be paired with one, or have none */
 const youtubeIdOfItem = (item: Pick<OfflineItem, 'id' | 'track'>) => youtubeIdOf({ id: item.id, youtubeId: item.track?.youtubeId })
 
@@ -547,7 +550,7 @@ async function fetchSong(item: OfflineItem, signal: AbortSignal, whileDownloadin
   const [url] = await Promise.all([lookUp(item).then(use), saveCover(item).then(c => { item = { ...item, hasCover: c.hasCover } })])
   links.delete(`${item.id}:${item.songQuality ?? 'normal'}`)
   whileDownloading()
-  return fetchPieces(item, url, SONG_PIECE_BYTES, signal, async () => use(await lookUp(item, true)))
+  return fetchPieces(item, url, SONG_PIECE_BYTES, signal, async () => use(await lookUp(item, true)), youtubeIdOfItem(item) === null)
 }
 
 async function fetchVideo(item: OfflineItem, signal: AbortSignal): Promise<OfflineItem> {
@@ -614,12 +617,26 @@ async function fetchPieces(
   pieceBytes: number,
   signal: AbortSignal,
   freshLink?: () => Promise<string>,
+  /**
+   * A publisher's file: hosts that put ads in can answer any request with another file, so a new size means starting
+   * over, or pieces of two files would be saved as one
+   */
+  mayChange = false,
 ): Promise<OfflineItem> {
   let item: OfflineItem = { ...start, status: 'downloading' }
   await putItem(item)
   showItem(item)
   let url = firstUrl
   let refreshed = false
+  let restarts = 0
+  const startOver = async () => {
+    if (++restarts > MAX_RESTARTS) {
+      throw new GiveUp("The publisher keeps changing this file, so it couldn't be saved. You can still play it online.")
+    }
+    item = { ...item, bytes: 0, total: 0, pieces: 0, mimeType: '' }
+    await resetItem(item)
+    showItem(item)
+  }
   while (item.total === 0 || item.bytes < item.total) {
     const response = await fetch(url, { headers: { Range: pieceRange(item.bytes, pieceBytes) }, signal })
     // Song links expire after a few hours: get a new one once
@@ -628,13 +645,17 @@ async function fetchPieces(
       url = await freshLink()
       continue
     }
-    if (response.status === 416 && item.total > 0) break // already whole
+    if (response.status === 416 && item.total > 0) {
+      if (mayChange && item.bytes < item.total) { await startOver(); continue } // the new file is shorter
+      break // already whole
+    }
     if (!response.ok) throw new HttpError(response.status)
     if (response.status === 200 && item.bytes > 0) {
       // The server sent the whole file again instead of the next piece
       throw new Error('Range not supported')
     }
     const total = totalSize(response.status, response.headers.get('content-range'), Number(response.headers.get('content-length')) || 0)
+    if (mayChange && item.total > 0 && total > 0 && total !== item.total) { await startOver(); continue }
     if (item.total === 0 && total > 0) {
       const estimate = await navigator.storage?.estimate?.().catch(() => null)
       if (!fitsOnPhone(total - item.bytes, estimate ?? null)) {

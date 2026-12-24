@@ -1009,4 +1009,50 @@ describe('feed episodes', () => {
     expect(asked).not.toHaveBeenCalled()
     expect(sponsor).not.toHaveBeenCalled()
   })
+
+  /** A publisher episode the feed lists as 3600 s, with a file of another length */
+  const publisher = (id: string) => ({ ...ep(id), youtubeId: null })
+  const play = async (file: number) => {
+    const a = await (async () => {
+      p.playTracks([publisher('rss_a'), publisher('rss_b')], 0)
+      await flush()
+      const audio = FakeAudio.last
+      audio.loaded(file)
+      audio.fire('durationchange')
+      await flush()
+      return audio
+    })()
+    return a
+  }
+
+  it('a longer publisher file is not cut at the length the feed gave', async () => {
+    (await offline()).mockRejectedValue(new Error('not saved'))
+    const a = await play(3780)
+    expect(store.getState().duration).toBe(3780)
+    a.currentTime = 3650
+    a.fire('timeupdate')
+    await flush()
+    expect(store.getState().index).toBe(0)
+  })
+
+  it('a shorter publisher file ends normally and moves on', async () => {
+    (await offline()).mockRejectedValue(new Error('not saved'))
+    const a = await play(3400)
+    expect(store.getState().duration).toBe(3400)
+    a.currentTime = 3400
+    a.fire('ended')
+    await flush()
+    expect(store.getState().index).toBe(1)
+  })
+
+  it('a saved publisher episode goes by its file length too', async () => {
+    (await offline()).mockResolvedValue({ url: 'blob:publisher', duration: 3600, publisher: true })
+    const a = await play(3780)
+    expect(a.src).toBe('blob:publisher')
+    expect(store.getState().duration).toBe(3780)
+    a.currentTime = 3650
+    a.fire('timeupdate')
+    await flush()
+    expect(store.getState().index).toBe(0)
+  })
 })

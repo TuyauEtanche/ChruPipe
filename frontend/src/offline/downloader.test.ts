@@ -82,6 +82,34 @@ afterEach(async () => {
 })
 
 describe('saving songs on the phone', () => {
+  it('starts over when a publisher file changes between pieces, and gives up after two tries', async () => {
+    const other = new Uint8Array(2_600_000).fill(7)
+    const item = { ...song, id: 'rss_ads', kind: 'podcast' as const, youtubeId: null }
+    const key = offlineKey(OWNER, 'song', 'rss_ads')
+    let calls = 0
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.includes('hqdefault')) return new Response('', { status: 404 })
+      // The first request gets the old file, all later ones the new one
+      return rangeResponse(url, init, ++calls === 1 ? FILE : other)
+    }))
+    await saveSongs([item])
+    await settle()
+    let saved = await getItem(key)
+    expect(saved?.status).toBe('done')
+    expect(saved?.bytes).toBe(other.length)
+    expect(new Uint8Array(await (await readFile(saved!)).arrayBuffer()).every(b => b === 7)).toBe(true)
+
+    await removeSaved(key)
+    let size = 3_000_000
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) =>
+      url.includes('hqdefault') ? new Response('', { status: 404 }) : rangeResponse(url, init, new Uint8Array(size++))))
+    await saveSongs([item])
+    await settle()
+    saved = await getItem(key)
+    expect(saved?.status).toBe('failed')
+    expect(saved?.error).toContain('keeps changing this file')
+  })
+
   it('saves publisher audio through the server route, and a paired episode from its video', async () => {
     const urls: string[] = []
     vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {

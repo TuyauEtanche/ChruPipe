@@ -92,6 +92,15 @@ let swapping = false
 const MUSIC_STALL_MS = 2500
 /** Each song's exact length from YouTube (seconds), see realDuration() */
 const lengths = new Map<string, number>()
+/** Memory copies made from a publisher's file, see fromPublisher() */
+const publisherCopies = new Set<string>()
+/**
+ * The source is a publisher's own file. The feed's length often leaves out the ads put into it, so only the file's
+ * length counts.
+ */
+function fromPublisher(src: string): boolean {
+  return publisherCopies.has(src) || src.includes('/api/podcasts/episodes/')
+}
 /** The song whose real end was already handled (see onTimeUpdate) */
 let endedAtRealEnd: string | null = null
 
@@ -473,7 +482,8 @@ async function recoverStream(track: MusicTrack, playAfter?: boolean) {
 async function onEnded() {
   const track = selectCurrentTrack(get())
   if (track && kindOf(track) === 'podcast' && track.id === loadedId && audio) {
-    const known = lengths.get(track.id) || track.duration || 0
+    const file = fromPublisher(audio.src) && Number.isFinite(audio.duration) ? audio.duration : 0
+    const known = file || lengths.get(track.id) || track.duration || 0
     const t = audio.currentTime
     const justRetried = recovery.attempts > 0 && t - recovery.failedAt < 5
     // A copy on the phone can't be cut off: its end is the end
@@ -567,7 +577,8 @@ async function localCopy(id: string): Promise<string | null> {
   if (ready) return ready
   const saved = await savedSongFile(id).catch(() => null)
   if (!saved) return null
-  if (saved.duration > 0) lengths.set(id, saved.duration)
+  if (saved.publisher) publisherCopies.add(saved.url)
+  else if (saved.duration > 0) lengths.set(id, saved.duration)
   musicLog('from phone', { song: id })
   downloaded.set(id, saved.url)
   freeOldSongs()
@@ -585,7 +596,8 @@ function download(id: string, ahead = false): Promise<string> {
   const job = (async () => {
     const saved = await savedSongFile(id).catch(() => null)
     if (saved) {
-      if (saved.duration > 0) lengths.set(id, saved.duration)
+      if (saved.publisher) publisherCopies.add(saved.url)
+      else if (saved.duration > 0) lengths.set(id, saved.duration)
       musicLog('from phone', { song: id })
       downloaded.set(id, saved.url)
       freeOldSongs()
@@ -858,6 +870,7 @@ function realDuration(): number {
   const track = selectCurrentTrack(get())
   const known = (loadedId && lengths.get(loadedId)) || (track && track.id === loadedId ? track.duration : 0) || 0
   const reported = audio && Number.isFinite(audio.duration) ? audio.duration : 0
+  if (audio && reported > 0 && fromPublisher(audio.src)) return reported
   if (known > 0 && (reported <= 0 || reported > known + 2)) return known
   return reported || known
 }

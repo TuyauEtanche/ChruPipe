@@ -362,6 +362,14 @@ class FeedShowTest {
                 assertEquals("bytes 10-19/1000", part.headers[HttpHeaders.ContentRange])
                 assertContentEquals(bytes.copyOfRange(10, 20), part.readBytes())
 
+                // A queue or a paused download from before the video turned up still gets the audio
+                transaction {
+                    PodcastEpisodesTable.update({ PodcastEpisodesTable.videoId eq PodcastFeedShowRepository.episodeId(showId, "a.mp3") }) {
+                        it[youtubeVideoId] = Eps.id(1)
+                    }
+                }
+                assertEquals(HttpStatusCode.OK, me.get(path("a.mp3")).status)
+
                 assertEquals(HttpStatusCode.BadGateway, me.get(path("page")).status)
                 assertEquals(HttpStatusCode.Forbidden, me.get(path("away")).status)
                 assertEquals(HttpStatusCode.NotFound, me.get(path("gone")).status)
