@@ -1,15 +1,17 @@
 /**
  * The profile circle at the top right, on both sides: a menu with who is
- * signed in, Settings and the version (tap it to check for updates).
+ * signed in, Settings, Admin (admins only) and the version (tap it to check for updates).
  */
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Settings } from 'lucide-react'
+import { Settings, ShieldCheck } from 'lucide-react'
+import { useAuth } from '../auth/AuthGate'
 import VersionButton from '../updates/VersionButton'
 
 export default function ProfileMenu({ username, phone = true }: { username: string; phone?: boolean }) {
   const [open, setOpen] = useState(false)
   const close = () => setOpen(false)
+  const { user } = useAuth()
   return (
     <div className={phone ? 'relative ml-1 shrink-0' : 'relative ml-1 hidden shrink-0 md:block'}>
       <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open}
@@ -27,6 +29,12 @@ export default function ProfileMenu({ username, phone = true }: { username: stri
               className="mx-2 flex items-center gap-3 rounded-lg px-4 py-2.5 text-sm text-neutral-300 hover:bg-neutral-800 hover:text-primary">
               <Settings size={18} /> Settings
             </Link>
+            {user.isAdmin && (
+              <Link to="/admin" onClick={close}
+                className="mx-2 flex items-center gap-3 rounded-lg px-4 py-2.5 text-sm text-neutral-300 hover:bg-neutral-800 hover:text-primary">
+                <ShieldCheck size={18} /> Admin
+              </Link>
+            )}
             <VersionButton />
           </div>
         </>

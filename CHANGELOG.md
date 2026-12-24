@@ -6,11 +6,16 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
-## 2.51.1 — 2026-12-24
+## 2.52.1 — 2026-12-24
 
 - Requests no longer fail with "database is locked" while the server refreshes feeds
   or saves a video. The database now uses SQLite's WAL mode, so reading doesn't wait
   for writing, and writers wait their turn (#156).
+
+## 2.52.0 — 2026-12-24
+
+- Server settings and profiles moved to a new Admin area, in the profile menu for admins
+  (Refs #92). Removing a profile now asks you to type its name.
 
 ## 2.51.0 — 2026-12-24
 
