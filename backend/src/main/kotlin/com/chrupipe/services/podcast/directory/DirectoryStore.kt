@@ -49,8 +49,8 @@ class DirectoryStore(
                         while (r.next()) add(
                             PodcastDirectoryShow(
                                 indexId = r.getLong(1),
-                                title = plainText(r.getString(2)),
-                                publisher = plainText(r.getString(3)),
+                                title = DirectoryBuilder.plainText(r.getString(2)),
+                                publisher = DirectoryBuilder.plainText(r.getString(3)),
                                 appleId = r.getLong(4).takeUnless { r.wasNull() },
                                 artworkUrl = r.getString(5),
                                 language = r.getString(6),
@@ -75,7 +75,7 @@ class DirectoryStore(
                 q.executeQuery().use { r ->
                     if (!r.next()) return null
                     return PodcastDirectoryShow(
-                        indexId = r.getLong(1), title = plainText(r.getString(2)), publisher = plainText(r.getString(3)),
+                        indexId = r.getLong(1), title = DirectoryBuilder.plainText(r.getString(2)), publisher = DirectoryBuilder.plainText(r.getString(3)),
                         artworkUrl = r.getString(4), episodeCount = r.getInt(5),
                     ) to r.getString(6)
                 }
@@ -86,13 +86,6 @@ class DirectoryStore(
     private companion object {
         /** A show with an episode in the last 180 days, in seconds */
         const val STILL_PUBLISHING = 180L * 24 * 3600
-        val ENTITY = Regex("&(amp|lt|gt|quot|apos|#39);")
-
-        /** Some feeds write "&amp;" and the like into the name itself */
-        fun plainText(text: String): String = ENTITY.replace(text) {
-            when (it.groupValues[1]) { "amp" -> "&"; "lt" -> "<"; "gt" -> ">"; "quot" -> "\""; else -> "'" }
-        }
-
         const val MAX_WORDS = 12
         const val MIN_PREFIX = 3
         val SEPARATOR = Regex("[^\\p{L}\\p{M}\\p{N}]+")

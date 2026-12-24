@@ -154,6 +154,10 @@ class PodcastDirectoryTest {
         build(Feed(1, "Creepcast", "Wendigoon &amp; MeatCanyon", apple = 1))
         assertEquals("Wendigoon & MeatCanyon", store.search("creepcast", 10)!!.single().publisher)
         assertEquals("Wendigoon & MeatCanyon", store.find(1)!!.first.publisher)
+
+        // Also before the title is compared, so it counts as an exact title
+        build(Feed(2, "Law &amp; Order", apple = 2), Feed(3, "Law & Order Recaps", apple = 1, popularity = 9))
+        assertEquals("Law & Order", store.search("law & order", 10)!!.first().title)
     }
 
     @Test
