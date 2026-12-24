@@ -27,6 +27,7 @@ import com.chrupipe.features.archive.sync.WubbyCatalogueParser
 import com.chrupipe.jsonArray
 import com.chrupipe.postJson
 import com.chrupipe.withApi
+import com.chrupipe.person
 
 /** Archive thumbnails: YouTube's picture where matched, otherwise the best frame of the video. No ffmpeg run here. */
 class ArchiveThumbnailTest {

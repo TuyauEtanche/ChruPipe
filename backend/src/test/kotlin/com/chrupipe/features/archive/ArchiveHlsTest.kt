@@ -28,6 +28,8 @@ import com.chrupipe.json
 import com.chrupipe.postJson
 import com.chrupipe.tempDatabase
 import com.chrupipe.withApi
+import com.chrupipe.person
+import com.chrupipe.foreignSite
 
 /** Archive VODs as HLS: MP4 index parsing, segment planning, range serving, link tokens, playlist route. No network, no ffmpeg. */
 class ArchiveHlsTest {

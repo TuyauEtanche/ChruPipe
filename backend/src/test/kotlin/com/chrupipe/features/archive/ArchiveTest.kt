@@ -25,6 +25,7 @@ import com.chrupipe.json
 import com.chrupipe.jsonArray
 import com.chrupipe.postJson
 import com.chrupipe.withApi
+import com.chrupipe.person
 
 /** Streamer archives: catalogue parsing, incremental sync, play route. Fixtures only, no network. */
 class ArchiveTest {

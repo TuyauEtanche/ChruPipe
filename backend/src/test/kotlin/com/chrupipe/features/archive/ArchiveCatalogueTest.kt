@@ -18,6 +18,7 @@ import com.chrupipe.features.archive.sync.WubbyDirectoryParser
 import com.chrupipe.jsonArray
 import com.chrupipe.postJson
 import com.chrupipe.withApi
+import com.chrupipe.person
 
 /** #49: catalogue from the directory index, file-name parsing, release order. Fixtures are real listings, no network. */
 class ArchiveCatalogueTest {
