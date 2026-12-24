@@ -46,4 +46,7 @@ fun Application.module() {
 
     // Keep followed podcasts' episodes up to date (finds its work in the database, so a restart loses nothing)
     com.chrupipe.services.podcast.PodcastRefresh.current().start(this)
+
+    // This server's own copy of the public podcast list, refreshed weekly
+    com.chrupipe.services.podcast.directory.PodcastDirectory.start(this)
 }

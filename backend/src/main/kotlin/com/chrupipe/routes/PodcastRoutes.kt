@@ -1,10 +1,12 @@
 package com.chrupipe.routes
 
+import com.chrupipe.database.repositories.PodcastFeedShowRepository
 import com.chrupipe.database.repositories.PodcastCatalogRepository
 import com.chrupipe.database.repositories.PodcastEpisodeRepository
 import com.chrupipe.database.repositories.PodcastSubscriptionRepository
 import com.chrupipe.models.*
 import com.chrupipe.services.podcast.*
+import com.chrupipe.services.podcast.directory.PodcastDirectory
 import io.ktor.http.*
 import io.ktor.server.application.*
 import io.ktor.server.request.*
@@ -23,6 +25,7 @@ private const val MAX_CURSOR = 8192
 
 /**
  * Podcasts (YouTube):
+ *   GET /podcasts/directory/search?q=&limit=  shows of the public podcast list the server keeps a copy of
  *   GET /podcasts/search?q=&cursor=   podcasts YouTube explicitly flags as such; each is saved to the shared catalog
  *   GET /podcasts/resolve?url=        what a playlist/channel link points at; saves and subscribes nothing
  *   GET /podcasts/shows/{id}          a catalog show (flagged ones are public; others only for people who follow them)
@@ -37,6 +40,26 @@ private const val MAX_CURSOR = 8192
  */
 fun Route.podcastRoutes() {
     route("/podcasts") {
+        get("/directory/search") {
+            val query = call.parameters["q"]?.trim().orEmpty()
+            val limit = call.parameters["limit"]?.let { it.toIntOrNull() ?: 0 } ?: 20
+            if (query.isEmpty()) return@get call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Type something to search for"))
+            if (query.length > 200) return@get call.respond(HttpStatusCode.BadRequest, mapOf("error" to "That search is too long"))
+            if (limit !in 1..50) return@get call.respond(HttpStatusCode.BadRequest, mapOf("error" to "limit must be 1 to 50"))
+            // A list that can't be read is the same as none: search falls back to YouTube
+            val found = try {
+                PodcastDirectory.search(query, limit)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                call.application.environment.log.warn("podcast list unreadable: {}", e.javaClass.simpleName)
+                null
+            }
+            val userId = call.userId
+            val results = withContext(Dispatchers.IO) { withLinkedPlaylists(userId, found.orEmpty()) }
+            call.respond(PodcastDirectorySearchResponse(found != null, results))
+        }
+
         get("/search") {
             val query = call.parameters["q"]?.trim().orEmpty()
             val cursor = call.parameters["cursor"]?.takeIf { it.isNotEmpty() }
@@ -98,6 +121,7 @@ fun Route.podcastRoutes() {
         get("/shows/{id}/episodes") { episodeList() }
 
         podcastStateRoutes()
+        podcastAudioRoutes()
 
         route("/subscriptions") {
             get {
@@ -216,14 +240,18 @@ private fun subscriptionModel(
 
 private suspend fun PipelineContext<Unit, ApplicationCall>.subscribe() {
     val request = runCatching { call.receive<PodcastSubscribeRequest>() }.getOrNull()
-        ?: return call.respond(HttpStatusCode.BadRequest, PodcastApiError("Send a showId or a url", "invalid_request"))
-    if ((request.showId == null) == (request.url == null)) {
-        return call.respond(HttpStatusCode.BadRequest, PodcastApiError("Send either a showId or a url, not both", "invalid_request"))
+        ?: return call.respond(HttpStatusCode.BadRequest, PodcastApiError("Send a showId, a url or an indexId", "invalid_request"))
+    if (listOfNotNull(request.showId, request.url, request.indexId).size != 1) {
+        return call.respond(HttpStatusCode.BadRequest, PodcastApiError("Send one of showId, url or indexId", "invalid_request"))
     }
     val userId = call.userId
     val now = LocalDateTime.now()
 
-    val result = if (request.showId != null) {
+    val result = if (request.indexId != null) {
+        val listed = withContext(Dispatchers.IO) { runCatching { PodcastDirectory.store.find(request.indexId) }.getOrNull() }
+            ?: return call.respond(HttpStatusCode.NotFound, PodcastApiError("Show not found", "not_found"))
+        withContext(Dispatchers.IO) { PodcastSubscriptionRepository.subscribeListed(userId, listed.first, listed.second, now) }
+    } else if (request.showId != null) {
         withContext(Dispatchers.IO) { PodcastSubscriptionRepository.subscribeFlagged(userId, request.showId, now) }
     } else {
         val target = PodcastUrl.parse(request.url.orEmpty())
@@ -317,6 +345,8 @@ private suspend fun PipelineContext<Unit, ApplicationCall>.episodeList() {
         "oldest" -> false
         else -> return call.respond(HttpStatusCode.BadRequest, PodcastApiError("order can only be \"newest\" or \"oldest\"", "invalid_order"))
     }
+    // Episodes that are only in a show's feed are for an app that knows how to play them
+    val withFeed = call.parameters["feed"] == "1"
     val cursor = call.parameters["cursor"]?.takeIf { it.isNotEmpty() }
     if (cursor != null && cursor.length > 200) return call.respond(HttpStatusCode.BadRequest, PodcastApiError("Invalid cursor", "invalid_cursor"))
 
@@ -325,7 +355,7 @@ private suspend fun PipelineContext<Unit, ApplicationCall>.episodeList() {
     val followed = withContext(Dispatchers.IO) { PodcastSubscriptionRepository.isSubscribed(userId, showId) }
     if (!followed) return call.respond(HttpStatusCode.NotFound, PodcastApiError("Not following this show", "not_subscribed"))
 
-    when (val page = withContext(Dispatchers.IO) { PodcastEpisodeRepository.list(showId, includeAll, limit, cursor, newestFirst) }) {
+    when (val page = withContext(Dispatchers.IO) { PodcastEpisodeRepository.list(showId, includeAll, limit, cursor, newestFirst, withFeed) }) {
         is PodcastEpisodeRepository.Page.Ok ->
             call.respond(PodcastEpisodeListResponse(showId, page.generation, page.episodes, page.nextCursor))
         is PodcastEpisodeRepository.Page.Stale ->
@@ -335,4 +365,11 @@ private suspend fun PipelineContext<Unit, ApplicationCall>.episodeList() {
         PodcastEpisodeRepository.Page.NoShow ->
             call.respond(HttpStatusCode.NotFound, PodcastApiError("Show not found", "not_found"))
     }
+}
+
+/** So search can leave out the YouTube playlists that are already one of these shows */
+private fun withLinkedPlaylists(userId: Int, shows: List<PodcastDirectoryShow>): List<PodcastDirectoryShow> {
+    val feeds = shows.associate { it.indexId to runCatching { PodcastDirectory.store.find(it.indexId)?.second }.getOrNull() }
+    val linked = PodcastFeedShowRepository.linkedPlaylists(userId, feeds.values.filterNotNull())
+    return shows.map { it.copy(youtubePlaylistId = linked[feeds[it.indexId]]) }
 }

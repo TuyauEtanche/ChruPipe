@@ -5,6 +5,7 @@
  * Tapping an episode plays it in the Music player; "Watch video" opens it in
  * the video player instead.
  */
+import { isPublisherAudio } from '../music/playbackKind'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { useParams } from 'react-router-dom'
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -236,7 +237,7 @@ function Episodes({ show, sub, coming }: { show: PodcastShow; sub: PodcastSubscr
       gettingEpisodes={stillGettingEpisodes(sub, episodes.length)}
       failed={sub.refresh.status === 'failed' && episodes.length === 0}
       onPlay={play}
-      onWatch={e => watch(e.videoId)}
+      onWatch={e => watch(e.videoId, e.youtubeId ?? e.videoId)}
       view={view}
       onView={setView}
       filteredOut={episodes.length > 0 && shown.length === 0}
@@ -353,7 +354,10 @@ export function OfflineShowView({ title, saved, currentId, playing, onRetry, onP
           <h2 className="mb-2 text-lg font-bold">On this device</h2>
           <div className="space-y-2">
             {saved.map(item => (
-              <EpisodeRow key={item.key} episode={{ videoId: item.id, title: item.title, durationSeconds: item.duration, thumbnailUrl: item.thumbnailUrl }}
+              <EpisodeRow key={item.key} episode={{
+                videoId: item.id, title: item.title, durationSeconds: item.duration, thumbnailUrl: item.thumbnailUrl,
+                ...(isPublisherAudio(item.track) ? { audioSource: 'publisher' as const } : {}),
+              }}
                 showTitle={showTitle} state={savedEpisodeState({ videoId: item.id, title: item.title, durationSeconds: item.duration, thumbnailUrl: '' })}
                 current={item.id === currentId} playing={playing} download={{ state: 'saved' }} canDownload={false}
                 onPlay={() => onPlay(item)} onWatch={onWatch ?? (() => {})} />

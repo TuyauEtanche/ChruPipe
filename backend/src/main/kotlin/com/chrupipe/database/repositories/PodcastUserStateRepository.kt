@@ -2,6 +2,8 @@ package com.chrupipe.database.repositories
 
 import com.chrupipe.database.tables.*
 import com.chrupipe.models.*
+import com.chrupipe.services.podcast.audioSourceOf
+import com.chrupipe.services.podcast.youtubeIdOf
 import com.chrupipe.database.readTransaction
 import org.jetbrains.exposed.sql.*
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
@@ -283,7 +285,8 @@ object PodcastUserStateRepository {
             st.historyEpoch,
             page.map {
                 PodcastHistoryEntry(it[h.videoId], it[h.listenedAt], it[PodcastEpisodesTable.title],
-                    it[PodcastEpisodesTable.durationSeconds], it[PodcastEpisodesTable.thumbnailUrl])
+                    it[PodcastEpisodesTable.durationSeconds], it[PodcastEpisodesTable.thumbnailUrl],
+                    youtubeId = youtubeIdOf(it[h.videoId], it[PodcastEpisodesTable.youtubeVideoId]), audioSource = audioSourceOf(it[h.videoId], it[PodcastEpisodesTable.youtubeVideoId]))
             },
             if (rows.size > limit) page.last().let { "${it[h.listenedAt]}_${it[h.id]}" } else null,
         )
@@ -329,7 +332,8 @@ object PodcastUserStateRepository {
         return s.join(PodcastEpisodesTable, JoinType.INNER, additionalConstraint = { s.videoId eq PodcastEpisodesTable.videoId })
             .selectAll().where { (s.userId eq userId) and (s.videoId eq videoId) }.firstOrNull()?.let {
                 PodcastSavedEntry(it[s.videoId], it[s.savedAt], it[PodcastEpisodesTable.title],
-                    it[PodcastEpisodesTable.durationSeconds], it[PodcastEpisodesTable.thumbnailUrl])
+                    it[PodcastEpisodesTable.durationSeconds], it[PodcastEpisodesTable.thumbnailUrl],
+                    youtubeId = youtubeIdOf(it[s.videoId], it[PodcastEpisodesTable.youtubeVideoId]), audioSource = audioSourceOf(it[s.videoId], it[PodcastEpisodesTable.youtubeVideoId]))
             }
     }
 
@@ -358,7 +362,8 @@ object PodcastUserStateRepository {
             .orderBy(s.savedAt to SortOrder.DESC, s.id to SortOrder.DESC).limit(limit + 1).toList()
         val page = rows.take(limit)
         PodcastSavedPage(
-            page.map { PodcastSavedEntry(it[s.videoId], it[s.savedAt], it[PodcastEpisodesTable.title], it[PodcastEpisodesTable.durationSeconds], it[PodcastEpisodesTable.thumbnailUrl]) },
+            page.map { PodcastSavedEntry(it[s.videoId], it[s.savedAt], it[PodcastEpisodesTable.title], it[PodcastEpisodesTable.durationSeconds], it[PodcastEpisodesTable.thumbnailUrl],
+                    youtubeId = youtubeIdOf(it[s.videoId], it[PodcastEpisodesTable.youtubeVideoId]), audioSource = audioSourceOf(it[s.videoId], it[PodcastEpisodesTable.youtubeVideoId])) },
             if (rows.size > limit) page.last().let { "${it[s.savedAt]}_${it[s.id]}" } else null,
         )
     }

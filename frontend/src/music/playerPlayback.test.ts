@@ -43,7 +43,7 @@ class FakeAudio extends EventTarget {
   }
 }
 
-const ep = (id: string, kind: 'podcast' | 'music' = 'podcast') =>
+const ep = (id: string, kind: 'podcast' | 'music' = 'podcast'): import('../types').MusicTrack =>
   ({ id, title: id, artist: 'Show', duration: 3600, thumbnailUrl: '', kind })
 
 const flush = async () => { for (let i = 0; i < 10; i++) await Promise.resolve() }
@@ -1078,5 +1078,76 @@ describe('mark as played from the player (#153)', () => {
     await p.finishEpisode()
     expect(store.getState().playing).toBe(true)
     expect(progress.all()).toEqual({})
+  })
+})
+
+describe('feed episodes', () => {
+  const lookups = async () => vi.mocked((await import('../api/client')).extractorApi.getStreamById)
+  const offline = async () => vi.mocked((await import('../offline/files')).savedSongFile)
+
+  it('a paired episode streams its YouTube video', async () => {
+    (await offline()).mockRejectedValue(new Error('not saved'))
+    const asked = await lookups()
+    asked.mockClear()
+    await startPlaying([{ ...ep('rss_one'), youtubeId: 'aaaaaaaaaaa' }])
+    expect(asked.mock.calls.map(c => c[0])).toEqual(['aaaaaaaaaaa'])
+  })
+
+  it('publisher audio streams from the server route, with no YouTube or SponsorBlock lookup', async () => {
+    (await offline()).mockRejectedValue(new Error('not saved'))
+    const asked = await lookups()
+    const sponsor = vi.mocked((await import('../api/sponsorblock')).fetchSponsorSegments)
+    asked.mockClear()
+    sponsor.mockClear()
+    const a = await startPlaying([{ ...ep('rss_two'), youtubeId: null }])
+    expect(a.src).toBe('/api/podcasts/episodes/rss_two/audio')
+    expect(asked).not.toHaveBeenCalled()
+    expect(sponsor).not.toHaveBeenCalled()
+  })
+
+  /** A publisher episode the feed lists as 3600 s, with a file of another length */
+  const publisher = (id: string) => ({ ...ep(id), youtubeId: null })
+  const play = async (file: number) => {
+    const a = await (async () => {
+      p.playTracks([publisher('rss_a'), publisher('rss_b')], 0)
+      await flush()
+      const audio = FakeAudio.last
+      audio.loaded(file)
+      audio.fire('durationchange')
+      await flush()
+      return audio
+    })()
+    return a
+  }
+
+  it('a longer publisher file is not cut at the length the feed gave', async () => {
+    (await offline()).mockRejectedValue(new Error('not saved'))
+    const a = await play(3780)
+    expect(store.getState().duration).toBe(3780)
+    a.currentTime = 3650
+    a.fire('timeupdate')
+    await flush()
+    expect(store.getState().index).toBe(0)
+  })
+
+  it('a shorter publisher file ends normally and moves on', async () => {
+    (await offline()).mockRejectedValue(new Error('not saved'))
+    const a = await play(3400)
+    expect(store.getState().duration).toBe(3400)
+    a.currentTime = 3400
+    a.fire('ended')
+    await flush()
+    expect(store.getState().index).toBe(1)
+  })
+
+  it('a saved publisher episode goes by its file length too', async () => {
+    (await offline()).mockResolvedValue({ url: 'blob:publisher', duration: 3600, publisher: true })
+    const a = await play(3780)
+    expect(a.src).toBe('blob:publisher')
+    expect(store.getState().duration).toBe(3780)
+    a.currentTime = 3650
+    a.fire('timeupdate')
+    await flush()
+    expect(store.getState().index).toBe(0)
   })
 })

@@ -13,6 +13,7 @@ import org.jetbrains.exposed.sql.SqlExpressionBuilder.greater
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.inList
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.isNotNull
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.less
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.notLike
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.isNull
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.plus
 import org.jetbrains.exposed.sql.transactions.transaction
@@ -36,6 +37,8 @@ object PodcastEpisodeRepository {
     /** A snapshot under half of at least this many visible episodes is suspicious */
     const val SHRINK_MIN_VISIBLE = 20
     private const val CHUNK = 400
+    /** Feed episode ids ([FEED_ID_PREFIX]); longer than a video id, so a video that starts alike isn't caught */
+    private val FEED_IDS = LikePattern("rss\\_" + "_".repeat(8) + "%", '\\')
 
     data class Applied(
         /** What was actually applied (a COMPLETE can be downgraded to LIMITED by the shrink guard) */
@@ -122,8 +125,15 @@ object PodcastEpisodeRepository {
             }
         }
 
-        // Refresh state
-        val failures = show[PodcastShowsTable.refreshFailures]
+        recordRefresh(showId, kind, reason, show[PodcastShowsTable.refreshFailures], result, now, intervalMs, random, cooldownUntil)
+        Applied(kind, reason, changed, added)
+    }
+
+    /** The show's refresh state after an attempt; runs inside the caller's transaction */
+    internal fun recordRefresh(
+        showId: Int, kind: RefreshKind, reason: String?, failures: Int, result: WalkResult,
+        now: LocalDateTime, intervalMs: Long, random: Random, cooldownUntil: LocalDateTime?,
+    ) {
         PodcastShowsTable.update({ PodcastShowsTable.id eq showId }) {
             it[lastAttemptAt] = now
             when (kind) {
@@ -154,7 +164,6 @@ object PodcastEpisodeRepository {
                 }
             }
         }
-        Applied(kind, reason, changed, added)
     }
 
     /**
@@ -200,7 +209,7 @@ object PodcastEpisodeRepository {
         val p = PodcastShowEpisodesTable
         p.join(PodcastEpisodesTable, JoinType.INNER, additionalConstraint = { p.videoId eq PodcastEpisodesTable.videoId })
             .select(p.videoId)
-            .where { (p.showId eq showId) and (p.hidden eq false) and PodcastEpisodesTable.description.isNull() }
+            .where { (p.showId eq showId) and (p.hidden eq false) and PodcastEpisodesTable.description.isNull() and (p.videoId notLike FEED_IDS) }
             .orderBy(p.position.isNull() to SortOrder.DESC, p.position to dir, p.id to dir)
             .limit(limit)
             .map { it[p.videoId] }
@@ -413,7 +422,7 @@ object PodcastEpisodeRepository {
     fun dueShows(now: LocalDateTime, limit: Int): List<Int> = readTransaction {
         PodcastShowsTable.selectAll()
             .where {
-                (PodcastShowsTable.sourceType eq SourceType.YT_PLAYLIST) and
+                (PodcastShowsTable.sourceType inList listOf(SourceType.YT_PLAYLIST, SourceType.PODCAST_FEED)) and
                     (PodcastShowsTable.nextRefreshAt.isNull() or (PodcastShowsTable.nextRefreshAt lessEq now)) and
                     exists(PodcastSubscriptionsTable.selectAll().where { PodcastSubscriptionsTable.showId eq PodcastShowsTable.id })
             }
@@ -443,10 +452,10 @@ object PodcastEpisodeRepository {
         data object NoShow : Page
     }
 
-    private class Cursor(val showId: Int, val all: Boolean, val generation: Int, val newest: Boolean, val position: Int?, val id: Int)
+    private class Cursor(val showId: Int, val all: Boolean, val feed: Boolean, val generation: Int, val newest: Boolean, val position: Int?, val id: Int)
 
     private fun encode(c: Cursor): String {
-        val raw = "v2|${c.showId}|${if (c.all) 1 else 0}|${c.generation}|${if (c.newest) "n" else "o"}|${c.position?.toString() ?: "n"}|${c.id}"
+        val raw = "v2|${c.showId}|${(if (c.all) 1 else 0) + (if (c.feed) 2 else 0)}|${c.generation}|${if (c.newest) "n" else "o"}|${c.position?.toString() ?: "n"}|${c.id}"
         return Base64.getUrlEncoder().withoutPadding().encodeToString(raw.toByteArray(Charsets.UTF_8))
     }
 
@@ -461,9 +470,9 @@ object PodcastEpisodeRepository {
     private fun decode(text: String): Cursor? = runCatching {
         val parts = rawParts(text) ?: return null
         if (parts.size != 7 || parts[0] != "v2") return null
-        val all = when (parts[2]) { "1" -> true; "0" -> false; else -> return null }
+        val flags = parts[2].toInt().takeIf { it in 0..3 } ?: return null
         val newest = when (parts[4]) { "n" -> true; "o" -> false; else -> return null }
-        Cursor(parts[1].toInt(), all, parts[3].toInt(), newest, if (parts[5] == "n") null else parts[5].toInt(), parts[6].toInt())
+        Cursor(parts[1].toInt(), flags % 2 == 1, flags >= 2, parts[3].toInt(), newest, if (parts[5] == "n") null else parts[5].toInt(), parts[6].toInt())
     }.getOrNull()
 
     /**
@@ -475,14 +484,18 @@ object PodcastEpisodeRepository {
      * together, so a cursor from before a change is reported as stale instead of skipping or repeating rows; so is a
      * cursor from before sorting existed (v1).
      */
-    fun list(showId: Int, includeAll: Boolean, limit: Int, cursor: String?, newestFirst: Boolean = true): Page = readTransaction {
+    fun list(
+        showId: Int, includeAll: Boolean, limit: Int, cursor: String?, newestFirst: Boolean = true,
+        /** Also the episodes with a feed id ("rss_…"), which only an app that knows about publisher audio can play */
+        withFeed: Boolean = false,
+    ): Page = readTransaction {
         val showRow = PodcastShowsTable.selectAll().where { PodcastShowsTable.id eq showId }.firstOrNull()
             ?: return@readTransaction Page.NoShow
         val generation = showRow[PodcastShowsTable.episodeGeneration]
         val after = if (cursor == null) null else {
             if (isV1(cursor)) return@readTransaction Page.Stale(generation)
             val c = decode(cursor)
-            if (c == null || c.showId != showId || c.all != includeAll || c.newest != newestFirst) return@readTransaction Page.BadCursor
+            if (c == null || c.showId != showId || c.all != includeAll || c.feed != withFeed || c.newest != newestFirst) return@readTransaction Page.BadCursor
             if (c.generation != generation) return@readTransaction Page.Stale(generation)
             c
         }
@@ -496,6 +509,7 @@ object PodcastEpisodeRepository {
         val p = PodcastShowEpisodesTable
         var where: Op<Boolean> = p.showId eq showId
         if (!includeAll) where = where and (p.hidden eq false)
+        if (!withFeed) where = where and (p.videoId notLike FEED_IDS)
         if (after != null) {
             fun nullsAfter(): Op<Boolean> = p.position.isNull() and (if (ascending) p.id greater after.id else p.id less after.id)
             fun placedAfter(pos: Int): Op<Boolean> = p.position.isNotNull() and (
@@ -515,7 +529,7 @@ object PodcastEpisodeRepository {
             .toList()
         val page = rows.take(limit)
         val next = if (rows.size > limit) page.last().let {
-            encode(Cursor(showId, includeAll, generation, newestFirst, it[p.position], it[p.id]))
+            encode(Cursor(showId, includeAll, withFeed, generation, newestFirst, it[p.position], it[p.id]))
         } else null
         Page.Ok(
             generation,
@@ -529,6 +543,8 @@ object PodcastEpisodeRepository {
                     publishedAt = it[p.publishedAt]?.toString(), publishedPrecision = it[p.publishedPrecision],
                     description = it[PodcastEpisodesTable.description],
                     feedDescription = it[p.feedDescription],
+                    youtubeId = youtubeIdOf(it[p.videoId], it[PodcastEpisodesTable.youtubeVideoId]),
+                    audioSource = audioSourceOf(it[p.videoId], it[PodcastEpisodesTable.youtubeVideoId]),
                 )
             },
             next,

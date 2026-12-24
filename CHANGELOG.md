@@ -6,10 +6,33 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
-## 2.57.0 — 2026-12-24
+## 2.60.0 — 2026-12-24
 
 - Rows in **Watch later**, **History** and your playlists have the **⋮** menu too. It
   replaces the eye button; the bin stays (#150).
+
+## 2.59.0 — 2026-12-24
+
+- Podcast search shows each show once, with its publisher, from the public list;
+  other YouTube results are folded below it (#157).
+- Episodes that aren't on YouTube are listed, play and download, and carry a
+  "Publisher audio" badge. Their ads aren't skipped.
+
+## 2.58.0 — 2026-12-24
+
+- Groundwork for complete podcast episode lists (#157); the screens come next.
+  A show followed from the public list gets its episodes from its own feed,
+  matched with its YouTube videos where they exist. An episode that isn't on
+  YouTube can be played from the publisher's audio, which the server fetches
+  for you from the publisher's host.
+
+## 2.57.0 — 2026-12-24
+
+- Groundwork for finding each podcast once, with its publisher (#157); nothing
+  changes on screen yet. The server now keeps its own copy of Podcast Index's
+  public show list, refreshed weekly. To get it, it contacts
+  public.podcastindex.org and names itself there as StaveCast with its version.
+  A refresh needs 15 GB of free disk. The list is left out of update backups.
 
 ## 2.56.0 — 2026-12-24
 

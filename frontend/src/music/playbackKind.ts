@@ -22,6 +22,21 @@ export function kindOf(track: Pick<MusicTrack, 'kind'> | null | undefined): Play
   return track?.kind === 'podcast' ? 'podcast' : 'music'
 }
 
+/** The YouTube video behind a track: its id, except an episode paired with a video, or with none (publisher audio) */
+export function youtubeIdOf(track: Pick<MusicTrack, 'id' | 'youtubeId'>): string | null {
+  return track.youtubeId === undefined ? track.id : track.youtubeId
+}
+
+/** An episode that isn't on YouTube: it plays the publisher's own audio */
+export function isPublisherAudio(track: Pick<MusicTrack, 'youtubeId'> | null | undefined): boolean {
+  return track?.youtubeId === null
+}
+
+/** The server's route for that audio (the server fetches it from the publisher) */
+export function publisherAudioUrl(episodeId: string): string {
+  return `/api/podcasts/episodes/${encodeURIComponent(episodeId)}/audio`
+}
+
 /** Keeps a speed inside the supported range; junk becomes 1x */
 export function clampRate(rate: number): number {
   if (!Number.isFinite(rate) || rate <= 0) return 1
