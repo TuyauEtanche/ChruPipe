@@ -1210,3 +1210,122 @@ describe('feed episodes', () => {
     expect(store.getState().index).toBe(0)
   })
 })
+
+describe.each(['music', 'podcast'] as const)('a pause always holds (#153): %s', kind => {
+  const lockScreen: Record<string, (() => void) | null> = {}
+  beforeEach(() => {
+    vi.stubGlobal('navigator', { onLine: true, userAgent: 'test', mediaSession: { setActionHandler: (name: string, h: (() => void) | null) => { lockScreen[name] = h && (() => (h as (d: object) => void)({})) }, setPositionState() {}, metadata: null } })
+    vi.stubGlobal('MediaMetadata', class { })
+  })
+  const list = () => [ep('a', kind), ep('b', kind)]
+  /** The next lookup of a track's source waits until the returned function is called */
+  const holdSource = async () => {
+    const files = await import('../offline/files')
+    let release!: () => void
+    vi.mocked(files.savedSongFile).mockImplementationOnce(() => new Promise(resolve => { release = () => resolve({ url: 'blob:saved', duration: 3600 } as never) }))
+    return () => release()
+  }
+  const finishLoading = async (a: FakeAudio, release: () => void) => {
+    release()
+    await flush()
+    a.loaded(3600)
+    await flush()
+  }
+  const expectSilent = (a: FakeAudio) => {
+    expect(a.paused).toBe(true)
+    expect(store.getState().playing).toBe(false)
+    expect(store.getState().loading).toBe(false)
+  }
+
+  it('the sleep timer running out while the next track is looked up: it loads and stays paused', async () => {
+    const a = await startPlaying(list())
+    p.startSleepTimer(0.01)
+    const release = await holdSource()
+    void p.next(false)
+    await flush()
+    await vi.advanceTimersByTimeAsync(2000)
+    await finishLoading(a, release)
+    expect(store.getState().index).toBe(1)
+    expectSilent(a)
+  })
+
+  it('a lock screen pause while the next track is looked up: the same', async () => {
+    const a = await startPlaying(list())
+    const release = await holdSource()
+    void p.next(false)
+    await flush()
+    lockScreen.pause!()
+    await finishLoading(a, release)
+    expectSilent(a)
+  })
+
+  it("the player's button while a track loads to play is a pause; a second tap plays", async () => {
+    const release = await holdSource()
+    p.playTracks(list())
+    await flush()
+    const a = FakeAudio.last
+    void p.toggle()
+    await finishLoading(a, release)
+    expectSilent(a)
+    void p.toggle()
+    await flush()
+    expect(a.paused).toBe(false)
+  })
+
+  it('two taps while it loads leave it playing', async () => {
+    const release = await holdSource()
+    p.playTracks(list())
+    await flush()
+    const a = FakeAudio.last
+    void p.toggle()
+    void p.toggle()
+    await finishLoading(a, release)
+    expect(a.paused).toBe(false)
+  })
+
+  it('a stream that breaks after a pause reloads without sound', async () => {
+    const a = await startPlaying(list())
+    a.currentTime = 600
+    a.fire('timeupdate')
+    lockScreen.pause!()
+    a.fire('error')
+    await flush()
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(a.paused).toBe(true)
+    expect(store.getState().playing).toBe(false)
+  })
+
+  if (kind === 'podcast') {
+    it('a lock screen pause during a recovery wait: no restart, and Play goes on from the same place', async () => {
+      const a = await startPlaying(list())
+      a.currentTime = 600
+      a.fire('timeupdate')
+      a.fire('error')
+      await flush()
+      lockScreen.pause!()
+      await vi.advanceTimersByTimeAsync(60_000)
+      a.loaded(3600)
+      await flush()
+      expectSilent(a)
+      expect(a.currentTime).toBe(600)
+      void p.toggle()
+      await flush()
+      expect(a.paused).toBe(false)
+      expect(a.currentTime).toBe(600)
+    })
+  } else {
+    it('a song that cannot be played, paused before it moves on: it stays', async () => {
+      const a = await startPlaying(list())
+      a.currentTime = 10 // a retry from 0 counts as a fresh start and is retried again
+      a.fire('error')
+      await flush()
+      a.fire('error')
+      await flush()
+      expect(store.getState().error).toBeTruthy()
+      lockScreen.pause!()
+      await vi.advanceTimersByTimeAsync(5000)
+      expect(store.getState().index).toBe(0)
+      expect(a.paused).toBe(true)
+    })
+  }
+})

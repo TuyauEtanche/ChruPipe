@@ -6,6 +6,12 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.61.1 — 2026-12-24
+
+- A pause now always holds. Music or a podcast no longer starts by itself when you pause,
+  or the sleep timer runs out, while the next one is loading or a broken stream is being
+  reloaded. Tapping pause during loading pauses too (#153).
+
 ## 2.61.0 — 2026-12-24
 
 - A new music player on the phone: a **⋯** menu for songs (Add to playlist,
