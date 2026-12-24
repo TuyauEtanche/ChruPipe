@@ -1117,10 +1117,10 @@ export async function next(auto = false) {
 /**
  * "Mark as played" on the episode in the player: marks it done, stops recording it (or the next time update
  * would write "not finished" over the mark) and goes on as at its natural end, except that "repeat one"
- * does not start it again.
+ * does not start it again, and a paused player stays paused.
  */
 export async function finishEpisode() {
-  const { queue, index, duration } = get()
+  const { queue, index, duration, playing } = get()
   const track = selectCurrentTrack(get())
   if (!track || kindOf(track) !== 'podcast') return
   saveProgress(true)
@@ -1136,7 +1136,7 @@ export async function finishEpisode() {
   }
   prime()
   set({ index: n, resumeAt: 0 })
-  await load(get().queue[n], true)
+  await load(get().queue[n], playing)
 }
 
 export async function previous() {

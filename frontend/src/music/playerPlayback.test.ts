@@ -1024,6 +1024,18 @@ describe('mark as played from the player (#153)', () => {
     expect(progress.get('b')?.position).toBe(50)
   })
 
+  it('a paused player moves on but stays paused', async () => {
+    const a = await playAt([ep('a'), ep('b')])
+    a.pause()
+    const done = p.finishEpisode()
+    await flush()
+    a.loaded(3600)
+    await done
+    expect(store.getState().index).toBe(1)
+    expect(a.paused).toBe(true)
+    expect(store.getState().playing).toBe(false)
+  })
+
   it('"repeat one" does not start the same episode again', async () => {
     await playAt([ep('a')])
     store.setState({ repeat: 'one' })
