@@ -6,6 +6,12 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.52.1 — 2026-12-24
+
+- The trending country list on the Admin page now has every country YouTube offers.
+- Clearing all recent searches asks first. The backup buttons are now called "Export your
+  data" and "Import your data", since the data is kept on the server (#92).
+
 ## 2.52.0 — 2026-12-24
 
 - Server settings and profiles moved to a new Admin area, in the profile menu for admins
