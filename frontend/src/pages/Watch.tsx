@@ -16,6 +16,7 @@
  * - Related videos sidebar
  */
 
+import { isVisible } from '../utils/visibleVideos'
 import { useParams, useSearchParams, useNavigate } from 'react-router-dom'
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react'
 import Hls from 'hls.js'
@@ -114,6 +115,7 @@ export default function Watch() {
     backgroundAudioMode, setBackgroundAudioMode,
     sponsorBlockEnabled,
     hideShorts,
+    hideMembersOnly,
   } = useAppStore()
 
   // ─── Local UI state ───────────────────────────────────────
@@ -241,17 +243,17 @@ export default function Watch() {
     return () => { current = false }
   }, [listId])
   const playlistPos = playlistPosition(playlistCtx, contentKey, listIndex, listResume)
-  const upNextInputs = useRef({ queue, history, autoplay, hideShorts, stream, contentKey, listId, listIndex, listResume })
-  upNextInputs.current = { queue, history, autoplay, hideShorts, stream, contentKey, listId, listIndex, listResume }
+  const upNextInputs = useRef({ queue, history, autoplay, hideShorts, hideMembersOnly, stream, contentKey, listId, listIndex, listResume })
+  upNextInputs.current = { queue, history, autoplay, hideShorts, hideMembersOnly, stream, contentKey, listId, listIndex, listResume }
   useEffect(() => { setUpNext(null) }, [contentKey])
   useEffect(() => {
     const video = videoRef.current
     if (!video) return
     const onEnded = () => {
-      const { queue, history, autoplay, hideShorts, stream, contentKey, listId, listIndex, listResume } = upNextInputs.current
+      const { queue, history, autoplay, hideShorts, hideMembersOnly, stream, contentKey, listId, listIndex, listResume } = upNextInputs.current
       if (!stream) return
       setUpNext(pickUpNext(queue, stream.relatedVideos, {
-        currentId: contentKey, autoplay, hideShorts,
+        currentId: contentKey, autoplay, hideShorts, hideMembersOnly,
         playlistNext: listId ? playlistNext(loadContext(listId), contentKey, listIndex, listResume) : null,
         isWatched: (id, duration) => isWatched(history?.find(h => h.videoId === id), duration),
       }))
@@ -994,7 +996,7 @@ export default function Watch() {
           {queue.length > 0 ? 'Related' : 'Up Next'}
         </h3>
         <div className="space-y-3">
-          {stream.relatedVideos.filter(video => !(hideShorts && video.isShort)).map(video => (
+          {stream.relatedVideos.filter(video => isVisible(video, { hideShorts, hideMembersOnly })).map(video => (
             <VideoCard key={video.id} video={video} />
           ))}
         </div>

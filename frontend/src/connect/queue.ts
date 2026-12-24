@@ -1,4 +1,5 @@
 /** The shared play queue: data, actions and helpers */
+import { isVisible } from '../utils/visibleVideos'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { queueApi } from '../api/client'
 import type { VideoModel } from '../types'
@@ -49,13 +50,13 @@ export interface UpNext {
 /**
  * What plays after the current video: the first queued one, otherwise (with
  * autoplay on) the first related video that isn't this one, isn't watched
- * and isn't a hidden Short.
+ * and isn't hidden by a setting (Shorts, members-only).
  */
 export function pickUpNext(
   queue: QueueItem[],
   related: VideoModel[],
   options: {
-    currentId: string; autoplay: boolean; hideShorts: boolean; isWatched: (id: string, duration: number) => boolean
+    currentId: string; autoplay: boolean; hideShorts: boolean; hideMembersOnly?: boolean; isWatched: (id: string, duration: number) => boolean
     /** The next item of a playlist being played with Play all: after the queue, before autoplay, whatever the autoplay setting */
     playlistNext?: { video: ConnectVideo; index: number } | null
   },
@@ -67,7 +68,7 @@ export function pickUpNext(
   const candidate = related.find(v =>
     v.id !== options.currentId &&
     v.duration > 0 &&
-    !(options.hideShorts && v.isShort) &&
+    isVisible(v, { hideShorts: options.hideShorts, hideMembersOnly: !!options.hideMembersOnly }) &&
     !options.isWatched(v.id, v.duration))
   return candidate ? { video: toConnectVideo(candidate), fromQueue: false } : null
 }

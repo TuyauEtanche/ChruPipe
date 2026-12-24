@@ -6,6 +6,7 @@ import com.chrupipe.models.ChannelVideosPageModel
 import com.chrupipe.models.VideoModel
 import com.chrupipe.models.YoutubePlaylistModel
 import com.chrupipe.services.podcast.rethrowGateRefusal
+import com.chrupipe.util.isMembersOnlyVideo
 import com.chrupipe.util.looksLikeShort
 import org.schabi.newpipe.extractor.InfoItem
 import org.schabi.newpipe.extractor.NewPipe
@@ -237,6 +238,7 @@ object ChannelBrowse {
             thumbnailUrl = item.thumbnails.lastOrNull()?.url ?: "",
             isLive = item.streamType == StreamType.LIVE_STREAM || item.streamType == StreamType.AUDIO_LIVE_STREAM,
             isShort = item.looksLikeShort(),
+            isMembersOnly = item.isMembersOnlyVideo(),
             url = item.url ?: "",
             service = service,
         )
@@ -305,6 +307,13 @@ object ChannelBrowse {
         val more = source.moreTab(url, cursor.handler, cursor.page)
         val next = more.next?.let { tokens.put(owner, PageCursor.ChannelTab(cursor.tabId, cursor.handler, it, cursor.channelName, cursor.channelUrl, cursor.service)) }
         return ChannelVideosPageModel(videos(more.items, cursor.channelName, cursor.channelUrl, cursor.service), next)
+    }
+
+    /** The first page of a channel's Live tab (empty when it has none); the feed checks past streams with it */
+    fun liveVideos(url: String): List<VideoModel> {
+        if (!isYouTubeHttps(url)) return emptyList()
+        val first = source.firstTab(url, ChannelTabs.LIVESTREAMS)
+        return videos(first.items, first.channelName, first.channelUrl, first.service)
     }
 
     // ── /channel/playlists ───────────────────────────────────

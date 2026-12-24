@@ -34,6 +34,7 @@ data class VideoModel(
     val description: String = "",
     val isLive: Boolean = false,
     val isShort: Boolean = false,   // YouTube Short; the frontend can hide these
+    val isMembersOnly: Boolean? = null, // null = not known; the frontend can hide true ones
     val url: String,
     val service: String = "youtube" // which platform this item is from
 )

@@ -45,6 +45,7 @@ export interface VideoModel {
   description?: string
   isLive: boolean
   isShort?: boolean        // YouTube Short
+  isMembersOnly?: boolean | null // YouTube members-only; null = not known
   url: string
   service: string          // which platform this came from
 }
