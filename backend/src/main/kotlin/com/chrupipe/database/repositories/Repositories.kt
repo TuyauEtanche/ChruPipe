@@ -604,6 +604,13 @@ object DownloadRepository {
         }
     }
 
+    /** At startup nothing is downloading: what still says so was cut off by the restart, and would say so forever */
+    fun failInterrupted(): Int = transaction {
+        DownloadsTable.update({ (DownloadsTable.status eq "PENDING") or (DownloadsTable.status eq "DOWNLOADING") }) {
+            it[status] = "FAILED"
+        }
+    }
+
     fun markPaused(id: Int) = transaction {
         DownloadsTable.update({ DownloadsTable.id eq id }) {
             it[status] = "PAUSED"

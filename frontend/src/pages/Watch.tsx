@@ -731,6 +731,7 @@ export default function Watch() {
                 ? { on: subtitlesEnabled, toggle: () => setSubtitlesEnabled(!subtitlesEnabled) }
                 : undefined}
               chapters={stream.chapters}
+              live={stream.isLive}
             />
           )}
 

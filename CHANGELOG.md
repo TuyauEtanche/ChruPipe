@@ -6,7 +6,7 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
-## 2.45.0 — 2026-12-23
+## 2.45.0 — 2026-12-24
 
 - New setting "Hide members-only videos", on by default: videos reserved for a
   channel's paying members no longer show in Home, Subscriptions, channels,
@@ -15,6 +15,38 @@ menu. When releasing, bump `version` in `frontend/package.json` and
   checked at the next feed refresh.
 - "Play all" on a YouTube playlist now skips Shorts when "Hide Shorts" is on,
   matching what the page shows.
+
+## 2.44.7 — 2026-12-24
+
+- Podcast episodes that aren't downloaded should now start right away on an iPhone and
+  keep their sound when you skip ahead. Safari was reading a long episode's whole file
+  before playing it, and took it for twice its length. It now gets the episode as a
+  playlist of short parts, so it only fetches what it plays (#154).
+
+## 2.44.6 — 2026-12-24
+
+- Podcast episodes no longer load forever on an iPhone. The phone asks for the rest
+  of the file in one go, which YouTube can send at a trickle; the server now fetches
+  YouTube audio in 1 MB pieces and passes it on as the one answer the phone wants.
+- An episode saved on this device now plays from the device, also with no connection.
+  Until now it was streamed again each time.
+- Starting a song or an episode shows the player right away, also after a video and
+  when the sound is slow to start or fails. Before, only the row lit up.
+
+## 2.44.5 — 2026-12-24
+
+- The player no longer says "LIVE" while a video is still loading. It shows
+  "–:–– / –:––" until the length is known, and "LIVE" only for a real live
+  stream (#149).
+
+## 2.44.4 — 2026-12-24
+
+- A download this device can't store no longer starts over forever without a
+  word: after 3 tries it shows as failed, with the reason and a "Try again"
+  button. One that lost the connection says it's trying again (#146).
+- Saving a video no longer stalls on the server when its database is busy for a
+  moment: the download carries on. One that does fail, or that a server restart
+  cut off, is now reported as failed instead of "preparing" forever (#146).
 
 ## 2.44.2 — 2026-12-24
 
