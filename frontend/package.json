@@ -1,11 +1,7 @@
 {
   "type": "module",
   "name": "chrupipe-frontend",
-<<<<<<< HEAD
-  "version": "2.54.0",
-=======
-  "version": "2.53.0",
->>>>>>> c655e097f92075249cebe571853af35d433eaa63
+  "version": "2.57.0",
   "packageManager": "pnpm@12.5.1",
   "description": "A full-featured, self-hosted frontend for YouTube, SoundCloud, PeerTube and more, built on top of NewPipeExtractor.",
   "private": true,

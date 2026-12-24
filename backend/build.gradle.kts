@@ -6,8 +6,7 @@ plugins {
 }
 
 group = "com.chrupipe"
-<<<<<<< HEAD
-version = "2.54.0" // keep in step with frontend/package.json
+version = "2.57.0" // keep in step with frontend/package.json
 
 // The running server names its version to Podcast Index (User-Agent)
 tasks.processResources {
@@ -15,9 +14,6 @@ tasks.processResources {
     inputs.property("version", appVersion)
     filesMatching("version.properties") { expand("version" to appVersion) }
 }
-=======
-version = "2.53.0" // keep in step with frontend/package.json
->>>>>>> c655e097f92075249cebe571853af35d433eaa63
 
 application {
     mainClass = "com.chrupipe.ApplicationKt"
