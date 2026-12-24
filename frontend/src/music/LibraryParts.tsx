@@ -24,7 +24,7 @@ export function FilterChips<T extends string>({ className, options, value: filte
     <div className={clsx('flex gap-2', className)} role="group" aria-label="Show">
       {filter !== 'all' && (
         <button type="button" onClick={() => onChange('all')} aria-label="Show everything"
-          className="shrink-0 rounded-full bg-neutral-800 p-1.5 text-neutral-300 hover:bg-neutral-700">
+          className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full bg-neutral-800 p-1.5 text-neutral-300 hover:bg-neutral-700 md:min-h-0 md:min-w-0">
           <X size={16} />
         </button>
       )}
