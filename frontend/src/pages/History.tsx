@@ -1,5 +1,4 @@
 // History.tsx
-import { useEffect, useState } from 'react'
 import { useHistory, useDeleteHistory, useClearHistory } from '../hooks'
 import { LoadingSpinner, EmptyState } from '../components/common'
 import { useNavigate } from 'react-router-dom'
@@ -8,20 +7,13 @@ import { rowVideo } from '../videoMenu/rowVideo'
 import { useRowFocus } from '../videoMenu/useRowFocus'
 import { watchPath, thumbnailUrl } from '../utils/playback'
 import { Trash2, Download, Upload } from 'lucide-react'
+import PageMenu from '../components/ui/PageMenu'
+import { showMessage } from '../components/ui/snackbarStore'
+import { downloadJson } from '../utils/download'
 import { useQueryClient } from '@tanstack/react-query'
 import { historyApi } from '../api/client'
 import { useSides } from '../mode/useSides'
 import { confirmClear, visibleHistory } from '../utils/clearHistory'
-
-const downloadJson = (fileName: string, payload: unknown) => {
-  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
-  const url = URL.createObjectURL(blob)
-  const anchor = document.createElement('a')
-  anchor.href = url
-  anchor.download = fileName
-  anchor.click()
-  URL.revokeObjectURL(url)
-}
 
 export function History() {
   const { data: everything, isLoading } = useHistory()
@@ -32,21 +24,13 @@ export function History() {
   const clearAll = useClearHistory()
   const qc = useQueryClient()
   const navigate = useNavigate()
-  const [toast, setToast] = useState<{ message: string; kind: 'success' | 'error' } | null>(null)
-
-  useEffect(() => {
-    if (!toast) return
-    const timer = window.setTimeout(() => setToast(null), 5000)
-    return () => window.clearTimeout(timer)
-  }, [toast])
-
   const handleExport = async () => {
     try {
       const items = await historyApi.export()
       downloadJson('history-export.json', { schemaVersion: 1, type: 'history', data: items })
-      setToast({ message: 'History exported', kind: 'success' })
+      showMessage('History exported')
     } catch {
-      setToast({ message: 'Export failed', kind: 'error' })
+      showMessage('Export failed')
     }
   }
 
@@ -59,9 +43,9 @@ export function History() {
       const payload = JSON.parse(text)
       const summary = await historyApi.import(payload)
       qc.invalidateQueries({ queryKey: ['history'] })
-      setToast({ message: `${summary.added} added · ${summary.updated} updated`, kind: 'success' })
+      showMessage(`${summary.added} added · ${summary.updated} updated`)
     } catch {
-      setToast({ message: 'Import failed', kind: 'error' })
+      showMessage('Import failed')
     } finally {
       event.target.value = ''
     }
@@ -75,27 +59,14 @@ export function History() {
     <div className="p-6">
       <div className="flex items-center justify-between mb-6 gap-3">
         <h1 className="text-2xl font-bold">Watch History</h1>
-        <div className="flex items-center gap-2">
-          <button onClick={handleExport} className="btn-secondary text-sm flex items-center gap-1.5">
-            <Download size={14} /> Export
-          </button>
-          <button onClick={() => document.getElementById('history-import-input')?.click()} className="btn-secondary text-sm flex items-center gap-1.5">
-            <Upload size={14} /> Import
-          </button>
-          <button onClick={() => { if (confirmClear(everything, archiveOn)) clearAll.mutate() }} className="btn-secondary text-sm">
-            <Trash2 size={14} className="inline mr-1" /> Clear All
-          </button>
-        </div>
+        <PageMenu actions={[
+          { label: 'Export', icon: Download, run: handleExport },
+          { label: 'Import', icon: Upload, run: () => document.getElementById('history-import-input')?.click() },
+          { label: 'Clear All', icon: Trash2, danger: true, run: () => { if (confirmClear(everything, archiveOn)) clearAll.mutate() } },
+        ]} />
       </div>
 
       <input id="history-import-input" type="file" accept="application/json" className="hidden" onChange={handleImport} />
-
-      {toast && (
-        <div className={`mb-4 flex items-center justify-between rounded-lg border px-3 py-2 text-sm shadow-sm ${toast.kind === 'success' ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' : 'border-red-500/40 bg-red-500/10 text-red-700 dark:text-red-300'}`}>
-          <span>{toast.message}</span>
-          <button type="button" className="ml-4 font-bold opacity-80 hover:opacity-100" onClick={() => setToast(null)} aria-label="Close notification">×</button>
-        </div>
-      )}
 
       {!data?.length ? (
         <EmptyState icon="🕐" title="No watch history" subtitle="Videos you watch will appear here." />

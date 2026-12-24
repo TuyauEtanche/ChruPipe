@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react'
 import { useWatchlist, useRemoveFromWatchlist } from '../hooks'
 import { LoadingSpinner, EmptyState } from '../components/common'
 import VideoMenuButton from '../videoMenu/VideoMenuButton'
@@ -7,39 +6,24 @@ import { useRowFocus } from '../videoMenu/useRowFocus'
 import { useNavigate } from 'react-router-dom'
 import { watchPath, thumbnailUrl } from '../utils/playback'
 import { Trash2, Download, Upload } from 'lucide-react'
+import PageMenu from '../components/ui/PageMenu'
+import { showMessage } from '../components/ui/snackbarStore'
+import { downloadJson } from '../utils/download'
 import { useQueryClient } from '@tanstack/react-query'
 import { watchlistApi } from '../api/client'
-
-const downloadJson = (fileName: string, payload: unknown) => {
-  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
-  const url = URL.createObjectURL(blob)
-  const anchor = document.createElement('a')
-  anchor.href = url
-  anchor.download = fileName
-  anchor.click()
-  URL.revokeObjectURL(url)
-}
 
 export default function Watchlist() {
   const { data, isLoading } = useWatchlist()
   const remove = useRemoveFromWatchlist()
   const qc = useQueryClient()
   const navigate = useNavigate()
-  const [toast, setToast] = useState<{ message: string; kind: 'success' | 'error' } | null>(null)
-
-  useEffect(() => {
-    if (!toast) return
-    const timer = window.setTimeout(() => setToast(null), 5000)
-    return () => window.clearTimeout(timer)
-  }, [toast])
-
   const handleExport = async () => {
     try {
       const items = await watchlistApi.export()
       downloadJson('watchlist-export.json', { schemaVersion: 1, type: 'watchlist', data: items })
-      setToast({ message: 'Watch later list exported', kind: 'success' })
+      showMessage('Watch later list exported')
     } catch {
-      setToast({ message: 'Export failed', kind: 'error' })
+      showMessage('Export failed')
     }
   }
 
@@ -52,9 +36,9 @@ export default function Watchlist() {
       const payload = JSON.parse(text)
       const summary = await watchlistApi.import(payload)
       qc.invalidateQueries({ queryKey: ['watchlist'] })
-      setToast({ message: `${summary.added} added · ${summary.alreadyExisted} already existed`, kind: 'success' })
+      showMessage(`${summary.added} added · ${summary.alreadyExisted} already existed`)
     } catch {
-      setToast({ message: 'Import failed', kind: 'error' })
+      showMessage('Import failed')
     } finally {
       event.target.value = ''
     }
@@ -68,24 +52,13 @@ export default function Watchlist() {
     <div className="p-6">
       <div className="flex items-center justify-between mb-6 gap-3">
         <h1 className="text-2xl font-bold">Watch later</h1>
-        <div className="flex items-center gap-2">
-          <button onClick={handleExport} className="btn-secondary text-sm flex items-center gap-1.5">
-            <Download size={14} /> Export
-          </button>
-          <button onClick={() => document.getElementById('watchlist-import-input')?.click()} className="btn-secondary text-sm flex items-center gap-1.5">
-            <Upload size={14} /> Import
-          </button>
-        </div>
+        <PageMenu actions={[
+          { label: 'Export', icon: Download, run: handleExport },
+          { label: 'Import', icon: Upload, run: () => document.getElementById('watchlist-import-input')?.click() },
+        ]} />
       </div>
 
       <input id="watchlist-import-input" type="file" accept="application/json" className="hidden" onChange={handleImport} />
-
-      {toast && (
-        <div className={`mb-4 flex items-center justify-between rounded-lg border px-3 py-2 text-sm shadow-sm ${toast.kind === 'success' ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' : 'border-red-500/40 bg-red-500/10 text-red-700 dark:text-red-300'}`}>
-          <span>{toast.message}</span>
-          <button type="button" className="ml-4 font-bold opacity-80 hover:opacity-100" onClick={() => setToast(null)} aria-label="Close notification">×</button>
-        </div>
-      )}
 
       {!data?.length ? (
         <EmptyState icon="🔖" title="Nothing saved to watch later"

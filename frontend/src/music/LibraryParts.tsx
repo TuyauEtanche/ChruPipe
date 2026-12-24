@@ -5,28 +5,31 @@
  */
 import { useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
-import { ArrowDown, ArrowUpDown, Check, Heart, LayoutGrid, List, ListMusic, Loader, MonitorSmartphone, X } from 'lucide-react'
+import { ArrowDown, ArrowUpDown, Check, Clock, Heart, History, LayoutGrid, List, ListMusic, Loader, MonitorSmartphone, X } from 'lucide-react'
 import clsx from 'clsx'
 import { thumbnailUrl } from '../utils/playback'
 import { CoverMosaic } from './ListHeader'
-import { useMusicStore } from './useMusicStore'
-import { setLibraryFilter, setLibrarySort, setLibraryView } from './useYourLibrary'
-import { LIBRARY_FILTERS, LIBRARY_SORTS, type LibraryItem } from './yourLibrary'
+import { LIBRARY_SORTS, type LibraryItem, type LibrarySort, type LibraryView } from './yourLibrary'
+import ChannelAvatar from '../components/common/ChannelAvatar'
 import BottomSheet from '../components/ui/BottomSheet'
 
-export function FilterChips({ className }: { className?: string }) {
-  const filter = useMusicStore(s => s.libraryFilter)
+export function FilterChips<T extends string>({ className, options, value: filter, onChange }: {
+  className?: string
+  options: { id: T; label: string }[]
+  value: T | 'all'
+  onChange: (value: T | 'all') => void
+}) {
   return (
     <div className={clsx('flex gap-2', className)} role="group" aria-label="Show">
       {filter !== 'all' && (
-        <button type="button" onClick={() => setLibraryFilter('all')} aria-label="Show everything"
+        <button type="button" onClick={() => onChange('all')} aria-label="Show everything"
           className="shrink-0 rounded-full bg-neutral-800 p-1.5 text-neutral-300 hover:bg-neutral-700">
           <X size={16} />
         </button>
       )}
-      {LIBRARY_FILTERS.filter(f => filter === 'all' || f.id === filter).map(f => (
+      {options.filter(f => filter === 'all' || f.id === filter).map(f => (
         <button key={f.id} type="button" aria-pressed={filter === f.id}
-          onClick={() => setLibraryFilter(filter === f.id ? 'all' : f.id)}
+          onClick={() => onChange(filter === f.id ? 'all' : f.id)}
           className={clsx('shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-sm transition-colors',
             filter === f.id ? 'bg-red-600 text-white' : 'bg-neutral-800 text-neutral-200 hover:bg-neutral-700')}>
           {f.label}
@@ -37,8 +40,7 @@ export function FilterChips({ className }: { className?: string }) {
 }
 
 /** "↕ Recents": opens the Sort by sheet */
-export function SortButton() {
-  const sort = useMusicStore(s => s.librarySort)
+export function SortButton({ value: sort, onChange }: { value: LibrarySort; onChange: (value: LibrarySort) => void }) {
   const [open, setOpen] = useState(false)
   const label = LIBRARY_SORTS.find(s => s.id === sort)?.label ?? 'Recents'
   return (
@@ -47,13 +49,16 @@ export function SortButton() {
         className="flex items-center gap-1.5 rounded-full py-1 text-sm font-medium text-neutral-200 hover:text-primary">
         <ArrowUpDown size={16} /> {label}
       </button>
-      {open && <SortSheet onClose={() => setOpen(false)} />}
+      {open && <SortSheet value={sort} onChange={onChange} onClose={() => setOpen(false)} />}
     </>
   )
 }
 
-function SortSheet({ onClose }: { onClose: () => void }) {
-  const sort = useMusicStore(s => s.librarySort)
+function SortSheet({ value: sort, onChange, onClose }: {
+  value: LibrarySort
+  onChange: (value: LibrarySort) => void
+  onClose: () => void
+}) {
   return (
     <BottomSheet onClose={onClose} label="Sort by" zClass="z-[110]"
       className="w-full rounded-t-2xl bg-neutral-900 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-2xl sm:max-w-sm sm:rounded-2xl">
@@ -61,7 +66,7 @@ function SortSheet({ onClose }: { onClose: () => void }) {
         <h2 className="mb-2 px-2 text-base font-semibold">Sort by</h2>
         {LIBRARY_SORTS.map(s => (
           <button key={s.id} type="button" aria-pressed={sort === s.id}
-            onClick={() => { setLibrarySort(s.id); close() }}
+            onClick={() => { onChange(s.id); close() }}
             className={clsx('flex w-full items-center justify-between rounded-lg px-2 py-3 text-left hover:bg-neutral-800',
               sort === s.id ? 'text-red-400' : 'text-primary')}>
             {s.label}
@@ -73,11 +78,10 @@ function SortSheet({ onClose }: { onClose: () => void }) {
   )
 }
 
-export function ViewToggle() {
-  const view = useMusicStore(s => s.libraryView)
+export function ViewToggle({ value: view, onChange }: { value: LibraryView; onChange: (value: LibraryView) => void }) {
   const grid = view === 'grid'
   return (
-    <button type="button" onClick={() => setLibraryView(grid ? 'list' : 'grid')}
+    <button type="button" onClick={() => onChange(grid ? 'list' : 'grid')}
       aria-label={grid ? 'Show as list' : 'Show as grid'} title={grid ? 'Show as list' : 'Show as grid'}
       className="rounded-full p-1.5 text-neutral-200 hover:bg-neutral-800 hover:text-primary">
       {grid ? <List size={18} /> : <LayoutGrid size={18} />}
@@ -123,6 +127,15 @@ export function LibraryCover({ item, className }: { item: LibraryItem; className
       <MonitorSmartphone className="h-2/5 w-2/5 text-red-400" />
     </span>
   }
+  if (item.kind === 'watchlater' || item.kind === 'history') {
+    const Icon = item.kind === 'history' ? History : Clock
+    return <span className={clsx(className, 'flex items-center justify-center rounded bg-neutral-800')}>
+      <Icon className="h-2/5 w-2/5 text-red-400" />
+    </span>
+  }
+  if (item.kind === 'channel') {
+    return <ChannelAvatar url={item.covers[0] ?? ''} name={item.title} className={className} />
+  }
   if (item.kind === 'artist') {
     return <img src={thumbnailUrl(item.covers[0] ?? '')} alt="" loading="lazy" className={clsx(className, 'rounded-full object-cover bg-neutral-800')} />
   }
@@ -157,11 +170,12 @@ export function LibraryRow({ item, size = 'md' }: { item: LibraryItem; size?: 'm
 }
 
 export function LibraryTile({ item }: { item: LibraryItem }) {
+  const round = item.kind === 'artist' || item.kind === 'channel'
   return (
     <Link to={item.to} data-testid="library-item" className="min-w-0 rounded-md hover:opacity-90">
       <LibraryCover item={item} className="aspect-square w-full" />
-      <span className={clsx('mt-2 block truncate text-sm', item.kind === 'artist' && 'text-center')}>{item.title}</span>
-      <span className={clsx('flex min-w-0 items-center gap-1 text-xs text-neutral-400', item.kind === 'artist' && 'justify-center')}>
+      <span className={clsx('mt-2 block truncate text-sm', round && 'text-center')}>{item.title}</span>
+      <span className={clsx('flex min-w-0 items-center gap-1 text-xs text-neutral-400', round && 'justify-center')}>
         <DownloadBadge state={item.download} />
         <span className="truncate">{item.subtitle}</span>
       </span>
