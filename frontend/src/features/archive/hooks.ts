@@ -9,11 +9,13 @@ export function useArchiveSources() {
   })
 }
 
+export const vodsQuery = (source: string) => ({
+  queryKey: ['archive', 'vods', source],
+  queryFn: () => archiveApi.vods(source),
+  staleTime: 1000 * 60 * 5,
+})
+
 /** All of a streamer's VODs (filtering by year and text happens on the page: one request) */
 export function useArchiveVods(source: string) {
-  return useQuery({
-    queryKey: ['archive', 'vods', source],
-    queryFn: () => archiveApi.vods(source),
-    staleTime: 1000 * 60 * 5,
-  })
+  return useQuery(vodsQuery(source))
 }

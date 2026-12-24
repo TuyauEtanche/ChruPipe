@@ -12,14 +12,14 @@ export default function SearchEntries({ search, idPrefix }: { search: VideoSearc
           id={`${idPrefix}-opt-${i}`}
           role="option"
           aria-selected={i === active}
-          className={`flex items-center gap-2 px-3 py-2 ${i === active ? 'bg-neutral-800' : 'hover:bg-neutral-800'}`}
+          className={`flex items-center gap-2 px-3 md:py-2 ${i === active ? 'bg-neutral-800' : 'hover:bg-neutral-800'}`}
         >
           <button
             type="button"
             tabIndex={-1}
             onMouseDown={event => event.preventDefault()}
             onClick={() => submit(entry.text)}
-            className="flex items-center gap-2 min-w-0 flex-1 text-left text-sm text-neutral-300 hover:text-primary py-0.5"
+            className="flex items-center gap-2 min-w-0 flex-1 text-left text-sm text-neutral-300 hover:text-primary py-0.5 min-h-11 md:min-h-0"
           >
             {entry.kind === 'recent'
               ? <Clock3 size={14} className="shrink-0 text-neutral-500" aria-label="Recent search" />
@@ -32,7 +32,7 @@ export default function SearchEntries({ search, idPrefix }: { search: VideoSearc
               tabIndex={-1}
               onMouseDown={event => event.preventDefault()}
               onClick={() => removeRecentSearch(entry.text)}
-              className="p-2 -m-1 text-neutral-500 hover:text-primary rounded"
+              className="flex min-h-11 min-w-11 items-center justify-center text-neutral-500 hover:text-primary rounded md:-m-1 md:min-h-0 md:min-w-0 md:p-2"
               aria-label={`Remove ${entry.text} from recent searches`}
               title="Remove search"
             >

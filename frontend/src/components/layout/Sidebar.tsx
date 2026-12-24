@@ -10,10 +10,7 @@
 
 import { useEffect, useRef } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
-import {
-  Home, Flame, SquarePlay, UsersRound, Clock,
-  History, ListVideo, Heart, Library, MonitorSmartphone, Search, Archive,
-} from 'lucide-react'
+import { Home, Flame, SquarePlay, UsersRound, Clock, History, ListVideo, Heart, Library, MonitorSmartphone, Search, Users } from 'lucide-react'
 import clsx from 'clsx'
 import { useAuth } from '../auth/AuthGate'
 import AccountMenuItems from './AccountMenuItems'
@@ -42,7 +39,10 @@ export const musicNavItems = [
 ]
 
 export const archiveNavItems = [
-  { to: '/archive',       icon: Archive,    label: 'Streamers'     },
+  { to: '/archive',           icon: Home,    label: 'Home'      },
+  { to: '/archive/search',    icon: Search,  label: 'Search'    },
+  { to: '/archive/library',   icon: Library, label: 'Library'   },
+  { to: '/archive/streamers', icon: Users,   label: 'Streamers' },
 ]
 
 /** Links that light up only on their exact page (not on pages below them) */

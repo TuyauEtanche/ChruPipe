@@ -45,8 +45,8 @@ describe('the account menu', () => {
     expect(html).toContain('check for a new version')
   })
 
-  it('keeps the page list only for a side with no tab bar', () => {
-    expect(drawer('archive')).toContain('href="/archive"')
+  it('has no page list on phones: the tabs reach those pages', () => {
+    expect(drawer('archive')).not.toContain('href="/archive/')
     // ("/" is also the logo's link)
     for (const { to } of videoNavItems.filter(i => i.to !== '/offline' && i.to !== '/')) expect(drawer('videos')).not.toContain(`href="${to}"`)
     expect(drawer('music')).not.toContain('href="/music/')
