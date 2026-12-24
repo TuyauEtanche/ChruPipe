@@ -28,10 +28,11 @@ class PodcastRefresherTest {
     private fun refresher(
         source: PodcastSource = ListSource(150),
         capacity: Int = 200, pending: Int = 10, gate: RequestGate = RequestGate(minGapMs = 0), descriptionBatch: Int = PodcastRefresher.DESCRIPTION_BATCH,
+        feeds: PodcastFeedSource = FakeFeeds(),
     ) = PodcastRefresher(
         source = { source }, gate = gate, limits = WalkLimits(retryDelayMs = 5), intervalMs = 3_600_000L,
         clock = { now.get() }, random = Random(1), queueCapacity = capacity, maxPendingPerUser = pending,
-        manualCooldownMs = 300_000L, startupDelayMs = 0, tickMs = 50, descriptionBatch = descriptionBatch,
+        manualCooldownMs = 300_000L, startupDelayMs = 0, tickMs = 50, descriptionBatch = descriptionBatch, feeds = feeds,
     )
 
     private var n = 0
@@ -346,5 +347,65 @@ class PodcastRefresherTest {
         r.requestRefresh(id, user); r.processAll()
         assertEquals(1, src.asked)
         assertEquals(10, PodcastEpisodeRepository.videosLackingDescription(id, 10).size)   // still all missing: tried again next refresh
+    }
+
+    // ── The show's own feed ──────────────────────────────────
+
+    private class FakeFeeds(var url: String? = "https://feeds.example.com/show", var items: List<FeedItem> = emptyList(), var fail: Boolean = false) : PodcastFeedSource {
+        val lookups = mutableListOf<Long>()
+        val reads = mutableListOf<String>()
+        override suspend fun feedUrl(appleId: Long): String? { lookups += appleId; if (fail) throw java.io.IOException("down"); return url }
+        override suspend fun items(feedUrl: String): List<FeedItem> { reads += feedUrl; if (fail) throw java.io.IOException("down"); return items }
+    }
+
+    /** Every description is an ad that links to the show's Apple page */
+    private class LinkingSource(total: Int) : PodcastSource by ListSource(total) {
+        override suspend fun episodeDescription(videoId: String, timeoutMs: Long): String? =
+            "Buy now. https://podcasts.apple.com/us/podcast/show/id1726414179"
+    }
+
+    private fun feedTexts(id: Int): Map<String, String?> {
+        val page = PodcastEpisodeRepository.list(id, includeAll = false, limit = 100, cursor = null) as PodcastEpisodeRepository.Page.Ok
+        return page.episodes.associate { it.videoId to it.feedDescription }
+    }
+
+    @Test
+    fun `a refresh saves the feed's text for the episodes it can match`() = runBlocking {
+        val feeds = FakeFeeds(items = listOf(FeedItem("Episode 2 | A Show", null, "The story of two."), FeedItem("Episode 1", null, "")))
+        val r = refresher(LinkingSource(3), feeds = feeds); val id = show()
+        r.requestRefresh(id, user); r.processAll()
+        assertEquals(listOf(1726414179L), feeds.lookups)
+        assertEquals(mapOf(Eps.id(2) to "The story of two.", Eps.id(1) to "", Eps.id(0) to null), feedTexts(id))
+
+        // The address is kept: the next refresh reads the feed for the one still missing, without a new lookup
+        now.set(now.get().plusHours(2)); feeds.items = listOf(FeedItem("Episode 0", null, "The story of zero."))
+        r.requestRefresh(id, user); r.processAll()
+        assertEquals(1, feeds.lookups.size)
+        assertEquals("The story of zero.", feedTexts(id)[Eps.id(0)])
+
+        // Nothing missing any more: the feed is left alone
+        now.set(now.get().plusHours(2))
+        r.requestRefresh(id, user); r.processAll()
+        assertEquals(2, feeds.reads.size)
+    }
+
+    @Test
+    fun `a failing feed or lookup never fails the refresh, and the lookup waits a day`() = runBlocking {
+        val feeds = FakeFeeds(fail = true)
+        val r = refresher(LinkingSource(3), feeds = feeds); val id = show()
+        repeat(2) { r.requestRefresh(id, user); r.processAll(); now.set(now.get().plusHours(2)) }
+        assertEquals("complete", state(id).status)
+        assertEquals(1, feeds.lookups.size)
+        now.set(now.get().plusDays(1)); feeds.fail = false
+        r.requestRefresh(id, user); r.processAll()
+        assertEquals(2, feeds.lookups.size)
+        assertEquals(1, feeds.reads.size)
+    }
+
+    @Test
+    fun `a show without an Apple link asks nobody`() = runBlocking {
+        val feeds = FakeFeeds(); val r = refresher(DescSource(total = 3), feeds = feeds); val id = show()
+        r.requestRefresh(id, user); r.processAll()
+        assertTrue(feeds.lookups.isEmpty() && feeds.reads.isEmpty())
     }
 }

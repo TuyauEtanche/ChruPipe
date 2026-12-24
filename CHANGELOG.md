@@ -6,7 +6,7 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
-## 2.48.1 — 2026-12-24
+## 2.49.1 — 2026-12-24
 
 - The mini player no longer lets you like a podcast episode as a song. Episodes get
   a "Back 15 seconds" button there instead. An episode you already liked stays in
@@ -14,6 +14,15 @@ menu. When releasing, bump `version` in `frontend/package.json` and
 - In the light theme the player's seek bar and play button were nearly invisible.
   The phone's Now Playing screen is now always dark, and the computer's player bar
   follows the theme (#153).
+
+## 2.49.0 — 2026-12-24
+
+- Podcast episode cards show the episode's story instead of ads (#87). Some shows,
+  like CreepCast, put only sponsors in their YouTube descriptions, so the server
+  now reads the text from the show's own podcast feed, the one podcast apps use.
+  It finds the feed through the Apple Podcasts link in the YouTube descriptions,
+  so for followed shows it contacts Apple's directory and the feed's host. A card
+  with nothing but ads to show has no description.
 
 ## 2.48.0 — 2026-12-24
 
