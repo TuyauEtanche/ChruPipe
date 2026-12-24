@@ -7,7 +7,7 @@
  *
  * Each visit shows a different mix of popular videos ("Show other videos"
  * picks a new one). More of the same mix loads while scrolling, until the
- * popular videos run out. Each card has a "Don't show this channel" button.
+ * popular videos run out. Each card's ⋮ menu has "Don't show this channel".
  * Hidden channels can be shown again in Settings → Content.
  */
 

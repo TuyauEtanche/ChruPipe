@@ -7,7 +7,7 @@ import ScopeLabel from '../components/settings/ui/ScopeLabel'
 
 export function HiddenChannelsList({ channels, onShow }: { channels: HiddenChannel[]; onShow: (url: string) => void }) {
   if (channels.length === 0) {
-    return <p className="text-xs text-neutral-500">None. Use the ⊘ button on a Popular video to hide its channel.</p>
+    return <p className="text-xs text-neutral-500">None. To hide one, open a Popular video's ⋮ menu.</p>
   }
   return (
     <ul className="space-y-1">
