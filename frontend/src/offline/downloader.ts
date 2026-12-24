@@ -58,6 +58,10 @@ const working = new Map<string, AbortController>()
  * next time the app opens.
  */
 const refusals = new Map<string, number>()
+/** Times in a row the whole list of downloads couldn't be read (storage gone altogether) */
+let listRefusals = 0
+/** Workers started together that all fail count as one time */
+let listRefusedThisRun = false
 /** Worker loops running (see run()) */
 let workers = 0
 /** Song links looked up ahead of time: `${song id}:${quality}` → link */
@@ -79,6 +83,7 @@ export function setOfflineProfile(user: { id: number; canDownload: boolean } | n
   if (user?.id !== previous) {
     for (const abort of working.values()) abort.abort()
     refusals.clear()
+    listRefusals = 0
     useOfflineStore.setState({ items: {}, lists: {}, waiting: {}, loaded: false })
   }
   if (!user) return
@@ -242,9 +247,20 @@ export async function removeSaved(key: string): Promise<void> {
 
 /** Tries a failed download again */
 export async function retrySaved(key: string): Promise<void> {
-  const item = await getItem(key)
   // One the storage refused (see refusals) is still unfinished in the database
   const refused = refusals.delete(key)
+  listRefusals = 0
+  let item: OfflineItem | undefined
+  try {
+    item = await getItem(key)
+  } catch {
+    // Still can't be read: go ahead anyway, the work finds out and says so
+    const shown = useOfflineStore.getState().items[key]
+    if (!refused || !shown) return
+    showItem({ ...shown, status: 'queued', error: undefined })
+    kick()
+    return
+  }
   if (!item || (item.status !== 'failed' && !refused)) return
   const fresh: OfflineItem = { ...item, status: 'queued', error: undefined, attempts: 0 }
   // Refused again: go ahead anyway, the work finds out and says so
@@ -266,6 +282,7 @@ async function run() {
   // Counted first: a loop that has nothing to do (no connection) ends before
   // it gets going, so "while workers < 2" would never stop and freeze the app
   const missing = Math.max(0, SONG_WORKERS - workers)
+  listRefusedThisRun = false
   await Promise.all(Array.from({ length: missing }, () => workLoop()))
 }
 
@@ -281,7 +298,7 @@ async function workLoop() {
     for (;;) {
       const owner = useOfflineStore.getState().owner
       if (owner == null || navigator.onLine === false) break
-      const items = (await listItems(owner)).filter(i => (refusals.get(i.key) ?? 0) < MAX_ATTEMPTS)
+      const items = (await readList(owner)).filter(i => (refusals.get(i.key) ?? 0) < MAX_ATTEMPTS)
       const next = pickNext(items, working)
       if (!next) break
       // Claimed before anything else can run, so no other worker takes it
@@ -302,13 +319,32 @@ async function workLoop() {
     }
   } catch {
     clearTimeout(retryTimer)
-    retryTimer = setTimeout(kick, RETRY_AFTER_MS)
+    // Said so already (see readList): wait for "Try again" or a new download
+    if (listRefusals < MAX_ATTEMPTS) retryTimer = setTimeout(kick, RETRY_AFTER_MS)
   } finally {
     workers--
     if (workers === 0) {
       void letScreenSleep()
       void refreshEstimate()
     }
+  }
+}
+
+/** The downloads in the database. When it can't be read 3 times in a row, the unfinished ones on screen say so */
+async function readList(owner: number): Promise<OfflineItem[]> {
+  try {
+    const items = await listItems(owner)
+    listRefusals = 0
+    return items
+  } catch (e) {
+    const counts = !listRefusedThisRun && useOfflineStore.getState().owner === owner
+    listRefusedThisRun = true
+    if (counts && ++listRefusals >= MAX_ATTEMPTS) {
+      for (const item of Object.values(useOfflineStore.getState().items)) {
+        if (isActive(item.status)) showRefused(item, storageProblem(e))
+      }
+    }
+    throw e
   }
 }
 
@@ -397,6 +433,11 @@ async function work(start: OfflineItem, abort: AbortController, list: OfflineIte
 
 /** Takes note of a failed try; false means stop for now (no connection). Throws if the note can't be stored */
 async function afterProblem(item: OfflineItem, e: unknown): Promise<boolean> {
+  // First, without the database: iOS can cut both at once, and that isn't the storage's fault
+  if (isConnectionProblem(e)) {
+    if (useOfflineStore.getState().items[item.key]) setWaiting(item.key, true)
+    return false
+  }
   // Removed while a request was on its way
   const latest = await getItem(item.key)
   if (!latest) return true
@@ -404,10 +445,6 @@ async function afterProblem(item: OfflineItem, e: unknown): Promise<boolean> {
   if (e instanceof GiveUp) {
     await fail(item, e.message)
     return true
-  }
-  if (isConnectionProblem(e)) {
-    setWaiting(item.key, true)
-    return false
   }
   // The server's copy of a video went away: make it again
   if (e instanceof HttpError && e.status === 404 && item.kind === 'video') {
@@ -421,6 +458,7 @@ async function afterProblem(item: OfflineItem, e: unknown): Promise<boolean> {
   const again: OfflineItem = { ...item, attempts }
   if (again.pieces === 0) await resetItem(again)
   else await putItem(again)
+  refusals.delete(again.key) // counted in the item itself now
   showItem(again)
   return true
 }
@@ -433,12 +471,20 @@ function storageRefused(item: OfflineItem, e: unknown, storageError: unknown): b
   const refused = e instanceof GiveUp ? MAX_ATTEMPTS : (refusals.get(item.key) ?? 0) + 1
   refusals.set(item.key, refused)
   if (refused < MAX_ATTEMPTS) return false
-  const full = [e, storageError].some(x => (x as { name?: string } | null)?.name === 'QuotaExceededError')
-  const error = e instanceof GiveUp ? e.message
-    : full ? 'Not enough space on this device. Remove some downloads and try again.'
-      : "This device couldn't store the download. Close and reopen ChruPipe, then try again."
-  showItem({ ...item, status: 'failed', error })
+  showRefused(item, e instanceof GiveUp ? e.message : storageProblem(e, storageError))
   return true
+}
+
+/** Shows an item as failed without storing that, and leaves it alone until "Try again" */
+function showRefused(item: OfflineItem, error: string) {
+  refusals.set(item.key, MAX_ATTEMPTS)
+  showItem({ ...item, status: 'failed', error })
+}
+
+function storageProblem(...errors: unknown[]): string {
+  return errors.some(e => (e as { name?: string } | null)?.name === 'QuotaExceededError')
+    ? 'Not enough space on this device. Remove some downloads and try again.'
+    : "This device couldn't store the download. Close and reopen ChruPipe, then try again."
 }
 
 async function fail(item: OfflineItem, error: string) {
@@ -590,6 +636,9 @@ async function fetchPieces(
       total: total || item.total,
       mimeType: item.mimeType || data.type || response.headers.get('content-type') || '',
     }, data)
+    // It gets further: earlier refusals no longer count. Only a new piece clears them, not any write, so a
+    // download that can't get further always ends up saying so
+    refusals.delete(item.key)
     showItem(item)
     if (response.status === 200) break // the whole file came at once
   }
@@ -677,5 +726,6 @@ export const testing = {
     for (const abort of working.values()) abort.abort()
     links.clear()
     refusals.clear()
+    listRefusals = 0
   },
 }

@@ -614,6 +614,82 @@ describe("when this device can't store a download (#146)", () => {
     expect(shown(offlineKey(OWNER, 'song', 'song2')).status).toBe('done')
   })
 
+  /** Every transaction fails, as when the connection to the database is gone */
+  const transaction = IDBDatabase.prototype.transaction
+  afterEach(() => { IDBDatabase.prototype.transaction = transaction })
+  function cutDatabase() {
+    IDBDatabase.prototype.transaction = () => { throw new DOMException('closing', 'InvalidStateError') }
+    return () => { IDBDatabase.prototype.transaction = transaction }
+  }
+
+  it('opens the database again after its connection died', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => rangeResponse(url, init)))
+    await queued(song)
+    const dead = new Set<IDBDatabase>()
+    IDBDatabase.prototype.transaction = function (this: IDBDatabase, ...args: Parameters<typeof transaction>) {
+      if (dead.size === 0) dead.add(this)
+      if (dead.has(this)) throw new DOMException('closing', 'InvalidStateError')
+      return transaction.apply(this, args)
+    }
+    await tries(2)
+    expect(dead.size).toBe(1)
+    expect(shown().status).toBe('done')
+  })
+
+  it('says so when the database stays gone, and Try again works once it is back', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => rangeResponse(url, init)))
+    await queued(song, { ...song, id: 'song2' })
+    const restore = cutDatabase()
+    await tries(2)
+    expect(shown().status).toBe('queued')
+    await tries(1)
+    expect(shown()).toMatchObject({ status: 'failed', error: expect.stringContaining("couldn't store") })
+    expect(shown(offlineKey(OWNER, 'song', 'song2')).status).toBe('failed')
+
+    // Still gone: the tap does something, and it says so again
+    await retrySaved(songKey)
+    await settle()
+    expect(shown().status).toBe('queued')
+    await tries(2)
+    expect(shown().status).toBe('failed')
+
+    restore()
+    await retrySaved(songKey)
+    await settle()
+    expect(shown().status).toBe('done')
+    expect(await isWholeFile(await readFile((await getItem(songKey))!))).toBe(true)
+  })
+
+  it('does not add up refusals of a download that gets further in between', async () => {
+    // Before each piece a request fails; the storage is briefly out just then
+    const allowed: (() => void)[] = []
+    let calls = 0
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      if (++calls % 2 === 1) { allowed.push(refuseWrites(songKey)); return new Response('', { status: 500 }) }
+      return rangeResponse(url, init)
+    }))
+    await queued(song)
+    for (let i = 0; i < 4; i++) {
+      await tries(1)
+      if (i < 3) expect(shown().status).toBe('downloading')
+      allowed.splice(0).forEach(allow => allow())
+      IDBObjectStore.prototype.put = put
+    }
+    expect(shown().status).toBe('done')
+  })
+
+  it('does not blame the storage when the network is gone too', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Load failed') }))
+    await queued(song)
+    const get = IDBObjectStore.prototype.get
+    IDBObjectStore.prototype.get = () => { throw new DOMException('refused', 'UnknownError') }
+    try {
+      await tries(5)
+    } finally { IDBObjectStore.prototype.get = get }
+    expect(shown().status).toBe('downloading')
+    expect(useOfflineStore.getState().waiting).toEqual({ [songKey]: true })
+  })
+
   it('a video the server finished fails with the reason too, and is not made again', async () => {
     api.start.mockResolvedValue({ id: 5 })
     api.getById.mockResolvedValue({ status: 'COMPLETED', downloadedBytes: 10 })
