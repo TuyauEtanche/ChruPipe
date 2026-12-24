@@ -12,6 +12,7 @@ import { CoverMosaic } from './ListHeader'
 import { LIBRARY_SORTS, type LibraryItem, type LibrarySort, type LibraryView } from './yourLibrary'
 import ChannelAvatar from '../components/common/ChannelAvatar'
 import BottomSheet from '../components/ui/BottomSheet'
+import { chipClass } from '../components/ui/chip'
 
 export function FilterChips<T extends string>({ className, options, value: filter, onChange }: {
   className?: string
@@ -30,8 +31,7 @@ export function FilterChips<T extends string>({ className, options, value: filte
       {options.filter(f => filter === 'all' || f.id === filter).map(f => (
         <button key={f.id} type="button" aria-pressed={filter === f.id}
           onClick={() => onChange(filter === f.id ? 'all' : f.id)}
-          className={clsx('shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-sm transition-colors',
-            filter === f.id ? 'bg-red-600 text-white' : 'bg-neutral-800 text-neutral-200 hover:bg-neutral-700')}>
+          className={chipClass(filter === f.id)}>
           {f.label}
         </button>
       ))}

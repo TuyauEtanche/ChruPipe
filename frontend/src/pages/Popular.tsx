@@ -11,6 +11,7 @@
  * Hidden channels can be shown again in Settings → Content.
  */
 
+import { chipClass } from '../components/ui/chip'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
@@ -83,11 +84,8 @@ export default function Popular() {
             <button
               key={service.id}
               onClick={() => setActiveService(service.id)}
-              className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors
-                ${activeService === service.id
-                  ? 'bg-red-600 text-white'
-                  : 'bg-neutral-800 text-neutral-400 hover:bg-neutral-700 hover:text-primary'
-                }`}
+              aria-pressed={activeService === service.id}
+              className={chipClass(activeService === service.id)}
             >
               {service.name}
             </button>
