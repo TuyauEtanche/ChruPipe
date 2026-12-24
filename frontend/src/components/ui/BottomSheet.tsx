@@ -18,6 +18,11 @@ export function shouldDismiss(distance: number, speed: number, height: number): 
 /** Open sheets, so that Esc closes only the one on top */
 const stack: symbol[] = []
 
+/** A sheet is open, so Esc belongs to it and not to what is under it */
+export function sheetOpen(): boolean {
+  return stack.length > 0
+}
+
 function reducedMotion(): boolean {
   return typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 }

@@ -3,7 +3,7 @@ import type { VideoModel } from '../types'
 import type { OfflineItem } from '../offline/types'
 import { isActive } from '../offline/types'
 
-export type MenuEntryId = 'playNext' | 'queue' | 'watchLater' | 'download' | 'share' | 'watched' | 'hideChannel'
+export type MenuEntryId = 'playNext' | 'queue' | 'watchLater' | 'playlist' | 'download' | 'share' | 'watched' | 'hideChannel'
 
 export interface MenuEntry { id: MenuEntryId; label: string }
 
@@ -28,6 +28,7 @@ export function menuEntries(video: VideoModel, state: MenuState): MenuEntry[] {
   if (queueable && !state.queued) entries.push({ id: 'playNext', label: 'Play next' })
   if (queueable) entries.push({ id: 'queue', label: state.queued ? 'Remove from queue' : 'Add to queue' })
   if (!archive) entries.push({ id: 'watchLater', label: state.inWatchLater ? 'Remove from Watch later' : 'Watch later' })
+  if (!archive) entries.push({ id: 'playlist', label: 'Add to playlist' })
   if (state.canDownload && video.service === 'youtube' && !live) {
     const { saved } = state
     const label = !saved ? 'Download to this device'

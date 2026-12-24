@@ -6,11 +6,30 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
-## 2.52.1 — 2026-12-24
+## 2.54.1 — 2026-12-24
 
 - The trending country list on the Admin page now has every country YouTube offers.
 - Clearing all recent searches asks first. The backup buttons are now called "Export your
   data" and "Import your data", since the data is kept on the server (#92).
+
+## 2.54.0 — 2026-12-24
+
+- The **⋮** menu has **Add to playlist**: your playlists with a check on those that
+  already hold the video, and a way to make a new one. Tapping a checked playlist
+  takes the video out, on the Watch page too, and a video is never added twice (#150).
+
+## 2.53.0 — 2026-12-24
+
+- On the phone, the queue is now a sheet you pull up from the player and push down
+  to close. Shuffle, Repeat and Sleep timer are at its bottom, songs have an
+  **Add similar songs** button, and tracks that already played are listed under
+  **Earlier in the queue** (#153).
+
+## 2.52.1 — 2026-12-24
+
+- Requests no longer fail with "database is locked" while the server refreshes feeds
+  or saves a video. The database now uses SQLite's WAL mode, so reading doesn't wait
+  for writing, and writers wait their turn (#156).
 
 ## 2.52.0 — 2026-12-24
 

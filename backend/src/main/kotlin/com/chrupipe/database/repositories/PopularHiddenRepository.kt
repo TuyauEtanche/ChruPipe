@@ -3,6 +3,7 @@ package com.chrupipe.database.repositories
 import com.chrupipe.database.tables.PopularHiddenChannelsTable
 import com.chrupipe.models.HiddenChannel
 import com.chrupipe.util.Popular
+import com.chrupipe.database.readTransaction
 import org.jetbrains.exposed.sql.*
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
 import org.jetbrains.exposed.sql.transactions.transaction
@@ -13,7 +14,7 @@ object PopularHiddenRepository {
 
     class LimitReached(message: String) : Exception(message)
 
-    fun list(userId: Int): List<HiddenChannel> = transaction {
+    fun list(userId: Int): List<HiddenChannel> = readTransaction {
         PopularHiddenChannelsTable.selectAll().where { PopularHiddenChannelsTable.userId eq userId }
             .orderBy(PopularHiddenChannelsTable.hiddenAt to SortOrder.DESC, PopularHiddenChannelsTable.id to SortOrder.DESC)
             .map {
@@ -25,7 +26,7 @@ object PopularHiddenRepository {
             }
     }
 
-    fun keys(userId: Int): Set<String> = transaction {
+    fun keys(userId: Int): Set<String> = readTransaction {
         PopularHiddenChannelsTable.select(PopularHiddenChannelsTable.channelKey)
             .where { PopularHiddenChannelsTable.userId eq userId }
             .map { it[PopularHiddenChannelsTable.channelKey] }

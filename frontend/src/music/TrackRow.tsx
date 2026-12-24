@@ -12,6 +12,7 @@ import { thumbnailUrl } from '../utils/playback'
 import { addToQueue, playNext, setNowPlayingOpen, startRadio } from './player'
 import { addToMusicPlaylist, artistPath, useIsLiked, useToggleLike } from './library'
 import { formatTrackTime } from './queue'
+import { menuOpensUp, visibleBox } from './menuDirection'
 import { selectCurrentTrack, useMusicStore } from './useMusicStore'
 import { useSaved } from '../offline/useOfflineStore'
 import { removeSaved, saveSongs } from '../offline/downloader'
@@ -39,7 +40,7 @@ interface Props {
 export default function TrackRow({ track, onPlay, number, trailing, menuExtra, coverUrl }: Props) {
   const isCurrent = useMusicStore(s => selectCurrentTrack(s)?.id === track.id)
   const [menuOpen, setMenuOpen] = useState(false)
-  // Open the menu upwards when the song is near the bottom of the screen
+  // Open the menu upwards when the song is near the bottom of the list
   const [menuUp, setMenuUp] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
   const navigate = useNavigate()
@@ -100,8 +101,7 @@ export default function TrackRow({ track, onPlay, number, trailing, menuExtra, c
           aria-haspopup="menu"
           aria-expanded={menuOpen}
           onClick={e => {
-            const rect = e.currentTarget.getBoundingClientRect()
-            setMenuUp(rect.bottom > window.innerHeight - 370 && rect.top > 370)
+            setMenuUp(menuOpensUp(e.currentTarget.getBoundingClientRect(), visibleBox(e.currentTarget)))
             setMenuOpen(o => !o)
           }}
           className="rounded-full p-2 text-neutral-400 hover:bg-neutral-700 hover:text-primary"
