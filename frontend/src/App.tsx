@@ -30,6 +30,7 @@ import Feed          from './pages/Feed'
 import Downloads     from './pages/Downloads'
 import LocalPlayer   from './pages/LocalPlayer'
 import Settings      from './pages/Settings'
+import Admin         from './pages/Admin'
 import ArchivePicker from './pages/ArchivePicker'
 import ArchiveList   from './pages/ArchiveList'
 import ArchivePlayer from './pages/ArchivePlayer'
@@ -136,6 +137,7 @@ export default function App() {
                 <Route path="/offline/video/:id" element={<OfflineVideo />} />
                 <Route path="/offline/list"   element={<OfflineListPage />} />
                 <Route path="/settings/*"     element={<Settings />}      />
+                <Route path="/admin/*"        element={<Admin />}         />
               </Routes>
             </main>
 

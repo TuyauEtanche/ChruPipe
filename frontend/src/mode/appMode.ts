@@ -6,7 +6,7 @@
  *
  * The mode is remembered (so the app reopens where you left it) and follows
  * the page you are on: opening a /music link switches to Music, opening a
- * video switches to Videos. Pages both sides share (On this device, Settings)
+ * video switches to Videos. Pages both sides share (On this device, Settings, Admin)
  * keep the current mode.
  */
 import { create } from 'zustand'
@@ -28,7 +28,7 @@ export const MODE_HOME: Record<AppMode, string> = {
 }
 
 /** Pages both modes use: they keep whichever mode you were in */
-const SHARED = ['/offline', '/settings']
+const SHARED = ['/offline', '/settings', '/admin']
 
 /** Which mode a page belongs to, or null when both modes share it */
 export function modeForPath(pathname: string): AppMode | null {

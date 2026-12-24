@@ -6,6 +6,11 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.51.0 — 2026-12-24
+
+- Server settings and profiles moved to a new Admin area, in the profile menu for admins
+  (Refs #92). Removing a profile now asks you to type its name.
+
 ## 2.50.0 — 2026-12-24
 
 - Settings are split into categories; on desktop they use the full width. On a phone you
