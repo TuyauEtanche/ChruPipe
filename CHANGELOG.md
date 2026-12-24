@@ -6,6 +6,11 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.57.0 — 2026-12-24
+
+- Rows in **Watch later**, **History** and your playlists have the **⋮** menu too. It
+  replaces the eye button; the bin stays (#150).
+
 ## 2.56.0 — 2026-12-24
 
 - **Hide this video** in the **⋮** menu takes a video out of Home, Subscriptions,
