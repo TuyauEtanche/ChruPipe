@@ -65,6 +65,8 @@ import OfflineVideo  from './pages/OfflineVideo'
 import OfflineListPage from './pages/OfflineListPage'
 import OfflineBanner from './offline/OfflineBanner'
 import { ModeSync } from './mode/ModeSwitch'
+import VideoMenu     from './videoMenu/VideoMenu'
+import Snackbar      from './components/ui/Snackbar'
 
 export default function App() {
   const theme = useAppStore(s => s.theme)
@@ -148,6 +150,9 @@ export default function App() {
             {musicMode && <FullScreenPlayer />}
           </div>
 
+          {/* "Added to queue", with Undo where there is one: just above the banners below */}
+          <Snackbar />
+
           {/* Music keeps playing while you browse: its mini player */}
           <MiniPlayer />
           {musicMode && <div className="relative z-[70] hidden bg-neutral-950 md:block"><PlayerBar /></div>}
@@ -161,6 +166,7 @@ export default function App() {
       <NowPlaying />
       <ConnectSheet />
       <PlaylistPicker />
+      <VideoMenu />
     </BrowserRouter>
     </AuthGate>
     </>

@@ -14,7 +14,7 @@ export function useVisibleVideos(videos: VideoModel[] | undefined): VideoModel[]
 interface VideoGridProps {
   videos: VideoModel[]
   title?: string
-  /** Adds a "Don't show this channel" button to each card */
+  /** Adds "Don't show this channel" to each card's menu */
   onHideChannel?: (video: VideoModel) => void
   /** Extra card details for items that have them (archive VODs) */
   cardExtras?: (video: VideoModel) => { originalTitle?: string | null; avatarUrl?: string; notOnArchive?: boolean; parts?: number }
