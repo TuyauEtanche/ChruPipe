@@ -44,3 +44,13 @@ describe('what plays next', () => {
     expect(toConnectVideo(v('s', { service: 'soundcloud', url: 'https://soundcloud.com/a/b' })).url).toBe('https://soundcloud.com/a/b')
   })
 })
+
+describe('autoplay and hidden videos', () => {
+  it('never picks a hidden video, and leaves the queue alone', () => {
+    const related = ['h', 'ok'].map(id => ({ id, title: id, uploader: 'U', thumbnailUrl: '', duration: 60, url: '', service: 'youtube' })) as never
+    const options = { currentId: 'x', autoplay: true, hideShorts: false, isWatched: () => false, hidden: new Set(['h']) }
+    expect(pickUpNext([], related, options)?.video.videoId).toBe('ok')
+    const queued = [{ id: 1, video: { videoId: 'h' } }] as never
+    expect(pickUpNext(queued, related, options)?.video.videoId).toBe('h')
+  })
+})

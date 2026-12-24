@@ -14,13 +14,18 @@ export const HIDDEN_IDS_KEY = ['hidden-videos', 'ids'] as const
 
 const NONE: ReadonlySet<string> = new Set()
 
+export function idsSettled(query: { data?: string[]; isError: boolean; fetchStatus: string }): boolean {
+  // Offline, the request waits for the network: don't hold the page for it
+  return !!query.data || query.isError || query.fetchStatus === 'paused'
+}
+
 /** `ready` once the list is in, or can't be had: then everything shows */
 export function useHiddenIds() {
   const { data, isError, fetchStatus } = useQuery({
     queryKey: HIDDEN_IDS_KEY, queryFn: hiddenVideoApi.ids, staleTime: 60_000, retry: 1,
   })
   const ids = useMemo(() => (data ? new Set(data) : NONE), [data])
-  return { ids, ready: !!data || isError || fetchStatus === 'paused' }
+  return { ids, ready: idsSettled({ data, isError, fetchStatus }) }
 }
 
 export function withoutHidden(videos: VideoModel[], ids: ReadonlySet<string>): VideoModel[] {

@@ -21,7 +21,7 @@ export const CATEGORIES: Category[] = [
   { id: 'appearance', name: 'Appearance', icon: Palette, note: DEVICE },
   { id: 'playback', name: 'Video playback', icon: PlayCircle, note: DEVICE },
   { id: 'music', name: 'Music & podcasts', icon: Music, note: DEVICE },
-  { id: 'content', name: 'Content', icon: Filter, note: 'Hiding Shorts and members-only videos is saved on this device; hidden channels follow your profile.' },
+  { id: 'content', name: 'Content', icon: Filter, note: 'Hiding Shorts and members-only videos is saved on this device; hidden channels and videos follow your profile.' },
   { id: 'sponsorblock', name: 'SponsorBlock', icon: SkipForward, note: DEVICE },
   { id: 'remote', name: 'Remote playback', icon: MonitorSpeaker, note: DEVICE },
   { id: 'privacy', name: 'Privacy & data', icon: Lock, note: 'History and backups follow your profile; recent searches stay on this device.' },
