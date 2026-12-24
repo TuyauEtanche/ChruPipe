@@ -16,11 +16,13 @@ interface VideoGridProps {
   title?: string
   /** Adds "Don't show this channel" to each card's menu */
   onHideChannel?: (video: VideoModel) => void
+  /** A screen that suggests videos; filter the list with useSuggestedVideos */
+  suggestion?: boolean
   /** Extra card details for items that have them (archive VODs) */
   cardExtras?: (video: VideoModel) => { originalTitle?: string | null; avatarUrl?: string; notOnArchive?: boolean; parts?: number }
 }
 
-export default function VideoGrid({ videos, title, onHideChannel, cardExtras }: VideoGridProps) {
+export default function VideoGrid({ videos, title, onHideChannel, suggestion, cardExtras }: VideoGridProps) {
   const visible = useVisibleVideos(videos)
   return (
     <div>
@@ -30,7 +32,7 @@ export default function VideoGrid({ videos, title, onHideChannel, cardExtras }: 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3
                       xl:grid-cols-4 gap-4">
         {visible.map((video, idx) => (
-          <VideoCard key={`${video.id}-${idx}`} video={video} onHideChannel={onHideChannel} {...cardExtras?.(video)} />
+          <VideoCard key={`${video.id}-${idx}`} video={video} onHideChannel={onHideChannel} suggestion={suggestion} {...cardExtras?.(video)} />
         ))}
       </div>
     </div>

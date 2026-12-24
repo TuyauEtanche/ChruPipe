@@ -6,7 +6,7 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
-## 2.56.0 — 2026-12-24
+## 2.60.0 — 2026-12-24
 
 - A new music player on the phone: a **⋯** menu for songs (Add to playlist,
   Start radio, download, sleep timer, Go to artist), and only the heart beside
@@ -17,6 +17,13 @@ menu. When releasing, bump `version` in `frontend/package.json` and
 - Start radio no longer empties the queue when no similar songs are found.
 - A player waiting to recover a broken stream no longer starts again after the
   sleep timer or Mark as played stopped it.
+
+## 2.56.0 — 2026-12-24
+
+- **Hide this video** in the **⋮** menu takes a video out of Home, Subscriptions,
+  Popular, Related and autoplay, with **Undo**. Search, channel pages and playlists
+  still show it. Settings → Content lists hidden videos, each with **Show again**. The
+  list belongs to your profile (#150).
 
 ## 2.55.0 — 2026-12-24
 

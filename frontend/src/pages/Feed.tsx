@@ -1,5 +1,6 @@
 import { useFeed, useFeedStatus, useRefreshFeed, useSubscriptions } from '../hooks'
 import VideoGrid from '../components/video/VideoGrid'
+import { useSuggestedVideos } from '../videoMenu/hiddenVideos'
 import { LoadingSpinner, EmptyState, ErrorMessage } from '../components/common'
 import { useNavigate } from 'react-router-dom'
 import { useState } from 'react'
@@ -14,6 +15,7 @@ export default function Feed() {
   const navigate = useNavigate()
   const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>('newest')
   const now = useNow()
+  const { videos: suggested, ready } = useSuggestedVideos(feed)
 
   if (!subscriptions?.length) return (
     <div className="p-6">
@@ -25,7 +27,7 @@ export default function Feed() {
     </div>
   )
 
-  if (isLoading) return <LoadingSpinner text="Loading subscriptions..." />
+  if (isLoading || !ready) return <LoadingSpinner text="Loading subscriptions..." />
   if (isError) return <ErrorMessage message="Could not load your subscriptions." onRetry={refetch} />
   if (!feed?.length) {
     // First run, or channels just imported: the backend is still fetching them
@@ -35,7 +37,7 @@ export default function Feed() {
     return <EmptyState icon="📭" title="Nothing new yet" subtitle="No recent videos from your subscriptions." />
   }
 
-  const sortedFeed = [...feed].sort((left, right) => {
+  const sortedFeed = [...suggested].sort((left, right) => {
     const leftTimestamp = left.uploadDateTimestamp ?? Number.MIN_SAFE_INTEGER
     const rightTimestamp = right.uploadDateTimestamp ?? Number.MIN_SAFE_INTEGER
     return sortOrder === 'newest'
@@ -78,7 +80,7 @@ export default function Feed() {
         </label>
         </div>
       </div>
-      <VideoGrid videos={sortedFeed} />
+      <VideoGrid videos={sortedFeed} suggestion />
     </div>
   )
 }
