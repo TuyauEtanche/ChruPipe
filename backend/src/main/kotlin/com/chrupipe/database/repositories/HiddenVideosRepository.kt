@@ -5,6 +5,7 @@ import com.chrupipe.models.HiddenVideo
 import com.chrupipe.models.HideVideoRequest
 import org.jetbrains.exposed.sql.*
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.inList
 import org.jetbrains.exposed.sql.transactions.transaction
 
 /** Each profile's videos hidden from its suggestions */
