@@ -416,7 +416,8 @@ Logs: `journalctl -u chrupipe-webhook -f`. Undo: `sudo tailscale funnel
 --set-path /hooks/github off` and `sudo deploy/install-webhook.sh --uninstall`.
 
 **Backups and rollback:** before switching to a new commit, the update script
-saves `data/` to `backups/` (newest 10 kept). If a release goes wrong:
+saves `data/` to `backups/` (newest 10 kept), without the archive video cache
+(`data/archive-hls`), which the app rebuilds. If a release goes wrong:
 ```bash
 ./deploy/chrupipe-rollback.sh              # previous version + its data backup
 ./deploy/chrupipe-rollback.sh --keep-data  # previous version, keep current data
