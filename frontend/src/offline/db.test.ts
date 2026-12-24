@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
-  deleteItem, deleteList, getItem, listItems, listLists, putItem, putList, readFile, resetDatabaseForTests, resetItem, savePiece,
+  deleteItem, deleteList, getItem, listItems, listLists, putCover, putItem, putList, readCover, readFile, resetDatabaseForTests, resetItem, savePiece,
 } from './db'
 import { listKey, offlineKey, type OfflineItem, type OfflineList } from './types'
 
@@ -114,5 +114,80 @@ describe('saved albums and playlists on the phone', () => {
     expect(await listLists(1)).toEqual([])
     await putList(list(1, '/music/playlist/2'))
     expect(await listLists(1)).toHaveLength(1)
+  })
+})
+
+/** What's really stored, before getItem()/listItems() tidy it */
+async function rawItem(key: string): Promise<OfflineItem> {
+  const db = await new Promise<IDBDatabase>((resolve, reject) => {
+    const request = indexedDB.open('chrupipe-offline')
+    request.onsuccess = () => resolve(request.result)
+    request.onerror = () => reject(request.error)
+  })
+  try {
+    return await new Promise((resolve, reject) => {
+      const request = db.transaction('items').objectStore('items').get(key)
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+  } finally {
+    db.close()
+  }
+}
+
+const bytes = (text: string) => new TextEncoder().encode(text).buffer as ArrayBuffer
+
+describe('covers', () => {
+  beforeEach(async () => { await resetDatabaseForTests() })
+  afterEach(() => { vi.restoreAllMocks() })
+
+  it('stay readable while the item is written again, and stay out of the file', async () => {
+    let song = item(1, 'a')
+    await putItem(song)
+    expect(await putCover(song.key, bytes('picture'), 'image/jpeg')).toBe(true)
+    song = (await getItem(song.key))!
+    expect(song.hasCover).toBe(true)
+    song = await savePiece(song, new Blob(['abc']))
+    await putItem({ ...song, status: 'done' })
+
+    const cover = await readCover(song.key)
+    expect(cover?.type).toBe('image/jpeg')
+    expect(await cover?.text()).toBe('picture')
+    expect(await (await readFile(song)).text()).toBe('abc')
+  })
+
+  it('go with the item, and never bring a removed one back', async () => {
+    const song = item(1, 'a')
+    await putItem(song)
+    await putCover(song.key, bytes('picture'), 'image/jpeg')
+    await deleteItem(song.key)
+    expect(await readCover(song.key)).toBeUndefined()
+    expect(await putCover(song.key, bytes('late'), 'image/jpeg')).toBe(false)
+    expect(await getItem(song.key)).toBeUndefined()
+    expect(await readCover(song.key)).toBeUndefined()
+  })
+
+  it('saved inside the item by an older version are moved out', async () => {
+    const song = item(1, 'a')
+    await putItem({ ...song, cover: new Blob(['old'], { type: 'image/png' }) })
+    // Both at once, as at app start
+    const [[listed], single] = await Promise.all([listItems(1), getItem(song.key)])
+    for (const found of [listed, single!]) {
+      expect(found.hasCover).toBe(true)
+      expect('cover' in found).toBe(false)
+    }
+    expect('cover' in (await rawItem(song.key))).toBe(false)
+    const cover = await readCover(song.key)
+    expect(cover?.type).toBe('image/png')
+    expect(await cover?.text()).toBe('old')
+  })
+
+  it('that Safari already lost are dropped, and the item is kept', async () => {
+    const song = item(1, 'a')
+    await putItem({ ...song, cover: new Blob(['old'], { type: 'image/png' }) })
+    vi.spyOn(Blob.prototype, 'arrayBuffer').mockRejectedValue(new DOMException('gone', 'NotFoundError'))
+    expect(await listItems(1)).toEqual([{ ...song, hasCover: false }])
+    expect('cover' in (await rawItem(song.key))).toBe(false)
+    expect(await readCover(song.key)).toBeUndefined()
   })
 })

@@ -6,6 +6,14 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.44.2 — 2026-12-24
+
+- Songs and videos saved on an iPhone no longer lose their cover (the blue square
+  with a question mark). Covers were kept inside each download's record, and
+  Safari deletes the picture whenever that record is updated; they are now kept
+  on their own. Covers already lost come back by themselves the next times the app
+  opens with a connection, and a picture that can't load shows a plain tile (#133).
+
 ## 2.44.0 — 2026-12-23
 
 - Turning a phone sideways while watching a video fills the screen with it, and
