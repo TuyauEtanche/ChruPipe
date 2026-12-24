@@ -6,6 +6,15 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.47.0 — 2026-12-24
+
+- Pop-up sheets (show settings, Connect, Create, Sort by, Add to playlist, device
+  list and remote) slide up when they open and down when they close, and on a phone
+  you can pull them down by the handle. A computer gets a short fade instead. With
+  "Reduce motion" turned on, nothing moves.
+- Podcasts: a downloaded episode showed two green marks. The small checkmark is gone;
+  the green download button says it.
+
 ## 2.44.1 — 2026-12-23
 
 - A video YouTube won't give out (members-only, paid, private, age-restricted or

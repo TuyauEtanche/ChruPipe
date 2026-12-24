@@ -14,6 +14,7 @@ import RemoteControls from './RemoteControls'
 import QueuePanel from './QueuePanel'
 import { useBottomBanner } from './bottomBanner'
 import DevicePicker, { DeviceIcon } from './DevicePicker'
+import BottomSheet from '../components/ui/BottomSheet'
 
 export function BlockedNotice({ deviceName }: { deviceName: string }) {
   return (
@@ -110,15 +111,11 @@ export default function ConnectBar() {
       </div>
 
       {open && (
-        <div className="fixed inset-0 z-[105] flex items-end sm:items-center justify-center bg-black/60" onClick={() => setOpen(false)}>
-          <div
-            role="dialog"
-            aria-label="Remote"
-            className="w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl bg-neutral-900 border border-neutral-800 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-4"
-            onClick={e => e.stopPropagation()}
-          >
+        <BottomSheet onClose={() => setOpen(false)} label="Remote" zClass="z-[105]"
+          className="w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl bg-neutral-900 border border-neutral-800 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-4">
+          {close => (<>
             <div className="flex items-center justify-between">
-              <button aria-label="Close" onClick={() => setOpen(false)} className="p-1.5 rounded-full hover:bg-neutral-800 text-neutral-400">
+              <button aria-label="Close" onClick={close} className="p-1.5 rounded-full hover:bg-neutral-800 text-neutral-400">
                 <ChevronDown size={20} />
               </button>
               <p className="text-xs text-red-400 flex items-center gap-1.5">
@@ -138,8 +135,8 @@ export default function ConnectBar() {
               className="w-full flex items-center justify-center gap-2 rounded-xl bg-neutral-800 hover:bg-neutral-700 py-2.5 text-sm">
               <MonitorSpeaker size={16} /> Devices
             </button>
-          </div>
-        </div>
+          </>)}
+        </BottomSheet>
       )}
       {picker && <DevicePicker onClose={() => setPicker(false)} />}
     </>

@@ -1,10 +1,11 @@
 /**
  * A followed show's settings pop-up (Spotify style): a bottom sheet on a phone, a centred dialog on a computer.
  * Downloads (auto-download pill) and Manage (mark all as played, after a confirm step). Esc, the backdrop and the
- * X close it; Tab stays inside; focus returns to the button that opened it.
+ * X close it (see BottomSheet); Tab stays inside; focus returns to the button that opened it.
  */
 import { useEffect, useRef, useState } from 'react'
 import { Info, Settings, X } from 'lucide-react'
+import BottomSheet from '../components/ui/BottomSheet'
 import ToggleSwitch from '../components/ui/ToggleSwitch'
 import { AUTO_DOWNLOAD_COUNT } from './podcastEpisodes'
 
@@ -40,9 +41,7 @@ export interface ShowSettingsProps {
 export function ShowSettingsContent({ autoOn, onAutoChange, showHint = false, onMarkAllPlayed, onClose }: ShowSettingsProps) {
   const [confirming, setConfirming] = useState(false)
   return (
-    <div role="dialog" aria-modal="true" aria-label="Settings" data-testid="show-settings"
-      className="w-full rounded-t-3xl bg-neutral-900 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-2xl sm:max-w-md sm:rounded-3xl">
-      <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-neutral-700 sm:hidden" />
+    <div data-testid="show-settings">
       <div className="mb-4 flex items-center justify-between">
         <h2 className="text-xl font-bold">Settings</h2>
         <button type="button" onClick={onClose} aria-label="Close" className="rounded-full p-1.5 text-neutral-400 hover:bg-neutral-800">
@@ -78,7 +77,7 @@ export function ShowSettingsContent({ autoOn, onAutoChange, showHint = false, on
             <div className="rounded-2xl bg-neutral-800 p-4">
               <p className="text-sm">Mark every loaded episode of this show as played?</p>
               <div className="mt-3 flex gap-2">
-                <button type="button" onClick={() => { onMarkAllPlayed(); setConfirming(false) }}
+                <button type="button" onClick={() => { onMarkAllPlayed(); onClose() }}
                   className="rounded-full bg-white px-4 py-1.5 text-sm font-semibold text-black">Mark all as played</button>
                 <button type="button" onClick={() => setConfirming(false)}
                   className="rounded-full px-4 py-1.5 text-sm text-neutral-300 hover:bg-neutral-700">Cancel</button>
@@ -99,14 +98,13 @@ const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select
 /** Opens/closes the sheet: Esc and backdrop close, focus is trapped, and returns to `returnTo` on close */
 export function ShowSettingsSheet({ open, returnTo, ...props }: ShowSettingsProps & { open: boolean; returnTo: React.RefObject<HTMLElement | null> }) {
   const box = useRef<HTMLDivElement>(null)
-  const { onClose } = props
   useEffect(() => {
     if (!open) return
     const opener = returnTo.current
     const focusables = () => Array.from(box.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])
-    focusables()[0]?.focus()
+    // preventScroll: the sheet is still below the screen, sliding up
+    focusables()[0]?.focus({ preventScroll: true })
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { onClose(); return }
       if (e.key !== 'Tab') return
       const list = focusables()
       const next = trapTab(e.shiftKey, list.indexOf(document.activeElement as HTMLElement), list.length)
@@ -114,13 +112,12 @@ export function ShowSettingsSheet({ open, returnTo, ...props }: ShowSettingsProp
     }
     document.addEventListener('keydown', onKey)
     return () => { document.removeEventListener('keydown', onKey); opener?.focus() }
-  }, [open, onClose, returnTo])
+  }, [open, returnTo])
   if (!open) return null
   return (
-    <div ref={box} className="fixed inset-0 z-[120] flex items-end justify-center bg-black/60 sm:items-center" onClick={onClose} data-testid="show-settings-backdrop">
-      <div className="contents" onClick={e => e.stopPropagation()}>
-        <ShowSettingsContent {...props} />
-      </div>
-    </div>
+    <BottomSheet onClose={props.onClose} label="Settings" zClass="z-[120]" panelRef={box}
+      className="w-full rounded-t-3xl bg-neutral-900 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-2xl sm:max-w-md sm:rounded-3xl">
+      {close => <ShowSettingsContent {...props} onClose={close} />}
+    </BottomSheet>
   )
 }

@@ -3,6 +3,7 @@ import { Laptop, Smartphone, Tablet, Tv, Volume2, X } from 'lucide-react'
 import clsx from 'clsx'
 import { useState } from 'react'
 import { apiErrorMessage, connectApi } from '../api/client'
+import BottomSheet from '../components/ui/BottomSheet'
 import { useConnectStore } from './useConnectStore'
 import type { ConnectDevice } from './types'
 
@@ -24,13 +25,13 @@ export default function DevicePicker({ onClose }: { onClose: () => void }) {
   // This device first, then the others
   const sorted = [...devices].sort((a, b) => Number(b.id === myId) - Number(a.id === myId))
 
-  const choose = async (device: ConnectDevice) => {
-    if (device.id === activeId) return onClose()
+  const choose = async (device: ConnectDevice, close: () => void) => {
+    if (device.id === activeId) return close()
     setBusy(device.id)
     setError(null)
     try {
       await connectApi.transfer(device.id)
-      onClose()
+      close()
     } catch (e) {
       setError(apiErrorMessage(e, "Couldn't switch devices"))
     } finally {
@@ -39,16 +40,12 @@ export default function DevicePicker({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <div className="fixed inset-0 z-[110] flex items-end sm:items-center justify-center bg-black/60" onClick={onClose}>
-      <div
-        role="dialog"
-        aria-label="Choose a device"
-        className="w-full sm:max-w-sm rounded-t-2xl sm:rounded-2xl bg-neutral-900 border border-neutral-800 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
-        onClick={e => e.stopPropagation()}
-      >
+    <BottomSheet onClose={onClose} label="Choose a device" zClass="z-[110]"
+      className="w-full sm:max-w-sm rounded-t-2xl sm:rounded-2xl bg-neutral-900 border border-neutral-800 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+      {close => (<>
         <div className="flex items-center justify-between mb-3">
           <h2 className="text-base font-semibold">Play on</h2>
-          <button onClick={onClose} aria-label="Close" className="p-1.5 rounded-full hover:bg-neutral-800 text-neutral-400">
+          <button onClick={close} aria-label="Close" className="p-1.5 rounded-full hover:bg-neutral-800 text-neutral-400">
             <X size={18} />
           </button>
         </div>
@@ -58,7 +55,7 @@ export default function DevicePicker({ onClose }: { onClose: () => void }) {
             return (
               <li key={device.id}>
                 <button
-                  onClick={() => choose(device)}
+                  onClick={() => choose(device, close)}
                   disabled={busy !== null}
                   className={clsx(
                     'w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors',
@@ -92,7 +89,7 @@ export default function DevicePicker({ onClose }: { onClose: () => void }) {
           </p>
         )}
         {error && <p className="mt-3 text-xs text-red-400">{error}</p>}
-      </div>
-    </div>
+      </>)}
+    </BottomSheet>
   )
 }

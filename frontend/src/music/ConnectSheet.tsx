@@ -4,10 +4,10 @@
  * devices, and (in Safari) AirPlay and Bluetooth speakers. It replaces the
  * "devices connected" bar on the Music side.
  */
-import { useEffect } from 'react'
 import { Bluetooth, Pause, Play, X } from 'lucide-react'
 import clsx from 'clsx'
 import { connectApi } from '../api/client'
+import BottomSheet from '../components/ui/BottomSheet'
 import { useConnectStore } from '../connect/useConnectStore'
 import { DeviceIcon } from '../connect/DevicePicker'
 import { canPickSpeaker, pickSpeaker, setConnectOpen } from './player'
@@ -25,24 +25,14 @@ export default function ConnectSheet() {
   const activeId = useConnectStore(s => s.activeDeviceId)
   const playback = useConnectStore(s => s.playback)
 
-  useEffect(() => {
-    if (!open) return
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setConnectOpen(false) }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [open])
-
   if (!open) return null
-  const close = () => setConnectOpen(false)
   const others = enabled ? otherDevices(devices, myId, activeId, playback) : []
   const speakers = canPickSpeaker()
 
   return (
-    <div className="fixed inset-0 z-[120] flex items-end justify-center bg-black/60 sm:items-center" onClick={close}>
-      <div role="dialog" aria-label="Connect"
-        className="w-full rounded-t-3xl bg-neutral-900 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-2xl sm:max-w-md sm:rounded-3xl"
-        onClick={e => e.stopPropagation()}>
-        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-neutral-700 sm:hidden" />
+    <BottomSheet onClose={() => setConnectOpen(false)} label="Connect" zClass="z-[120]"
+      className="w-full rounded-t-3xl bg-neutral-900 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-2xl sm:max-w-md sm:rounded-3xl">
+      {close => (<>
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-xl font-bold">Connect</h2>
           <button type="button" onClick={close} aria-label="Close" className="rounded-full p-1.5 text-neutral-400 hover:bg-neutral-800">
@@ -97,7 +87,7 @@ export default function ConnectSheet() {
             <Bluetooth size={18} /> Bluetooth & AirPlay
           </button>
         )}
-      </div>
-    </div>
+      </>)}
+    </BottomSheet>
   )
 }
