@@ -1,9 +1,9 @@
 /** The settings categories, in order, and where an address under /settings leads */
-import { Info, Lock, MonitorSpeaker, Music, Palette, PlayCircle, Server, SkipForward, User, Filter, type LucideIcon } from 'lucide-react'
+import { Info, Lock, MonitorSpeaker, Music, Palette, PlayCircle, SkipForward, User, Filter, type LucideIcon } from 'lucide-react'
 
 export type CategoryId =
   | 'account' | 'appearance' | 'playback' | 'music' | 'content'
-  | 'sponsorblock' | 'remote' | 'privacy' | 'about' | 'server'
+  | 'sponsorblock' | 'remote' | 'privacy' | 'about'
 
 export interface Category {
   id: CategoryId
@@ -11,7 +11,6 @@ export interface Category {
   icon: LucideIcon
   /** Where the choices on this page are saved */
   note?: string
-  adminOnly?: boolean
 }
 
 const DEVICE = 'Saved on this device.'
@@ -26,11 +25,7 @@ export const CATEGORIES: Category[] = [
   { id: 'remote', name: 'Remote playback', icon: MonitorSpeaker, note: DEVICE },
   { id: 'privacy', name: 'Privacy & data', icon: Lock, note: 'History and backups follow your profile; recent searches stay on this device.' },
   { id: 'about', name: 'About', icon: Info },
-  // Temporary: moves to /admin in step 3 of #92
-  { id: 'server', name: 'Server', icon: Server, note: 'Applies to everyone using this server.', adminOnly: true },
 ]
-
-export const visibleCategories = (isAdmin: boolean) => CATEGORIES.filter(c => isAdmin || !c.adminOnly)
 
 export const categoryPath = (id: CategoryId) => `/settings/${id}`
 
@@ -43,10 +38,12 @@ const LEGACY_HASHES: Record<string, CategoryId> = { '#hidden-channels': 'content
  * two-pane layout, which always has a category selected.
  */
 export function settingsRedirect(slug: string, hash: string, wide: boolean, isAdmin: boolean): string | null {
+  // Server settings moved to the admin area
+  if (slug === 'server') return isAdmin ? '/admin/server' : '/settings'
   if (!slug) {
     const legacy = LEGACY_HASHES[hash]
     if (legacy) return categoryPath(legacy) + hash
     return wide ? categoryPath('account') : null
   }
-  return visibleCategories(isAdmin).some(c => c.id === slug) ? null : '/settings'
+  return CATEGORIES.some(c => c.id === slug) ? null : '/settings'
 }

@@ -40,18 +40,11 @@ describe('Settings page', () => {
     expect(html).toContain('id="hidden-channels"')
   })
 
-  it('hides the server settings from non-admins', () => {
+  it('has no server settings, even for admins (they are in the admin area)', () => {
+    isAdmin = true
     const html = page('/settings') + render('server', 'appearance')
     expect(html).not.toContain('href="/settings/server"')
     expect(html).not.toContain('Trending country')
     expect(html).not.toContain('Everyone')
-  })
-
-  it('shows server settings labelled "Everyone" to admins', () => {
-    isAdmin = true
-    const html = render('server')
-    expect(html).toContain('Applies to everyone using this server.')
-    expect(html).toContain('Trending country')
-    expect(html).toContain('Everyone')
   })
 })

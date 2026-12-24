@@ -8,6 +8,7 @@ import com.chrupipe.services.archive.ArchiveKeys
 import com.chrupipe.services.archive.ArchiveVodRaw
 import com.chrupipe.services.archive.WubbyCatalogueParser
 import com.chrupipe.util.ArchiveTitles
+import com.chrupipe.database.readTransaction
 import org.jetbrains.exposed.sql.*
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
 import org.jetbrains.exposed.sql.transactions.transaction
@@ -100,12 +101,12 @@ object ArchiveRepository {
         added
     }
 
-    fun get(source: String, key: String): ArchiveVodRow? = transaction {
+    fun get(source: String, key: String): ArchiveVodRow? = readTransaction {
         ArchiveVodsTable.selectAll().where { (ArchiveVodsTable.archiveSource eq source) and (ArchiveVodsTable.key eq key) }
             .firstOrNull()?.toVod()
     }
 
-    fun all(source: String): List<ArchiveVodRow> = transaction {
+    fun all(source: String): List<ArchiveVodRow> = readTransaction {
         ArchiveVodsTable.selectAll().where { ArchiveVodsTable.archiveSource eq source }
             .orderBy(ArchiveVodsTable.streamStartUnix to SortOrder.DESC_NULLS_LAST, ArchiveVodsTable.part to SortOrder.DESC)
             .map { it.toVod() }
@@ -116,18 +117,18 @@ object ArchiveRepository {
         Unit
     }
 
-    fun count(source: String): Int = transaction {
+    fun count(source: String): Int = readTransaction {
         ArchiveVodsTable.selectAll().where { ArchiveVodsTable.archiveSource eq source }.count().toInt()
     }
 
-    fun latestDate(source: String): String? = transaction {
+    fun latestDate(source: String): String? = readTransaction {
         ArchiveVodsTable.select(ArchiveVodsTable.streamDate).where { ArchiveVodsTable.archiveSource eq source }
             .mapNotNull { it[ArchiveVodsTable.streamDate] }.maxOrNull()
     }
 
     // ── sync state (last sync times, backfill progress, last errors) ──
 
-    fun state(source: String, name: String): String? = transaction {
+    fun state(source: String, name: String): String? = readTransaction {
         ArchiveSyncStateTable.selectAll().where { (ArchiveSyncStateTable.archiveSource eq source) and (ArchiveSyncStateTable.name eq name) }
             .firstOrNull()?.get(ArchiveSyncStateTable.value)
     }
@@ -146,7 +147,7 @@ object ArchiveRepository {
 
     // ── Kick ──
 
-    fun kickIds(source: String): Set<String> = transaction {
+    fun kickIds(source: String): Set<String> = readTransaction {
         ArchiveVodsTable.select(ArchiveVodsTable.kickId).where { ArchiveVodsTable.archiveSource eq source }
             .mapNotNull { it[ArchiveVodsTable.kickId] }.toSet()
     }
@@ -240,7 +241,7 @@ object ArchiveRepository {
         added
     }
 
-    fun youtubeMeta(source: String): List<YoutubeMetaRow> = transaction {
+    fun youtubeMeta(source: String): List<YoutubeMetaRow> = readTransaction {
         ArchiveYoutubeMetaTable.selectAll().where { ArchiveYoutubeMetaTable.archiveSource eq source }.map { it.toMeta() }
     }
 

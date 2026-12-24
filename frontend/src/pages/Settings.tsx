@@ -11,7 +11,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import clsx from 'clsx'
 import { useAuth } from '../components/auth/AuthGate'
 import { useMediaQuery } from '../hooks/useMediaQuery'
-import { categoryPath, settingsRedirect, visibleCategories, type CategoryId } from './settings/categories'
+import { categoryPath, settingsRedirect, CATEGORIES, type CategoryId } from './settings/categories'
 import { useSummaries } from './settings/summaries'
 import type { ShowToast, ToastKind } from './settings/toast'
 import AccountSettingsPage from './settings/AccountSettingsPage'
@@ -23,7 +23,6 @@ import SponsorBlockSettings from './settings/SponsorBlockSettings'
 import RemoteSettings from './settings/RemoteSettings'
 import PrivacySettings from './settings/PrivacySettings'
 import AboutSettings from './settings/AboutSettings'
-import ServerSettings from './settings/ServerSettings'
 
 const PAGES: Record<CategoryId, (p: { showToast: ShowToast }) => ReactElement> = {
   account: AccountSettingsPage,
@@ -35,7 +34,6 @@ const PAGES: Record<CategoryId, (p: { showToast: ShowToast }) => ReactElement> =
   remote: RemoteSettings,
   privacy: PrivacySettings,
   about: AboutSettings,
-  server: ServerSettings,
 }
 
 export default function Settings() {
@@ -84,7 +82,7 @@ function SettingsView({ showToast }: { showToast: ShowToast }) {
   const redirect = settingsRedirect(slug, hash, wide, user.isAdmin)
   if (redirect) return <Navigate to={redirect} replace />
 
-  const category = visibleCategories(user.isAdmin).find(c => c.id === slug)
+  const category = CATEGORIES.find(c => c.id === slug)
   const Page = category && PAGES[category.id]
 
   return (
@@ -115,13 +113,12 @@ function SettingsView({ showToast }: { showToast: ShowToast }) {
 }
 
 function CategoryList({ selected, wide }: { selected?: CategoryId; wide: boolean }) {
-  const { user } = useAuth()
   const summaries = useSummaries()
   // The list scrolls by itself on short screens (a phone on its side), so every category stays in reach
   return (
     <nav aria-label="Settings categories" className={clsx(wide && 'sticky top-6 max-h-[calc(100dvh-12rem)] overflow-y-auto overscroll-y-contain')}>
       <ul className={clsx(wide ? 'space-y-1' : 'overflow-hidden rounded-xl bg-neutral-900 divide-y divide-neutral-800')}>
-        {visibleCategories(user.isAdmin).map(({ id, name, icon: Icon }) => (
+        {CATEGORIES.map(({ id, name, icon: Icon }) => (
           <li key={id}>
             <Link
               to={categoryPath(id)}

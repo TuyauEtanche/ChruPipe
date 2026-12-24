@@ -13,6 +13,7 @@ import com.chrupipe.models.MusicPlaylistEntry
 import com.chrupipe.models.MusicPlaylistSummary
 import com.chrupipe.models.MusicTrack
 import com.chrupipe.services.MusicService
+import com.chrupipe.database.readTransaction
 import org.jetbrains.exposed.sql.*
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.inList
@@ -55,7 +56,7 @@ object MusicLibraryRepository {
 
     // ── Liked songs ──────────────────────────────────────────
 
-    fun likes(userId: Int): List<MusicTrack> = transaction {
+    fun likes(userId: Int): List<MusicTrack> = readTransaction {
         MusicLikesTable.selectAll().where { MusicLikesTable.userId eq userId }
             .orderBy(MusicLikesTable.likedAt to SortOrder.DESC, MusicLikesTable.id to SortOrder.DESC)
             .map {
@@ -120,7 +121,7 @@ object MusicLibraryRepository {
             .map(::entryOf)
 
     /** Most recently changed first */
-    fun playlists(userId: Int): List<MusicPlaylistSummary> = transaction {
+    fun playlists(userId: Int): List<MusicPlaylistSummary> = readTransaction {
         MusicPlaylistsTable.selectAll().where { MusicPlaylistsTable.userId eq userId }
             .orderBy(MusicPlaylistsTable.updatedAt to SortOrder.DESC, MusicPlaylistsTable.id to SortOrder.DESC)
             .map { row ->
@@ -136,10 +137,10 @@ object MusicLibraryRepository {
             }
     }
 
-    fun playlist(userId: Int, id: Int): MusicPlaylistDetails? = transaction {
+    fun playlist(userId: Int, id: Int): MusicPlaylistDetails? = readTransaction {
         val row = MusicPlaylistsTable.selectAll()
             .where { (MusicPlaylistsTable.id eq id) and (MusicPlaylistsTable.userId eq userId) }
-            .firstOrNull() ?: return@transaction null
+            .firstOrNull() ?: return@readTransaction null
         MusicPlaylistDetails(id, row[MusicPlaylistsTable.name], row[MusicPlaylistsTable.updatedAt], entries(id))
     }
 
@@ -249,7 +250,7 @@ object MusicLibraryRepository {
 
     // ── Followed artists ─────────────────────────────────────
 
-    fun artists(userId: Int): List<FollowedArtist> = transaction {
+    fun artists(userId: Int): List<FollowedArtist> = readTransaction {
         MusicArtistsTable.selectAll().where { MusicArtistsTable.userId eq userId }
             .orderBy(MusicArtistsTable.name to SortOrder.ASC)
             .map {
@@ -298,7 +299,7 @@ object MusicLibraryRepository {
 
     // ── Saved albums and playlists ───────────────────────────
 
-    fun saved(userId: Int): List<MusicCollection> = transaction {
+    fun saved(userId: Int): List<MusicCollection> = readTransaction {
         MusicSavedTable.selectAll().where { MusicSavedTable.userId eq userId }
             .orderBy(MusicSavedTable.savedAt to SortOrder.DESC, MusicSavedTable.id to SortOrder.DESC)
             .map {
