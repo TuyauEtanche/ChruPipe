@@ -21,5 +21,7 @@ describe('filter chips', () => {
       <FilterChips options={[{ id: 'a', label: 'A' }]} value="a" onChange={() => {}} />)
     expect(home).toContain(picked)
     expect(library).toContain(picked)
+    // The X that shows everything again is as big as the chips
+    expect(library).toMatch(/min-h-11 min-w-11[^>]*aria-label="Show everything"|aria-label="Show everything"[^>]*min-h-11 min-w-11/)
   })
 })
