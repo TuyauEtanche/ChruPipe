@@ -6,6 +6,16 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.64.0 — 2026-12-24
+
+- The same menu on every side (#184). On phones, tap your circle at the top left:
+  the side's pages, then On this device, Settings, Admin, the light or dark theme
+  and the version. The ☰ button, the circle at the right and the theme button are
+  gone from the top bar.
+- On computers the circle at the top right holds the same items, and the theme
+  button moved into it.
+- The switch at the top now shows every name, on phones too.
+
 ## 2.63.0 — 2026-12-24
 
 - On the phone, the player now scrolls to cards under it: chapters you can tap, the
