@@ -26,8 +26,10 @@ import io.ktor.utils.io.readAvailable
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -37,6 +39,7 @@ import java.io.FileOutputStream
 import java.net.URI
 import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
+import java.sql.SQLException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
@@ -93,7 +96,9 @@ private fun storedPlan(download: DownloadModel): DownloadPlan? =
  * Fetches [url], following up to [MAX_REDIRECTS] redirects by hand. Every link,
  * the first and each redirect target, must pass [downloadUrlGuard] before it is
  * requested; a refused hop is never contacted. [block] gets the final response
- * (status not checked here) while its body can still be streamed.
+ * (status not checked here) while its body can still be streamed. When [block] fails, the
+ * response is cancelled first: Ktor's CIO client otherwise waits for the rest of a half-read
+ * body that nobody reads any more, and the failure never comes out (#146).
  */
 internal suspend fun <T> fetchChecked(
     url: String,
@@ -125,7 +130,12 @@ internal suspend fun <T> fetchChecked(
                     throw DownloadFailure("Unreadable redirect target")
                 }
             } else {
-                result = Result.success(block(response))
+                result = try {
+                    Result.success(block(response))
+                } catch (e: Throwable) {
+                    response.cancel("Stopped reading: ${e.javaClass.simpleName}")
+                    throw e
+                }
             }
         }
         result?.let { return it.getOrThrow() }
@@ -143,10 +153,44 @@ private const val DOWNLOAD_BUFFER_SIZE = 64 * 1024
 private const val PROGRESS_UPDATE_INTERVAL_MS = 500L
 private const val PROGRESS_UPDATE_BYTES = 1024L * 1024L
 
-/** Saves progress, and stops the download if its owner is over their limit */
+/** Stores how far a download is. Tests replace it. */
+internal var progressStore: (downloadId: Int, downloadedBytes: Long, totalBytes: Long) -> Unit =
+    { id, done, total -> DownloadRepository.updateProgress(id, done, total) }
+
+/**
+ * Saves progress, and stops the download if its owner is over their limit. A database that is
+ * busy for a moment doesn't stop it: the next megabyte tries again. The limit has its own try, so
+ * progress that can't be saved never switches it off.
+ */
 private fun reportProgress(downloadId: Int, downloadedBytes: Long, totalBytes: Long) {
-    DownloadRepository.updateProgress(downloadId, downloadedBytes, totalBytes)
-    DownloadQuota.checkWhileDownloading(downloadId)
+    try {
+        progressStore(downloadId, downloadedBytes, totalBytes)
+    } catch (e: SQLException) {
+        println("Download $downloadId: progress couldn't be saved (${e.javaClass.simpleName})")
+    }
+    try {
+        DownloadQuota.checkWhileDownloading(downloadId)
+    } catch (e: SQLException) {
+        println("Download $downloadId: its owner's limit couldn't be read (${e.javaClass.simpleName})")
+    }
+}
+
+private const val OUTCOME_ATTEMPTS = 10
+
+/**
+ * Stores how a download ended. Unlike progress this has no next time, and a download that
+ * ended without a note of it looks unfinished forever, so a busy database is asked again.
+ */
+internal suspend fun saveOutcome(retryDelayMs: Long = 2_000, save: () -> Unit) {
+    var attempt = 1
+    while (true) {
+        try {
+            return save()
+        } catch (e: SQLException) {
+            if (attempt++ >= OUTCOME_ATTEMPTS) throw e
+            delay(retryDelayMs)
+        }
+    }
 }
 
 /** Responds 403 and returns false if the signed-in user may not start a download */
@@ -185,12 +229,12 @@ private fun Application.launchDownload(
         // Over the limit (or downloads turned off): drop the partial file
         println("Download $downloadId stopped: ${e.message}")
         File(filePath).delete()
-        DownloadRepository.markFailed(downloadId)
+        saveOutcome { DownloadRepository.markFailed(downloadId) }
     } catch (e: Exception) {
         if (e is kotlinx.coroutines.CancellationException) throw e
         // Never log links with their signed query strings (or stack traces that carry them)
         println("Download $downloadId failed: ${DownloadSafety.redact(e.toString())}")
-        DownloadRepository.markFailed(downloadId)
+        saveOutcome { DownloadRepository.markFailed(downloadId) }
     } finally {
         downloadJobs.remove(downloadId)
         DownloadQuota.finished(downloadId)
@@ -227,11 +271,11 @@ private suspend fun runDownload(
     val outputFile = File(filePath)
     if (audio != null || subtitle != null) {
         muxDownload(downloadId, video.url, audio?.url, subtitle?.url, subtitleLanguage, outputFile, forPhone)
-        DownloadRepository.markCompleted(downloadId, outputFile.length())
+        saveOutcome { DownloadRepository.markCompleted(downloadId, outputFile.length()) }
         return
     }
     val size = singleFileDownload(downloadId, video.url, outputFile, resume)
-    DownloadRepository.markCompleted(downloadId, size)
+    saveOutcome { DownloadRepository.markCompleted(downloadId, size) }
 }
 
 /**

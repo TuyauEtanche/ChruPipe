@@ -7,11 +7,13 @@ import { Link } from 'react-router-dom'
 import {
   AlertCircle, ChevronDown, ChevronRight, Info, Loader, Play, PlayCircle, RotateCw, Shuffle, MonitorSmartphone, Trash2, X,
 } from 'lucide-react'
+import CoverImage from '../components/common/CoverImage'
 import TrackRow from '../music/TrackRow'
 import { playTracks } from '../music/player'
 import { playShuffled } from '../music/ListHeader'
 import type { MusicTrack } from '../types'
 import { setSongQuality, useOfflineStore } from '../offline/useOfflineStore'
+import { readCover } from '../offline/db'
 import { removeSaved, retrySaved } from '../offline/downloader'
 import {
   batchProgress, bytesUsed, formatBytes, isAppleMobile, isHomeScreenApp, listProgress, progressOf, savedSongsOf, sections,
@@ -23,17 +25,22 @@ import { podcastShowPath } from '../music/podcast'
 import { useAuth } from '../components/auth/AuthGate'
 import { useDownloads } from '../hooks'
 
-/** A blob: link for a saved cover, freed when no longer shown */
-export function useCoverUrl(item: Pick<OfflineItem, 'cover' | 'thumbnailUrl'>): string {
-  const [url, setUrl] = useState('')
-  useEffect(() => {
-    if (!item.cover) { setUrl(''); return }
-    const link = URL.createObjectURL(item.cover)
-    setUrl(link)
-    return () => URL.revokeObjectURL(link)
-  }, [item.cover])
+/** A blob: link for a saved cover, freed when no longer shown; '' while it's being read */
+export function useCoverUrl({ key, hasCover, thumbnailUrl }: Pick<OfflineItem, 'key' | 'hasCover' | 'thumbnailUrl'>): string {
   // The online picture while the saved one is missing (only shows with a connection)
-  return url || item.thumbnailUrl
+  const [url, setUrl] = useState(hasCover ? '' : thumbnailUrl)
+  useEffect(() => {
+    if (!hasCover) { setUrl(thumbnailUrl); return }
+    let gone = false
+    let link = ''
+    readCover(key).catch(() => undefined).then(cover => {
+      if (gone) return
+      if (cover) link = URL.createObjectURL(cover)
+      setUrl(link || thumbnailUrl)
+    })
+    return () => { gone = true; if (link) URL.revokeObjectURL(link) }
+  }, [key, hasCover, thumbnailUrl])
+  return url
 }
 
 export function trackOf(item: OfflineItem): MusicTrack {
@@ -209,7 +216,7 @@ export function SavedCovers({ items, className }: { items: OfflineItem[]; classN
 
 function Cover({ item }: { item: OfflineItem }) {
   const url = useCoverUrl(item)
-  return <img src={url} alt="" className="h-full w-full object-cover" />
+  return <CoverImage src={url} className="h-full w-full object-cover" />
 }
 
 function SongRow({ item, onPlay }: { item: OfflineItem; onPlay: () => void }) {
@@ -222,7 +229,7 @@ function VideoRow({ item }: { item: OfflineItem }) {
   return (
     <div className="flex items-center gap-3 rounded-xl bg-neutral-900 p-2 pr-3" data-testid="saved-video">
       <Link to={`/offline/video/${encodeURIComponent(item.id)}`} className="relative shrink-0" aria-label={`Play ${item.title}`}>
-        <img src={cover} alt="" className="aspect-video w-28 rounded-lg bg-neutral-800 object-cover" />
+        <CoverImage src={cover} className="aspect-video w-28 rounded-lg bg-neutral-800 object-cover" />
         <PlayCircle size={28} className="absolute inset-0 m-auto text-white opacity-90 drop-shadow" />
       </Link>
       <Link to={`/offline/video/${encodeURIComponent(item.id)}`} className="min-w-0 flex-1">
@@ -244,8 +251,10 @@ function VideoRow({ item }: { item: OfflineItem }) {
 function ProgressRow({ item }: { item: OfflineItem }) {
   const cover = useCoverUrl(item)
   const failed = item.status === 'failed'
+  const waiting = useOfflineStore(s => !!s.waiting[item.key])
   const status = failed
     ? item.error ?? "Couldn't download"
+    : waiting ? "Can't reach ChruPipe. Trying again…"
     : item.status === 'queued'
       ? 'Waiting'
       : item.status === 'preparing'
@@ -255,7 +264,7 @@ function ProgressRow({ item }: { item: OfflineItem }) {
           : formatBytes(item.bytes)
   return (
     <div className="flex items-center gap-3 rounded-xl bg-neutral-900 p-2 pr-3" data-testid="saving">
-      <img src={cover} alt="" className={`${item.kind === 'video' ? 'aspect-video w-20' : 'h-11 w-11'} shrink-0 rounded bg-neutral-800 object-cover`} />
+      <CoverImage src={cover} className={`${item.kind === 'video' ? 'aspect-video w-20' : 'h-11 w-11'} shrink-0 rounded bg-neutral-800 object-cover`} />
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm">{item.title}</p>
         <p className={`mt-0.5 flex items-start gap-1 text-xs ${failed ? 'text-red-400' : 'text-neutral-400'}`}>

@@ -13,6 +13,57 @@ menu. When releasing, bump `version` in `frontend/package.json` and
 - Background audio is now also in Settings → Video playback, and song download quality in
   Music & podcasts. Music diagnostics moved to About.
 
+## 2.44.8 — 2026-12-24
+
+- The "Up next" suggestion shows after every video, not only the first one, in
+  the page and in fullscreen (#139). From the second video in a row, progress is
+  also saved again when you pause or reach the end.
+
+## 2.44.7 — 2026-12-24
+
+- Podcast episodes that aren't downloaded should now start right away on an iPhone and
+  keep their sound when you skip ahead. Safari was reading a long episode's whole file
+  before playing it, and took it for twice its length. It now gets the episode as a
+  playlist of short parts, so it only fetches what it plays (#154).
+
+## 2.44.6 — 2026-12-24
+
+- Podcast episodes no longer load forever on an iPhone. The phone asks for the rest
+  of the file in one go, which YouTube can send at a trickle; the server now fetches
+  YouTube audio in 1 MB pieces and passes it on as the one answer the phone wants.
+- An episode saved on this device now plays from the device, also with no connection.
+  Until now it was streamed again each time.
+- Starting a song or an episode shows the player right away, also after a video and
+  when the sound is slow to start or fails. Before, only the row lit up.
+
+## 2.44.5 — 2026-12-24
+
+- The player no longer says "LIVE" while a video is still loading. It shows
+  "–:–– / –:––" until the length is known, and "LIVE" only for a real live
+  stream (#149).
+
+## 2.44.4 — 2026-12-24
+
+- A download this device can't store no longer starts over forever without a
+  word: after 3 tries it shows as failed, with the reason and a "Try again"
+  button. One that lost the connection says it's trying again (#146).
+- Saving a video no longer stalls on the server when its database is busy for a
+  moment: the download carries on. One that does fail, or that a server restart
+  cut off, is now reported as failed instead of "preparing" forever (#146).
+
+## 2.44.2 — 2026-12-24
+
+- Songs and videos saved on an iPhone no longer lose their cover (the blue square
+  with a question mark). Covers were kept inside each download's record, and
+  Safari deletes the picture whenever that record is updated; they are now kept
+  on their own. Covers already lost come back by themselves the next times the app
+  opens with a connection, and a picture that can't load shows a plain tile (#133).
+
+## 2.44.1 — 2026-12-23
+
+- A video YouTube won't give out (members-only, paid, private, age-restricted or
+  blocked in your country) now says so instead of "Could not load video."
+
 ## 2.44.0 — 2026-12-23
 
 - Turning a phone sideways while watching a video fills the screen with it, and

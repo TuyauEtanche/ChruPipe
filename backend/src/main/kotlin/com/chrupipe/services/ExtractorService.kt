@@ -270,7 +270,7 @@ object ExtractorService {
             com.chrupipe.services.podcast.RequestGate.tallied { t -> tally = t; StreamInfo.getInfo(service, url) }
         } catch (e: Exception) {
             e.rethrowGateRefusal()
-            throw IllegalArgumentException("Extraction failed for $url: ${e.message}")
+            throw videoUnavailable(e) ?: IllegalArgumentException("Extraction failed for $url: ${e.message}", e)
         }
         val extractedAt = System.nanoTime()
         try {
@@ -360,7 +360,8 @@ object ExtractorService {
             relatedVideos = related,
             service       = serviceKeyFromExtractorId(service.serviceId),
             thumbnailUrl  = streamInfo.thumbnails.lastOrNull()?.url ?: "",
-            chapters      = chaptersOf(streamInfo.streamSegments.map { it.title to it.startTimeSeconds }, streamInfo.duration)
+            chapters      = chaptersOf(streamInfo.streamSegments.map { it.title to it.startTimeSeconds }, streamInfo.duration),
+            isLive        = streamInfo.streamType == StreamType.LIVE_STREAM || streamInfo.streamType == StreamType.AUDIO_LIVE_STREAM
         )
     }
 

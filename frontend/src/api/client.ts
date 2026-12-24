@@ -601,6 +601,12 @@ export const podcastApi = {
     api.post<{ status: string; notBefore?: string | null }>(`/podcasts/subscriptions/${showId}/refresh`).then(r => r.data),
 }
 
+/** Why YouTube won't give out a video (members-only, private...), in the server's words; null for any other failure */
+export function videoUnavailableReason(error: unknown): string | null {
+  const data = (error as { response?: { data?: unknown } })?.response?.data as { error?: unknown; message?: unknown } | undefined
+  return data?.error === 'video_unavailable' && typeof data.message === 'string' ? data.message : null
+}
+
 /** The server's machine-readable error code (PodcastApiError.code), if any */
 export function apiErrorCode(error: unknown): string | null {
   const data = (error as { response?: { data?: unknown } })?.response?.data

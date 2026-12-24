@@ -31,7 +31,7 @@ import SponsorBlockTrack from '../components/video/SponsorBlockTrack'
 import PlayerControls from '../components/video/PlayerControls'
 import { SaveVideoButton } from '../offline/SaveButtons'
 import { useAuth } from '../components/auth/AuthGate'
-import { connectApi } from '../api/client'
+import { connectApi, videoUnavailableReason } from '../api/client'
 import { usePlayerBridge } from '../connect/usePlayerBridge'
 import { useWatchProgress } from '../hooks/useWatchProgress'
 import { useRotateFullscreen } from '../hooks/useRotateFullscreen'
@@ -88,7 +88,7 @@ export default function Watch() {
     ''
 
   // ─── Data fetching ────────────────────────────────────────
-  const { data: stream, isLoading, isError, refetch, dataUpdatedAt } = useStream(contentUrl)
+  const { data: stream, isLoading, isError, error: streamError, refetch, dataUpdatedAt } = useStream(contentUrl)
   // Bumped to rebuild the player from freshly fetched links (see reloadStream)
   const [reloadNonce, setReloadNonce] = useState(0)
   const { data: comments } = useComments(contentUrl)
@@ -159,12 +159,13 @@ export default function Watch() {
   const isYoutubeHls = stream?.service === 'youtube' && Boolean(hlsSourceUrl) && useHls
   // While this video plays on another device there is no <video> here. The effects that attach to the element
   // (HLS, subtitles, Up next, device reporting) are keyed on videoElementKey, so the key changes when the
-  // element appears ("Play here instead") and they run again.
+  // element appears ("Play here instead") and they run again. The same goes for a video that is still loading:
+  // without '#loading' the second HLS video in a row had the same key before and after its element appeared.
   const remoteActive = useConnectStore(selectRemoteActive)
   const pendingLoadId = useConnectStore(s => s.pendingLoad?.videoId)
   const [remoteFor, setRemoteFor] = useState<string | null>(null)
   const showRemote = Boolean(remoteActive && remoteFor === contentKey && pendingLoadId !== contentKey)
-  const videoElementKey = `${useHls ? `hls-${contentKey}` : effectivePlaybackUrl}#${reloadNonce}${showRemote ? '#remote' : ''}`
+  const videoElementKey = `${useHls ? `hls-${contentKey}` : effectivePlaybackUrl}#${reloadNonce}${showRemote ? '#remote' : ''}${stream ? '' : '#loading'}`
 
   /**
    * Fetches fresh video links and rebuilds the player at [position]. Used
@@ -647,7 +648,10 @@ export default function Watch() {
     )
   }
   if (isLoading) return <LoadingSpinner text="Loading video..." />
-  if (isError || !stream) return <ErrorMessage message="Could not load video." onRetry={refetch} />
+  if (isError || !stream) {
+    const reason = videoUnavailableReason(streamError)
+    return <ErrorMessage message={reason ?? 'Could not load video.'} onRetry={reason ? undefined : refetch} />
+  }
 
   return (
     <div className="flex flex-col lg:flex-row gap-6 p-6 max-w-screen-2xl mx-auto">
@@ -731,6 +735,7 @@ export default function Watch() {
                 ? { on: subtitlesEnabled, toggle: () => setSubtitlesEnabled(!subtitlesEnabled) }
                 : undefined}
               chapters={stream.chapters}
+              live={stream.isLive}
             />
           )}
 
