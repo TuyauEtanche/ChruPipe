@@ -11,6 +11,8 @@ import { jumpTo, playTracks, removeFromQueue, showPanel } from '../player'
 import { selectCurrentTrack, useMusicStore } from '../useMusicStore'
 import { artistIdOf, artistPath, isFollowing, useFollowed, useIsLiked, useToggleFollow, useToggleLike } from '../library'
 import TrackRow from '../TrackRow'
+import { PublisherBadge } from '../PodcastParts'
+import { isPublisherAudio } from '../playbackKind'
 
 export default function SidePanel() {
   const track = useMusicStore(selectCurrentTrack)
@@ -50,12 +52,14 @@ function PlayingView() {
           <div className="min-w-0">
             <p className="truncate text-xl font-bold">{track.title}</p>
             <Link to={artistPath(track)} className="block truncate text-sm text-neutral-400 hover:text-primary hover:underline">{track.artist}</Link>
+            {isPublisherAudio(track) && <PublisherBadge className="mt-1" />}
           </div>
-          <button type="button" onClick={() => toggleLike.mutate({ track, liked: !liked })}
+          {/* A like looks the track up on YouTube by its id, which a feed episode's id isn't */}
+          {track.youtubeId === undefined && <button type="button" onClick={() => toggleLike.mutate({ track, liked: !liked })}
             aria-label={liked ? 'Remove from liked songs' : 'Like'} aria-pressed={liked}
             className={clsx('shrink-0 rounded-full p-2 hover:bg-neutral-800', liked ? 'text-red-500' : 'text-neutral-400')}>
             <Heart size={20} fill={liked ? 'currentColor' : 'none'} />
-          </button>
+          </button>}
         </div>
 
         <ArtistCard />
