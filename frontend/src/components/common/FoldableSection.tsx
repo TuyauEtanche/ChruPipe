@@ -13,8 +13,10 @@ interface Props {
   id: string
   /** The category's name, for screen readers */
   label: string
-  /** What the heading shows; tapping it folds or unfolds */
+  /** What the fold button shows */
   heading: ReactNode
+  /** Makes it a real heading, kept on one line (the actions move below if they don't fit) */
+  isHeading?: boolean
   /** Buttons beside the heading, usable while folded */
   actions?: ReactNode
   /** Styles for the heading button, for a heading that's a card */
@@ -25,7 +27,7 @@ interface Props {
 }
 
 export default function FoldableSection({
-  id, label, heading, actions, buttonClassName = 'rounded-lg py-1', testId, className = 'mb-4', children,
+  id, label, heading, isHeading, actions, buttonClassName = 'rounded-lg py-1', testId, className = 'mb-4', children,
 }: Props) {
   const [open, setOpen] = useState(() => wasOpen(id))
   const toggle = () => {
@@ -33,15 +35,20 @@ export default function FoldableSection({
     setOpen(next)
     try { localStorage.setItem(storageKey(id), next ? 'open' : 'folded') } catch { /* private mode */ }
   }
+  const button = (
+    <button type="button" onClick={toggle} aria-expanded={open} data-testid={testId}
+      className={`flex min-h-11 w-full items-center gap-3 text-left ${buttonClassName}`}>
+      <span className={isHeading ? 'flex-1 whitespace-nowrap' : 'min-w-0 flex-1'}>{heading}</span>
+      <ChevronDown size={18} className={`shrink-0 text-neutral-500 transition-transform ${open ? 'rotate-180' : ''}`} />
+    </button>
+  )
   return (
     <section className={className} aria-label={label}>
       <div className="flex flex-wrap items-center gap-3">
-        <button type="button" onClick={toggle} aria-expanded={open} data-testid={testId}
-          className={`flex min-h-11 min-w-0 flex-1 items-center gap-3 text-left ${buttonClassName}`}>
-          <span className="min-w-0 flex-1">{heading}</span>
-          <ChevronDown size={18} className={`shrink-0 text-neutral-500 transition-transform ${open ? 'rotate-180' : ''}`} />
-        </button>
-        {actions}
+        {isHeading
+          ? <h2 className="flex-auto text-lg font-semibold text-neutral-200">{button}</h2>
+          : <div className="min-w-0 flex-1">{button}</div>}
+        {actions && <div className="flex gap-3">{actions}</div>}
       </div>
       {open && <div className="mt-2">{children}</div>}
     </section>

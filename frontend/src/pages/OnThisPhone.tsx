@@ -132,8 +132,7 @@ function CategorySection({ id, label, count, actions, children }: {
   children: ReactNode
 }) {
   return (
-    <FoldableSection id={id} label={label} actions={actions}
-      heading={<h2 className="text-lg font-semibold text-neutral-200">{label} · {count}</h2>}>
+    <FoldableSection id={id} label={label} actions={actions} isHeading heading={`${label} · ${count}`}>
       {children}
     </FoldableSection>
   )

@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import FoldableSection from './FoldableSection'
 
 const html = () => renderToStaticMarkup(
-  <FoldableSection id="songs" label="Songs" heading={<h2>Songs · 2</h2>} actions={<button>Shuffle</button>}>
+  <FoldableSection id="songs" label="Songs" isHeading heading="Songs · 2" actions={<button>Shuffle</button>}>
     <p>first song</p>
   </FoldableSection>,
 )
@@ -21,6 +21,11 @@ describe('FoldableSection', () => {
     expect(out).toContain('Shuffle')
     expect(out).toContain('aria-expanded="false"')
     expect(out).not.toContain('first song')
+  })
+
+  it('puts the heading around the button', () => {
+    stored(null)
+    expect(html()).toMatch(/<h2[^>]*><button[^>]*aria-expanded/)
   })
 
   it('opens again if it was left open', () => {
