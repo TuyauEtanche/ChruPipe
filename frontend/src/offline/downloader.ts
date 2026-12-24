@@ -22,7 +22,7 @@ import { downloadApi, extractorApi } from '../api/client'
 import { ALL_SPONSOR_CATEGORIES, fetchSponsorSegmentsOrThrow } from '../api/sponsorblock'
 import type { MusicTrack } from '../types'
 import { proxyMediaUrl } from '../utils/playback'
-import { deleteItem, deleteList, getItem, listItems, putItem, putList, resetItem, savePiece } from './db'
+import { deleteItem, deleteList, getItem, listItems, putCover, putItem, putList, resetItem, savePiece } from './db'
 import { exactLength, fitsOnPhone, pickPhoneStreams, pickSongAudio, pieceRange, totalSize } from './helpers'
 import { hideItem, hideList, refreshEstimate, refreshOffline, showItem, showList, useOfflineStore } from './useOfflineStore'
 import { isActive, listKey, offlineKey, type OfflineItem, type OfflineList, type VideoQuality } from './types'
@@ -74,7 +74,12 @@ export function setOfflineProfile(user: { id: number; canDownload: boolean } | n
   }
   if (!user) return
   listen()
-  void refreshOffline().then(() => { kick(); void refreshSegments() })
+  void refreshOffline().then(async () => {
+    kick()
+    // One after the other: both write the same items
+    await repairCovers()
+    await refreshSegments()
+  })
 }
 
 function listen() {
@@ -440,7 +445,7 @@ async function fetchSong(item: OfflineItem, signal: AbortSignal, whileDownloadin
     if (found.exact > 0) item = { ...item, duration: found.exact }
     return found.url
   }
-  const [url] = await Promise.all([lookUp(item).then(use), saveCover(item).then(c => { item = { ...item, cover: c.cover } })])
+  const [url] = await Promise.all([lookUp(item).then(use), saveCover(item).then(c => { item = { ...item, hasCover: c.hasCover } })])
   links.delete(`${item.id}:${item.songQuality ?? 'normal'}`)
   whileDownloading()
   return fetchPieces(item, url, SONG_PIECE_BYTES, signal, async () => use(await lookUp(item, true)))
@@ -547,16 +552,38 @@ async function fetchPieces(
   return item
 }
 
+/** Covers fetched again per app start */
+const COVERS_PER_START = 40
+/** A cover that takes longer is left for another time, so nothing waits on it */
+const COVER_TIMEOUT_MS = 20_000
+
+/** On app start (online): fetches covers that are missing, one at a time */
+async function repairCovers(): Promise<void> {
+  try {
+    const owner = useOfflineStore.getState().owner
+    if (owner == null || isOffline()) return
+    const todo = (await listItems(owner))
+      .filter(i => i.status === 'done' && !i.hasCover && i.thumbnailUrl)
+      .slice(0, COVERS_PER_START)
+    for (const item of todo) {
+      if (useOfflineStore.getState().owner !== owner || isOffline()) return
+      await saveCover(item)
+    }
+  } catch { /* try again at the next start */ }
+}
+
 /** Keeps a copy of the cover so it shows with no connection */
 async function saveCover(item: OfflineItem): Promise<OfflineItem> {
-  if (item.cover || !item.thumbnailUrl) return item
+  if (item.hasCover || !item.thumbnailUrl) return item
   try {
-    const response = await fetch(proxyMediaUrl(item.thumbnailUrl))
+    const response = await fetch(proxyMediaUrl(item.thumbnailUrl), { signal: AbortSignal.timeout?.(COVER_TIMEOUT_MS) })
     if (!response.ok) return item
     const cover = await response.blob()
     if (!cover.type.startsWith('image/') || cover.size > 2_000_000) return item
-    const updated = { ...item, cover }
-    await putItem(updated)
+    // The item as it is now: `item` can be old by the time the picture is here
+    // (kept by hand meanwhile, or removed, and then it must not come back)
+    const updated = await putCover(item.key, await cover.arrayBuffer(), cover.type)
+    if (!updated) return item
     showItem(updated)
     return updated
   } catch {
@@ -597,6 +624,7 @@ async function letScreenSleep() {
 export const testing = {
   run,
   refreshSegments,
+  repairCovers,
   isConnectionProblem,
   busy: () => workers > 0,
   stop: () => {
