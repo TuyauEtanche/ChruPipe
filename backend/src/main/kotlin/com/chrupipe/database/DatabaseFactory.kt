@@ -12,6 +12,9 @@ import java.io.File
 import java.sql.Connection
 import java.sql.DriverManager
 import java.sql.SQLException
+import com.chrupipe.features.archive.ArchiveSyncStateTable
+import com.chrupipe.features.archive.ArchiveVodsTable
+import com.chrupipe.features.archive.ArchiveYoutubeMetaTable
 
 /**
  * A transaction for work that only reads. It doesn't take SQLite's write lock, so it doesn't wait
