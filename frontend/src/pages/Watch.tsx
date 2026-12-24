@@ -16,6 +16,7 @@
  * - Related videos sidebar
  */
 
+import { isVisible } from '../utils/visibleVideos'
 import { useParams, useSearchParams, useNavigate } from 'react-router-dom'
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react'
 import Hls from 'hls.js'
@@ -114,6 +115,7 @@ export default function Watch() {
     backgroundAudioMode, setBackgroundAudioMode,
     sponsorBlockEnabled,
     hideShorts,
+    hideMembersOnly,
   } = useAppStore()
 
   // ─── Local UI state ───────────────────────────────────────
@@ -159,12 +161,13 @@ export default function Watch() {
   const isYoutubeHls = stream?.service === 'youtube' && Boolean(hlsSourceUrl) && useHls
   // While this video plays on another device there is no <video> here. The effects that attach to the element
   // (HLS, subtitles, Up next, device reporting) are keyed on videoElementKey, so the key changes when the
-  // element appears ("Play here instead") and they run again.
+  // element appears ("Play here instead") and they run again. The same goes for a video that is still loading:
+  // without '#loading' the second HLS video in a row had the same key before and after its element appeared.
   const remoteActive = useConnectStore(selectRemoteActive)
   const pendingLoadId = useConnectStore(s => s.pendingLoad?.videoId)
   const [remoteFor, setRemoteFor] = useState<string | null>(null)
   const showRemote = Boolean(remoteActive && remoteFor === contentKey && pendingLoadId !== contentKey)
-  const videoElementKey = `${useHls ? `hls-${contentKey}` : effectivePlaybackUrl}#${reloadNonce}${showRemote ? '#remote' : ''}`
+  const videoElementKey = `${useHls ? `hls-${contentKey}` : effectivePlaybackUrl}#${reloadNonce}${showRemote ? '#remote' : ''}${stream ? '' : '#loading'}`
 
   /**
    * Fetches fresh video links and rebuilds the player at [position]. Used
@@ -241,17 +244,17 @@ export default function Watch() {
     return () => { current = false }
   }, [listId])
   const playlistPos = playlistPosition(playlistCtx, contentKey, listIndex, listResume)
-  const upNextInputs = useRef({ queue, history, autoplay, hideShorts, stream, contentKey, listId, listIndex, listResume })
-  upNextInputs.current = { queue, history, autoplay, hideShorts, stream, contentKey, listId, listIndex, listResume }
+  const upNextInputs = useRef({ queue, history, autoplay, hideShorts, hideMembersOnly, stream, contentKey, listId, listIndex, listResume })
+  upNextInputs.current = { queue, history, autoplay, hideShorts, hideMembersOnly, stream, contentKey, listId, listIndex, listResume }
   useEffect(() => { setUpNext(null) }, [contentKey])
   useEffect(() => {
     const video = videoRef.current
     if (!video) return
     const onEnded = () => {
-      const { queue, history, autoplay, hideShorts, stream, contentKey, listId, listIndex, listResume } = upNextInputs.current
+      const { queue, history, autoplay, hideShorts, hideMembersOnly, stream, contentKey, listId, listIndex, listResume } = upNextInputs.current
       if (!stream) return
       setUpNext(pickUpNext(queue, stream.relatedVideos, {
-        currentId: contentKey, autoplay, hideShorts,
+        currentId: contentKey, autoplay, hideShorts, hideMembersOnly,
         playlistNext: listId ? playlistNext(loadContext(listId), contentKey, listIndex, listResume) : null,
         isWatched: (id, duration) => isWatched(history?.find(h => h.videoId === id), duration),
       }))
@@ -998,7 +1001,7 @@ export default function Watch() {
           {queue.length > 0 ? 'Related' : 'Up Next'}
         </h3>
         <div className="space-y-3">
-          {stream.relatedVideos.filter(video => !(hideShorts && video.isShort)).map(video => (
+          {stream.relatedVideos.filter(video => isVisible(video, { hideShorts, hideMembersOnly })).map(video => (
             <VideoCard key={video.id} video={video} />
           ))}
         </div>

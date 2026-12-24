@@ -4,6 +4,7 @@ import { feedApi } from '../api/client'
 import { AT_TOP_PX, hasNewVideos, readPlace, savePlace, type HomePlace } from '../pages/homePlace'
 import { useAppStore } from '../store/useAppStore'
 import type { VideoModel } from '../types'
+import { isVisible } from '../utils/visibleVideos'
 import { HOME_PAGE_SIZE } from '.'
 
 const scroller = (el: Element | null) => el?.closest('main') ?? null
@@ -45,8 +46,8 @@ export function useHomeRefresh(
       return
     }
     feedApi.getHome(0, HOME_PAGE_SIZE).then(fresh => {
-      const hideShorts = useAppStore.getState().hideShorts
-      if (hasNewVideos(latest.current, hideShorts ? fresh.filter(v => !v.isShort) : fresh)) setHasNew(true)
+      const settings = useAppStore.getState()
+      if (hasNewVideos(latest.current, fresh.filter(v => isVisible(v, settings)))) setHasNew(true)
     }).catch(() => { /* the next refresh checks again */ })
   }, [root, lastRefreshAt, refetch])
 

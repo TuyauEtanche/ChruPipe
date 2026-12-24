@@ -14,7 +14,7 @@ import { useFeedStatus, useHomeFeed, useSubscriptions } from '../hooks'
 import { useLoadMoreOnScroll } from '../hooks/useLoadMoreOnScroll'
 import { useHomeRefresh, useKeepPlace, useSavedPlace } from '../hooks/useHomePlace'
 import { useAuth } from '../components/auth/AuthGate'
-import VideoGrid, { useWithoutShorts, VideoGridSkeleton } from '../components/video/VideoGrid'
+import VideoGrid, { useVisibleVideos, VideoGridSkeleton } from '../components/video/VideoGrid'
 import { filterByRecency, RECENCY_LABELS, RECENCY_ORDER, type Recency } from './homeRecency'
 import { LoadingSpinner, EmptyState, ErrorMessage } from '../components/common'
 
@@ -32,7 +32,7 @@ export default function Home() {
     const seen = new Set<string>()
     return (data?.pages ?? []).flat().filter(v => !seen.has(v.id) && seen.add(v.id))
   }, [data])
-  const visible = useWithoutShorts(videos)
+  const visible = useVisibleVideos(videos)
   // The recency chips only filter what is already loaded: no extra requests
   const userId = useAuth().user.id
   const place = useSavedPlace(userId)
