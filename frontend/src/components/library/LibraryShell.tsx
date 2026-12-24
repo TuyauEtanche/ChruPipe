@@ -31,4 +31,4 @@ export default function LibraryShell({ label, title, to, action, controls, width
 }
 
 /** Videos and Archive: narrower than Music's, so a video loses little room */
-export const PANEL_WIDTH = 'w-56 lg:w-72'
+export const PANEL_WIDTH = 'w-56 2xl:w-72'
