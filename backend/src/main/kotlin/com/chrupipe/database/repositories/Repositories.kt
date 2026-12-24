@@ -353,9 +353,22 @@ object PlaylistRepository {
         PlaylistsTable.deleteWhere { PlaylistsTable.id eq id }
     }
 
-    /** Returns false if the playlist isn't this user's */
+    /** This user's playlists that hold the video, with the ids of its entries (old playlists can hold it twice) */
+    fun containing(userId: Int, videoId: String): List<PlaylistMembership> = transaction {
+        (PlaylistItemsTable innerJoin PlaylistsTable)
+            .select(PlaylistItemsTable.playlistId, PlaylistItemsTable.id)
+            .where { (PlaylistsTable.userId eq userId) and (PlaylistItemsTable.videoId eq videoId) }
+            .groupBy({ it[PlaylistItemsTable.playlistId] }, { it[PlaylistItemsTable.id] })
+            .map { (playlistId, itemIds) -> PlaylistMembership(playlistId, itemIds) }
+    }
+
+    /** Returns false if the playlist isn't this user's. A video already in the playlist is not added again. */
     fun addVideo(userId: Int, playlistId: Int, request: AddToPlaylistRequest): Boolean = transaction {
         if (!owns(userId, playlistId)) return@transaction false
+        val alreadyThere = PlaylistItemsTable.selectAll()
+            .where { (PlaylistItemsTable.playlistId eq playlistId) and (PlaylistItemsTable.videoId eq request.videoId) }
+            .count() > 0
+        if (alreadyThere) return@transaction true
         // After the last one, even if videos were removed (a count would reuse
         // a position that's still taken and scramble the order)
         val last = PlaylistItemsTable.position.max()

@@ -29,6 +29,12 @@ menu. When releasing, bump `version` in `frontend/package.json` and
   public.podcastindex.org and names itself there as StaveCast with its version.
   A refresh needs 15 GB of free disk. The list is left out of update backups.
 
+## 2.54.0 — 2026-12-24
+
+- The **⋮** menu has **Add to playlist**: your playlists with a check on those that
+  already hold the video, and a way to make a new one. Tapping a checked playlist
+  takes the video out, on the Watch page too, and a video is never added twice (#150).
+
 ## 2.53.0 — 2026-12-24
 
 - On the phone, the queue is now a sheet you pull up from the player and push down

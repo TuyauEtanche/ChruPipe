@@ -237,6 +237,13 @@ data class PlaylistModel(
     val thumbnailUrl: String? = null
 )
 
+/** One playlist that holds a video, and the ids of its entries there */
+@Serializable
+data class PlaylistMembership(
+    val playlistId: Int,
+    val itemIds: List<Int>
+)
+
 @Serializable
 data class PlaylistWithVideos(
     val id: Int,

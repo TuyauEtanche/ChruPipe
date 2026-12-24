@@ -228,6 +228,11 @@ export interface PlaylistModel {
   thumbnailUrl?: string
 }
 
+export interface PlaylistMembership {
+  playlistId: number
+  itemIds: number[]
+}
+
 export interface PlaylistVideoModel {
   id: number
   videoId: string
