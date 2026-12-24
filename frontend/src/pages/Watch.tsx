@@ -35,6 +35,7 @@ import { connectApi } from '../api/client'
 import { usePlayerBridge } from '../connect/usePlayerBridge'
 import { useWatchProgress } from '../hooks/useWatchProgress'
 import { useRotateFullscreen } from '../hooks/useRotateFullscreen'
+import { useAnimatedFullscreen } from '../hooks/useAnimatedFullscreen'
 import { startSecondsParam } from '../music/podcast'
 import { selectRemoteActive, useConnectStore } from '../connect/useConnectStore'
 import RemotePlayerCard from '../connect/RemotePlayerCard'
@@ -119,7 +120,7 @@ export default function Watch() {
   // ─── Local UI state ───────────────────────────────────────
   const videoRef = useRef<HTMLVideoElement>(null)
   const playerShellRef = useRef<HTMLDivElement>(null)
-  const [playerFullscreen, setPlayerFullscreen] = useState(false)
+  const [playerFullscreen, setPlayerFullscreen] = useAnimatedFullscreen(playerShellRef)
   const trackRef = useRef<HTMLTrackElement>(null)
   const hlsRef = useRef<Hls | null>(null)
   const pendingPlaybackPositionRef = useRef<number | null>(null)
