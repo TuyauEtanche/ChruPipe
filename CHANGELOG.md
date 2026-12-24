@@ -6,13 +6,29 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
-## 2.50.0 — 2026-12-24
+## 2.51.0 — 2026-12-24
 
 - Every suggested video now has a **⋮** menu: Play next, Add to queue, Watch later,
   Download to this device (720p or 480p), Share, Mark as watched and, on Popular,
   Don't show this channel. It replaces the small buttons on the card. A short message
   confirms what happened, with **Undo** for watched; undoing also brings back where
   you had stopped (#150).
+
+## 2.50.1 — 2026-12-24
+
+- The mini player no longer lets you like a podcast episode as a song. Episodes get
+  a "Back 15 seconds" button there instead. An episode you already liked stays in
+  Liked songs until you remove it (#153).
+- In the light theme the player's seek bar and play button were nearly invisible.
+  The phone's Now Playing screen is now always dark, and the computer's player bar
+  follows the theme (#153).
+
+## 2.50.0 — 2026-12-24
+
+- Settings are split into categories; on desktop they use the full width. On a phone you
+  pick a category from a list that shows what is set now (Refs #92).
+- Background audio is now also in Settings → Video playback, and song download quality in
+  Music & podcasts. Music diagnostics moved to About.
 
 ## 2.49.1 — 2026-12-24
 
@@ -246,7 +262,6 @@ menu. When releasing, bump `version` in `frontend/package.json` and
   page now always shows Videos, Shorts, Live and Playlists, in YouTube's order,
   even when one is empty, and Shorts and Live open their own lists that load as
   you scroll (Refs #95).
-
 
 ## 2.37.0 — 2026-12-21
 

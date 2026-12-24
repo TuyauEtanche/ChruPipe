@@ -46,7 +46,7 @@ export function SeekBar({ className }: { className?: string }) {
 function PlayButton({ playing, loading }: { playing: boolean; loading: boolean }) {
   return (
     <button type="button" onClick={() => { void toggle() }} aria-label={playing ? 'Pause' : 'Play'}
-      className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-black transition-transform hover:scale-105">
+      className="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-surface transition-transform hover:scale-105">
       {loading ? <Loader2 size={18} className="animate-spin" />
         : playing ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" className="ml-0.5" />}
     </button>

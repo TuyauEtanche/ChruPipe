@@ -6,7 +6,7 @@ import { HiddenChannelsList } from './HiddenChannelsSettings'
 import { menuEntries } from '../videoMenu/menuEntries'
 import type { VideoModel } from '../types'
 import popularPage from '../pages/Popular.tsx?raw'
-import settingsPage from '../pages/Settings.tsx?raw'
+import contentSettings from '../pages/settings/ContentSettings.tsx?raw'
 
 const ID = 'UC' + '1'.repeat(22)
 const video = (id: string, uploaderUrl: string): VideoModel => ({
@@ -62,6 +62,7 @@ describe('Popular mix', () => {
     expect(popularPage).toContain('getPopular(activeService, seed, pageParam)')
     expect(popularPage).toContain('onHideChannel={hideChannel}')
     expect(popularPage).toContain('Undo')
+    expect(popularPage).toContain('to="/settings/content#hidden-channels"')
   })
 })
 
@@ -82,6 +83,6 @@ describe('Settings list of hidden channels', () => {
     expect(html).toContain('Loud Channel')
     expect(html).toContain('Show again')
     expect(renderToStaticMarkup(<HiddenChannelsList channels={[]} onShow={() => {}} />)).toContain('None.')
-    expect(settingsPage).toContain('<HiddenChannelsSettings />')
+    expect(contentSettings).toContain('<HiddenChannelsSettings />')
   })
 })
