@@ -18,7 +18,8 @@ class DirectoryStore(val dir: File = File(resolveDataDir(), "podcast-directory")
 
     /**
      * Exact title first; then shows Apple lists, then likely originals before likely copies, popularity and the
-     * number of episodes. Each word has to be in the title or the publisher; the last one may be unfinished.
+     * number of episodes. Each word has to be in the title or the publisher; the last one may be unfinished once it
+     * has [MIN_PREFIX] characters (shorter beginnings match millions of rows and are slow).
      * Null when there is no list yet.
      */
     fun search(query: String, limit: Int): List<PodcastDirectoryShow>? {
@@ -26,7 +27,7 @@ class DirectoryStore(val dir: File = File(resolveDataDir(), "podcast-directory")
         val words = query.split(SEPARATOR).filter { it.isNotEmpty() }.take(MAX_WORDS)
         if (words.isEmpty()) return emptyList()
         // Quoted, so nothing a person types is read as FTS5 syntax
-        val match = words.joinToString(" ") { "\"$it\"" } + "*"
+        val match = words.joinToString(" ") { "\"$it\"" } + if (words.last().length >= MIN_PREFIX) "*" else ""
         val config = SQLiteConfig().apply { setReadOnly(true) }
         config.createConnection("jdbc:sqlite:${file.absolutePath}").use { db ->
             db.prepareStatement(
@@ -61,6 +62,7 @@ class DirectoryStore(val dir: File = File(resolveDataDir(), "podcast-directory")
 
     private companion object {
         const val MAX_WORDS = 12
+        const val MIN_PREFIX = 3
         val SEPARATOR = Regex("[^\\p{L}\\p{M}\\p{N}]+")
     }
 }

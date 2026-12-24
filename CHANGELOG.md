@@ -14,6 +14,11 @@ menu. When releasing, bump `version` in `frontend/package.json` and
   public.podcastindex.org and names itself there as StaveCast with its version.
   A refresh needs 15 GB of free disk. The list is left out of update backups.
 
+- Settings are split into categories; on desktop they use the full width. On a phone you
+  pick a category from a list that shows what is set now (Refs #92).
+- Background audio is now also in Settings → Video playback, and song download quality in
+  Music & podcasts. Music diagnostics moved to About.
+
 ## 2.49.1 — 2026-12-24
 
 - Home no longer jumps back to the first 40 videos when your subscriptions are

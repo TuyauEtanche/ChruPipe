@@ -20,7 +20,7 @@ interface DirectorySource {
     suspend fun database(target: File, check: () -> Unit): String?
 
     /** Index id to confidence (0..1) of the feeds that look like copies of another feed */
-    suspend fun copies(): Map<Long, Double>
+    suspend fun copies(check: () -> Unit): Map<Long, Double>
 }
 
 /**
@@ -42,8 +42,10 @@ class PodcastIndexSource(
             response.headers[HttpHeaders.ETag]
         }
 
-    override suspend fun copies(): Map<Long, Double> = request("lookalike_feeds_all.csv") { response ->
-        response.bodyAsChannel().toInputStream().use { LookalikeCsv.copies(Capped(it, MAX_CSV_BYTES).bufferedReader()) }
+    override suspend fun copies(check: () -> Unit): Map<Long, Double> = request("lookalike_feeds_all.csv") { response ->
+        response.bodyAsChannel().toInputStream().use {
+            LookalikeCsv.copies(Capped(DirectoryArchive.CheckedInput(it, check), MAX_CSV_BYTES).bufferedReader())
+        }
     } ?: emptyMap()
 
     private suspend fun <T : Any> request(

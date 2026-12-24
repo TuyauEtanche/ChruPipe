@@ -1,6 +1,7 @@
 package com.chrupipe.services.podcast.directory
 
 import java.io.File
+import java.io.FilterInputStream
 import java.io.IOException
 import java.io.InputStream
 import java.util.zip.GZIPInputStream
@@ -17,7 +18,8 @@ object DirectoryArchive {
 
     /** @param check called between chunks; throws to stop (shutdown) */
     fun unpack(tgz: InputStream, target: File, maxBytes: Long, check: () -> Unit = {}) {
-        val input = GZIPInputStream(tgz, 64 * 1024)
+        // Checked on every read too: a stream can keep arriving without ever unpacking to anything
+        val input = GZIPInputStream(CheckedInput(tgz, check), 64 * 1024)
         val header = ByteArray(BLOCK)
         val buffer = ByteArray(64 * 1024)
         var files = 0
@@ -36,7 +38,8 @@ object DirectoryArchive {
                 }
                 // Folders, and the headers some tar tools put in front of a file (long name, pax attributes)
                 '5', 'x', 'g', 'L' -> {
-                    metadata += size
+                    // The header block counts too: empty entries could otherwise go on for ever
+                    metadata += BLOCK + size
                     if (metadata > 1024 * 1024) throw IOException("the archive's headers are too large")
                     copy(input, size, buffer, check) {}
                     skipPadding(input, size, buffer)
@@ -45,6 +48,12 @@ object DirectoryArchive {
             }
         }
         if (files == 0) throw IOException("the archive holds no file")
+    }
+
+    /** Calls [check] before every read, so that it can stop the work */
+    internal class CheckedInput(input: InputStream, private val check: () -> Unit) : FilterInputStream(input) {
+        override fun read(): Int { check(); return super.read() }
+        override fun read(b: ByteArray, off: Int, len: Int): Int { check(); return super.read(b, off, len) }
     }
 
     private fun size(header: ByteArray): Long {

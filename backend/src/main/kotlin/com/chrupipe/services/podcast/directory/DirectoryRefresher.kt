@@ -2,6 +2,7 @@ package com.chrupipe.services.podcast.directory
 
 import org.slf4j.LoggerFactory
 import java.io.File
+import java.io.IOException
 import java.io.RandomAccessFile
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
@@ -47,7 +48,13 @@ class DirectoryRefresher(
         save(state)
 
         val context = coroutineContext
-        val check = { context.ensureActive() }
+        // A download that only trickles would otherwise never end. Not a coroutine timeout: that one would look
+        // like shutting down and stop the refresh loop.
+        val deadline = now().plus(MAX_RUN)
+        val check = {
+            context.ensureActive()
+            if (now().isAfter(deadline)) throw IOException("the refresh took longer than ${MAX_RUN.toHours()} hours")
+        }
         var unpacked: File? = null
         try {
             val version = source.version()
@@ -63,7 +70,7 @@ class DirectoryRefresher(
             }
             // Without the list of copies the shows are still worth having; they are only ordered less well
             val copies = try {
-                source.copies()
+                source.copies(check)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -134,5 +141,6 @@ class DirectoryRefresher(
         private const val WEEK_HOURS = 168L
         private val RETRY_AFTER: Duration = Duration.ofHours(24)
         private val MIN_AGE: Duration = Duration.ofDays(6)
+        private val MAX_RUN: Duration = Duration.ofHours(6)
     }
 }

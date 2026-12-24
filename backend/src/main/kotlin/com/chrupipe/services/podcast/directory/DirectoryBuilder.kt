@@ -76,10 +76,13 @@ class DirectoryBuilder(
             max != null -> "substr(\"$name\", 1, $max)"
             else -> "\"$name\""
         }
-        val select = "SELECT ${col("id")}, ${col("url", MAX_URL + 1)}, ${col("title", MAX_TEXT * 2)}, " +
-            "${col("itunesAuthor", MAX_TEXT * 2)}, ${col("itunesId")}, ${col("imageUrl", MAX_IMAGE_URL + 1)}, " +
-            "${col("language", 40)}, ${col("episodeCount")}, ${col("newestItemPubdate")}, ${col("popularityScore")} " +
-            "FROM podcasts WHERE ${col("episodeCount")} > 0" +
+        // A column declared INTEGER can still hold text of any size; only real numbers are read
+        fun num(name: String) =
+            if (name.lowercase() !in columns) "NULL" else "CASE WHEN typeof(\"$name\") = 'integer' THEN \"$name\" END"
+        val select = "SELECT ${num("id")}, ${col("url", MAX_URL + 1)}, ${col("title", MAX_TEXT * 2)}, " +
+            "${col("itunesAuthor", MAX_TEXT * 2)}, ${num("itunesId")}, ${col("imageUrl", MAX_IMAGE_URL + 1)}, " +
+            "${col("language", 40)}, ${num("episodeCount")}, ${num("newestItemPubdate")}, ${num("popularityScore")} " +
+            "FROM podcasts WHERE ${num("episodeCount")} > 0" +
             (if ("dead" in columns) " AND (dead IS NULL OR dead = 0)" else "")
         val latest = now().plus(2, ChronoUnit.DAYS).epochSecond
         val staleBefore = now().minus(5 * 365, ChronoUnit.DAYS).epochSecond
@@ -126,7 +129,11 @@ class DirectoryBuilder(
         }
         val connection = config.createConnection("jdbc:sqlite:${source.absolutePath}")
         try {
-            connection.createStatement().use { it.execute("PRAGMA trusted_schema=OFF") }
+            connection.createStatement().use {
+                it.execute("PRAGMA trusted_schema=OFF")
+                it.execute("PRAGMA cell_size_check=ON")
+                it.execute("PRAGMA mmap_size=0")
+            }
         } catch (e: Exception) {
             connection.close()
             throw e

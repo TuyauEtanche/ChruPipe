@@ -45,11 +45,14 @@ fun Route.podcastRoutes() {
             if (query.isEmpty()) return@get call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Type something to search for"))
             if (query.length > 200) return@get call.respond(HttpStatusCode.BadRequest, mapOf("error" to "That search is too long"))
             if (limit !in 1..50) return@get call.respond(HttpStatusCode.BadRequest, mapOf("error" to "limit must be 1 to 50"))
-            val found = withContext(Dispatchers.IO) {
-                // A list that can't be read is the same as none: search falls back to YouTube
-                runCatching { PodcastDirectory.store.search(query, limit) }
-                    .onFailure { call.application.environment.log.warn("podcast list unreadable: {}", it.javaClass.simpleName) }
-                    .getOrNull()
+            // A list that can't be read is the same as none: search falls back to YouTube
+            val found = try {
+                PodcastDirectory.search(query, limit)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                call.application.environment.log.warn("podcast list unreadable: {}", e.javaClass.simpleName)
+                null
             }
             call.respond(PodcastDirectorySearchResponse(found != null, found.orEmpty()))
         }

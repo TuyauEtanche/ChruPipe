@@ -8,6 +8,8 @@ import io.ktor.client.request.*
 import io.ktor.client.statement.*
 import io.ktor.http.*
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.*
 import java.io.ByteArrayInputStream
@@ -22,6 +24,7 @@ import java.time.Duration
 import java.time.Instant
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.zip.GZIPOutputStream
+import kotlin.random.Random
 import kotlin.test.*
 
 /** The server's copy of the public podcast list: unpacking, building, searching and refreshing it */
@@ -118,6 +121,12 @@ class PodcastDirectoryTest {
         assertFails { unpack(tar(file).copyOf(30)) }
     }
 
+    @Test
+    fun `endless empty folder entries are stopped`() {
+        val folders = Array(3000) { Triple("d$it/", '5', ByteArray(0)) }
+        assertFailsWith<IOException> { unpack(tar(*folders, Triple("a.db", '0', ByteArray(1)))) }
+    }
+
     // ── Building and searching ───────────────────────────────
 
     @Test
@@ -137,6 +146,37 @@ class PodcastDirectoryTest {
         assertEquals(1, store.search("crime", 1)!!.size)
         for (q in listOf("\"", "crime OR nothing", "title:crime", "NEAR(crime)", "*", "-")) store.search(q, 10)!!
         assertEquals(emptyList(), store.search("crime OR nothing", 10))
+    }
+
+    @Test
+    fun `a short last word is not a beginning`() {
+        build(*crimeJunkie)
+        assertEquals(emptyList(), store.search("crime ju", 10))
+        assertEquals(3, store.search("crime jun", 10)!!.size)
+    }
+
+    @Test
+    fun `only two searches run at once`() = runBlocking {
+        build(*crimeJunkie)
+        PodcastDirectory.override = store
+        repeat(2) { PodcastDirectory.searches.acquire() }
+        val third = async { PodcastDirectory.search("crime", 10) }
+        delay(200)
+        assertFalse(third.isCompleted)
+        repeat(2) { PodcastDirectory.searches.release() }
+        assertEquals(3, third.await()!!.size)
+    }
+
+    @Test
+    fun `text in a number column is not read as a number`() {
+        build(Feed(1, "Good one"))
+        val source = sourceDb(Feed(1, "Good one", apple = 5), Feed(2, "Bad one"), name = "text.db")
+        DriverManager.getConnection("jdbc:sqlite:${source.absolutePath}").use {
+            it.createStatement().execute("UPDATE podcasts SET itunesId = 'x', popularityScore = 'y' WHERE id = 1")
+            it.createStatement().execute("UPDATE podcasts SET episodeCount = 'many' WHERE id = 2")
+        }
+        assertEquals(1, DirectoryBuilder(now = { now }).build(source, store.file, emptyMap()))
+        assertNull(store.search("one", 10)!!.single().appleId)
     }
 
     @Test
@@ -194,14 +234,17 @@ class PodcastDirectoryTest {
     private inner class FakeSource(var database: File, var tag: String? = "v1") : DirectorySource {
         var downloads = 0
         var fail: Exception? = null
+        var takes: Duration = Duration.ZERO
         override suspend fun version() = tag
         override suspend fun database(target: File, check: () -> Unit): String? {
             downloads++
             database.copyTo(target, overwrite = true)
+            later(takes)
+            check()
             fail?.let { throw it }
             return tag
         }
-        override suspend fun copies() = emptyMap<Long, Double>()
+        override suspend fun copies(check: () -> Unit) = emptyMap<Long, Double>()
     }
 
     private fun refresher(source: DirectorySource, free: Long = 100L shl 30) =
@@ -251,6 +294,15 @@ class PodcastDirectoryTest {
     }
 
     @Test
+    fun `a refresh that takes too long fails and keeps the old list`() = runBlocking {
+        build(Feed(1, "Show one"))
+        val source = FakeSource(sourceDb(Feed(2, "Show two")), tag = "v2")
+        source.takes = Duration.ofHours(7)
+        assertEquals(DirectoryRefresher.Outcome.FAILED, refresher(source).tick())
+        assertEquals(listOf("Show one"), titles())
+    }
+
+    @Test
     fun `nothing is downloaded without 15 GB free`() = runBlocking {
         build(Feed(1, "Show one"))
         val source = FakeSource(sourceDb(Feed(2, "Show two")))
@@ -264,7 +316,9 @@ class PodcastDirectoryTest {
     fun `the download names the app and unpacks while it arrives`() {
         val agents = CopyOnWriteArrayList<String>()
         val methods = CopyOnWriteArrayList<String>()
-        val archive = tar(Triple("./podcastindex_feeds.db", '0', ByteArray(300_000) { 7 }))
+        // Random bytes don't compress, so the archive really arrives in many pieces
+        val data = Random(1).nextBytes(3 * 1024 * 1024)
+        val archive = tar(Triple("./podcastindex_feeds.db", '0', data))
         val server = HttpServer.create(InetSocketAddress(InetAddress.getByName("127.0.0.1"), 0), 0)
         server.createContext("/podcastindex_feeds.db.tgz") { x ->
             agents += x.requestHeaders.getFirst("User-Agent")
@@ -284,7 +338,7 @@ class PodcastDirectoryTest {
                 assertEquals("\"v7\"", source.version())
                 assertEquals("\"v7\"", source.database(target) {})
             }
-            assertEquals(300_000, target.length())
+            assertContentEquals(data, target.readBytes())
             assertEquals(listOf("HEAD", "GET"), methods.toList())
             assertTrue(agents.all { it.matches(Regex("StaveCast/\\d+\\.\\d+\\.\\d+")) }, agents.toString())
         } finally {
