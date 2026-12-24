@@ -6,6 +6,14 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.57.0 — 2026-12-24
+
+- Groundwork for finding each podcast once, with its publisher (#157); nothing
+  changes on screen yet. The server now keeps its own copy of Podcast Index's
+  public show list, refreshed weekly. To get it, it contacts
+  public.podcastindex.org and names itself there as StaveCast with its version.
+  A refresh needs 15 GB of free disk. The list is left out of update backups.
+
 ## 2.56.0 — 2026-12-24
 
 - **Hide this video** in the **⋮** menu takes a video out of Home, Subscriptions,
