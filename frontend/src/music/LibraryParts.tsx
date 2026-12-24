@@ -3,7 +3,7 @@
  * filter chips, the sort sheet, list or grid, rows and tiles with their
  * downloaded badge, and the "Downloading 3 of 12" bar.
  */
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { ArrowDown, ArrowUpDown, Check, Heart, LayoutGrid, List, ListMusic, Loader, MonitorSmartphone, X } from 'lucide-react'
 import clsx from 'clsx'
@@ -12,6 +12,7 @@ import { CoverMosaic } from './ListHeader'
 import { useMusicStore } from './useMusicStore'
 import { setLibraryFilter, setLibrarySort, setLibraryView } from './useYourLibrary'
 import { LIBRARY_FILTERS, LIBRARY_SORTS, type LibraryItem } from './yourLibrary'
+import BottomSheet from '../components/ui/BottomSheet'
 
 export function FilterChips({ className }: { className?: string }) {
   const filter = useMusicStore(s => s.libraryFilter)
@@ -53,28 +54,22 @@ export function SortButton() {
 
 function SortSheet({ onClose }: { onClose: () => void }) {
   const sort = useMusicStore(s => s.librarySort)
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
   return (
-    <div className="fixed inset-0 z-[110] flex items-end justify-center bg-black/60 sm:items-center" onClick={onClose}>
-      <div role="dialog" aria-label="Sort by"
-        className="w-full rounded-t-2xl bg-neutral-900 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-2xl sm:max-w-sm sm:rounded-2xl"
-        onClick={e => e.stopPropagation()}>
+    <BottomSheet onClose={onClose} label="Sort by" zClass="z-[110]"
+      className="w-full rounded-t-2xl bg-neutral-900 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-2xl sm:max-w-sm sm:rounded-2xl">
+      {close => (<>
         <h2 className="mb-2 px-2 text-base font-semibold">Sort by</h2>
         {LIBRARY_SORTS.map(s => (
           <button key={s.id} type="button" aria-pressed={sort === s.id}
-            onClick={() => { setLibrarySort(s.id); onClose() }}
+            onClick={() => { setLibrarySort(s.id); close() }}
             className={clsx('flex w-full items-center justify-between rounded-lg px-2 py-3 text-left hover:bg-neutral-800',
               sort === s.id ? 'text-red-400' : 'text-primary')}>
             {s.label}
             {sort === s.id && <Check size={18} />}
           </button>
         ))}
-      </div>
-    </div>
+      </>)}
+    </BottomSheet>
   )
 }
 

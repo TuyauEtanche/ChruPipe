@@ -129,10 +129,7 @@ function ShowSettings({ show, sub }: { show: PodcastShow; sub: PodcastSubscripti
   const close = useCallback(() => setOpen(false), [])
   const loaded = () => qc.getQueriesData<{ pages: { episodes: PodcastEpisode[] }[] }>({ queryKey: ['podcast-episodes', show.id] })
     .flatMap(([, data]) => data?.pages.flatMap(p => p.episodes) ?? [])
-  const markAll = () => {
-    markEpisodesPlayed(loaded())
-    setOpen(false)
-  }
+  const markAll = () => markEpisodesPlayed(loaded())
   return (
     <span ref={button} className="contents">
       <ShowSettingsButton onClick={() => setOpen(true)} />
