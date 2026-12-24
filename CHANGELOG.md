@@ -12,6 +12,14 @@ menu. When releasing, bump `version` in `frontend/package.json` and
   the page and in fullscreen (#139). From the second video in a row, progress is
   also saved again when you pause or reach the end.
 
+## 2.44.2 — 2026-12-24
+
+- Songs and videos saved on an iPhone no longer lose their cover (the blue square
+  with a question mark). Covers were kept inside each download's record, and
+  Safari deletes the picture whenever that record is updated; they are now kept
+  on their own. Covers already lost come back by themselves the next times the app
+  opens with a connection, and a picture that can't load shows a plain tile (#133).
+
 ## 2.44.1 — 2026-12-23
 
 - A video YouTube won't give out (members-only, paid, private, age-restricted or

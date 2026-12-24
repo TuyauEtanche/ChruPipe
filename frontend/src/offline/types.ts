@@ -67,7 +67,12 @@ export interface OfflineItem {
   preparedBytes?: number
   /** Failed tries in a row */
   attempts: number
-  /** Cover picture, so it shows with no connection */
+  /** Its cover picture is on the phone too (readCover() in db.ts), so it shows with no connection */
+  hasCover?: boolean
+  /**
+   * Before 2.44.2 the cover was kept here. Only db.ts reads it, to move it
+   * out: never put a Blob in an item (see "Covers" in db.ts)
+   */
   cover?: Blob
   /** Songs: saved on its own (from its menu), not only as part of a list */
   alone?: boolean
