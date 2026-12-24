@@ -1,8 +1,8 @@
 /**
  * Podcasts in ChruPipe Music: the pieces the screens share. A show row
  * (search results, Your Library), an episode row (show page), the "Watch
- * video" action and the podcast controls under the player (speed, 15 s back,
- * 30 s forward, sleep timer).
+ * video" action and the buttons the players share (speed, 15 s back, 30 s
+ * forward, sleep timer, download).
  */
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
@@ -141,10 +141,10 @@ export function EpisodeRow({
 }
 
 /** Not saved (download icon) · downloading (ring) · saved (green check, tap to remove) · failed (retry) */
-function DownloadButton({ title, download, onDownload, onRemove }: {
-  title: string; download: EpisodeDownload; onDownload?: () => void; onRemove?: () => void
+export function DownloadButton({ title, download, onDownload, onRemove, className }: {
+  title: string; download: EpisodeDownload; onDownload?: () => void; onRemove?: () => void; className?: string
 }) {
-  const base = 'shrink-0 rounded-full p-2 hover:bg-neutral-700'
+  const base = clsx('shrink-0 rounded-full hover:bg-neutral-700', className ?? 'p-2')
   switch (download.state) {
     case 'saved':
       return (
@@ -267,7 +267,7 @@ export function SkipButton({ direction, size }: { direction: 'back' | 'forward';
     <button type="button" onClick={back ? rewind : forward} aria-label={`${back ? 'Back' : 'Forward'} ${s} seconds`}
       title={`${back ? 'Back' : 'Forward'} ${s} s`} className="relative rounded-full p-2 text-neutral-200 hover:bg-white/10">
       <Icon size={size} />
-      <span className="absolute inset-0 flex items-center justify-center text-[9px] font-bold">{s}</span>
+      <span className={clsx('absolute inset-0 flex items-center justify-center font-bold', size >= 30 ? 'text-xs' : 'text-[9px]')}>{s}</span>
     </button>
   )
 }
@@ -286,23 +286,6 @@ export function WatchButton({ track, size, inline = false }: { track: MusicTrack
       className={clsx('rounded-full p-2 hover:bg-white/10', shown ? 'text-red-400' : 'text-neutral-200')}>
       <Tv size={size} />
     </button>
-  )
-}
-
-/**
- * Phones (Now Playing): speed, 15 s back, 30 s forward, sleep timer and
- * Watch video for the episode in the player. Renders nothing for songs.
- */
-export function PodcastControls({ track, className }: { track: MusicTrack | null; className?: string }) {
-  if (!track || track.kind !== 'podcast') return null
-  return (
-    <div data-testid="podcast-controls" className={clsx('flex items-center justify-between', className)}>
-      <RateButton />
-      <SkipButton direction="back" size={22} />
-      <SkipButton direction="forward" size={22} />
-      <SleepButton size={20} />
-      <WatchButton track={track} size={20} inline />
-    </div>
   )
 }
 
