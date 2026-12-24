@@ -1,16 +1,16 @@
-/** The ⋮ on a video card. It never opens the video. */
+/** The ⋮ on a video card or list row. It never opens the video. */
 import type { MouseEvent } from 'react'
 import { MoreVertical } from 'lucide-react'
 import type { VideoModel } from '../types'
 import { openVideoMenu } from './videoMenuStore'
 
-export default function VideoMenuButton({ video, onHideChannel, suggestion }: {
-  video: VideoModel; onHideChannel?: (video: VideoModel) => void; suggestion?: boolean
+export default function VideoMenuButton({ video, onHideChannel, suggestion, noHide }: {
+  video: VideoModel; onHideChannel?: (video: VideoModel) => void; suggestion?: boolean; noHide?: boolean
 }) {
   const open = (event: MouseEvent<HTMLButtonElement>) => {
     event.preventDefault()
     event.stopPropagation()
-    openVideoMenu(video, { onHideChannel, suggestion, opener: event.currentTarget })
+    openVideoMenu(video, { onHideChannel, suggestion, noHide, opener: event.currentTarget })
   }
   return (
     <button

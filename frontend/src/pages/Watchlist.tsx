@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { useWatchlist, useRemoveFromWatchlist } from '../hooks'
 import { LoadingSpinner, EmptyState } from '../components/common'
-import WatchedButton from '../components/video/WatchedButton'
+import VideoMenuButton from '../videoMenu/VideoMenuButton'
+import { rowVideo } from '../videoMenu/rowVideo'
+import { useRowFocus } from '../videoMenu/useRowFocus'
 import { useNavigate } from 'react-router-dom'
 import { watchPath, thumbnailUrl } from '../utils/playback'
 import { Trash2, Download, Upload } from 'lucide-react'
@@ -58,6 +60,8 @@ export default function Watchlist() {
     }
   }
 
+  const rows = useRowFocus(data?.length ?? 0)
+
   if (isLoading) return <LoadingSpinner />
 
   return (
@@ -87,7 +91,7 @@ export default function Watchlist() {
         <EmptyState icon="🔖" title="Nothing saved to watch later"
           subtitle="Tap Save on any video to add it here." />
       ) : (
-        <div className="space-y-2">
+        <div className="space-y-2" {...rows}>
           {data.map((item) => (
             <div key={item.id} className="flex items-center gap-3 p-3 bg-neutral-900 rounded-xl hover:bg-neutral-800 transition-colors">
               <img
@@ -97,14 +101,11 @@ export default function Watchlist() {
                 onError={(e) => { (e.target as HTMLImageElement).style.display = 'none' }}
               />
               <div className="flex-1 min-w-0 cursor-pointer" onClick={() => navigate(watchPath({ id: item.videoId, url: item.url }))}>
-                <p className="font-medium text-sm line-clamp-2">{item.title}</p>
+                <p className="font-medium text-sm line-clamp-2 [overflow-wrap:anywhere]">{item.title}</p>
                 <p className="text-xs text-neutral-400 mt-1">{item.uploader}</p>
               </div>
-              <WatchedButton
-                video={{ id: item.videoId, title: item.title, uploader: item.uploader, thumbnailUrl: item.thumbnailUrl, duration: item.duration, url: item.url, service: item.service }}
-                className="shrink-0"
-              />
-              <button onClick={() => remove.mutate(item.id)}
+              <VideoMenuButton video={rowVideo(item)} noHide />
+              <button onClick={() => remove.mutate(item.id)} aria-label={`Remove ${item.title} from Watch later`} title="Remove from Watch later"
                 className="p-2 hover:bg-neutral-700 rounded-lg text-neutral-400 hover:text-primary transition-colors shrink-0">
                 <Trash2 size={16} />
               </button>
