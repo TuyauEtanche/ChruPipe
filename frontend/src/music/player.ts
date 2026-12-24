@@ -103,6 +103,8 @@ let endedAtRealEnd: string | null = null
  * saved against the new one.
  */
 let attached: { id: string; kind: PlaybackKind } | null = null
+/** Marked as played by hand: its time is not recorded again until it is played, sought or loaded again */
+let finished: string | null = null
 let lastProgressRecord = 0
 
 /**
@@ -176,6 +178,7 @@ function el(): HTMLAudioElement {
   a.addEventListener('play', () => {
     if (a.src === SILENT) return
     pauseOnPurpose = false
+    finished = null
     interruption = intentChanged(interruption)
     set({ playing: true, needsTap: false })
     registerLockScreenButtons()
@@ -487,6 +490,7 @@ function applyRate(track: MusicTrack | null = selectCurrentTrack(get())) {
 function saveProgress(now: boolean) {
   if (!audio || !attached || attached.kind !== 'podcast') return
   if (attached.id !== loadedId && !now) return
+  if (attached.id === finished) return
   // No metadata yet, or mid-seek: the time isn't the listener's position
   if (audio.readyState < 1 || audio.seeking || audio.src === SILENT) return
   const duration = attached.id === loadedId ? realDuration() : (Number.isFinite(audio.duration) ? audio.duration : 0)
@@ -664,6 +668,7 @@ async function load(track: MusicTrack, play: boolean, startAt = 0) {
   const token = ++loadToken
   interruption = intentChanged(interruption) // a new song: nothing left to resume
   saveProgress(true) // the song being left, before loadedId moves on
+  finished = null
   attached = null
   clearStall()
   streamMusic = null
@@ -1109,6 +1114,31 @@ export async function next(auto = false) {
   await load(track, true)
 }
 
+/**
+ * "Mark as played" on the episode in the player: marks it done, stops recording it (or the next time update
+ * would write "not finished" over the mark) and goes on as at its natural end, except that "repeat one"
+ * does not start it again, and a paused player stays paused.
+ */
+export async function finishEpisode() {
+  const { queue, index, duration, playing } = get()
+  const track = selectCurrentTrack(get())
+  if (!track || kindOf(track) !== 'podcast') return
+  saveProgress(true)
+  if (!episodeProgress.get(track.id)) episodeProgress.record(track.id, duration || track.duration, duration || track.duration)
+  episodeProgress.markDone(track.id)
+  episodeProgress.flush()
+  finished = track.id
+  const n = nextIndex(queue.length, index, 'off', false)
+  // An "end of episode" timer stops here, as does the end of the queue
+  if (sleep.trackEnded() || n < 0) {
+    await stopAtBoundary(n, index)
+    return
+  }
+  prime()
+  set({ index: n, resumeAt: 0 })
+  await load(get().queue[n], playing)
+}
+
 export async function previous() {
   const a = el()
   if (loadedId && a.currentTime > RESTART_AFTER_S) {
@@ -1176,6 +1206,7 @@ export function seek(seconds: number) {
   const a = el()
   if (!loadedId) { set({ resumeAt: Math.max(0, seconds), position: Math.max(0, seconds) }); return }
   const duration = realDuration() || get().duration
+  finished = null
   if (document.hidden) seekedWhileHidden = true
   musicLog('seek', { to: seconds, hidden: document.hidden })
   a.currentTime = Math.min(Math.max(0, seconds), Math.max(0, duration - 0.25))
