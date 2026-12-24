@@ -18,8 +18,11 @@ import java.sql.SQLException
  * for a writer. Inside an existing transaction it runs in that one, so it sees its uncommitted changes.
  * Never write in it: a transaction that reads and then writes must use `transaction`.
  */
-fun <T> readTransaction(block: Transaction.() -> T): T =
-    TransactionManager.currentOrNull()?.block() ?: transaction(DatabaseFactory.reads) { block() }
+fun <T> readTransaction(block: Transaction.() -> T): T {
+    // Not `?.block() ?:`, which would run a block that found nothing a second time, outside the transaction
+    val current = TransactionManager.currentOrNull()
+    return if (current != null) current.block() else transaction(DatabaseFactory.reads) { block() }
+}
 
 object DatabaseFactory {
 

@@ -5,6 +5,9 @@ import com.chrupipe.database.readTransaction
 import com.chrupipe.database.repositories.FeedRepository
 import com.chrupipe.database.repositories.UserRepository
 import com.chrupipe.database.tables.SessionsTable
+import com.chrupipe.database.tables.UsersTable
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
+import org.jetbrains.exposed.sql.deleteWhere
 import org.jetbrains.exposed.sql.selectAll
 import org.jetbrains.exposed.sql.transactions.transaction
 import org.jetbrains.exposed.sql.update
@@ -110,6 +113,19 @@ class DatabaseLockingTest {
     }
 
     @Test
+    fun `a read that finds nothing inside a transaction stays in that transaction`() {
+        DatabaseFactory.init(tempDatabase())
+        val id = addUser("gone").id
+        transaction {
+            UsersTable.deleteWhere { UsersTable.id eq id }
+            assertNull(UserRepository.getById(id))
+            var runs = 0
+            assertNull(readTransaction { runs++; null as String? })
+            assertEquals(1, runs)
+        }
+    }
+
+    @Test
     fun `a copy of the database with its log can be read and written without WAL being asked for`() {
         val file = tempDatabase()
         DatabaseFactory.init(file)
@@ -121,9 +137,9 @@ class DatabaseLockingTest {
             source.copyTo(File(copy.path + suffix))
         }
         open(copy).use { // as the older version opens it
-            assertEquals("copied", it.one("SELECT username FROM ${com.chrupipe.database.tables.UsersTable.tableName}"))
-            it.run("UPDATE ${com.chrupipe.database.tables.UsersTable.tableName} SET username = 'written'")
-            assertEquals("written", it.one("SELECT username FROM ${com.chrupipe.database.tables.UsersTable.tableName}"))
+            assertEquals("copied", it.one("SELECT username FROM ${UsersTable.tableName}"))
+            it.run("UPDATE ${UsersTable.tableName} SET username = 'written'")
+            assertEquals("written", it.one("SELECT username FROM ${UsersTable.tableName}"))
         }
     }
 
