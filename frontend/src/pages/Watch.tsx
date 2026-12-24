@@ -64,7 +64,7 @@ import {
 import type { StreamUrl, SubtitleTrack } from '../types'
 import {
   getPlayableHlsQualities, pickDefaultStream,
-  pickPreferredHlsLevel, pickProgressiveFallback, pickAudioStream, pickSubtitle,
+  pickPreferredHlsLevel, pickProgressiveFallback, pickAudioStream, pickStartStream, pickSubtitle,
   proxyMediaUrl, isHlsSource, normalizePreferredQuality,
 } from '../utils/playback'
 import type { HlsQualityOption } from '../utils/playback'
@@ -332,7 +332,12 @@ export default function Watch() {
   useEffect(() => {
     if (!stream) return
 
-    const picked = pickDefaultStream(stream, preferredQuality)
+    // Read, not subscribed to: the Audio only button switches the stream itself and keeps the position
+    const picked = pickStartStream(stream, {
+      preferredQuality,
+      backgroundAudio: useAppStore.getState().backgroundAudioMode,
+      audioLanguages: useAppStore.getState().audioLanguages,
+    })
     setSelectedStream(picked.stream)
     setUseHls(picked.useHls)
     setHlsSourceUrl(picked.hlsUrl)
