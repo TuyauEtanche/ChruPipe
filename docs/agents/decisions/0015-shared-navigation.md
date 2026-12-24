@@ -9,3 +9,4 @@
 - **Consequences and constraints:** keeps the mode switch, the Music tab bar and the desktop three-panel Music layout. Until the tab bars exist, the phone menu keeps each side's page list. D3 (podcasts inside Music) is unchanged.
 - **Supersedes:** narrows D2 (`docs/UX_REDESIGN_IMPLEMENTATION_PLAN.md` section 3).
 - **Canonical records:** issues #164, #184.
+- **Computers (#184 step 5):** the library panel on the left now shows on every side, approved with #184. D2's desktop three-panel Music layout stays.

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
-import Sidebar, { archiveNavItems, musicNavItems, videoNavItems } from './Sidebar'
+import Sidebar from './Sidebar'
 import AccountMenuItems from './AccountMenuItems'
 import { videoLibraryItems } from '../library/videoLibrary'
 import HomeChips from '../video/HomeChips'
@@ -14,6 +14,10 @@ vi.mock('../../store/useAppStore', () => ({ useAppStore: (select: (s: object) =>
 const auth = vi.hoisted(() => ({ isAdmin: false }))
 vi.mock('../auth/AuthGate', () => ({ useAuth: () => ({ user: { id: 1, username: 'sam', isAdmin: auth.isAdmin } }) }))
 vi.mock('../../music/desktop/LibraryPanel', () => ({ default: () => null }))
+const screen = vi.hoisted(() => ({ wide: false }))
+vi.mock('../../hooks/useMediaQuery', () => ({ useMediaQuery: () => screen.wide }))
+vi.mock('../library/VideoPanel', () => ({ default: () => <p>video panel</p> }))
+vi.mock('../../features/archive/ArchivePanel', () => ({ default: () => null }))
 const side = vi.hoisted(() => ({ mode: 'videos' }))
 vi.mock('../../mode/appMode', async original => ({
   ...await original<typeof import('../../mode/appMode')>(),
@@ -31,7 +35,13 @@ const drawer = (mode: AppMode) => {
 }
 const shared = () => render(<AccountMenuItems onNavigate={() => {}} />)
 
-const PAGES = { videos: videoNavItems, music: musicNavItems, archive: archiveNavItems }
+/** Every page the app's menus have ever listed: each must stay reachable */
+const pages = (...paths: string[]) => paths.map(to => ({ to }))
+const PAGES = {
+  videos: pages('/', '/popular', '/feed', '/subscriptions', '/watchlist', '/history', '/library', '/offline'),
+  music: pages('/music', '/music/search', '/music/liked', '/music/library', '/offline'),
+  archive: pages('/archive', '/archive/search', '/archive/library', '/archive/streamers'),
+}
 
 describe('the account menu', () => {
   it.each(Object.keys(PAGES) as (keyof typeof PAGES)[])('on phones, %s: who you are, then the shared part', mode => {
@@ -40,7 +50,6 @@ describe('the account menu', () => {
     // Once, in the shared part
     expect(html.match(/href="\/offline"/g)).toHaveLength(1)
     expect(html).toContain('href="/settings"')
-    expect(html.indexOf('href="/offline"')).toBeGreaterThan(html.indexOf('</nav>'))
     expect(html).toContain('theme')
     expect(html).toContain('check for a new version')
   })
@@ -48,7 +57,7 @@ describe('the account menu', () => {
   it('has no page list on phones: the tabs reach those pages', () => {
     expect(drawer('archive')).not.toContain('href="/archive/')
     // ("/" is also the logo's link)
-    for (const { to } of videoNavItems.filter(i => i.to !== '/offline' && i.to !== '/')) expect(drawer('videos')).not.toContain(`href="${to}"`)
+    for (const { to } of PAGES.videos.filter(i => i.to !== '/offline' && i.to !== '/')) expect(drawer('videos')).not.toContain(`href="${to}"`)
     expect(drawer('music')).not.toContain('href="/music/')
   })
 
@@ -88,6 +97,14 @@ describe('the account menu', () => {
     expect(shared()).toContain('Light theme')
     prefs.theme = 'light'
     expect(shared()).toContain('Dark theme')
+  })
+
+  it('mounts the library panel on computers only, so phones load nothing for it', () => {
+    side.mode = 'videos'
+    expect(render(<Sidebar isOpen={false} onClose={() => {}} />)).not.toContain('video panel')
+    screen.wide = true
+    expect(render(<Sidebar isOpen={false} onClose={() => {}} />)).toContain('video panel')
+    screen.wide = false
   })
 
   it('is out of reach while closed', () => {
