@@ -3,18 +3,18 @@
  * playlists and channels in one list, with chips, an order, list or grid and a
  * search box. The same parts as Music's Your Library.
  */
-import { useMemo, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { Download, Plus, Search, Upload, UsersRound, X } from 'lucide-react'
 import clsx from 'clsx'
 import { playlistApi } from '../api/client'
-import { useCreatePlaylist, usePlaylists, useSubscriptions, useWatchlist } from '../hooks'
+import { useCreatePlaylist } from '../hooks'
 import { FilterChips, LibraryRow, LibraryTile, SortButton, ViewToggle } from '../music/LibraryParts'
-import { useMusicStore } from '../music/useMusicStore'
-import { searchLibrary, sortLibrary } from '../music/yourLibrary'
 import { useAppStore } from '../store/useAppStore'
-import { VIDEO_LIBRARY_FILTERS, videoLibraryItems } from '../components/library/videoLibrary'
+import { VIDEO_LIBRARY_FILTERS } from '../components/library/videoLibrary'
+import { useVideoLibrary } from '../components/library/useVideoLibrary'
+import LibraryStatus from '../components/library/LibraryStatus'
 import BottomSheet from '../components/ui/BottomSheet'
 import PageMenu from '../components/ui/PageMenu'
 import { showMessage } from '../components/ui/snackbarStore'
@@ -30,26 +30,10 @@ export default function Library() {
   const navigate = useNavigate()
   const qc = useQueryClient()
 
-  const playlists = usePlaylists()
-  const channels = useSubscriptions()
-  const watchlist = useWatchlist()
-  const filter = useAppStore(s => s.videoLibraryFilter)
-  const sort = useAppStore(s => s.videoLibrarySort)
   const view = useAppStore(s => s.videoLibraryView)
-  // When each page was last opened, for Recents (LibraryRecents notes both sides')
-  const opened = useMusicStore(s => s.opened)
   const query = searching ? text.trim() : ''
-
-  const items = useMemo(() => {
-    const all = videoLibraryItems(
-      { playlists: playlists.data ?? [], channels: channels.data ?? [], watchLaterCount: watchlist.data?.length }, filter)
-    return searchLibrary(sortLibrary(all, sort, opened), query)
-  }, [playlists.data, channels.data, watchlist.data, filter, sort, opened, query])
-
-  // With no connection a request waits instead of failing: nothing is known until both lists are here
-  const arrived = !!playlists.data && !!channels.data
-  const loading = playlists.isLoading || channels.isLoading
-  const failed = playlists.isError || channels.isError
+  const library = useVideoLibrary(query)
+  const { items, filter, sort } = library
   const nothingOfYourOwn = !items.some(item => !item.pinned)
 
   const exportPlaylists = async () => {
@@ -120,13 +104,8 @@ export default function Library() {
         </Link>
       )}
 
-      {failed && (
-        <div className="mt-2 flex items-center gap-3 text-sm text-red-400">
-          <span>Couldn't load all of your library.</span>
-          <button type="button" onClick={() => { playlists.refetch(); channels.refetch() }}
-            className="min-h-11 rounded-lg bg-neutral-800 px-4 text-primary">Retry</button>
-        </div>
-      )}
+      <LibraryStatus library={library} />
+
       <div className={clsx('mt-2', view === 'grid'
         ? 'grid grid-cols-3 gap-x-3 gap-y-4 sm:grid-cols-4 md:grid-cols-5'
         : '-mx-2')} data-testid="library-items">
@@ -135,10 +114,7 @@ export default function Library() {
           : <LibraryRow key={item.key} item={item} size="lg" />)}
       </div>
 
-      {!arrived && !loading && !failed && (
-        <p className="mt-2 text-sm text-neutral-400">Your playlists and channels need a connection.</p>
-      )}
-      {arrived && !failed && nothingOfYourOwn && (
+      {library.arrived && !library.failed && nothingOfYourOwn && (
         <p className="mt-4 text-sm text-neutral-400">
           {query ? (items.length ? '' : 'Nothing in your library matches that.') : 'Tap + to make a playlist, or subscribe to a channel.'}
         </p>

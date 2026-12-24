@@ -22,7 +22,8 @@ export default function ArchiveSearch() {
   return (
     <div className="space-y-4 p-4 md:p-6">
       <form role="search" onSubmit={e => { e.preventDefault(); (document.activeElement as HTMLElement | null)?.blur() }}
-        className="relative max-w-xl">
+        // Computers type in the top bar
+        className="relative max-w-xl md:hidden">
         <SearchIcon size={18} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-neutral-500" />
         <input
           type="text" inputMode="search" enterKeyHint="search" autoComplete="off"

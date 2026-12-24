@@ -94,7 +94,7 @@ describe('ModeSwitch', () => {
   it('sits in the top bar, not in the menus', () => {
     expect(navbar).toContain('<ModeSwitch />')
     // Logo, then the switch, then (Music) the arrows: the same spot on both sides
-    expect(navbar.indexOf('<ModeSwitch />')).toBeLessThan(navbar.indexOf('<HistoryArrows />'))
+    expect(navbar.indexOf('<ModeSwitch />')).toBeLessThan(navbar.indexOf('<HistoryArrows '))
     expect(navbar.indexOf('src="/icon.svg"')).toBeLessThan(navbar.indexOf('<ModeSwitch />'))
     expect(sidebar).not.toContain('ModeSwitch')
   })
