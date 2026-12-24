@@ -9,6 +9,8 @@
 
 package com.chrupipe.plugins
 
+import com.chrupipe.features.archive.archiveHlsRoutes
+import com.chrupipe.features.archive.archiveRoutes
 import com.chrupipe.routes.*
 import io.ktor.server.application.*
 import io.ktor.server.routing.*

@@ -32,7 +32,7 @@ test('archive HLS playlists and segments reach the backend with the /api prefix 
 })
 
 test('the backend gives out the HLS link under /api (the page cannot reach /archive/...)', () => {
-  const routes = readFileSync(join(root, 'backend/src/main/kotlin/com/chrupipe/routes/ArchiveRoutes.kt'), 'utf8')
+  const routes = readFileSync(join(root, 'backend/src/main/kotlin/com/chrupipe/features/archive/ArchiveRoutes.kt'), 'utf8')
   assert.match(routes, /val hlsUrl = "\/api\/archive\/hls\//)
 })
 
