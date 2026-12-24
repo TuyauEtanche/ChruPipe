@@ -369,6 +369,11 @@ object PodcastShowsTable : Table("podcast_shows") {
     // The show's own RSS feed, learned from Apple's directory (NULL = not found), and when that was last looked up
     val feedUrl = varchar("feed_url", 1000).nullable()
     val feedLookupAt = datetime("feed_lookup_at").nullable()
+    // Feed-backed shows (#157). `feed_mode`: NULL = the YouTube list only; "pending" = the YouTube list is still served
+    // while its videos get exact dates; "active" = the list is the feed's episodes and the YouTube videos, paired.
+    val feedMode = varchar("feed_mode", 8).nullable()
+    val youtubePlaylistId = varchar("youtube_playlist_id", 100).nullable()
+    val youtubeLookupAt = datetime("youtube_lookup_at").nullable()
     override val primaryKey = PrimaryKey(id)
     init { uniqueIndex("podcast_shows_source_unique", sourceType, sourceId) }
 }
@@ -382,6 +387,10 @@ object PodcastEpisodesTable : Table("podcast_episodes") {
     val thumbnailUrl = varchar("thumbnail_url", 2000).default("")
     // Filled by the server only (a `player` request after a refresh); plain text, never HTML
     val description = varchar("description", 2000).nullable()
+    // From the show's feed (#157). `youtube_video_id` is set only on a feed episode ("rss_…" id) that turned up on YouTube.
+    val youtubeVideoId = varchar("youtube_video_id", 32).nullable()
+    val audioUrl = varchar("audio_url", 2000).nullable()
+    val audioType = varchar("audio_type", 100).nullable()
     val createdAt = datetime("created_at")
     val updatedAt = datetime("updated_at")
     override val primaryKey = PrimaryKey(id)
@@ -406,6 +415,13 @@ object PodcastShowEpisodesTable : Table("podcast_show_episodes") {
     // `published_precision` is day | week | month | year. Only replaced by a strictly finer value.
     val publishedAt = date("published_at").nullable()
     val publishedPrecision = varchar("published_precision", 8).nullable()
+    // True once `published_at` is YouTube's own publish date (or YouTube answered that there is none)
+    val dateExact = bool("date_exact").default(false)
+    // The show's feed item behind this episode (#157). Per show: one video can be in two shows' feeds.
+    val feedGuid = varchar("feed_guid", 500).nullable()
+    // The item's own title and date, so an item whose guid changed is still recognised
+    val feedTitle = varchar("feed_title", 500).nullable()
+    val feedDate = date("feed_date").nullable()
     // The episode's text in the show's own feed; plain text, never HTML. NULL = not matched yet, "" = matched, no text.
     val feedDescription = varchar("feed_description", 2000).nullable()
     override val primaryKey = PrimaryKey(id)

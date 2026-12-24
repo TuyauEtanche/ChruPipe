@@ -1,5 +1,6 @@
 package com.chrupipe.services.podcast
 
+import com.chrupipe.services.podcast.directory.DirectoryBuilder
 import java.io.ByteArrayInputStream
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -9,7 +10,17 @@ import javax.xml.stream.XMLInputFactory
 import javax.xml.stream.XMLStreamConstants
 
 /** One episode as the show's own RSS feed describes it. [text] is plain text (paragraphs separated by blank lines). */
-data class FeedItem(val title: String, val date: LocalDate?, val text: String)
+data class FeedItem(
+    val title: String,
+    val date: LocalDate?,
+    val text: String,
+    /** The item's own identity; the audio address when the feed gives none; "" when it has neither */
+    val guid: String = "",
+    val durationSeconds: Long? = null,
+    /** The audio enclosure, https only; null for items without one (or with video only) */
+    val audioUrl: String? = null,
+    val audioType: String? = null,
+)
 
 /** A stored episode that has no feed text yet */
 data class FeedCandidate(val videoId: String, val title: String, val publishedAt: LocalDate?, val precision: String?)
@@ -23,6 +34,8 @@ object FeedParser {
     const val MAX_TEXT = 2_000
     internal const val MAX_RAW = 40_000
     const val MAX_TITLE = 300
+    private const val MAX_GUID = 500
+    private const val MAX_AUDIO_URL = 2000
 
     fun parse(bytes: ByteArray): List<FeedItem> {
         val factory = XMLInputFactory.newDefaultFactory().apply {
@@ -37,16 +50,18 @@ object FeedParser {
             var depth = 0
             var itemDepth = -1
             var field: String? = null
+            var audio: Pair<String, String>? = null
             val fields = HashMap<String, StringBuilder>()
             while (reader.hasNext() && out.size < MAX_ITEMS) {
                 when (reader.next()) {
                     XMLStreamConstants.START_ELEMENT -> {
                         depth++
                         if (itemDepth < 0) {
-                            if (reader.localName == "item") { itemDepth = depth; fields.clear() }
+                            if (reader.localName == "item") { itemDepth = depth; fields.clear(); audio = null }
                         } else if (depth == itemDepth + 1) {
                             // <title> and <itunes:title> share a local name; the first one of each prefix is kept
                             val name = if (reader.prefix.isNullOrEmpty()) reader.localName else "${reader.prefix}:${reader.localName}"
+                            if (name == "enclosure" && audio == null) audio = enclosure(reader.getAttributeValue(null, "url"), reader.getAttributeValue(null, "type"))
                             field = name.takeIf { it in WANTED && it !in fields }?.also { fields[it] = StringBuilder() }
                         }
                     }
@@ -55,7 +70,7 @@ object FeedParser {
                     XMLStreamConstants.END_ELEMENT -> {
                         if (itemDepth >= 0 && depth == itemDepth + 1) field = null
                         if (depth == itemDepth) {
-                            toItem(fields)?.let(out::add)
+                            toItem(fields, audio)?.let(out::add)
                             itemDepth = -1
                         }
                         depth--
@@ -68,14 +83,32 @@ object FeedParser {
         return out
     }
 
-    private val WANTED = setOf("title", "itunes:title", "pubDate", "description", "content:encoded", "itunes:summary")
+    private val WANTED = setOf("title", "itunes:title", "pubDate", "description", "content:encoded", "itunes:summary", "guid", "itunes:duration")
 
-    private fun toItem(fields: Map<String, StringBuilder>): FeedItem? {
+    private fun enclosure(url: String?, type: String?): Pair<String, String>? {
+        val kind = type?.trim()?.lowercase()?.takeIf { it.startsWith("audio/") && it.length <= 100 } ?: return null
+        val link = DirectoryBuilder.httpsUrl(url, MAX_AUDIO_URL) ?: return null
+        return link to kind
+    }
+
+    /** "3600", "59:30" or "1:02:03" */
+    internal fun parseDuration(text: String): Long? {
+        val parts = text.trim().substringBefore('.').split(':').map { it.toLongOrNull() ?: return null }
+        if (parts.size > 3 || parts.any { it < 0 || it > 1_000_000 }) return null
+        return parts.fold(0L) { total, part -> total * 60 + part }.takeIf { it > 0 }
+    }
+
+    private fun toItem(fields: Map<String, StringBuilder>, audio: Pair<String, String>?): FeedItem? {
         fun get(name: String) = fields[name]?.toString()?.trim().orEmpty()
         val title = plainText(get("title").ifEmpty { get("itunes:title") }).replace('\n', ' ').take(MAX_TITLE)
         if (title.isEmpty()) return null
         val text = listOf("description", "content:encoded", "itunes:summary").firstNotNullOfOrNull { plainText(get(it)).ifEmpty { null } }.orEmpty()
-        return FeedItem(title, parseDate(get("pubDate")), text.take(MAX_TEXT))
+        return FeedItem(
+            title, parseDate(get("pubDate")), text.take(MAX_TEXT),
+            guid = get("guid").ifEmpty { audio?.first.orEmpty() }.take(MAX_GUID),
+            durationSeconds = parseDuration(get("itunes:duration")),
+            audioUrl = audio?.first, audioType = audio?.second,
+        )
     }
 
     private fun parseDate(text: String): LocalDate? = try {

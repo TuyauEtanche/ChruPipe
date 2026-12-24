@@ -163,7 +163,10 @@ class YouTubePodcastSource(
         return if (cursor == null) page.copy(show = InnerTubeParser.parseShowPage(reply, ref)) else page
     }
 
-    override suspend fun episodeDescription(videoId: String, timeoutMs: Long): String? {
+    override suspend fun episodeDescription(videoId: String, timeoutMs: Long): String? =
+        episodeDetails(videoId, timeoutMs).description
+
+    override suspend fun episodeDetails(videoId: String, timeoutMs: Long): EpisodeDetails {
         require(VIDEO_ID.matches(videoId)) { "Not a video id" }
         val body = buildJsonObject {
             put("context", CONTEXT)
@@ -171,12 +174,14 @@ class YouTubePodcastSource(
             put("contentCheckOk", true)
             put("racyCheckOk", true)
         }
-        return when (val r = InnerTubeParser.parseDescription(transport.postBounded("player", body, DESCRIPTION_MAX_BYTES, timeoutMs), videoId)) {
+        val reply = transport.postBounded("player", body, DESCRIPTION_MAX_BYTES, timeoutMs)
+        val description = when (val r = InnerTubeParser.parseDescription(reply, videoId)) {
             is InnerTubeParser.DescriptionResult.Text -> r.text
             InnerTubeParser.DescriptionResult.Empty -> null
             // A reply without this video's details is a refusal (bot check, login wall), not "no description": stop, store nothing
-            InnerTubeParser.DescriptionResult.Unreadable -> throw PodcastSourceException("YouTube's reply for this video wasn't understood")
+            InnerTubeParser.DescriptionResult.Unreadable -> throw PodcastSourceException("YouTube's reply for this video wasn't understood", unreadable = true)
         }
+        return EpisodeDetails(description, InnerTubeParser.parsePublishDate(reply))
     }
 
     /** The channel behind a handle, or null when YouTube established there is none */
