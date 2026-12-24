@@ -17,7 +17,7 @@ import { showMessage } from '../components/ui/snackbarStore'
 import { shareVideo } from '../utils/share'
 import { isWatched } from '../utils/watched'
 import { oneChoice, playNext, setWatched, startDownload, toggleQueue, toggleWatchLater } from './actions'
-import { useHiddenIds, useHideVideo, useUnhideVideo } from './hiddenVideos'
+import { showInSuggestionsAgain, useHiddenIds, useHideVideo } from './hiddenVideos'
 import { menuEntries, type MenuEntryId } from './menuEntries'
 import { closeVideoMenu, useVideoMenu, type MenuTarget } from './videoMenuStore'
 
@@ -54,7 +54,6 @@ function MenuSheet({ target }: { target: MenuTarget }) {
   const saved = useSaved('video', video.id)
   const { ids: hiddenIds } = useHiddenIds()
   const hideVideo = useHideVideo()
-  const unhideVideo = useUnhideVideo()
 
   const queued = queue?.find(item => item.video.videoId === video.id)
   const later = watchlist?.find(item => item.videoId === video.id)
@@ -109,7 +108,7 @@ function MenuSheet({ target }: { target: MenuTarget }) {
         case 'share': void shareVideo(video).then(result => { if (result === 'copied') showMessage('Link copied') }); break
         case 'watched': void setWatched({ client, add: addHistory.mutateAsync, remove: removeHistory.mutateAsync }, video, !watched); break
         case 'hide': void hideVideo(video); break
-        case 'unhide': void unhideVideo(video.id); break
+        case 'unhide': void showInSuggestionsAgain(client, video.id); break
         // Popular says so itself, with its own Undo
         case 'hideChannel': onHideChannel?.(video); break
       }
