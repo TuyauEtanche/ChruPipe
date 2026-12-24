@@ -139,7 +139,7 @@ export default function Navbar({ onToggleSidebar, menuOpen = false }: NavbarProp
               autoComplete="off"
               onBlur={() => setTimeout(() => setOpen(false), 150)}
               placeholder={`Search ${service === 'youtube' ? 'YouTube' : service}...`}
-              className={`${SEARCH_INPUT} !pr-12`}
+              className={SEARCH_INPUT}
               aria-label="Search"
             />
             {showList && (
@@ -148,14 +148,6 @@ export default function Navbar({ onToggleSidebar, menuOpen = false }: NavbarProp
                 <SearchEntries search={search} idPrefix="video-search" />
               </div>
             )}
-            <button
-              type="submit"
-              className="absolute right-2 top-1/2 -translate-y-1/2
-                         p-1.5 hover:bg-neutral-700 rounded-lg transition-colors"
-              aria-label="Submit search"
-            >
-              <Search size={18} className="text-neutral-400" />
-            </button>
           </div>
           </form>
         </div>}

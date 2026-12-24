@@ -110,9 +110,9 @@ export default function App() {
             <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
             {/* Main scrollable content area */}
-            <main className={clsx('flex-1 overflow-y-auto overscroll-y-contain md:rounded-lg md:bg-neutral-900 md:pb-0',
+            <main className={clsx('flex-1 overflow-y-auto overscroll-y-contain md:rounded-lg md:pb-0',
               // Elsewhere the tab bar ends the screen; Music keeps some room at the bottom
-              musicMode && 'pb-20')}>
+              musicMode && 'pb-20 md:bg-neutral-900', !musicMode && 'md:bg-surface')}>
               <Routes>
                 <Route path="/"               element={<Home />}          />
                 <Route path="/popular"        element={<Popular />}       />

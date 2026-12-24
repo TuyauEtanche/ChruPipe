@@ -14,7 +14,9 @@ vi.mock('../../store/useAppStore', () => ({ useAppStore: (select: (s: object) =>
 const auth = vi.hoisted(() => ({ isAdmin: false }))
 vi.mock('../auth/AuthGate', () => ({ useAuth: () => ({ user: { id: 1, username: 'sam', isAdmin: auth.isAdmin } }) }))
 vi.mock('../../music/desktop/LibraryPanel', () => ({ default: () => null }))
-vi.mock('../library/VideoPanel', () => ({ default: () => null }))
+const screen = vi.hoisted(() => ({ wide: false }))
+vi.mock('../../hooks/useMediaQuery', () => ({ useMediaQuery: () => screen.wide }))
+vi.mock('../library/VideoPanel', () => ({ default: () => <p>video panel</p> }))
 vi.mock('../../features/archive/ArchivePanel', () => ({ default: () => null }))
 const side = vi.hoisted(() => ({ mode: 'videos' }))
 vi.mock('../../mode/appMode', async original => ({
@@ -48,7 +50,7 @@ describe('the account menu', () => {
     // Once, in the shared part
     expect(html.match(/href="\/offline"/g)).toHaveLength(1)
     expect(html).toContain('href="/settings"')
-        expect(html).toContain('theme')
+    expect(html).toContain('theme')
     expect(html).toContain('check for a new version')
   })
 
@@ -95,6 +97,14 @@ describe('the account menu', () => {
     expect(shared()).toContain('Light theme')
     prefs.theme = 'light'
     expect(shared()).toContain('Dark theme')
+  })
+
+  it('mounts the library panel on computers only, so phones load nothing for it', () => {
+    side.mode = 'videos'
+    expect(render(<Sidebar isOpen={false} onClose={() => {}} />)).not.toContain('video panel')
+    screen.wide = true
+    expect(render(<Sidebar isOpen={false} onClose={() => {}} />)).toContain('video panel')
+    screen.wide = false
   })
 
   it('is out of reach while closed', () => {

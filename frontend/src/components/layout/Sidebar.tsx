@@ -17,6 +17,7 @@ import { MENU_BUTTON_ID } from './Navbar'
 import { MODE_HOME, MODE_NAMES, useModeStore } from '../../mode/appMode'
 import LibraryPanel from '../../music/desktop/LibraryPanel'
 import VideoPanel from '../library/VideoPanel'
+import { useMediaQuery } from '../../hooks/useMediaQuery'
 import ArchivePanel from '../../features/archive/ArchivePanel'
 
 const PANELS = { videos: VideoPanel, music: LibraryPanel, archive: ArchivePanel }
@@ -32,6 +33,8 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
   const mode = useModeStore(s => s.mode)
   const { user } = useAuth()
   const Panel = PANELS[mode]
+  // Not only hidden by CSS: a phone must not load the panel's lists on every page
+  const wide = useMediaQuery('(min-width: 768px)')
 
   // The phone menu closes on Escape and on going elsewhere (Back included),
   // and hands the focus back to the circle that opened it
@@ -50,7 +53,7 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
   return (
     <>
       {/* Computers: this side's library. Phones have the tab bar. */}
-      <Panel />
+      {wide && <Panel />}
 
       <div
         className={clsx(
