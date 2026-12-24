@@ -15,6 +15,26 @@ menu. When releasing, bump `version` in `frontend/package.json` and
 - Podcasts: a downloaded episode showed two green marks. The small checkmark is gone;
   the green download button says it.
 
+## 2.47.0 — 2026-12-24
+
+- Every category under **On this device** (albums and playlists, songs, podcasts,
+  videos and downloads in progress) now folds to its heading, so saved songs no
+  longer take the whole screen. Sections start folded and remember what you left
+  open. Songs keep their Play and Shuffle buttons while folded (#141).
+
+## 2.46.0 — 2026-12-24
+
+- Saving a video to your device now shows two progress bars in turn: first the
+  server fetching it from YouTube, then the copy from the server to your device
+  (#132).
+
+## 2.45.1 — 2026-12-24
+
+- ChruPipe is now called **StaveCast**, with a new logo (#160). Saved
+  downloads, sign-in and settings are unchanged.
+- An icon already on a Home Screen keeps its old name and picture and still
+  works. There is nothing to do.
+
 ## 2.45.0 — 2026-12-24
 
 - New setting "Hide members-only videos", on by default: videos reserved for a

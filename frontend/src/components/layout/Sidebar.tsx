@@ -107,7 +107,7 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
           <Link to={MODE_HOME[mode]} onClick={onClose} title={`${MODE_NAMES[mode]} home`}
             className="mx-3 mb-3 flex items-center gap-3 rounded-lg px-2 py-2 hover:bg-neutral-800">
             <img src="/icon.svg" alt="" className="h-9 w-9" />
-            <span className="text-xl font-bold tracking-tight">ChruPipe</span>
+            <span className="text-xl font-bold tracking-tight">StaveCast</span>
           </Link>
           <nav className="flex-1">
             {items.map(({ to, icon: Icon, label }) => (

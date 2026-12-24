@@ -65,7 +65,7 @@ export function ShowSettingsContent({ autoOn, onAutoChange, showHint = false, on
         </p>
         {autoOn && showHint && (
           <p className="mt-2 rounded-lg bg-neutral-800 px-3 py-2 text-xs text-neutral-300">
-            Tip: open ChruPipe from your Home Screen. Safari may clear downloads it saved after a few weeks without use, and downloads only happen while the app is open.
+            Tip: open StaveCast from your Home Screen. Safari may clear downloads it saved after a few weeks without use, and downloads only happen while the app is open.
           </p>
         )}
       </section>

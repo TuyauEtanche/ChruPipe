@@ -208,7 +208,7 @@ describe('offline show page (#89)', () => {
   })
   it('shows one friendly line and Try again, never raw error text', () => {
     const h = html(<OfflineShowView title="Deep Talks" saved={[]} currentId={null} playing={false} onRetry={noop} onPlay={noop} />)
-    expect(h).toContain("Can&#x27;t reach ChruPipe right now.")
+    expect(h).toContain("Can&#x27;t reach StaveCast right now.")
     expect(h).toContain('Try again')
     expect(h).not.toContain('502')
     expect(h).not.toContain('On this device')
@@ -248,7 +248,7 @@ describe('ShowSettingsContent', () => {
     expect(h).toContain('bg-green-500')
   })
   it('shows the Home Screen tip only when on, on an iPhone outside the app', () => {
-    expect(sheet(true, { showHint: true })).toContain('open ChruPipe from your Home Screen')
+    expect(sheet(true, { showHint: true })).toContain('open StaveCast from your Home Screen')
     expect(sheet(false, { showHint: true })).not.toContain('Home Screen')
     expect(sheet(true)).not.toContain('Home Screen')
   })

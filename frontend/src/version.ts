@@ -13,7 +13,7 @@ export const IS_DEV_ENV: boolean = __APP_ENV__ === 'dev'
 
 /** Browser tab title: "[DEV] ChruPipe" in the development copy */
 export function appTitle(isDev: boolean = IS_DEV_ENV): string {
-  return isDev ? '[DEV] ChruPipe' : 'ChruPipe'
+  return isDev ? '[DEV] StaveCast' : 'StaveCast'
 }
 
 /** "v2.0.0" or "v2.0.0 · a1b2c3d" */
