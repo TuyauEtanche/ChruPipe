@@ -4,6 +4,7 @@ paths:
 ---
 # Backend rules (Kotlin, Ktor, Gradle, SQLite via Exposed)
 - JDK 22. Run `.\gradlew.bat test`; focused: `--tests "<fqcn or pattern>"`.
+- Code under `features/<name>/` belongs to that feature. Other features use it only through what it deliberately exposes; shared code stays outside `features/`.
 - Database changes are additive only: new tables or columns, applied by `SchemaUtils.createMissingTablesAndColumns`. Never drop or rewrite existing data.
 - Never persist stream URLs for new features: they are signed, IP-bound and expire (D11).
 - YouTube-only (D1): YouTube, YouTube Music and YouTube podcasts remain. SoundCloud, PeerTube, Bandcamp, media.ccc.de and Odysee are discontinued, but legacy records are kept, never deleted.

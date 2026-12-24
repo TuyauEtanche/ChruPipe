@@ -6,16 +6,21 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
-## 2.62.0 — 2026-12-24
+## 2.63.0 — 2026-12-24
 
 - On the phone, the player now scrolls to cards under it: chapters you can tap, the
   episode's description, about the artist and what's next in the queue (#153).
 
-## 2.61.1 — 2026-12-24
+## 2.61.2 — 2026-12-24
 
 - A pause now always holds. Music or a podcast no longer starts by itself when you pause,
   or the sleep timer runs out, while the next one is loading or a broken stream is being
   reloaded. Tapping pause during loading pauses too (#153).
+
+## 2.61.1 — 2026-12-24
+
+- No visible change. The server code for streamer archives now lives in one folder
+  (#108).
 
 ## 2.61.0 — 2026-12-24
 

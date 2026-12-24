@@ -11,6 +11,9 @@ import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import com.chrupipe.features.archive.ArchiveSyncStateTable
+import com.chrupipe.features.archive.ArchiveVodsTable
+import com.chrupipe.features.archive.ArchiveYoutubeMetaTable
 
 /**
  * The merged app (Archive + podcasts) must start cleanly from a production
