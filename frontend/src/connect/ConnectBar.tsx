@@ -10,6 +10,7 @@ import { ChevronDown, MonitorSpeaker, Pause, Play } from 'lucide-react'
 import { connectApi } from '../api/client'
 import { selectBarMode, selectRemoteActive, useConnectStore, type BarMode } from './useConnectStore'
 import { useModeStore, type AppMode } from '../mode/appMode'
+import { hasTabs } from '../mode/sides'
 import RemoteControls from './RemoteControls'
 import QueuePanel from './QueuePanel'
 import { useBottomBanner } from './bottomBanner'
@@ -33,6 +34,8 @@ export default function ConnectBar() {
   const barMode = useConnectStore(selectBarMode)
   const appMode = useModeStore(s => s.mode)
   const banner = useBottomBanner()
+  // With a tab bar under it on phones, the bar leaves the home indicator to that
+  const clear = hasTabs(appMode) ? 'md:pb-[max(0.5rem,env(safe-area-inset-bottom))]' : 'pb-[max(0.5rem,env(safe-area-inset-bottom))]'
   const mode = showsConnectBar(appMode, barMode) && banner === 'connect' ? barMode : null
   const remote = useConnectStore(selectRemoteActive)
   const playback = useConnectStore(s => s.playback)
@@ -75,7 +78,7 @@ export default function ConnectBar() {
           <button
             onClick={() => setPicker(true)}
             aria-label={`${label}. Choose a device`}
-            className="shrink-0 w-full flex items-center gap-3 border-t border-neutral-800 bg-neutral-900 px-4 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] text-left"
+            className={`shrink-0 w-full flex items-center gap-3 border-t border-neutral-800 bg-neutral-900 px-4 py-2 text-left ${clear}`}
           >
             {mode === 'remoteTarget' && remote
               ? <span className="text-red-400"><DeviceIcon kind={remote.kind} /></span>
@@ -103,7 +106,7 @@ export default function ConnectBar() {
           aria-label={`Playing on ${remote.name}. Open the remote`}
           onClick={() => setOpen(true)}
           onKeyDown={e => { if (e.key === 'Enter') setOpen(true) }}
-          className="shrink-0 flex items-center gap-3 border-t border-neutral-800 bg-neutral-900 px-3 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] cursor-pointer"
+          className={`shrink-0 flex items-center gap-3 border-t border-neutral-800 bg-neutral-900 px-3 py-2 cursor-pointer ${clear}`}
         >
           {video.thumbnailUrl
             ? <img src={video.thumbnailUrl} alt="" className="h-10 w-16 rounded object-cover shrink-0" />

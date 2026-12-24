@@ -18,6 +18,7 @@ import clsx from 'clsx'
 import { useAuth } from '../auth/AuthGate'
 import AccountMenuItems from './AccountMenuItems'
 import { MENU_BUTTON_ID } from './Navbar'
+import { hasTabs } from '../../mode/sides'
 import { MODE_HOME, MODE_NAMES, useModeStore } from '../../mode/appMode'
 import LibraryPanel from '../../music/desktop/LibraryPanel'
 
@@ -131,7 +132,8 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
           <p className="truncate px-6 pb-2 text-sm text-neutral-400">Signed in as <span className="text-primary">{user.username}</span></p>
           <nav className="flex-1">
             {/* "On this device" is in the shared part below */}
-            {items.filter(item => item.to !== '/offline').map(({ to, icon: Icon, label }) => (
+            {/* Sides with a tab bar reach their pages from there */}
+            {(hasTabs(mode) ? [] : items.filter(item => item.to !== '/offline')).map(({ to, icon: Icon, label }) => (
               <NavLink
                 key={to}
                 to={to}

@@ -6,6 +6,18 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.67.0 — 2026-12-24
+
+- On phones, Videos now has tabs at the bottom like Music: **Home, Search,
+  Library** and **Subscriptions** (#184).
+- **Search** is its own page, with recent searches and suggestions; the box left
+  the top bar on phones.
+- **Popular** is a chip on Home. Playlists, Watch later, History and Channels
+  are a row at the top of **Library**.
+- After a search, **Same search in Music** (or in Videos) looks up the same words
+  there.
+- The phone menu now holds only your account items on Videos and Music.
+
 ## 2.66.0 — 2026-12-24
 
 - On the phone, the player's background now takes its colour from the cover, and the header

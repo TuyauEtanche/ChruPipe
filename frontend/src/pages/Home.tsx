@@ -9,14 +9,15 @@
  */
 
 import { useEffect, useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useFeedStatus, useHomeFeed, useSubscriptions } from '../hooks'
 import { useLoadMoreOnScroll } from '../hooks/useLoadMoreOnScroll'
 import { useHomeRefresh, useKeepPlace, useSavedPlace } from '../hooks/useHomePlace'
 import { useAuth } from '../components/auth/AuthGate'
 import VideoGrid, { VideoGridSkeleton } from '../components/video/VideoGrid'
 import { useSuggestedVideos } from '../videoMenu/hiddenVideos'
-import { filterByRecency, RECENCY_LABELS, RECENCY_ORDER, type Recency } from './homeRecency'
+import { filterByRecency, RECENCY_ORDER, type Recency } from './homeRecency'
+import HomeChips from '../components/video/HomeChips'
 import { LoadingSpinner, EmptyState, ErrorMessage } from '../components/common'
 
 export default function Home() {
@@ -37,7 +38,9 @@ export default function Home() {
   // The recency chips only filter what is already loaded: no extra requests
   const userId = useAuth().user.id
   const place = useSavedPlace(userId)
-  const [recency, setRecency] = useState<Recency>(() => RECENCY_ORDER.find(id => id === place?.recency) ?? 'all')
+  // A chip tapped on Popular arrives with the navigation
+  const picked = (useLocation().state as { recency?: Recency } | null)?.recency
+  const [recency, setRecency] = useState<Recency>(() => RECENCY_ORDER.find(id => id === (place?.recency ?? picked)) ?? 'all')
   const shown = useMemo(() => filterByRecency(visible, recency, Date.now()), [visible, recency])
 
   // The page element, once the grid is on screen
@@ -60,9 +63,17 @@ export default function Home() {
     if (!isLoading && visible.length === 0 && hasNextPage && !isFetchingNextPage && !isFetchNextPageError) void fetchNextPage()
   }, [isLoading, visible.length, hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage])
 
-  if (loadingSubs || isLoading || !ready) return <div className="p-6"><VideoGridSkeleton label="Loading your videos" /></div>
+  // Screens without the grid keep the chips on phones: they are the way to Popular
+  const withChips = (screen: React.ReactNode) => (
+    <>
+      <HomeChips selected={recency} onPick={setRecency} className="px-6 pt-4 md:hidden" />
+      {screen}
+    </>
+  )
 
-  if (!subscriptions?.length) return (
+  if (loadingSubs || isLoading || !ready) return withChips(<div className="p-6"><VideoGridSkeleton label="Loading your videos" /></div>)
+
+  if (!subscriptions?.length) return withChips(
     <div className="p-6">
       <EmptyState icon="🏠" title="Nothing here yet"
         subtitle="Subscribe to some channels and their new videos will show up here." />
@@ -72,16 +83,16 @@ export default function Home() {
     </div>
   )
 
-  if (isError && (!data || !visible.length)) return <ErrorMessage message="Could not load your recommendations." onRetry={refetch} />
+  if (isError && (!data || !visible.length)) return withChips(<ErrorMessage message="Could not load your recommendations." onRetry={refetch} />)
 
-  if (!visible.length && (hasNextPage || isFetchingNextPage)) return <div className="p-6"><VideoGridSkeleton label="Loading your videos" /></div>
+  if (!visible.length && (hasNextPage || isFetchingNextPage)) return withChips(<div className="p-6"><VideoGridSkeleton label="Loading your videos" /></div>)
 
   if (!visible.length) {
     // Subscriptions were just added/imported and haven't been fetched yet
     if (status?.refreshing || (status?.neverFetchedChannels ?? 0) > 0) {
-      return <LoadingSpinner text={`Fetching your subscriptions${status?.pendingChannels ? ` (${status.pendingChannels} left)` : ''}...`} />
+      return withChips(<LoadingSpinner text={`Fetching your subscriptions${status?.pendingChannels ? ` (${status.pendingChannels} left)` : ''}...`} />)
     }
-    return (
+    return withChips(
       <div className="p-6">
         <EmptyState icon="✅" title="You're all caught up"
           subtitle="No recent videos from your subscriptions are left to watch. Open a channel for its older ones." />
@@ -104,22 +115,7 @@ export default function Home() {
         </div>
       )}
       <h2 className="text-lg font-semibold mb-3 px-1">New for you</h2>
-      <div className="flex gap-2 mb-4 overflow-x-auto overscroll-x-contain" role="group" aria-label="Show videos from">
-        {RECENCY_ORDER.map(id => (
-          <button
-            key={id}
-            type="button"
-            onClick={() => setRecency(id)}
-            aria-pressed={recency === id}
-            className={`shrink-0 px-4 py-1.5 rounded-full text-sm font-medium transition-colors
-              ${recency === id
-                ? 'bg-red-600 text-white'
-                : 'bg-neutral-800 text-neutral-400 hover:bg-neutral-700 hover:text-primary'}`}
-          >
-            {RECENCY_LABELS[id]}
-          </button>
-        ))}
-      </div>
+      <HomeChips selected={recency} onPick={setRecency} className="mb-4" />
       {shown.length > 0
         ? <VideoGrid videos={shown} suggestion />
         : (

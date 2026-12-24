@@ -51,7 +51,8 @@ import PlaylistPicker from './music/PlaylistPicker'
 import MusicSubpage  from './music/BackButton'
 import MiniPlayer    from './music/MiniPlayer'
 import { BannerTracker } from './connect/bottomBanner'
-import MusicTabBar   from './music/MusicTabBar'
+import TabBar        from './components/layout/TabBar'
+import LibraryLinks  from './components/layout/LibraryLinks'
 import PlayerBar     from './music/desktop/PlayerBar'
 import SidePanel     from './music/desktop/SidePanel'
 import FullScreenPlayer from './music/desktop/FullScreenPlayer'
@@ -72,7 +73,8 @@ import Snackbar      from './components/ui/Snackbar'
 export default function App() {
   const theme = useAppStore(s => s.theme)
   const [sidebarOpen, setSidebarOpen] = useState(false)
-  const musicMode = useModeStore(s => s.mode) === 'music'
+  const mode = useModeStore(s => s.mode)
+  const musicMode = mode === 'music'
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark')
@@ -105,7 +107,9 @@ export default function App() {
             <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
             {/* Main scrollable content area */}
-            <main className={clsx('flex-1 overflow-y-auto overscroll-y-contain pb-20 md:pb-0', musicMode && 'md:rounded-lg md:bg-neutral-900')}>
+            <main className={clsx('flex-1 overflow-y-auto overscroll-y-contain md:pb-0',
+              // Under Videos' pages the tab bar ends the screen; elsewhere some room at the bottom stays
+              mode !== 'videos' && 'pb-20', musicMode && 'md:rounded-lg md:bg-neutral-900')}>
               <Routes>
                 <Route path="/"               element={<Home />}          />
                 <Route path="/popular"        element={<Popular />}       />
@@ -129,12 +133,14 @@ export default function App() {
                 <Route path="/search"         element={<Search />}        />
                 <Route path="/channel"         element={<Channel />}       />
                 <Route path="/channel/:id"      element={<Channel />}       />
-                <Route path="/history"        element={<History />}       />
-                <Route path="/watchlist"      element={<Watchlist />}     />
-                <Route path="/library"        element={<Library />}       />
+                <Route element={<LibraryLinks />}>
+                  <Route path="/library"        element={<Library />}       />
+                  <Route path="/watchlist"      element={<Watchlist />}     />
+                  <Route path="/history"        element={<History />}       />
+                  <Route path="/subscriptions"  element={<Subscriptions />} />
+                </Route>
                 <Route path="/playlist/:id"   element={<PlaylistView />}  />
                 <Route path="/youtube-playlist/:id" element={<YoutubePlaylist />} />
-                <Route path="/subscriptions"  element={<Subscriptions />} />
                 <Route path="/feed"           element={<Feed />}          />
                 <Route path="/downloads"      element={<Downloads />}     />
                 <Route path="/downloads/:id/play" element={<LocalPlayer />} />
@@ -163,8 +169,8 @@ export default function App() {
           {/* "Playing on …" bar while another of your devices plays */}
           <ConnectBar />
 
-          {/* ChruPipe Music on phones: Home, Search, Your Library, Create */}
-          <MusicTabBar />
+          {/* Phones: the current side's tabs */}
+          <TabBar />
       </div>
       <NowPlaying />
       <ConnectSheet />

@@ -5,6 +5,7 @@
  */
 import { useBottomBanner } from '../../connect/bottomBanner'
 import { useModeStore } from '../../mode/appMode'
+import { hasTabs } from '../../mode/sides'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
 import { selectCurrentTrack, useMusicStore } from '../../music/useMusicStore'
 import SnackbarView from './SnackbarView'
@@ -19,13 +20,14 @@ export function coveredByPlayer(open: boolean, hasTrack: boolean, musicMode: boo
 
 export default function Snackbar() {
   const banner = useBottomBanner()
-  const musicMode = useModeStore(s => s.mode) === 'music'
+  const mode = useModeStore(s => s.mode)
+  const musicMode = mode === 'music'
   const open = useMusicStore(s => s.nowPlayingOpen)
   const hasTrack = useMusicStore(s => selectCurrentTrack(s) != null)
   const wide = useMediaQuery('(min-width: 768px)')
   if (coveredByPlayer(open, hasTrack, musicMode, wide)) return null
   // With nothing under it, stay clear of the iPhone's home indicator
-  const atBottom = banner === null && !musicMode
+  const atBottom = banner === null && (wide ? !musicMode : !hasTabs(mode))
 
   return (
     <div className="relative z-40 h-0">

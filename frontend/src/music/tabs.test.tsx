@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
 import { legacySearchPath, musicTabFor } from './tabs'
-import { MusicTabBarView } from './MusicTabBar'
+import { TabBarView } from '../components/layout/TabBar'
+import { SIDES } from '../mode/sides'
 import { artistSearchPath } from './library'
 
 describe('music tab for a page', () => {
@@ -38,21 +39,23 @@ describe('older search links', () => {
 })
 
 describe('tab bar', () => {
-  const render = (active: Parameters<typeof MusicTabBarView>[0]['active']) => renderToStaticMarkup(
-    <MemoryRouter><MusicTabBarView active={active} onCreate={() => {}} /></MemoryRouter>,
+  const music = SIDES.find(side => side.id === 'music')!
+  const render = (pathname: string) => renderToStaticMarkup(
+    <MemoryRouter><TabBarView label={music.label} tabs={music.tabs} pathname={pathname} onCreate={() => {}} /></MemoryRouter>,
   )
   it('has Home, Search, Your Library and Create', () => {
-    const html = render('home')
+    const html = render('/music')
     for (const label of ['Home', 'Search', 'Your Library', 'Create']) expect(html).toContain(`>${label}<`)
+    expect(html).toContain('aria-label="Music tabs"')
     expect(html).toContain('href="/music/search"')
     expect(html).toContain('href="/music/library"')
   })
   it('marks only the current tab', () => {
-    const html = render('library')
+    const html = render('/music/liked')
     expect(html.match(/aria-current="page"/g)).toHaveLength(1)
     expect(html).toMatch(/aria-current="page"[^>]*href="\/music\/library"|href="\/music\/library"[^>]*aria-current="page"/)
   })
   it('marks nothing on artist and album pages', () => {
-    expect(render(null)).not.toContain('aria-current')
+    expect(render('/music/collection')).not.toContain('aria-current')
   })
 })

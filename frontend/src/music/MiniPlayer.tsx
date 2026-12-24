@@ -14,6 +14,7 @@ import { isPublisherAudio } from './playbackKind'
 import { selectCurrentTrack, useMusicStore } from './useMusicStore'
 import { useIsLiked, useToggleLike } from './library'
 import { useModeStore } from '../mode/appMode'
+import { hasTabs } from '../mode/sides'
 import { useBottomBanner } from '../connect/bottomBanner'
 
 /** How far through the song, 0–100 */
@@ -31,7 +32,9 @@ export default function MiniPlayer() {
   const error = useMusicStore(s => s.error)
   const needsTap = useMusicStore(s => s.needsTap)
   const open = useMusicStore(s => s.nowPlayingOpen)
-  const floating = useModeStore(s => s.mode) === 'music'
+  const mode = useModeStore(s => s.mode)
+  // Phones with a tab bar: a card floating above it. Computers in Music use the full player bar instead.
+  const floating = hasTabs(mode)
   const liked = useIsLiked(track?.id)
   const toggleLike = useToggleLike()
   const banner = useBottomBanner()
@@ -44,8 +47,7 @@ export default function MiniPlayer() {
   return (
     <div
       data-testid="mini-player"
-      // Computers in ChruPipe Music use the full player bar instead
-      className={clsx('shrink-0 md:p-0', floating ? 'px-2 pb-1 md:hidden' : 'pb-[env(safe-area-inset-bottom)] md:pb-0')}
+      className={clsx('shrink-0 md:p-0', floating ? 'px-2 pb-1' : 'pb-[env(safe-area-inset-bottom)] md:pb-0', mode === 'music' && 'md:hidden')}
     >
       <div className={clsx(
         'relative overflow-hidden md:rounded-none md:border-t md:border-neutral-800 md:bg-neutral-900 md:shadow-none',
@@ -100,7 +102,7 @@ export default function MiniPlayer() {
             type="button"
             onClick={() => { void next(false) }}
             aria-label={episode ? 'Next episode' : 'Next song'}
-            className={clsx('rounded-full p-2 text-primary hover:bg-neutral-700/60', floating && 'hidden')}
+            className={clsx('rounded-full p-2 text-primary hover:bg-neutral-700/60', floating && 'hidden md:block')}
           >
             <SkipForward size={20} fill="currentColor" />
           </button>
