@@ -18,7 +18,8 @@ import { formatTrackTime } from '../queue'
 import { selectCurrentTrack, useMusicStore } from '../useMusicStore'
 import { useIsLiked, useToggleLike } from '../library'
 import { ownerPath } from '../podcast'
-import { RateButton, SkipButton, SleepButton, WatchButton } from '../PodcastParts'
+import { PublisherBadge, RateButton, SkipButton, SleepButton, WatchButton } from '../PodcastParts'
+import { isPublisherAudio } from '../playbackKind'
 import { DevicesButton } from '../DevicesButton'
 import { coverClickOpens } from '../desktop'
 import { enterFullScreen, leaveFullScreen } from './FullScreenPlayer'
@@ -85,6 +86,7 @@ export default function PlayerBar() {
         </button>
         <div className="min-w-0">
           <p className="truncate text-sm font-medium">{track.title}</p>
+          {isPublisherAudio(track) && <PublisherBadge />}
           {error
             ? <p className="truncate text-xs text-amber-400">{error}</p>
             : <Link to={ownerPath(track)} className="block truncate text-xs text-neutral-400 hover:text-primary hover:underline">{track.artist}</Link>}

@@ -1,7 +1,8 @@
 /**
  * Podcasts in ChruPipe Music (M5.2a): pure helpers for the screens. Episodes
- * play through the Music audio engine (player.ts) as `kind: 'podcast'` tracks,
- * streamed by their YouTube video id like songs (decision D1).
+ * play through the Music audio engine (player.ts) as `kind: 'podcast'` tracks.
+ * They stream by their YouTube video id like songs (decision D1); an episode of
+ * a feed that isn't on YouTube plays the publisher's audio (decision 0014).
  */
 import type { MusicTrack, PodcastEpisode, PodcastShow } from '../types'
 import type { EpisodeProgress } from './episodeProgress'
@@ -13,7 +14,10 @@ export function podcastShowPath(id: number): string {
 
 /** An episode as a track for the audio engine */
 export function episodeTrack(episode: PodcastEpisode, show: Pick<PodcastShow, 'id' | 'title' | 'thumbnailUrl'>): MusicTrack {
+  const youtubeId = episode.audioSource === 'publisher' ? null
+    : episode.youtubeId && episode.youtubeId !== episode.videoId ? episode.youtubeId : undefined
   return {
+    ...(youtubeId !== undefined ? { youtubeId } : {}),
     id: episode.videoId,
     title: episode.title,
     artist: show.title,

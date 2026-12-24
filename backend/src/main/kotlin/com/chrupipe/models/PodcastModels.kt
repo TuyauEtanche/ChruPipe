@@ -274,6 +274,8 @@ data class PodcastDirectoryShow(
     val language: String? = null,
     val episodeCount: Int,
     val newestEpisodeAt: String? = null,
+    /** The YouTube playlist the server has matched with this show, once somebody followed it */
+    val youtubePlaylistId: String? = null,
 )
 
 /** [available] is false until the server has its copy of the list */

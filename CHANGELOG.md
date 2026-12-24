@@ -6,7 +6,7 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
-## 2.60.0 — 2026-12-24
+## 2.61.0 — 2026-12-24
 
 - A new music player on the phone: a **⋯** menu for songs (Add to playlist,
   Start radio, download, sleep timer, Go to artist), and only the heart beside
@@ -17,6 +17,13 @@ menu. When releasing, bump `version` in `frontend/package.json` and
 - Start radio no longer empties the queue when no similar songs are found.
 - A player waiting to recover a broken stream no longer starts again after the
   sleep timer or Mark as played stopped it.
+
+## 2.59.0 — 2026-12-24
+
+- Podcast search shows each show once, with its publisher, from the public list;
+  other YouTube results are folded below it (#157).
+- Episodes that aren't on YouTube are listed, play and download, and carry a
+  "Publisher audio" badge. Their ads aren't skipped.
 
 ## 2.58.0 — 2026-12-24
 

@@ -9,6 +9,7 @@ import { finishEpisode, setNowPlayingOpen, startRadio } from './player'
 import { playerMenuEntries, type PlayerMenuId, type PlayerMenuState } from './playerMenuEntries'
 import { useWatchEpisode } from './PodcastParts'
 import { addToMusicPlaylist } from './library'
+import { youtubeIdOf } from './playbackKind'
 import { ownerPath } from './podcast'
 import { useSleepLabel } from './useSleepLabel'
 import { useTrackDownload } from './useTrackDownload'
@@ -33,16 +34,17 @@ export default function PlayerMenu({ track, onClose, onSleep }: { track: MusicTr
   const sleep = useSleepLabel(false)
   const watch = useWatchEpisode()
   const navigate = useNavigate()
+  const videoId = youtubeIdOf(track)
   const episode = track.kind === 'podcast'
 
   const state: PlayerMenuState = episode
-    ? { kind: 'podcast', canDownload, download: download.state, videoOn, hasShow: track.showId != null }
+    ? { kind: 'podcast', canDownload, download: download.state, videoOn, hasShow: track.showId != null, hasVideo: videoId !== null }
     : { kind: 'music', canDownload, download: download.state, hasArtist: !!track.artist, sleep: sleep.sleep ? sleep.text : null }
   const leave = () => { setNowPlayingOpen(false); navigate(ownerPath(track)) }
 
   const actions: Record<PlayerMenuId, () => void> = {
     video: () => useMusicStore.setState({ episodeVideo: !videoOn }),
-    openVideos: () => { watch(track.id); setNowPlayingOpen(false) },
+    openVideos: () => { if (videoId) watch(track.id, videoId); setNowPlayingOpen(false) },
     played: () => { void finishEpisode() },
     download: () => {
       if (download.state !== 'none' && download.state !== 'failed') { remove(); return }

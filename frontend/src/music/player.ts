@@ -28,8 +28,7 @@ import { clampVolume, nextPanel } from './desktop'
 import { musicLog } from './diagnostics'
 import { savedSegments, savedSongFile } from '../offline/files'
 import {
-  clampRate, effectiveRate, FORWARD_S, kindOf, nextRate, REWIND_S, skipTarget, type PlaybackKind,
-} from './playbackKind'
+  clampRate, effectiveRate, FORWARD_S, kindOf, nextRate, REWIND_S, skipTarget, type PlaybackKind, publisherAudioUrl, youtubeIdOf } from './playbackKind'
 import {
   idleInterruption, interruptionEnded, interruptionStarted, intentChanged, pausedBySystem, type InterruptionState,
 } from './interruption'
@@ -93,6 +92,15 @@ let swapping = false
 const MUSIC_STALL_MS = 2500
 /** Each song's exact length from YouTube (seconds), see realDuration() */
 const lengths = new Map<string, number>()
+/** Memory copies made from a publisher's file, see fromPublisher() */
+const publisherCopies = new Set<string>()
+/**
+ * The source is a publisher's own file. The feed's length often leaves out the ads put into it, so only the file's
+ * length counts.
+ */
+function fromPublisher(src: string): boolean {
+  return publisherCopies.has(src) || src.includes('/api/podcasts/episodes/')
+}
 /** The song whose real end was already handled (see onTimeUpdate) */
 let endedAtRealEnd: string | null = null
 
@@ -299,7 +307,16 @@ function onError() {
 
 /** Where an episode streams from: the app's own link (or the resolver M5 plugs in) */
 function streamSource(track: MusicTrack): Promise<string> {
-  return streamResolver ? streamResolver(track) : songLink(track.id)
+  if (streamResolver) return streamResolver(track)
+  const youtubeId = youtubeIdOf(track)
+  if (youtubeId === null) return Promise.resolve(publisherAudioUrl(track.id))
+  if (youtubeId === track.id) return songLink(track.id)
+  // A feed episode paired with a video: keep the exact length under the episode's own id
+  return songLink(youtubeId).then(url => {
+    const exact = lengths.get(youtubeId)
+    if (exact) lengths.set(track.id, exact)
+    return url
+  })
 }
 
 /** The episode as saved on this phone, or null when it has to be streamed */
@@ -450,7 +467,7 @@ async function recoverStream(track: MusicTrack, playAfter?: boolean) {
   const gen = recoveryGen
   try {
     set({ loading: true, error: null })
-    links.delete(track.id)
+    links.delete(youtubeIdOf(track) ?? track.id)
     await new Promise(resolve => setTimeout(resolve, retryDelayMs(recovery.attempts)))
     // A copy on the phone needs no network to be tried again
     if (!wasSaved && typeof window !== 'undefined' && navigator.onLine === false) {
@@ -492,7 +509,8 @@ function cancelRecovery(resumeAt: number) {
 async function onEnded() {
   const track = selectCurrentTrack(get())
   if (track && kindOf(track) === 'podcast' && track.id === loadedId && audio) {
-    const known = lengths.get(track.id) || track.duration || 0
+    const file = fromPublisher(audio.src) && Number.isFinite(audio.duration) ? audio.duration : 0
+    const known = file || lengths.get(track.id) || track.duration || 0
     const t = audio.currentTime
     const justRetried = recovery.attempts > 0 && t - recovery.failedAt < 5
     // A copy on the phone can't be cut off: its end is the end
@@ -593,7 +611,8 @@ async function localCopy(id: string): Promise<string | null> {
   if (ready) return ready
   const saved = await savedSongFile(id).catch(() => null)
   if (!saved) return null
-  if (saved.duration > 0) lengths.set(id, saved.duration)
+  if (saved.publisher) publisherCopies.add(saved.url)
+  else if (saved.duration > 0) lengths.set(id, saved.duration)
   musicLog('from phone', { song: id })
   downloaded.set(id, saved.url)
   freeOldSongs()
@@ -611,7 +630,8 @@ function download(id: string, ahead = false): Promise<string> {
   const job = (async () => {
     const saved = await savedSongFile(id).catch(() => null)
     if (saved) {
-      if (saved.duration > 0) lengths.set(id, saved.duration)
+      if (saved.publisher) publisherCopies.add(saved.url)
+      else if (saved.duration > 0) lengths.set(id, saved.duration)
       musicLog('from phone', { song: id })
       downloaded.set(id, saved.url)
       freeOldSongs()
@@ -802,8 +822,9 @@ async function loadSkipSegments(track: MusicTrack, token: number) {
   const kept = await savedSegments('song', track.id).catch(() => undefined)
   if (token !== loadToken) return
   if (kept) { skipSegments = sponsorSkips(kind, prefs, kept); return }
-  if (navigator.onLine === false) return
-  const found = await fetchSponsorSegments(track.id, wanted)
+  const youtubeId = youtubeIdOf(track)
+  if (youtubeId === null || navigator.onLine === false) return
+  const found = await fetchSponsorSegments(youtubeId, wanted)
   if (token !== loadToken) return
   skipSegments = sponsorSkips(kind, prefs, found.map(s => ({ start: s.startTime, end: s.endTime, category: s.category })))
 }
@@ -886,6 +907,7 @@ function realDuration(): number {
   const track = selectCurrentTrack(get())
   const known = (loadedId && lengths.get(loadedId)) || (track && track.id === loadedId ? track.duration : 0) || 0
   const reported = audio && Number.isFinite(audio.duration) ? audio.duration : 0
+  if (audio && reported > 0 && fromPublisher(audio.src)) return reported
   if (known > 0 && (reported <= 0 || reported > known + 2)) return known
   return reported || known
 }

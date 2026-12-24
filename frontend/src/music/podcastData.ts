@@ -3,7 +3,7 @@
  * shows, follow and unfollow). Each profile has its own follows.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { podcastApi } from '../api/client'
+import { podcastApi, type FollowBody } from '../api/client'
 import type { PodcastSubscription } from '../types'
 
 export const PODCAST_SUBSCRIPTIONS = ['podcast-subscriptions'] as const
@@ -36,7 +36,7 @@ export function episodesComing(sub: PodcastSubscription | null | undefined): boo
 export function useFollowPodcast() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (body: { showId: number } | { url: string; override?: boolean }) => podcastApi.follow(body),
+    mutationFn: (body: FollowBody) => podcastApi.follow(body),
     onSuccess: sub => {
       qc.setQueryData<PodcastSubscription[]>(PODCAST_SUBSCRIPTIONS, old =>
         old ? [sub, ...old.filter(s => s.showId !== sub.showId)] : [sub])

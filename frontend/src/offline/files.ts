@@ -19,12 +19,13 @@ async function savedItem(kind: OfflineKind, id: string): Promise<OfflineItem | u
  * A blob: link to play a saved song from, with its exact length, or null if
  * it isn't on the phone. Free the link with URL.revokeObjectURL when done.
  */
-export async function savedSongFile(id: string): Promise<{ url: string; duration: number } | null> {
+export async function savedSongFile(id: string): Promise<{ url: string; duration: number; publisher?: boolean } | null> {
   const item = await savedItem('song', id)
   if (!item) return null
   const file = await readFile(item)
   if (file.size === 0) return null
-  return { url: URL.createObjectURL(file), duration: item.duration }
+  // A publisher's file: its recorded length is only what the feed said
+  return { url: URL.createObjectURL(file), duration: item.duration, publisher: item.track?.youtubeId === null }
 }
 
 /** Same for a saved video */

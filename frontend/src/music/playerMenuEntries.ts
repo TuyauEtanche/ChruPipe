@@ -17,7 +17,8 @@ interface Common {
 
 /** By kind of track, so that a song cannot be given an episode's entries */
 export type PlayerMenuState = Common & (
-  | { kind: 'podcast'; videoOn: boolean; hasShow: boolean }
+  /** `hasVideo` false: publisher audio, which has no video */
+  | { kind: 'podcast'; videoOn: boolean; hasShow: boolean; hasVideo?: boolean }
   /** `sleep`: the running timer's time left or "End of song", null when off */
   | { kind: 'music'; hasArtist: boolean; sleep: string | null }
 )
@@ -32,9 +33,12 @@ const DOWNLOAD_LABEL: Record<EpisodeDownload['state'], string> = {
 export function playerMenuEntries(state: PlayerMenuState): PlayerMenuEntry[] {
   const download: PlayerMenuEntry[] = state.canDownload ? [{ id: 'download', label: DOWNLOAD_LABEL[state.download] }] : []
   if (state.kind === 'podcast') {
-    return [
+    const video: PlayerMenuEntry[] = state.hasVideo === false ? [] : [
       { id: 'video', label: state.videoOn ? 'Back to the cover' : 'Watch video' },
       { id: 'openVideos', label: 'Open in Videos' },
+    ]
+    return [
+      ...video,
       { id: 'played', label: 'Mark as played' },
       ...download,
       ...(state.hasShow ? [{ id: 'show', label: 'Go to show' } as const] : []),

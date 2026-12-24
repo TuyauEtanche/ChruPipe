@@ -1,6 +1,8 @@
 /**
  * Full-screen Now Playing: big cover, seek bar and controls. The queue is a sheet (QueueSheet).
  */
+import { isPublisherAudio, youtubeIdOf } from './playbackKind'
+import { PublisherBadge } from './PodcastParts'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ChevronDown, Heart, MoreHorizontal, Tv } from 'lucide-react'
@@ -80,6 +82,7 @@ export default function NowPlaying() {
   const shownPosition = scrub ?? position
   // Episodes: no like, playlist or radio (those are for songs); speed, skip and sleep instead
   const episode = track.kind === 'podcast'
+  const videoId = youtubeIdOf(track)
 
   return (
     <div
@@ -106,7 +109,7 @@ export default function NowPlaying() {
 
       <div className="mx-auto flex w-full max-w-md flex-1 flex-col overflow-hidden px-6">
         <div className="flex min-h-0 flex-1 items-center justify-center py-3">
-          {episode && videoOn ? <EpisodeVideo key={track.id} videoId={track.id} className="max-h-full" /> : (
+          {episode && videoOn && videoId ? <EpisodeVideo key={track.id} videoId={videoId} className="max-h-full" /> : (
             <img
               src={thumbnailUrl(track.thumbnailUrl)}
               alt=""
@@ -114,7 +117,7 @@ export default function NowPlaying() {
             />
           )}
         </div>
-        {episode && (
+        {episode && videoId && (
           <button type="button" onClick={() => useMusicStore.setState({ episodeVideo: !videoOn })} aria-pressed={videoOn}
             className="mb-3 flex min-h-11 shrink-0 items-center gap-2 self-center rounded-full bg-neutral-700/60 px-5 text-sm font-medium hover:bg-neutral-700">
             <Tv size={16} aria-hidden />{videoOn ? 'Back to the cover' : 'Watch video'}
@@ -130,6 +133,12 @@ export default function NowPlaying() {
                 className="max-w-full truncate text-left text-sm text-neutral-400 hover:text-primary hover:underline">
                 {track.artist}
               </button>
+              {isPublisherAudio(track) && (
+                <div className="mt-1">
+                  <PublisherBadge />
+                  <p className="mt-1 text-xs text-neutral-400">Not on YouTube. Plays the publisher's audio; ads aren't skipped.</p>
+                </div>
+              )}
             </div>
             {episode && <EpisodeDownloadButton track={track} />}
             {!episode && (

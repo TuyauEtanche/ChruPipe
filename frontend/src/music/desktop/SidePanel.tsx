@@ -12,6 +12,8 @@ import { selectCurrentTrack, useMusicStore } from '../useMusicStore'
 import { artistIdOf, artistPath, isFollowing, useFollowed, useIsLiked, useToggleFollow, useToggleLike } from '../library'
 import { ownerPath } from '../podcast'
 import TrackRow from '../TrackRow'
+import { PublisherBadge } from '../PodcastParts'
+import { isPublisherAudio } from '../playbackKind'
 
 export default function SidePanel() {
   const track = useMusicStore(selectCurrentTrack)
@@ -51,6 +53,7 @@ function PlayingView() {
           <div className="min-w-0">
             <p className="truncate text-xl font-bold">{track.title}</p>
             <Link to={ownerPath(track)} className="block truncate text-sm text-neutral-400 hover:text-primary hover:underline">{track.artist}</Link>
+            {isPublisherAudio(track) && <PublisherBadge className="mt-1" />}
           </div>
           {track.kind !== 'podcast' && <button type="button" onClick={() => toggleLike.mutate({ track, liked: !liked })}
             aria-label={liked ? 'Remove from liked songs' : 'Like'} aria-pressed={liked}
