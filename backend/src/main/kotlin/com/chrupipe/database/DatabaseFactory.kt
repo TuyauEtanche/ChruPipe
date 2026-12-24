@@ -66,6 +66,7 @@ object DatabaseFactory {
                 MusicArtistsTable,
                 MusicSavedTable,
                 PopularHiddenChannelsTable,
+                HiddenVideosTable,
                 ArchiveVodsTable,
                 ArchiveYoutubeMetaTable,
                 ArchiveSyncStateTable,

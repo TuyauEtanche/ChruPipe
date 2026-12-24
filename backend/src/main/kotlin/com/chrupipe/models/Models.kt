@@ -636,6 +636,24 @@ data class HiddenChannel(
 @Serializable
 data class HideChannelRequest(val channelUrl: String, val channelName: String = "")
 
+/** A video hidden from this profile's suggestions */
+@Serializable
+data class HiddenVideo(
+    val videoId: String,
+    val title: String,
+    val uploader: String = "",
+    val thumbnailUrl: String = "",
+    val hiddenAt: Long = 0,
+)
+
+@Serializable
+data class HideVideoRequest(
+    val videoId: String,
+    val title: String = "",
+    val uploader: String = "",
+    val thumbnailUrl: String = "",
+)
+
 // ─────────────────────────────────────────────
 // Streamer VOD archives
 // ─────────────────────────────────────────────

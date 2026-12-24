@@ -17,6 +17,7 @@ import { showMessage } from '../components/ui/snackbarStore'
 import { shareVideo } from '../utils/share'
 import { isWatched } from '../utils/watched'
 import { oneChoice, playNext, setWatched, startDownload, toggleQueue, toggleWatchLater } from './actions'
+import { useHiddenIds, useHideVideo, useUnhideVideo } from './hiddenVideos'
 import { menuEntries, type MenuEntryId } from './menuEntries'
 import { closeVideoMenu, useVideoMenu, type MenuTarget } from './videoMenuStore'
 
@@ -34,7 +35,7 @@ export default function VideoMenu() {
 const entryClass = 'block min-h-11 w-full rounded-lg px-3 py-2.5 text-left text-sm hover:bg-neutral-800'
 
 function MenuSheet({ target }: { target: MenuTarget }) {
-  const { video, onHideChannel, opener } = target
+  const { video, onHideChannel, suggestion, opener } = target
   const [page, setPage] = useState<'main' | 'playlist' | 'quality'>('main')
   const panel = useRef<HTMLDivElement>(null)
   const navigate = useNavigate()
@@ -51,6 +52,9 @@ function MenuSheet({ target }: { target: MenuTarget }) {
   const addHistory = useAddToHistory()
   const removeHistory = useDeleteHistory()
   const saved = useSaved('video', video.id)
+  const { ids: hiddenIds } = useHiddenIds()
+  const hideVideo = useHideVideo()
+  const unhideVideo = useUnhideVideo()
 
   const queued = queue?.find(item => item.video.videoId === video.id)
   const later = watchlist?.find(item => item.videoId === video.id)
@@ -63,6 +67,8 @@ function MenuSheet({ target }: { target: MenuTarget }) {
     saved,
     activeLabel: saved && isActive(saved.status) ? activeLabel(saved) : undefined,
     canHideChannel: !!onHideChannel,
+    hidden: hiddenIds.has(video.id),
+    suggestion,
   })
 
   // Focus moves into the menu (and to the new page), and back to the ⋮ afterwards
@@ -102,6 +108,8 @@ function MenuSheet({ target }: { target: MenuTarget }) {
         // Not after an await or the closing animation: Safari only shares straight from the tap
         case 'share': void shareVideo(video).then(result => { if (result === 'copied') showMessage('Link copied') }); break
         case 'watched': void setWatched({ client, add: addHistory.mutateAsync, remove: removeHistory.mutateAsync }, video, !watched); break
+        case 'hide': void hideVideo(video); break
+        case 'unhide': void unhideVideo(video.id); break
         // Popular says so itself, with its own Undo
         case 'hideChannel': onHideChannel?.(video); break
       }

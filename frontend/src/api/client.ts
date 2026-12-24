@@ -13,7 +13,7 @@
 import axios from 'axios'
 import type {
   SearchModel, PopularPage, VideoModel, StreamModel, ChannelModel, ChannelVideosPage, ChannelPlaylistsPage, YoutubePlaylistPage,
-  CommentsModel, HistoryModel, WatchlistModel, PlaylistModel, PlaylistMembership,
+  CommentsModel, HistoryModel, WatchlistModel, PlaylistModel, PlaylistMembership, HiddenVideo,
   PlaylistWithVideos, SubscriptionModel, DownloadModel, ServiceInfo,
   UserModel, AuthStatus, DownloadUsage,
   MusicSearchResult, MusicSearchType, MusicCollectionDetails, MusicTrack,
@@ -205,6 +205,14 @@ export const popularApi = {
     api.post('/popular/hidden', { channelUrl, channelName }).then(() => undefined),
   unhide: (channelUrl: string) =>
     api.delete('/popular/hidden', { params: { url: channelUrl } }).then(() => undefined),
+}
+
+/** Videos hidden from suggestions */
+export const hiddenVideoApi = {
+  list: () => api.get<HiddenVideo[]>('/videos/hidden').then(r => r.data),
+  ids: () => api.get<string[]>('/videos/hidden/ids').then(r => r.data),
+  hide: (video: Omit<HiddenVideo, 'hiddenAt'>) => api.post('/videos/hidden', video).then(() => undefined),
+  unhide: (videoId: string) => api.delete('/videos/hidden', { params: { id: videoId } }).then(() => undefined),
 }
 
 export const youtubeApi = {

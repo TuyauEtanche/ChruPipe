@@ -62,9 +62,11 @@ interface VideoCardProps {
   parts?: number
   /** When set, the card's menu offers "Don't show this channel" (Popular tab) */
   onHideChannel?: (video: VideoModel) => void
+  /** On a screen that suggests videos (the menu words "Hide" accordingly) */
+  suggestion?: boolean
 }
 
-export default function VideoCard({ video, originalTitle, avatarUrl, notOnArchive, parts, onHideChannel }: VideoCardProps) {
+export default function VideoCard({ video, originalTitle, avatarUrl, notOnArchive, parts, onHideChannel, suggestion }: VideoCardProps) {
   const navigate = useNavigate()
 
   /**
@@ -182,7 +184,7 @@ export default function VideoCard({ video, originalTitle, avatarUrl, notOnArchiv
             {video.uploadDate && <span title={uploaded.title}>{uploaded.label}</span>}
           </p>
           <span className="flex shrink-0 -my-1.5 -mr-2">
-            <VideoMenuButton video={video} onHideChannel={onHideChannel} />
+            <VideoMenuButton video={video} onHideChannel={onHideChannel} suggestion={suggestion} />
           </span>
         </div>
       </div>

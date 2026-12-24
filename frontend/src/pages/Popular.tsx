@@ -16,7 +16,8 @@ import { Link } from 'react-router-dom'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { Shuffle } from 'lucide-react'
 import { extractorApi, servicesApi } from '../api/client'
-import VideoGrid, { useVisibleVideos, VideoGridSkeleton } from '../components/video/VideoGrid'
+import VideoGrid, { VideoGridSkeleton } from '../components/video/VideoGrid'
+import { useSuggestedVideos } from '../videoMenu/hiddenVideos'
 import { ErrorMessage } from '../components/common'
 import { joinPages, useHideChannel, usePopularSeed, useUnhideChannel } from '../popular/hidden'
 import { useLoadMoreOnScroll } from '../hooks/useLoadMoreOnScroll'
@@ -50,7 +51,7 @@ export default function Popular() {
     gcTime: 1000 * 60 * 30, // keep the loaded pages while a video plays
   })
   const videos = useMemo(() => joinPages(data?.pages ?? []), [data])
-  const visible = useVisibleVideos(videos)
+  const { videos: visible, ready } = useSuggestedVideos(videos)
   const canLoadMore = !!hasNextPage && !isFetchNextPageError
   const sentinel = useLoadMoreOnScroll(canLoadMore, isFetching, fetchNextPage, visible.length)
 
@@ -119,12 +120,12 @@ export default function Popular() {
       )}
 
       {/* Content */}
-      {isLoading && <VideoGridSkeleton label={`Loading ${activeService} trending`} />}
+      {(isLoading || (!ready && !isError)) && <VideoGridSkeleton label={`Loading ${activeService} trending`} />}
       {isError && !data && <ErrorMessage message="Could not load trending content." onRetry={refetch} />}
       {data && videos.length === 0 && !hasNextPage && (
         <ErrorMessage message="No trending content available for this service." onRetry={refetch} />
       )}
-      {visible.length > 0 && <VideoGrid videos={visible} onHideChannel={hideChannel} />}
+      {ready && visible.length > 0 && <VideoGrid videos={visible} onHideChannel={hideChannel} suggestion />}
 
       {data && (videos.length > 0 || hasNextPage) && (
         <div ref={sentinel} className="flex justify-center pt-8 pb-4">
