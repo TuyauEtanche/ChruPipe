@@ -371,7 +371,7 @@ class PodcastRefresherTest {
 
     @Test
     fun `a refresh saves the feed's text for the episodes it can match`() = runBlocking {
-        val feeds = FakeFeeds(items = listOf(FeedItem("Episode 2 | Show", null, "The story of two."), FeedItem("Episode 1", null, "")))
+        val feeds = FakeFeeds(items = listOf(FeedItem("Episode 2 | A Show", null, "The story of two."), FeedItem("Episode 1", null, "")))
         val r = refresher(LinkingSource(3), feeds = feeds); val id = show()
         r.requestRefresh(id, user); r.processAll()
         assertEquals(listOf(1726414179L), feeds.lookups)
