@@ -162,6 +162,11 @@ describe('actions', () => {
 })
 
 describe('streamRanges', () => {
+  // These episodes are streamed: nothing is saved on the phone
+  const savedSongFile = async () => (await import('../offline/files')).savedSongFile as unknown as ReturnType<typeof vi.fn>
+  beforeEach(async () => { (await savedSongFile()).mockImplementation(async () => null) })
+  afterEach(async () => { (await savedSongFile()).mockImplementation(async () => ({ url: 'blob:saved', duration: 3600 })) })
+
   it('podcast seeking is not offered when the server ignores ranges', async () => {
     ranges.value = { ranges: false, size: 0 }
     await start([ep('e')])

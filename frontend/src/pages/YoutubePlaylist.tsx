@@ -6,6 +6,8 @@ import { useEndlessScroll, useRestartPlaylist, useYoutubePlaylist } from '../hoo
 import VideoGrid, { VideoGridSkeleton } from '../components/video/VideoGrid'
 import { ErrorMessage, EmptyState } from '../components/common'
 import { MAX_PLAYLIST_VIDEOS, buildContext, playlistWatchPath, saveContext, shareContext } from '../playlist/playlistContext'
+import { useAppStore } from '../store/useAppStore'
+import { isVisible } from '../utils/visibleVideos'
 
 export default function YoutubePlaylist() {
   const { id = '' } = useParams<{ id: string }>()
@@ -29,7 +31,7 @@ export default function YoutubePlaylist() {
         all = result.data.pages.flatMap(p => p.videos)
         more = result.hasNextPage
       }
-      const context = buildContext(id, header.title, header.uploader, all, shuffle)
+      const context = buildContext(id, header.title, header.uploader, all.filter(v => isVisible(v, useAppStore.getState())), shuffle)
       if (!context.videos.length) { setStartFailed(true); return }
       saveContext(context)
       shareContext(context)

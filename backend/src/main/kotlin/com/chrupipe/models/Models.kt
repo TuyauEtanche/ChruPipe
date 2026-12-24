@@ -34,6 +34,7 @@ data class VideoModel(
     val description: String = "",
     val isLive: Boolean = false,
     val isShort: Boolean = false,   // YouTube Short; the frontend can hide these
+    val isMembersOnly: Boolean? = null, // null = not known; the frontend can hide true ones
     val url: String,
     val service: String = "youtube" // which platform this item is from
 )
@@ -76,7 +77,9 @@ data class StreamModel(
     val service: String = "youtube",
     val thumbnailUrl: String = "",
     /** Named sections of the video (YouTube chapters), in order */
-    val chapters: List<Chapter> = emptyList()
+    val chapters: List<Chapter> = emptyList(),
+    /** A live stream right now, so the player says "Live" instead of showing a length */
+    val isLive: Boolean = false
 )
 
 @Serializable
