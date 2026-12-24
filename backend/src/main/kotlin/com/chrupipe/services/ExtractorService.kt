@@ -270,7 +270,7 @@ object ExtractorService {
             com.chrupipe.services.podcast.RequestGate.tallied { t -> tally = t; StreamInfo.getInfo(service, url) }
         } catch (e: Exception) {
             e.rethrowGateRefusal()
-            throw IllegalArgumentException("Extraction failed for $url: ${e.message}")
+            throw videoUnavailable(e) ?: IllegalArgumentException("Extraction failed for $url: ${e.message}", e)
         }
         val extractedAt = System.nanoTime()
         try {
