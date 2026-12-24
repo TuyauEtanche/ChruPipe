@@ -6,6 +6,11 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.44.1 — 2026-12-23
+
+- A video YouTube won't give out (members-only, paid, private, age-restricted or
+  blocked in your country) now says so instead of "Could not load video."
+
 ## 2.44.0 — 2026-12-23
 
 - Turning a phone sideways while watching a video fills the screen with it, and
