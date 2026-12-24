@@ -13,6 +13,14 @@ menu. When releasing, bump `version` in `frontend/package.json` and
   YouTube audio in 1 MB pieces and passes it on as the one answer the phone wants.
 - An episode saved on this device now plays from the device, also with no connection.
   Until now it was streamed again each time.
+- Starting a song or an episode shows the player right away, also after a video and
+  when the sound is slow to start or fails. Before, only the row lit up.
+
+## 2.44.5 — 2026-12-24
+
+- The player no longer says "LIVE" while a video is still loading. It shows
+  "–:–– / –:––" until the length is known, and "LIVE" only for a real live
+  stream (#149).
 
 ## 2.44.4 — 2026-12-24
 

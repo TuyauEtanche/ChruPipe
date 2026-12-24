@@ -501,7 +501,7 @@ fun Route.streamProxyRoutes() {
                             // The browser can cancel a range request or switch quality
                             // while this coroutine is writing. A closed response channel
                             // is an expected client disconnect, not an upstream failure.
-                            if (channel.isClosedForWrite || gone.get()) return
+                            if (channel.isClosedForWrite || (morePieces.get() != null && gone.get())) return
                             proxyLog.warn("proxy stream interrupted host={}: {}", host, e.javaClass.simpleName)
                             // Not `e`: Ktor's own exception text can carry the full signed request URL
                             channel.close(IOException("upstream interrupted"))
