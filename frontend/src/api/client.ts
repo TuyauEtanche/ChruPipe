@@ -18,7 +18,7 @@ import type {
   UserModel, AuthStatus, DownloadUsage,
   MusicSearchResult, MusicSearchType, MusicCollectionDetails, MusicTrack,
   MusicArtistPage, MusicPlaylistSummary, MusicPlaylistDetails, FollowedArtist, MusicCollection, MusicArtist,
-  PodcastDirectoryShow, PodcastShow, PodcastResolved, PodcastSubscription, PodcastEpisodePage,
+  PodcastDirectoryShow, PodcastShow, PodcastResolved, PodcastSubscription, PodcastEpisode, PodcastEpisodePage,
 } from '../types'
 
 export const api = axios.create({
@@ -586,6 +586,8 @@ export const podcastApi = {
   resolve: (url: string) =>
     api.get<PodcastResolved>('/podcasts/resolve', { params: { url } }).then(r => r.data),
   show: (id: number) => api.get<PodcastShow>(`/podcasts/shows/${id}`).then(r => r.data),
+  /** One episode of a followed show, with its text */
+  episode: (id: string) => api.get<PodcastEpisode>(`/podcasts/episodes/${encodeURIComponent(id)}`).then(r => r.data),
   /** Newest first unless `order` says otherwise (the server sorts, so paging stays right) */
   episodes: (id: number, cursor?: string | null, order: 'newest' | 'oldest' = 'newest') =>
     api.get<PodcastEpisodePage>(`/podcasts/shows/${id}/episodes`, {

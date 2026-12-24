@@ -15,6 +15,7 @@ import { ArtistCard, NextInQueueCard } from './SidePanel'
 import EpisodeVideo from '../EpisodeVideo'
 import { WatchButton } from '../PodcastParts'
 import { sheetOpen } from '../../components/ui/BottomSheet'
+import { menuOpen } from '../menuOpen'
 
 /** Opens the view, and the browser's full screen when allowed (call from a click) */
 export function enterFullScreen() {
@@ -36,7 +37,7 @@ export default function FullScreenPlayer() {
   useEffect(() => {
     if (!open) return
     const onChange = () => { if (!document.fullscreenElement) setNowPlayingOpen(false) }
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !sheetOpen()) leaveFullScreen() }
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !sheetOpen() && !menuOpen()) leaveFullScreen() }
     document.addEventListener('fullscreenchange', onChange)
     window.addEventListener('keydown', onKey)
     return () => {
@@ -65,8 +66,8 @@ export default function FullScreenPlayer() {
               className="aspect-square w-full max-w-[min(36rem,60vh)] rounded-xl object-cover bg-neutral-800 shadow-2xl" />}
       </div>
       <div className="mx-auto grid max-w-5xl gap-4 px-6 pb-6 pt-4 md:grid-cols-2">
-        <ArtistCard className="bg-neutral-900" />
-        <NextInQueueCard className="bg-neutral-900" onOpenQueue={() => { leaveFullScreen(); useMusicStore.setState({ panel: 'queue' }) }} />
+        {track.kind !== 'podcast' && <ArtistCard className="rounded-lg bg-neutral-900" />}
+        <NextInQueueCard className="rounded-lg bg-neutral-900" onOpenQueue={() => { leaveFullScreen(); useMusicStore.setState({ panel: 'queue' }) }} />
       </div>
     </div>
   )

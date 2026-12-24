@@ -120,6 +120,16 @@ fun Route.podcastRoutes() {
 
         get("/shows/{id}/episodes") { episodeList() }
 
+        // One episode, for the text under the player: a queued track carries no description
+        get("/episodes/{id}") {
+            val id = call.parameters["id"].orEmpty()
+            val userId = call.userId
+            val episode = if (id.length > MAX_EPISODE_ID) null
+                else withContext(Dispatchers.IO) { PodcastEpisodeRepository.followed(userId, id) }
+            if (episode == null) return@get call.respond(HttpStatusCode.NotFound, PodcastApiError("Episode not found", "not_found"))
+            call.respond(episode)
+        }
+
         podcastStateRoutes()
         podcastAudioRoutes()
 
@@ -299,6 +309,9 @@ private suspend fun PipelineContext<Unit, ApplicationCall>.subscribe() {
             call.respond(HttpStatusCode.Conflict, PodcastApiError("Channels can't be followed as podcasts yet", "unsupported_source"))
     }
 }
+
+/** Longer than any video id or feed episode id */
+private const val MAX_EPISODE_ID = 100
 
 private suspend fun PipelineContext<Unit, ApplicationCall>.refreshNow() {
     val showId = call.parameters["showId"]?.toIntOrNull()
