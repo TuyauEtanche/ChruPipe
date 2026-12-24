@@ -15,7 +15,7 @@ export interface PlaylistVideo {
   service?: string
 }
 
-export interface PlaylistResult { text: string; error?: boolean }
+export interface PlaylistResult { text: string; error?: boolean; /** A new playlist now exists, whether or not the video got in */ created?: boolean }
 
 /** Counts, contents and check marks, after a change. Resolves once what is on screen has been read again. */
 function refresh(client: QueryClient, playlistId: number) {
@@ -48,5 +48,5 @@ export async function createAndAdd(client: QueryClient, name: string, video: Pla
   } catch (error) {
     return { text: apiErrorMessage(error, "Couldn't make the playlist"), error: true }
   }
-  return togglePlaylist(client, { id, name }, [], video)
+  return { ...await togglePlaylist(client, { id, name }, [], video), created: true }
 }

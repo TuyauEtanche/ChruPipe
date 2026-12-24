@@ -33,20 +33,21 @@ export default function PlaylistChoices({ video, listClassName, focusFirst }: {
   }, [focusFirst, ready])
 
   const run = async (key: number | 'new', work: () => Promise<PlaylistResult>) => {
-    if (running.current.has(key)) return false
+    if (running.current.has(key)) return
     running.current.add(key)
     setBusy(new Set(running.current))
     const outcome = await work()
     running.current.delete(key)
     setBusy(new Set(running.current))
     setResult(outcome)
-    return !outcome.error
+    return outcome
   }
 
   const create = async () => {
     const trimmed = name.trim()
     if (!trimmed) return
-    if (await run('new', () => createAndAdd(client, trimmed, video))) {
+    // Once the playlist exists the form closes, or trying again would make a second one: its row is there to tap
+    if ((await run('new', () => createAndAdd(client, trimmed, video)))?.created) {
       setName('')
       setNaming(false)
     }
