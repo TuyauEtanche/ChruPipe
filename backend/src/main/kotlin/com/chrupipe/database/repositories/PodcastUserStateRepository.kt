@@ -2,6 +2,7 @@ package com.chrupipe.database.repositories
 
 import com.chrupipe.database.tables.*
 import com.chrupipe.models.*
+import com.chrupipe.database.readTransaction
 import org.jetbrains.exposed.sql.*
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.greater
@@ -261,7 +262,7 @@ object PodcastUserStateRepository {
         ClearOutcome.Ok(epoch)
     }
 
-    fun tombstoneCount(userId: Int): Long = transaction {
+    fun tombstoneCount(userId: Int): Long = readTransaction {
         PodcastResetTombstonesTable.selectAll().where { PodcastResetTombstonesTable.userId eq userId }.count()
     }
 
@@ -332,7 +333,7 @@ object PodcastUserStateRepository {
             }
     }
 
-    fun getSaved(userId: Int, videoId: String): PodcastSavedEntry? = transaction { savedEntry(userId, videoId) }
+    fun getSaved(userId: Int, videoId: String): PodcastSavedEntry? = readTransaction { savedEntry(userId, videoId) }
 
     /** Idempotent: saving again changes nothing (the first save time stays) */
     fun save(userId: Int, videoId: String): SaveOutcome = write {
@@ -346,9 +347,9 @@ object PodcastUserStateRepository {
         PodcastSavedTable.deleteWhere { (PodcastSavedTable.userId eq userId) and (PodcastSavedTable.videoId eq videoId) } > 0
     }
 
-    fun listSaved(userId: Int, limit: Int, cursor: String?): PodcastSavedPage? = transaction {
+    fun listSaved(userId: Int, limit: Int, cursor: String?): PodcastSavedPage? = readTransaction {
         val s = PodcastSavedTable
-        val after = cursor?.let { c -> c.split('_').takeIf { it.size == 2 }?.let { (a, b) -> (a.toLongOrNull() ?: return@transaction null) to (b.toIntOrNull() ?: return@transaction null) } ?: return@transaction null }
+        val after = cursor?.let { c -> c.split('_').takeIf { it.size == 2 }?.let { (a, b) -> (a.toLongOrNull() ?: return@readTransaction null) to (b.toIntOrNull() ?: return@readTransaction null) } ?: return@readTransaction null }
         val rows = s.join(PodcastEpisodesTable, JoinType.INNER, additionalConstraint = { s.videoId eq PodcastEpisodesTable.videoId })
             .selectAll().where {
                 if (after == null) s.userId eq userId
