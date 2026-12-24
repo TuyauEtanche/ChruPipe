@@ -96,8 +96,9 @@ describe('Settings > Content, shown at the top', () => {
 })
 
 describe('History', () => {
-  const entry = (id: number, title: string, service: string) =>
-    ({ id, videoId: `v${id}`, url: '', title, uploader: 'U', thumbnailUrl: '', duration: 10, watchedSeconds: 1, watchedAt: '2026-12-01T00:00:00', service })
+  // As the server sends them: always "youtube", with the source in an Archive id
+  const entry = (id: number, title: string, videoId: string) =>
+    ({ id, videoId, url: '', title, uploader: 'U', thumbnailUrl: '', duration: 10, watchedSeconds: 1, watchedAt: '2026-12-01T00:00:00', service: 'youtube' })
   const withHistory = (...items: ReturnType<typeof entry>[]) => {
     const client = new QueryClient()
     client.setQueryData(['history'], items)
@@ -105,7 +106,7 @@ describe('History', () => {
   }
 
   it('hides Archive entries while the side is off', () => {
-    const items = [entry(1, 'A video', 'youtube'), entry(2, 'A stream', 'archive')]
+    const items = [entry(1, 'A video', 'dQw4w9WgXcQ'), entry(2, 'A stream', 'wubby:dec_2026/14.mp4')]
     expect(withHistory(...items)).not.toContain('A stream')
     expect(withHistory(...items)).toContain('A video')
     auth.user.enabledSides = ['archive']
@@ -113,26 +114,29 @@ describe('History', () => {
   })
 
   it('shows the normal empty message when only hidden entries are left', () => {
-    expect(withHistory(entry(2, 'A stream', 'archive'))).toContain('No watch history')
+    expect(withHistory(entry(2, 'A stream', 'wubby:dec_2026/14.mp4'))).toContain('No watch history')
   })
 
-  const asking = (items: { service: string }[], on: boolean, usual?: string) => {
+  const video = { videoId: 'dQw4w9WgXcQ' }
+  const link = { videoId: 'https://soundcloud.com/a/b' }
+  const vod = { videoId: 'wubby:x.mp4' }
+  const asking = (items: { videoId: string }[], on: boolean, usual?: string) => {
     const asked: string[] = []
     const ok = confirmClear(items, on, usual, message => { asked.push(message); return false })
     return { ok, asked }
   }
 
   it('Clear All asks first only when it would clear hidden entries', () => {
-    expect(asking([{ service: 'youtube' }], false)).toEqual({ ok: true, asked: [] })
-    expect(asking([{ service: 'archive' }], true)).toEqual({ ok: true, asked: [] })
-    expect(asking([{ service: 'archive' }], false)).toEqual({ ok: false, asked: [HIDDEN_HISTORY_WARNING] })
+    expect(asking([video, link], false)).toEqual({ ok: true, asked: [] })
+    expect(asking([vod], true)).toEqual({ ok: true, asked: [] })
+    expect(asking([vod], false)).toEqual({ ok: false, asked: [HIDDEN_HISTORY_WARNING] })
   })
 
   it("Settings' Clear history gives the same warning, and its usual question otherwise", () => {
     const usual = 'Clear all watch history?'
-    expect(asking([{ service: 'archive' }], false, usual).asked).toEqual([HIDDEN_HISTORY_WARNING])
-    expect(asking([{ service: 'archive' }], true, usual).asked).toEqual([usual])
-    expect(asking([{ service: 'youtube' }], false, usual).asked).toEqual([usual])
+    expect(asking([vod], false, usual).asked).toEqual([HIDDEN_HISTORY_WARNING])
+    expect(asking([vod], true, usual).asked).toEqual([usual])
+    expect(asking([video, link], false, usual).asked).toEqual([usual])
   })
 })
 
