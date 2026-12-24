@@ -6,11 +6,19 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
-## 2.50.2 — 2026-12-24
+## 2.51.1 — 2026-12-24
 
 - Requests no longer fail with "database is locked" while the server refreshes feeds
   or saves a video. The database now uses SQLite's WAL mode, so reading doesn't wait
   for writing, and writers wait their turn (#156).
+
+## 2.51.0 — 2026-12-24
+
+- Every suggested video now has a **⋮** menu: Play next, Add to queue, Watch later,
+  Download to this device (720p or 480p), Share, Mark as watched and, on Popular,
+  Don't show this channel. It replaces the small buttons on the card. A short message
+  confirms what happened, with **Undo** for watched; undoing also brings back where
+  you had stopped (#150).
 
 ## 2.50.1 — 2026-12-24
 

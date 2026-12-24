@@ -1,11 +1,9 @@
 /// <reference types="vite/client" />
 import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { MemoryRouter } from 'react-router-dom'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { channelKey, joinPages, pagesWithoutChannel, usePopularSeed, withoutChannel } from './hidden'
 import { HiddenChannelsList } from './HiddenChannelsSettings'
-import VideoCard from '../components/video/VideoCard'
+import { menuEntries } from '../videoMenu/menuEntries'
 import type { VideoModel } from '../types'
 import popularPage from '../pages/Popular.tsx?raw'
 import contentSettings from '../pages/settings/ContentSettings.tsx?raw'
@@ -68,13 +66,12 @@ describe('Popular mix', () => {
   })
 })
 
-describe('"Don\'t show this" button', () => {
-  const render = (onHide?: () => void) => renderToStaticMarkup(
-    <QueryClientProvider client={new QueryClient()}><MemoryRouter><VideoCard video={video('a', `https://www.youtube.com/channel/${ID}`)} onHideChannel={onHide} /></MemoryRouter></QueryClientProvider>,
-  )
-  it('only shows on Popular cards', () => {
-    expect(render(() => {})).toContain('aria-label="Don&#x27;t show Some Channel in Popular"')
-    expect(render()).not.toContain('in Popular')
+describe('"Don\'t show this channel" menu entry', () => {
+  const entries = (canHideChannel: boolean) => menuEntries(video('a', `https://www.youtube.com/channel/${ID}`),
+    { canDownload: false, queued: false, inWatchLater: false, watched: false, canHideChannel }).map(e => e.id)
+  it('is only there when the card can hide (Popular)', () => {
+    expect(entries(true)).toContain('hideChannel')
+    expect(entries(false)).not.toContain('hideChannel')
   })
 })
 
