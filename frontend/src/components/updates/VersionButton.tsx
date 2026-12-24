@@ -51,7 +51,7 @@ export default function VersionButton() {
       type="button"
       onClick={hasUpdate ? () => window.location.reload() : checkNow}
       disabled={checking || coolingDown}
-      title={`ChruPipe ${versionLabel}: ${status}`}
+      title={`StaveCast ${versionLabel}: ${status}`}
       aria-label={`${versionLabel}, ${status}`}
       data-state={shown}
       className="flex items-center gap-1.5 px-6 pt-2 text-xs text-neutral-500 font-mono

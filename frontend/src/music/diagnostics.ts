@@ -60,7 +60,7 @@ export function musicLogText(): string {
   const standalone = nav?.standalone
     ?? (typeof matchMedia === 'function' ? matchMedia('(display-mode: standalone)').matches : 'unknown')
   const header = [
-    `ChruPipe ${__APP_VERSION__} ${__GIT_SHA__}`,
+    `StaveCast ${__APP_VERSION__} ${__GIT_SHA__}`,
     nav?.userAgent ?? 'unknown browser',
     `home screen app=${standalone}`,
   ]

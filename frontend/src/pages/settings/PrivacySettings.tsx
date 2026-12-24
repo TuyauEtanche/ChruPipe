@@ -26,7 +26,7 @@ export default function PrivacySettings({ showToast }: { showToast: ShowToast })
   const handleExportAll = async () => {
     try {
       const payload = await appDataApi.exportAll()
-      downloadJson('chrupipe-data-export.json', payload)
+      downloadJson('stavecast-data-export.json', payload)
       showToast('All data exported')
     } catch {
       showToast('Export failed', 'error')

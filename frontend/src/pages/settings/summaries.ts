@@ -13,7 +13,7 @@ const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? on
 
 type Prefs = Pick<ReturnType<typeof useAppStore.getState>,
   'theme' | 'preferredQuality' | 'playbackRate' | 'subtitlesEnabled' | 'musicSkipNonMusic' |
-  'hideShorts' | 'sponsorBlockEnabled' | 'sponsorBlockCategories' | 'recentSearches'>
+  'hideShorts' | 'hideMembersOnly' | 'sponsorBlockEnabled' | 'sponsorBlockCategories' | 'recentSearches'>
 
 export function summarize(s: Prefs, other: {
   username: string
@@ -30,7 +30,7 @@ export function summarize(s: Prefs, other: {
     appearance: s.theme === 'dark' ? 'Dark' : 'Light',
     playback: `${quality} · ${s.playbackRate}x · Subtitles ${s.subtitlesEnabled ? 'on' : 'off'}`,
     music: `${s.musicSkipNonMusic ? 'Skips' : 'Keeps'} talking parts · ${SONG_QUALITY_INFO[other.songQuality].name} song downloads`,
-    content: `Shorts ${s.hideShorts ? 'hidden' : 'shown'}${hidden ? ` · ${count(hidden, 'hidden channel')}` : ''}`,
+    content: `Shorts ${s.hideShorts ? 'hidden' : 'shown'}${s.hideMembersOnly ? ' · Members-only hidden' : ''}${hidden ? ` · ${count(hidden, 'hidden channel')}` : ''}`,
     sponsorblock: s.sponsorBlockEnabled ? count(s.sponsorBlockCategories.length, 'category', 'categories') : 'Off',
     remote: other.remoteOn ? `On · ${other.deviceName}` : 'Off',
     privacy: count(s.recentSearches.length, 'recent search', 'recent searches'),

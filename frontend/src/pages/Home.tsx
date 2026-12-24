@@ -12,7 +12,9 @@ import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useFeedStatus, useHomeFeed, useSubscriptions } from '../hooks'
 import { useLoadMoreOnScroll } from '../hooks/useLoadMoreOnScroll'
-import VideoGrid, { useWithoutShorts, VideoGridSkeleton } from '../components/video/VideoGrid'
+import { useHomeRefresh, useKeepPlace, useSavedPlace } from '../hooks/useHomePlace'
+import { useAuth } from '../components/auth/AuthGate'
+import VideoGrid, { useVisibleVideos, VideoGridSkeleton } from '../components/video/VideoGrid'
 import { filterByRecency, RECENCY_LABELS, RECENCY_ORDER, type Recency } from './homeRecency'
 import { LoadingSpinner, EmptyState, ErrorMessage } from '../components/common'
 
@@ -21,7 +23,7 @@ export default function Home() {
   const { data: subscriptions, isLoading: loadingSubs } = useSubscriptions()
   const {
     data, isLoading, isError, refetch, fetchNextPage, hasNextPage, isFetchingNextPage,
-    isFetchNextPageError,
+    isFetchNextPageError, isFetching,
   } = useHomeFeed()
   const { data: status } = useFeedStatus()
   // Pages joined into one list (deduplicated: the ranking can shift a little
@@ -30,10 +32,20 @@ export default function Home() {
     const seen = new Set<string>()
     return (data?.pages ?? []).flat().filter(v => !seen.has(v.id) && seen.add(v.id))
   }, [data])
-  const visible = useWithoutShorts(videos)
+  const visible = useVisibleVideos(videos)
   // The recency chips only filter what is already loaded: no extra requests
-  const [recency, setRecency] = useState<Recency>('all')
+  const userId = useAuth().user.id
+  const place = useSavedPlace(userId)
+  const [recency, setRecency] = useState<Recency>(() => RECENCY_ORDER.find(id => id === place?.recency) ?? 'all')
   const shown = useMemo(() => filterByRecency(visible, recency, Date.now()), [visible, recency])
+
+  // The page element, once the grid is on screen
+  const [root, setRoot] = useState<HTMLDivElement | null>(null)
+  const { hasNew, showNew } = useHomeRefresh(root, status?.lastRefreshAt, videos, refetch)
+  useKeepPlace({
+    root, place, userId, shown, recency, pages: data?.pages.length ?? 0, hasNextPage: !!hasNextPage,
+    fetching: isFetching, failed: isFetchNextPageError, fetchNextPage,
+  })
 
   // Load the next page automatically when the bottom of the list scrolls into
   // view (the "Load more" button does the same by hand). With a recency chip on,
@@ -81,7 +93,15 @@ export default function Home() {
   }
 
   return (
-    <div className="p-6">
+    <div className="p-6" ref={setRoot}>
+      {hasNew && (
+        // Takes no height, so showing it doesn't move the list
+        <div className="sticky top-2 z-10 flex h-0 justify-center" role="status">
+          <button type="button" onClick={() => void showNew()} className="btn-primary h-fit shadow-lg">
+            New videos ↑
+          </button>
+        </div>
+      )}
       <h2 className="text-lg font-semibold mb-3 px-1">New for you</h2>
       <div className="flex gap-2 mb-4 overflow-x-auto overscroll-x-contain" role="group" aria-label="Show videos from">
         {RECENCY_ORDER.map(id => (

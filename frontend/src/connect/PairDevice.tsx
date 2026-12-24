@@ -37,7 +37,7 @@ export default function PairDevice() {
             <Tv size={15} /> Pair a TV
           </label>
           <p className="text-xs text-neutral-400 mt-0.5">
-            Enter the code shown by ChruPipe on your Nintendo Switch. Only enter codes from your own screen.
+            Enter the code shown by StaveCast on your Nintendo Switch. Only enter codes from your own screen.
           </p>
         </div>
         <div className="flex gap-2">

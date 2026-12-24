@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react'
 import { Check, ListMusic, Loader2, Plus, X } from 'lucide-react'
 import { apiErrorMessage, musicApi } from '../api/client'
 import { thumbnailUrl } from '../utils/playback'
+import BottomSheet from '../components/ui/BottomSheet'
 import { closePlaylistPicker, songCount, useMusicPlaylists, usePlaylistPicker, useRefreshPlaylists } from './library'
 
 export default function PlaylistPicker() {
@@ -22,40 +23,33 @@ export default function PlaylistPicker() {
     if (!open) { setName(''); setMessage(null); setError(null); setBusy(false) }
   }, [open])
 
-  useEffect(() => {
-    if (!open) return
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') closePlaylistPicker() }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [open])
-
   if (!open) return null
 
-  const done = (text: string) => {
+  const done = (text: string, close: () => void) => {
     setMessage(text)
-    window.setTimeout(closePlaylistPicker, 900)
+    window.setTimeout(close, 900)
   }
 
-  const addTo = async (id: number, playlistName: string) => {
+  const addTo = async (id: number, playlistName: string, close: () => void) => {
     setBusy(true); setError(null)
     try {
       const added = await musicApi.addToPlaylist(id, tracks)
       refresh(id)
-      done(added === 0 ? `Already in ${playlistName}` : `Added to ${playlistName}`)
+      done(added === 0 ? `Already in ${playlistName}` : `Added to ${playlistName}`, close)
     } catch (e) {
       setError(apiErrorMessage(e, "Couldn't add to the playlist"))
       setBusy(false)
     }
   }
 
-  const create = async () => {
+  const create = async (close: () => void) => {
     const trimmed = name.trim()
     if (!trimmed) return
     setBusy(true); setError(null)
     try {
       await musicApi.createPlaylist(trimmed, tracks)
       refresh()
-      done(`Added to ${trimmed}`)
+      done(`Added to ${trimmed}`, close)
     } catch (e) {
       setError(apiErrorMessage(e, "Couldn't make the playlist"))
       setBusy(false)
@@ -65,20 +59,16 @@ export default function PlaylistPicker() {
   const what = tracks.length === 1 ? tracks[0].title : songCount(tracks.length)
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/60 sm:items-center"
-      onClick={closePlaylistPicker}>
-      <div
-        role="dialog"
-        aria-label="Add to playlist"
-        onClick={e => e.stopPropagation()}
-        className="flex max-h-sheet w-full max-w-md flex-col rounded-t-2xl bg-neutral-900 pb-[env(safe-area-inset-bottom)] shadow-2xl sm:rounded-2xl"
-      >
+    <BottomSheet onClose={closePlaylistPicker} label="Add to playlist" zClass="z-[70]"
+      bodyClassName="flex flex-col"
+      className="w-full max-w-md rounded-t-2xl bg-neutral-900 pb-[env(safe-area-inset-bottom)] pt-2 shadow-2xl sm:rounded-2xl sm:pt-0">
+      {close => (<>
         <div className="flex items-center gap-3 border-b border-neutral-800 px-4 py-3">
           <div className="min-w-0 flex-1">
             <h2 className="text-base font-semibold">Add to playlist</h2>
             <p className="truncate text-xs text-neutral-400">{what}</p>
           </div>
-          <button type="button" onClick={closePlaylistPicker} aria-label="Close"
+          <button type="button" onClick={close} aria-label="Close"
             className="rounded-full p-2 text-neutral-400 hover:bg-neutral-800 hover:text-primary">
             <X size={18} />
           </button>
@@ -91,7 +81,7 @@ export default function PlaylistPicker() {
         ) : (
           <>
             <form
-              onSubmit={e => { e.preventDefault(); void create() }}
+              onSubmit={e => { e.preventDefault(); void create(close) }}
               className="flex gap-2 px-4 pt-3"
             >
               <input
@@ -115,7 +105,7 @@ export default function PlaylistPicker() {
                 <p className="px-2 py-6 text-center text-sm text-neutral-400">No playlists yet. Name one above.</p>
               )}
               {playlists?.map(p => (
-                <button key={p.id} type="button" disabled={busy} onClick={() => void addTo(p.id, p.name)}
+                <button key={p.id} type="button" disabled={busy} onClick={() => void addTo(p.id, p.name, close)}
                   className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-neutral-800 disabled:opacity-50">
                   {p.covers[0] ? (
                     <img src={thumbnailUrl(p.covers[0])} alt="" className="h-11 w-11 shrink-0 rounded object-cover bg-neutral-800" />
@@ -133,7 +123,7 @@ export default function PlaylistPicker() {
             </div>
           </>
         )}
-      </div>
-    </div>
+      </>)}
+    </BottomSheet>
   )
 }

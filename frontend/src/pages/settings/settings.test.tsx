@@ -48,7 +48,7 @@ describe('each category page', () => {
     appearance: ['>Theme'],
     playback: ['Autoplay', 'Background audio', 'Preferred quality', 'Default playback speed', 'Show subtitles by default', 'Subtitle languages', 'Audio languages'],
     music: ['Music: skip talking parts', 'Song download quality'],
-    content: ['Hide YouTube Shorts', 'Hidden from Popular'],
+    content: ['Hide YouTube Shorts', 'Hide members-only videos', 'Hidden from Popular'],
     sponsorblock: ['Enable SponsorBlock'],
     remote: ['Use remote playback on this device'],
     privacy: ['Watch history', 'Recent searches', 'Export all local data', 'Import all local data'],
@@ -111,7 +111,8 @@ describe('summaries', () => {
     expect(summary({ sponsorBlockEnabled: true, sponsorBlockCategories: ['sponsor', 'intro'] }).sponsorblock).toBe('2 categories')
   })
   it('count hidden channels and name the song quality', () => {
-    expect(summary({ hideShorts: true }).content).toBe('Shorts hidden · 2 hidden channels')
+    expect(summary({ hideShorts: true, hideMembersOnly: false }).content).toBe('Shorts hidden · 2 hidden channels')
+    expect(summary({ hideShorts: false, hideMembersOnly: true }).content).toBe('Shorts shown · Members-only hidden · 2 hidden channels')
     expect(summary().music).toContain('Low song downloads')
   })
   it('appear under each category in the list', () => {

@@ -2,10 +2,11 @@
  * The Create tab's sheet. For now it makes a playlist: pick "Playlist",
  * name it, and its page opens.
  */
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ListMusic, X } from 'lucide-react'
 import { apiErrorMessage, musicApi } from '../api/client'
+import BottomSheet from '../components/ui/BottomSheet'
 import { musicPlaylistPath, useRefreshPlaylists } from './library'
 
 export default function CreateSheet({ onClose }: { onClose: () => void }) {
@@ -15,12 +16,6 @@ export default function CreateSheet({ onClose }: { onClose: () => void }) {
   const [error, setError] = useState<string | null>(null)
   const refresh = useRefreshPlaylists()
   const navigate = useNavigate()
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
 
   const create = async () => {
     const trimmed = name.trim()
@@ -38,13 +33,12 @@ export default function CreateSheet({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <div className="fixed inset-0 z-[110] flex items-end justify-center bg-black/60 sm:items-center" onClick={onClose}>
-      <div role="dialog" aria-label="Create"
-        className="w-full rounded-t-2xl bg-neutral-900 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-2xl sm:max-w-md sm:rounded-2xl"
-        onClick={e => e.stopPropagation()}>
+    <BottomSheet onClose={onClose} label="Create" zClass="z-[110]"
+      className="w-full rounded-t-2xl bg-neutral-900 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-2xl sm:max-w-md sm:rounded-2xl">
+      {close => (<>
         <div className="mb-2 flex items-center justify-between">
           <h2 className="text-base font-semibold">Create</h2>
-          <button type="button" onClick={onClose} aria-label="Close" className="rounded-full p-1.5 text-neutral-400 hover:bg-neutral-800">
+          <button type="button" onClick={close} aria-label="Close" className="rounded-full p-1.5 text-neutral-400 hover:bg-neutral-800">
             <X size={18} />
           </button>
         </div>
@@ -72,7 +66,7 @@ export default function CreateSheet({ onClose }: { onClose: () => void }) {
             </button>
           </form>
         )}
-      </div>
-    </div>
+      </>)}
+    </BottomSheet>
   )
 }

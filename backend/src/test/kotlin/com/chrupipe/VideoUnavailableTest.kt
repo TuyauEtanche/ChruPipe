@@ -25,8 +25,8 @@ class VideoUnavailableTest {
 
     @Test
     fun `restricted videos get a reason, other failures do not`() {
-        assertEquals("This video is only for members of its channel, so ChruPipe can't play it.", videoUnavailable(membersOnly)?.message)
-        assertEquals("This video has to be paid for on YouTube, so ChruPipe can't play it.", videoUnavailable(PaidContentException("This video is a paid video"))?.message)
+        assertEquals("This video is only for members of its channel, so StaveCast can't play it.", videoUnavailable(membersOnly)?.message)
+        assertEquals("This video has to be paid for on YouTube, so StaveCast can't play it.", videoUnavailable(PaidContentException("This video is a paid video"))?.message)
         assertEquals("This video is private.", videoUnavailable(PrivateContentException("private"))?.message)
         assertNull(videoUnavailable(ContentNotAvailableException("Video unavailable")))
         assertNull(videoUnavailable(java.io.IOException("timeout")))

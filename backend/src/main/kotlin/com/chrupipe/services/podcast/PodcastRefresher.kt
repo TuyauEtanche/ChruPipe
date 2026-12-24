@@ -48,6 +48,7 @@ class PodcastRefresher(
     private val tickMs: Long = 60_000L,
     private val startupDelayMs: Long = 30_000L,
     private val descriptionBatch: Int = DESCRIPTION_BATCH,
+    private val feeds: PodcastFeedSource = HttpPodcastFeedSource(),
 ) {
     private val log = LoggerFactory.getLogger(PodcastRefresher::class.java)
 
@@ -193,7 +194,10 @@ class PodcastRefresher(
                 )
             }
         }
-        if (result.kind == RefreshKind.COMPLETE || result.kind == RefreshKind.LIMITED) fillDescriptions(showId)
+        if (result.kind == RefreshKind.COMPLETE || result.kind == RefreshKind.LIMITED) {
+            fillDescriptions(showId)
+            fillFeedTexts(showId)
+        }
         log.debug("Podcast show {} refreshed: {} {} ({} episodes, {} pages)", showId, result.kind, result.reason, result.episodes.size, result.pages)
     }
 
@@ -219,6 +223,48 @@ class PodcastRefresher(
                 dbWriteLock.withLock { PodcastEpisodeRepository.setDescription(videoId, text.orEmpty(), clock()) }
             }
         }
+    }
+
+    /**
+     * The texts of the show's own podcast feed, for episodes that have none yet. YouTube descriptions of some shows hold
+     * only ads; the feed has the line podcast apps show. Asks the feed only while an episode is unmatched, never YouTube,
+     * and never fails the refresh: whatever is missing is picked up by the next one.
+     */
+    suspend fun fillFeedTexts(showId: Int) {
+        try {
+            val missing = PodcastEpisodeRepository.episodesLackingFeedText(showId)
+            if (missing.isEmpty()) return
+            val show = PodcastCatalogRepository.findById(showId) ?: return
+            val url = feedUrlOf(showId) ?: return
+            val found = FeedMatcher.match(show.title, missing, feeds.items(url)).mapValues { it.value.text }
+            if (found.isEmpty()) return
+            withContext(NonCancellable + Dispatchers.IO) {
+                dbWriteLock.withLock { PodcastEpisodeRepository.setFeedTexts(showId, found) }
+            }
+        } catch (e: Exception) {
+            // Our own time limit is a CancellationException too; only a real cancellation goes on
+            currentCoroutineContext().ensureActive()
+            log.debug("No feed texts for show {}: {}", showId, e.javaClass.simpleName)
+        }
+    }
+
+    /** The stored feed address, looked up again now and then (a feed can move), and daily while there is none */
+    private suspend fun feedUrlOf(showId: Int): String? {
+        val state = PodcastEpisodeRepository.feedState(showId) ?: return null
+        val waitDays = if (state.url == null) 1L else FEED_RECHECK_DAYS
+        if (state.lookupAt != null && state.lookupAt.plusDays(waitDays).isAfter(clock())) return state.url
+        val appleId = AppleLink.showId(PodcastEpisodeRepository.someDescriptions(showId, APPLE_LINK_SAMPLE)) ?: return state.url
+        val url = try {
+            feeds.feedUrl(appleId)
+        } catch (e: Exception) {
+            currentCoroutineContext().ensureActive()
+            log.debug("Feed lookup for show {} failed: {}", showId, e.javaClass.simpleName)
+            null
+        }
+        withContext(NonCancellable + Dispatchers.IO) {
+            dbWriteLock.withLock { PodcastEpisodeRepository.setFeedLookup(showId, url, clock()) }
+        }
+        return url ?: state.url
     }
 
     private fun toLocal(epochMs: Long): LocalDateTime =
@@ -262,6 +308,8 @@ class PodcastRefresher(
         private const val DUE_BATCH = 20
         /** At most this many descriptions are fetched after one refresh */
         const val DESCRIPTION_BATCH = 10
+        private const val FEED_RECHECK_DAYS = 30L
+        private const val APPLE_LINK_SAMPLE = 20
     }
 }
 

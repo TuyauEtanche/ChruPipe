@@ -10,7 +10,7 @@ import type { MusicTrack } from '../types'
 import { offlineKey, isActive, listKey, type OfflineList, type VideoQuality } from './types'
 import { useOfflineStore, useSaved } from './useOfflineStore'
 import { removeList, saveList, saveVideo } from './downloader'
-import { countOf, progressOf } from './helpers'
+import { copyProgress, countOf, serverProgress } from './helpers'
 
 /** How many of these songs are on the phone, and how many on their way */
 export function useSavedCount(tracks: MusicTrack[]) {
@@ -98,9 +98,10 @@ export function SaveVideoButton({ video }: { video: VideoInfo }) {
     )
   }
   if (saved && isActive(saved.status)) {
+    const server = serverProgress(saved)
     const label = saved.status === 'preparing'
-      ? 'Preparing…'
-      : saved.status === 'queued' ? 'Waiting…' : `Saving ${Math.round(progressOf(saved) * 100)}%`
+      ? server === null ? 'Preparing…' : server >= 1 ? 'Finishing…' : `Preparing ${Math.round(server * 100)}%`
+      : saved.status === 'queued' ? 'Waiting…' : `Saving ${Math.round(copyProgress(saved) * 100)}%`
     return (
       <Link to="/offline" className="btn-secondary">
         <Loader size={14} className="inline mr-1 animate-spin" />

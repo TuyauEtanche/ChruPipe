@@ -1,16 +1,16 @@
-# ChruPipe
+# StaveCast
 
-> **ChruPipe** is pronounced **"CHROO-pipe"**: "Chru" rhymes with *true* and *blue*, and "pipe" is just *pipe*. 🔊 /tʃruː paɪp/
+> StaveCast was called ChruPipe until December 2026. The repository, folders, containers and stored data keep the old name.
 
 A full-featured, self-hosted frontend for YouTube, SoundCloud, PeerTube and more, built on top of [NewPipeExtractor](https://github.com/TeamNewPipe/NewPipeExtractor).
 
 Licensed under [GPL-3.0](LICENSE) - the same license as NewPipeExtractor.
 No Google account required. No ads. No tracking.
 
-> **Note:** ChruPipe is an independent project and is not affiliated with or endorsed by TeamNewPipe or NewPipe e.V.
+> **Note:** StaveCast is an independent project and is not affiliated with or endorsed by TeamNewPipe or NewPipe e.V.
 > It uses [NewPipeExtractor](https://github.com/TeamNewPipe/NewPipeExtractor) where applicable, and credits the upstream developers and contributors for their work.
 >
-> ChruPipe exists to make the same private, ad-free viewing experience accessible from
+> StaveCast exists to make the same private, ad-free viewing experience accessible from
 > any device with a browser, desktop, mobile, or otherwise, rather than being tied to a
 > single platform. This matters more as Google increasingly locks down what can be
 > sideloaded and run on Android, a web-based, self-hosted frontend isn't subject to
@@ -692,6 +692,10 @@ See [SponsorBlock categories](https://wiki.sponsor.ajay.app/w/Segment_Categories
 | Clear history | Deletes all watch history from the database |
 | Clear recent searches | Clears the local search history shown in the search bar |
 
+**Podcast episode texts:** for shows a profile follows, the server reads the show's own podcast feed. It asks
+Apple's public directory (`itunes.apple.com`) for the feed's address, using the show's Apple Podcasts id, and then
+the feed's host. No account, profile or listening data is sent, and your browser never contacts them.
+
 ### Export / Import All
 
 | Action | Description |
@@ -706,7 +710,7 @@ See [SponsorBlock categories](https://wiki.sponsor.ajay.app/w/Segment_Categories
 SponsorBlock is a community-driven project that crowdsources timestamps for
 skippable segments in YouTube videos.
 
-### How it works in ChruPipe
+### How it works in StaveCast
 
 1. Go to **Settings** and enable **SponsorBlock**.
 2. Choose which segment categories you want to skip.
