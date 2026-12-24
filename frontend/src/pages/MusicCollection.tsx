@@ -3,7 +3,7 @@
  * the library, Add to playlist, songs.
  * GET ?url= is the album's or playlist's YouTube link.
  */
-import { useSearchParams } from 'react-router-dom'
+import { useLocation, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { Bookmark, ListPlus } from 'lucide-react'
 import { apiErrorMessage, musicApi } from '../api/client'
@@ -16,6 +16,8 @@ import { addToMusicPlaylist, isSaved, songCount, useSaved, useToggleSaved } from
 
 export default function MusicCollection() {
   const [params] = useSearchParams()
+  // How the player names this page's list and gets back to it
+  const location = useLocation()
   const url = params.get('url') ?? ''
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['music-collection', url],
@@ -64,7 +66,7 @@ export default function MusicCollection() {
             key={`${track.id}-${i}`}
             track={track}
             number={isAlbum ? i + 1 : undefined}
-            onPlay={() => playTracks(data.tracks, i)}
+            onPlay={() => playTracks(data.tracks, i, { title: data.title, to: location.pathname + location.search })}
           />
         ))}
       </div>

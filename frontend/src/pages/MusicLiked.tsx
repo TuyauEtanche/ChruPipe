@@ -33,7 +33,7 @@ export default function MusicLiked() {
           </p>
         )}
         {data.map((track, i) => (
-          <TrackRow key={track.id} track={track} onPlay={() => playTracks(data, i)} />
+          <TrackRow key={track.id} track={track} onPlay={() => playTracks(data, i, { title: 'Liked songs', to: '/music/liked' })} />
         ))}
       </div>
     </div>

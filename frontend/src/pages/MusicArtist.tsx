@@ -2,7 +2,7 @@
  * An artist's page: picture, Follow, Play/Shuffle their top songs, Radio,
  * their albums and singles, and music videos.
  */
-import { useParams } from 'react-router-dom'
+import { useLocation, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { Radio, UserCheck, UserPlus } from 'lucide-react'
 import clsx from 'clsx'
@@ -19,6 +19,8 @@ import { isChannelId, isFollowing, useFollowed, useToggleFollow } from '../music
 
 export default function MusicArtist() {
   const channelId = useParams().id ?? ''
+  // How the player names this page's list and gets back to it
+  const location = useLocation()
   const valid = isChannelId(channelId)
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['music-artist', channelId],
@@ -75,7 +77,7 @@ export default function MusicArtist() {
           <h2 className="mb-2 text-lg font-semibold text-neutral-200">Top songs</h2>
           <div className="-mx-2">
             {data.topSongs.map((track, i) => (
-              <TrackRow key={track.id} track={track} onPlay={() => playTracks(data.topSongs, i)} />
+              <TrackRow key={track.id} track={track} onPlay={() => playTracks(data.topSongs, i, { title: data.name, to: location.pathname + location.search })} />
             ))}
           </div>
         </section>
@@ -93,7 +95,7 @@ export default function MusicArtist() {
           <h2 className="mb-2 text-lg font-semibold text-neutral-200">Videos</h2>
           <div className="-mx-2">
             {data.videos.map((track, i) => (
-              <TrackRow key={track.id} track={track} onPlay={() => playTracks(data.videos, i)} />
+              <TrackRow key={track.id} track={track} onPlay={() => playTracks(data.videos, i, { title: data.name, to: location.pathname + location.search })} />
             ))}
           </div>
         </section>
