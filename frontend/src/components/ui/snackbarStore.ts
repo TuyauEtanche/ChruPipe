@@ -6,9 +6,11 @@ export const MESSAGE_MS = 5000
 export interface Message {
   id: number
   text: string
-  /** Shows an Undo button that runs this */
-  undo?: () => void
+  /** The one button the message may have */
+  action?: MessageAction
 }
+
+export interface MessageAction { label: string; run: () => void }
 
 export const useSnackbar = create<{ message: Message | null }>(() => ({ message: null }))
 
@@ -20,9 +22,10 @@ export function hideMessage() {
   useSnackbar.setState({ message: null })
 }
 
-/** A new message replaces the one showing */
-export function showMessage(text: string, options: { undo?: () => void } = {}) {
+/** A new message replaces the one showing. `undo` is short for an action labelled "Undo". */
+export function showMessage(text: string, options: { undo?: () => void; action?: MessageAction } = {}) {
   clearTimeout(timer)
-  useSnackbar.setState({ message: { id: ++nextId, text, undo: options.undo } })
+  const action = options.action ?? (options.undo ? { label: 'Undo', run: options.undo } : undefined)
+  useSnackbar.setState({ message: { id: ++nextId, text, action } })
   timer = setTimeout(hideMessage, MESSAGE_MS)
 }

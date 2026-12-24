@@ -57,7 +57,7 @@ describe('the Publisher audio badge', () => {
     expect(html(<TrackRow track={paired} onPlay={noop} />)).not.toContain('Publisher audio')
   })
   it('has no video entries in the player menu', () => {
-    const ids = (hasVideo: boolean) => playerMenuEntries({ videoOn: false, canDownload: true, download: 'none', hasShow: true, hasVideo }).map(e => e.id)
+    const ids = (hasVideo: boolean) => playerMenuEntries({ kind: 'podcast', videoOn: false, canDownload: true, download: 'none', hasShow: true, hasVideo }).map(e => e.id)
     expect(ids(false)).toEqual(['played', 'download', 'show'])
     expect(ids(true)).toEqual(['video', 'openVideos', 'played', 'download', 'show'])
   })

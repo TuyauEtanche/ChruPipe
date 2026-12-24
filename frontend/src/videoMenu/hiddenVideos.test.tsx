@@ -40,7 +40,7 @@ describe('hiding a video', () => {
     finish()
     await done
     expect(message()?.text).toBe('Video hidden')
-    await (message()!.undo!() as unknown as Promise<void>)
+    await (message()!.action!.run() as unknown as Promise<void>)
     expect(hiddenVideoApi.unhide).toHaveBeenCalledWith('a')
     expect(cached()).toEqual(['old'])
   })
@@ -58,7 +58,7 @@ describe('hiding a video', () => {
     vi.mocked(hiddenVideoApi.hide).mockRejectedValue(new Error('down'))
     await hideVideo(client, video('a'))
     expect(cached()).toEqual(['old'])
-    expect(message()?.undo).toBeUndefined()
+    expect(message()?.action).toBeUndefined()
   })
 })
 
