@@ -252,3 +252,20 @@ data class PodcastImportSummary(
     /** Sections an older backup of this same profile was refused for: "progress", "history" */
     val staleSections: List<String> = emptyList(),
 )
+
+/** A show of the public podcast list (Podcast Index). [indexId] is its id there. */
+@Serializable
+data class PodcastDirectoryShow(
+    val indexId: Long,
+    val title: String,
+    val publisher: String,
+    val appleId: Long? = null,
+    val artworkUrl: String? = null,
+    val language: String? = null,
+    val episodeCount: Int,
+    val newestEpisodeAt: String? = null,
+)
+
+/** [available] is false until the server has its copy of the list */
+@Serializable
+data class PodcastDirectorySearchResponse(val available: Boolean, val results: List<PodcastDirectoryShow>)
