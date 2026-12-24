@@ -5,6 +5,7 @@ import com.chrupipe.database.repositories.PodcastEpisodeRepository
 import com.chrupipe.database.repositories.PodcastSubscriptionRepository
 import com.chrupipe.models.*
 import com.chrupipe.services.podcast.*
+import com.chrupipe.services.podcast.directory.PodcastDirectory
 import io.ktor.http.*
 import io.ktor.server.application.*
 import io.ktor.server.request.*
@@ -23,6 +24,7 @@ private const val MAX_CURSOR = 8192
 
 /**
  * Podcasts (YouTube):
+ *   GET /podcasts/directory/search?q=&limit=  shows of the public podcast list the server keeps a copy of
  *   GET /podcasts/search?q=&cursor=   podcasts YouTube explicitly flags as such; each is saved to the shared catalog
  *   GET /podcasts/resolve?url=        what a playlist/channel link points at; saves and subscribes nothing
  *   GET /podcasts/shows/{id}          a catalog show (flagged ones are public; others only for people who follow them)
@@ -37,6 +39,24 @@ private const val MAX_CURSOR = 8192
  */
 fun Route.podcastRoutes() {
     route("/podcasts") {
+        get("/directory/search") {
+            val query = call.parameters["q"]?.trim().orEmpty()
+            val limit = call.parameters["limit"]?.let { it.toIntOrNull() ?: 0 } ?: 20
+            if (query.isEmpty()) return@get call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Type something to search for"))
+            if (query.length > 200) return@get call.respond(HttpStatusCode.BadRequest, mapOf("error" to "That search is too long"))
+            if (limit !in 1..50) return@get call.respond(HttpStatusCode.BadRequest, mapOf("error" to "limit must be 1 to 50"))
+            // A list that can't be read is the same as none: search falls back to YouTube
+            val found = try {
+                PodcastDirectory.search(query, limit)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                call.application.environment.log.warn("podcast list unreadable: {}", e.javaClass.simpleName)
+                null
+            }
+            call.respond(PodcastDirectorySearchResponse(found != null, found.orEmpty()))
+        }
+
         get("/search") {
             val query = call.parameters["q"]?.trim().orEmpty()
             val cursor = call.parameters["cursor"]?.takeIf { it.isNotEmpty() }

@@ -614,6 +614,7 @@ internal suspend fun <T> fetchChecked(
     firstHeaders: HeadersBuilder.() -> Unit,
     hopHeaders: HeadersBuilder.() -> Unit,
     guard: (String) -> Boolean = { proxyUrlGuard(it) },
+    method: HttpMethod = HttpMethod.Get,
     block: suspend (HttpResponse) -> T,
 ): T? {
     var current = url
@@ -622,7 +623,8 @@ internal suspend fun <T> fetchChecked(
         val hopNumber = hops
         val callId = java.util.UUID.randomUUID().toString()
         val step: Hop<T> = try {
-            proxyClient.prepareGet(current) {
+            proxyClient.prepareRequest(current) {
+                this.method = method
                 headers {
                     if (hopNumber == 0) firstHeaders() else hopHeaders()
                     append(CALL_ID_HEADER, callId)
