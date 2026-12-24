@@ -58,11 +58,12 @@ object DownloadQuota {
         val now = System.currentTimeMillis()
         val previous = lastChecked[downloadId]
         if (previous != null && now - previous < CHECK_INTERVAL_MS) return
-        lastChecked[downloadId] = now
         val owner = DownloadRepository.ownerOf(downloadId)?.let(UserRepository::getById) ?: return
         if (!owner.canDownload) throw DownloadNotAllowedException("Downloads were turned off for this profile")
-        val quota = owner.downloadQuotaMb?.times(MB) ?: return
-        if (usedBytes(owner.id) > quota) throw DownloadNotAllowedException("Download limit reached")
+        val quota = owner.downloadQuotaMb?.times(MB)
+        if (quota != null && usedBytes(owner.id) > quota) throw DownloadNotAllowedException("Download limit reached")
+        // Only now: a check that couldn't read the database is tried again at once
+        lastChecked[downloadId] = now
     }
 
     fun finished(downloadId: Int) {

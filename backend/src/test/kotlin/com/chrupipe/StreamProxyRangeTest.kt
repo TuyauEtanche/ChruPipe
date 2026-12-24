@@ -1,5 +1,8 @@
 package com.chrupipe
 
+import com.chrupipe.routes.isYouTubeAudioLink
+import com.chrupipe.routes.proxyInPieces
+import com.chrupipe.routes.proxyPieceBytes
 import com.chrupipe.routes.proxyUrlGuard
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
@@ -31,6 +34,11 @@ class StreamProxyRangeTest {
     private fun byteAt(i: Int): Byte = ((i * 31 + 7) and 0xff).toByte()
     private val fullFile by lazy { ByteArray(size) { byteAt(it) } }
 
+    /** The Range headers /a.mp3 was asked with, in order */
+    private val asked = java.util.concurrent.ConcurrentLinkedQueue<String>()
+
+    private val silence = java.util.concurrent.CountDownLatch(1)
+
     /** An audio host: ranges honoured, ranges ignored, redirecting, cutting off mid-file */
     private fun upstream(): HttpServer {
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
@@ -41,12 +49,25 @@ class StreamProxyRangeTest {
             ex.responseBody.use { it.write(body) }
         }
         server.createContext("/a.mp3") { ex ->
+            ex.requestHeaders.getFirst("Range")?.let { asked += it }
             val m = Regex("bytes=(\\d*)-(\\d*)").find(ex.requestHeaders.getFirst("Range") ?: "")
             if (m == null) return@createContext send(ex, 200, fullFile, mapOf("Accept-Ranges" to "bytes"))
             val start = m.groupValues[1].toIntOrNull() ?: 0
             if (start >= size) return@createContext send(ex, 416, ByteArray(0), mapOf("Content-Range" to "bytes */$size"), -1)
             val end = minOf(m.groupValues[2].toIntOrNull() ?: (size - 1), size - 1)
             send(ex, 206, fullFile.copyOfRange(start, end + 1), mapOf("Accept-Ranges" to "bytes", "Content-Range" to "bytes $start-$end/$size"))
+        }
+        // Its link expires after the first 200 KB
+        server.createContext("/expires.mp3") { ex ->
+            val (start, end) = Regex("bytes=(\\d+)-(\\d+)").find(ex.requestHeaders.getFirst("Range") ?: "")!!.destructured.let { (a, b) -> a.toInt() to b.toInt() }
+            if (start >= 200_000) return@createContext send(ex, 403, ByteArray(0), emptyMap(), -1)
+            send(ex, 206, fullFile.copyOfRange(start, end + 1), mapOf("Content-Range" to "bytes $start-$end/$size"))
+        }
+        // Sends its first piece, then says nothing until [silence] ends
+        server.createContext("/silent.mp3") { ex ->
+            val (start, end) = Regex("bytes=(\\d+)-(\\d+)").find(ex.requestHeaders.getFirst("Range") ?: "")!!.destructured.let { (a, b) -> a.toInt() to b.toInt() }
+            if (start > 0) { silence.await(20, java.util.concurrent.TimeUnit.SECONDS); return@createContext ex.close() }
+            send(ex, 206, fullFile.copyOfRange(start, end + 1), mapOf("Content-Range" to "bytes $start-$end/$size"))
         }
         server.createContext("/gone") { ex -> send(ex, 403, ByteArray(0), emptyMap(), -1) }
         // A host that ignores Range and doesn't say it supports it
@@ -192,6 +213,107 @@ class StreamProxyRangeTest {
             rebuilt.writeBytes(r.body<ByteArray>())
         }
         assertContentEquals(fullFile, rebuilt.toByteArray())
+    }
+
+    /** Long ranges of these links are fetched in pieces of [piece] bytes */
+    private inline fun inPieces(piece: Long, block: () -> Unit) {
+        val rule = proxyInPieces; val bytes = proxyPieceBytes
+        proxyInPieces = { true }; proxyPieceBytes = piece
+        try { block() } finally { proxyInPieces = rule; proxyPieceBytes = bytes }
+    }
+
+    @Test
+    fun `a long range of a YouTube audio file is fetched in pieces and arrives as one answer`() = inPieces(1_000_000) {
+        asked.clear()
+        withUpstream { base ->
+            val me = signedIn()
+            val start = size - 2_500_000
+            for (range in listOf("bytes=$start-", "bytes=$start-${size - 1}", "bytes=$start-${size + 999}")) {
+                asked.clear()
+                val r = me.get(proxied(base, "/a.mp3")) { header(HttpHeaders.Range, range) }
+                assertEquals(HttpStatusCode.PartialContent, r.status, range)
+                assertEquals("bytes $start-${size - 1}/$size", r.headers[HttpHeaders.ContentRange], range)
+                assertEquals("2500000", r.headers[HttpHeaders.ContentLength], range)
+                assertContentEquals(fullFile.copyOfRange(start, size), r.body<ByteArray>(), range)
+                assertEquals(listOf(
+                    "bytes=$start-${start + 999_999}",
+                    "bytes=${start + 1_000_000}-${start + 1_999_999}",
+                    "bytes=${start + 2_000_000}-${size - 1}",
+                ), asked.toList(), range)
+            }
+        }
+    }
+
+    @Test
+    fun `a range that ends inside the file stops there, and short ranges are passed through as they are`() = inPieces(1_000_000) {
+        withUpstream { base ->
+            val me = signedIn()
+            val r = me.get(proxied(base, "/a.mp3")) { header(HttpHeaders.Range, "bytes=10-1500009") }
+            assertEquals("bytes 10-1500009/$size", r.headers[HttpHeaders.ContentRange])
+            assertContentEquals(fullFile.copyOfRange(10, 1_500_010), r.body<ByteArray>())
+            asked.clear()
+            // Safari's first question
+            assertContentEquals(fullFile.copyOfRange(0, 2), me.get(proxied(base, "/a.mp3")) { header(HttpHeaders.Range, "bytes=0-1") }.body<ByteArray>())
+            assertEquals(listOf("bytes=0-1"), asked.toList())
+        }
+    }
+
+    @Test
+    fun `in pieces, a range past the end is still 416 and a host that ignores ranges still sends its whole file`() = inPieces(1_000_000) {
+        withUpstream { base ->
+            val me = signedIn()
+            val past = me.get(proxied(base, "/a.mp3")) { header(HttpHeaders.Range, "bytes=${size + 10}-") }
+            assertEquals(HttpStatusCode.RequestedRangeNotSatisfiable, past.status)
+            val plain = me.get(proxied(base, "/plain.mp3")) { header(HttpHeaders.Range, "bytes=500-") }
+            assertEquals(HttpStatusCode.OK, plain.status)
+            assertContentEquals(fullFile, plain.body<ByteArray>())
+        }
+    }
+
+    @Test
+    fun `a piece that is refused ends the transfer as failed, and the slot is given back`() = inPieces(100_000) {
+        val server = upstream()
+        val app = LiveProxyApp.start()
+        try {
+            allowLoopbackProxy {
+                val base = "http://127.0.0.1:${server.address.port}"
+                val r = rawProxyGet(app, "$base/expires.mp3", 10_000, extraHeaders = "Range: bytes=0-\r\n")
+                assertEquals("bytes 0-${size - 1}/$size", r.headers["content-range"])
+                assertTrue(r.bodyBytes in 100_000L..200_000L, "only pieces before the refusal arrived: ${r.bodyBytes}")
+                assertTrue(r.ended == "eof" || r.ended.startsWith("io:"), "the connection ended: ${r.ended}")
+                assertTrue(slotsFree(), "the slot was kept")
+            }
+        } finally { app.stop(); server.stop(0) }
+    }
+
+    @Test
+    fun `a browser that leaves while the next piece is awaited gives its slot back`() = inPieces(100_000) {
+        val server = upstream()
+        val app = LiveProxyApp.start()
+        try {
+            allowLoopbackProxy {
+                val r = rawProxyGet(app, "http://127.0.0.1:${server.address.port}/silent.mp3", 5_000, stopAfterBody = 60_000, extraHeaders = "Range: bytes=0-\r\n")
+                // Netty holds back up to 64 KB of a body until more comes
+                assertTrue(r.bodyBytes in 60_000L..100_000L, "got ${r.bodyBytes}")
+                assertTrue(slotsFree(), "still waiting for a piece nobody wants")
+            }
+        } finally { silence.countDown(); app.stop(); server.stop(0) }
+    }
+
+    private fun slotsFree(): Boolean {
+        repeat(60) {
+            if (com.chrupipe.routes.ProxyStreamLimiter.totalInUse() == 0) return true
+            Thread.sleep(50)
+        }
+        return false
+    }
+
+    @Test
+    fun `only YouTube's audio files are fetched in pieces`() {
+        assertTrue(isYouTubeAudioLink("https://rr3---sn-x.googlevideo.com/videoplayback?expire=1&mime=audio%2Fmp4&sig=a"))
+        assertEquals(false, isYouTubeAudioLink("https://rr3---sn-x.googlevideo.com/videoplayback?mime=video%2Fmp4"))
+        assertEquals(false, isYouTubeAudioLink("https://googlevideo.com.example.org/x?mime=audio%2Fmp4"))
+        assertEquals(false, isYouTubeAudioLink("https://cdn.example.org/a.mp3"))
     }
 
     @Test

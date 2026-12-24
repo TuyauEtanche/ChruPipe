@@ -168,6 +168,8 @@ describe('episode progress', () => {
     vi.advanceTimersByTime(2000)
     a.fire('timeupdate')
     expect(progress.get('b')).toBeUndefined()
+    await flush() // b finishes loading
+    expect(progress.get('b')).toBeUndefined()
   })
 
   it('does not overwrite saved progress with 0 while a resumed episode loads', async () => {
@@ -610,13 +612,13 @@ describe('streaming long episodes (M2b)', () => {
   const fetchSpy = vi.fn(async () => ({ status: 206, headers: new Headers({ 'content-range': 'bytes 0-0/90000000' }), body: null }))
   beforeEach(() => { fetchSpy.mockClear(); vi.stubGlobal('fetch', fetchSpy) })
   const savedSongFile = async () => (await import('../offline/files')).savedSongFile as unknown as ReturnType<typeof vi.fn>
+  // Nothing is saved on the phone here
+  beforeEach(async () => { (await savedSongFile()).mockImplementation(async () => null) })
+  afterEach(async () => { (await savedSongFile()).mockImplementation(async () => ({ url: 'blob:saved', duration: 3600 })) })
 
   it('plays an episode straight from the server: no whole-file download, no blob', async () => {
-    const saved = await savedSongFile()
-    saved.mockClear()
     const a = await startPlaying([ep('a')])
     expect(a.src).toBe('u')
-    expect(saved).not.toHaveBeenCalled()
     // the only request is the 1-byte range probe, never 1 MB pieces
     for (const [, init] of fetchSpy.mock.calls as unknown as [string, RequestInit][]) {
       expect((init.headers as Record<string, string>).Range).toBe('bytes=0-0')
@@ -625,14 +627,15 @@ describe('streaming long episodes (M2b)', () => {
   })
 
   it('does not download the next episode either, only readies its link', async () => {
-    const saved = await savedSongFile()
-    saved.mockClear()
     await startPlaying([ep('a'), ep('b')])
     await flush()
-    expect(saved).not.toHaveBeenCalled()
+    for (const [, init] of fetchSpy.mock.calls as unknown as [string, RequestInit][]) {
+      expect((init.headers as Record<string, string>).Range).toBe('bytes=0-0')
+    }
   })
 
   it('songs are still downloaded into memory as before', async () => {
+    (await savedSongFile()).mockImplementation(async () => ({ url: 'blob:saved', duration: 3600 }))
     const a = await startPlaying([ep('song', 'music')])
     expect(a.src).toBe('blob:saved')
     expect(store.getState().streamRanges).toBeNull()
@@ -819,5 +822,144 @@ describe('streaming long episodes (M2b)', () => {
     expect(store.getState().error).toBe("Couldn't play this song")
     await vi.advanceTimersByTimeAsync(2600)
     expect(store.getState().index).toBe(1)
+  })
+})
+
+describe('streamed episodes in Safari', () => {
+  const link = `/api/proxy?url=${encodeURIComponent('https://rr1---sn-x.googlevideo.com/videoplayback?mime=audio%2Fmp4&dur=3600')}`
+  const playlist = link.replace('/api/proxy', '/api/audio.m3u8')
+  const savedSongFile = async () => (await import('../offline/files')).savedSongFile as unknown as ReturnType<typeof vi.fn>
+  class SafariAudio extends FakeAudio { canPlayType() { return 'maybe' } }
+  beforeEach(async () => {
+    vi.stubGlobal('Audio', SafariAudio)
+    vi.stubGlobal('navigator', { vendor: 'Apple Computer, Inc.', userAgent: 'iPhone', onLine: true })
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('no probe needed') }))
+    ;(await savedSongFile()).mockImplementation(async () => null)
+    p.setStreamSourceResolver(async () => link)
+  })
+  afterEach(async () => { (await savedSongFile()).mockImplementation(async () => ({ url: 'blob:saved', duration: 3600 })) })
+
+  it('play as a playlist and can seek at once', async () => {
+    const a = await startPlaying([ep('a')])
+    expect(a.src).toBe(playlist)
+    expect(store.getState().streamRanges).toBe(true)
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('other browsers keep the plain file, also when they say they play playlists', async () => {
+    vi.stubGlobal('navigator', { vendor: 'Google Inc.', userAgent: 'Chrome', onLine: true })
+    expect((await startPlaying([ep('a')])).src).toBe(link)
+  })
+
+  it('a playlist that keeps failing is followed by a try with the plain file, at the same spot', async () => {
+    const a = await startPlaying([ep('a')])
+    a.currentTime = 500
+    a.fire('timeupdate')
+    const tried: string[] = []
+    for (let i = 0; i < 3; i++) {
+      a.fire('error')
+      await vi.advanceTimersByTimeAsync(5000)
+      await flush()
+      tried.push(a.src)
+      a.loaded(3600)
+      expect(a.currentTime).toBe(500)
+    }
+    expect(tried).toEqual([playlist, link, playlist])
+  })
+
+  it('a copy on the phone still plays from the phone', async () => {
+    (await savedSongFile()).mockImplementation(async () => ({ url: 'blob:saved', duration: 3600 }))
+    expect((await startPlaying([ep('a')])).src).toBe('blob:saved')
+  })
+})
+
+describe('episodes saved on the phone', () => {
+  const lookups = async () => (await import('../api/client')).extractorApi.getStreamById as unknown as ReturnType<typeof vi.fn>
+  const savedSongFile = async () => (await import('../offline/files')).savedSongFile as unknown as ReturnType<typeof vi.fn>
+  beforeEach(async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('offline') }))
+    ;(await lookups()).mockClear()
+  })
+  afterEach(async () => { (await savedSongFile()).mockImplementation(async () => ({ url: 'blob:saved', duration: 3600 })) })
+
+  it('play from the phone, without asking the server for anything', async () => {
+    const a = await startPlaying([ep('a'), ep('b')])
+    expect(a.src).toBe('blob:saved')
+    expect(await lookups()).not.toHaveBeenCalled()
+    expect(fetch).not.toHaveBeenCalled()
+    expect(store.getState().streamRanges).toBe(true) // seeking stays on the lock screen
+    expect(store.getState().error).toBeNull()
+  })
+
+  it('resume where they were left', async () => {
+    progress.record('a', 1200, 3600)
+    const a = await startPlaying([ep('a')])
+    expect(a.src).toBe('blob:saved')
+    expect(a.currentTime).toBe(1200)
+  })
+
+  it('are streamed at the same spot when the saved copy will not play', async () => {
+    const a = await startPlaying([ep('a')])
+    a.currentTime = 500
+    a.fire('timeupdate')
+    a.fire('error')
+    await vi.advanceTimersByTimeAsync(1500)
+    await flush()
+    a.loaded(3600)
+    expect(a.src).toBe('u')
+    expect(a.currentTime).toBe(500)
+  })
+
+  it('offline, one playback error does not lose the saved copy: it is tried again at the same spot', async () => {
+    vi.stubGlobal('window', { addEventListener() {} })
+    vi.stubGlobal('navigator', { onLine: false })
+    const a = await startPlaying([ep('a')])
+    a.currentTime = 500
+    a.fire('timeupdate')
+    a.src = 'blob:saved'
+    a.fire('error')
+    a.currentTime = 0
+    await vi.advanceTimersByTimeAsync(1500)
+    await flush()
+    a.loaded(3600)
+    expect(a.src).toBe('blob:saved')
+    expect(a.currentTime).toBe(500)
+    expect(await lookups()).not.toHaveBeenCalled()
+  })
+
+  it('offline, slow phone storage is waited for', async () => {
+    vi.stubGlobal('navigator', { onLine: false })
+    ;(await savedSongFile()).mockImplementation(() => new Promise(resolve => { setTimeout(() => resolve({ url: 'blob:saved', duration: 3600 }), 6000) }))
+    p.playTracks([ep('a')], 0)
+    await vi.advanceTimersByTimeAsync(7000)
+    await flush()
+    expect(FakeAudio.last.src).toBe('blob:saved')
+  })
+
+  it('a copy that failed once still plays when the server cannot be reached', async () => {
+    const a = await startPlaying([ep('a')])
+    ;(await lookups()).mockRejectedValueOnce(new Error('Network Error'))
+    a.fire('error')
+    await vi.advanceTimersByTimeAsync(1500)
+    await flush()
+    expect(await lookups()).toHaveBeenCalledTimes(1)
+    expect(a.src).toBe('blob:saved')
+  })
+
+  it('are streamed when the phone storage does not answer', async () => {
+    (await savedSongFile()).mockImplementation(() => new Promise(() => {}))
+    p.playTracks([ep('a')], 0)
+    await vi.advanceTimersByTimeAsync(5000)
+    await flush()
+    expect(FakeAudio.last.src).toBe('u')
+  })
+
+  it('a saved copy shorter than expected just ends (it cannot be a dropped connection)', async () => {
+    const a = await startPlaying([ep('a'), ep('b')])
+    a.currentTime = 3000
+    a.fire('ended')
+    await flush()
+    expect(store.getState().index).toBe(1)
+    expect(await lookups()).not.toHaveBeenCalled()
   })
 })

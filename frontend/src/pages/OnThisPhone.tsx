@@ -264,8 +264,10 @@ function VideoRow({ item }: { item: OfflineItem }) {
 function ProgressRow({ item }: { item: OfflineItem }) {
   const cover = useCoverUrl(item)
   const failed = item.status === 'failed'
+  const waiting = useOfflineStore(s => !!s.waiting[item.key])
   const status = failed
     ? item.error ?? "Couldn't download"
+    : waiting ? "Can't reach ChruPipe. Trying again…"
     : item.status === 'queued'
       ? 'Waiting'
       : item.status === 'preparing'

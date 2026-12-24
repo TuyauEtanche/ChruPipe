@@ -398,7 +398,7 @@ APP_ENV=dev
 
 **Releasing to production:** open a pull request from `main` to `stable` after the Dev build has been verified and the owner approves the release. The `Protect stable` ruleset requires a pull request, resolved review threads, and the `scripts`, `backend`, and `frontend` checks; merge commits are the only allowed merge method. Do not promote production with a direct branch push.
 
-After the promotion PR merges, verify that its exact merge commit has the required check runs before expecting the server updater to deploy it. The stable push-trigger gap is tracked in [issue #19](https://github.com/TuyauEtanche/ChruPipe/issues/19); the deployment gate fails closed when required checks are missing. Keep the application version and changelog consistent as described above, and tag the release commit using the project's release version.
+After the promotion PR merges, verify that its exact merge commit has the required check runs before expecting the server updater to deploy it. Pushes to `stable` start these checks automatically; the deployment gate fails closed when required checks are missing. Keep the application version and changelog consistent as described above, and tag the release commit using the project's release version.
 
 **Instant updates (optional):** the timers check every few minutes. To update
 as soon as GitHub has news (checks finished on `main`, or `stable` moved), add
@@ -416,7 +416,8 @@ Logs: `journalctl -u chrupipe-webhook -f`. Undo: `sudo tailscale funnel
 --set-path /hooks/github off` and `sudo deploy/install-webhook.sh --uninstall`.
 
 **Backups and rollback:** before switching to a new commit, the update script
-saves `data/` to `backups/` (newest 10 kept). If a release goes wrong:
+saves `data/` to `backups/` (newest 10 kept), without the archive video cache
+(`data/archive-hls`), which the app rebuilds. If a release goes wrong:
 ```bash
 ./deploy/chrupipe-rollback.sh              # previous version + its data backup
 ./deploy/chrupipe-rollback.sh --keep-data  # previous version, keep current data

@@ -89,6 +89,8 @@ export interface StreamModel {
   thumbnailUrl: string
   /** Named sections of the video (YouTube chapters) */
   chapters?: Chapter[]
+  /** A live stream right now */
+  isLive?: boolean
 }
 
 export interface Chapter {

@@ -1,6 +1,7 @@
 package com.chrupipe
 
 import com.chrupipe.database.repositories.DownloadRepository
+import com.chrupipe.database.repositories.UserRepository
 import com.chrupipe.models.StreamModel
 import com.chrupipe.models.StreamUrl
 import com.chrupipe.models.SubtitleTrack
@@ -9,12 +10,16 @@ import com.chrupipe.routes.LOCAL_INPUT_ONLY
 import com.chrupipe.routes.downloadHttpClient
 import com.chrupipe.routes.downloadStreamSource
 import com.chrupipe.routes.downloadUrlGuard
+import com.chrupipe.routes.fetchChecked
 import com.chrupipe.routes.muxCommand
 import com.chrupipe.routes.ContentRange
 import com.chrupipe.routes.muxChunkBytes
 import com.chrupipe.routes.muxRunner
 import com.chrupipe.routes.parseContentRange
+import com.chrupipe.routes.progressStore
+import com.chrupipe.routes.saveOutcome
 import com.chrupipe.routes.newDownloadHttpClient
+import com.chrupipe.services.DownloadQuota
 import com.chrupipe.services.DownloadSafety
 import com.chrupipe.services.DownloadSafety.Target
 import com.sun.net.httpserver.HttpExchange
@@ -26,6 +31,7 @@ import io.ktor.http.*
 import io.ktor.server.testing.ApplicationTestBuilder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.*
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -34,6 +40,7 @@ import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.UnknownHostException
 import java.nio.file.Files
+import java.sql.SQLException
 import java.util.Collections
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
@@ -719,5 +726,102 @@ class DownloadSecurityTest {
         val slow = startedId(me, body())
         assertEquals("COMPLETED", finish(slow))
         assertEquals(10_000L, file(slow).length())
+    }
+
+    // ── Nothing may leave a download waiting forever (#146) ─────
+
+    @Test
+    fun `a failure in the middle of a body comes out instead of hanging`() = withDownloads { env ->
+        // More than the client buffers, so most of it is still unread when the reader fails
+        env.up.server.createContext("/big") { ex ->
+            val part = ByteArray(64 * 1024)
+            ex.sendResponseHeaders(200, 8L * 1024 * 1024)
+            runCatching { repeat(128) { ex.responseBody.write(part) } }
+            ex.close()
+        }
+        val failure = withContext(Dispatchers.IO) {
+            withTimeoutOrNull(10_000) {
+                runCatching {
+                    fetchChecked("${env.up.base}/big", Target.MEDIA) { response ->
+                        val channel = response.bodyAsChannel()
+                        channel.readAvailable(ByteArray(1024), 0, 1024)
+                        Thread.sleep(300) // a blocked database write: the buffers fill up meanwhile
+                        throw SQLException("database is locked")
+                    }
+                }.exceptionOrNull()
+            }
+        }
+        assertIs<SQLException>(failure, "hung, or the wrong failure: $failure")
+    }
+
+    @Test
+    fun `a busy database while saving progress does not stop a download`() = withDownloads {
+        val saved = progressStore
+        val refused = AtomicInteger()
+        progressStore = { _, _, _ -> refused.incrementAndGet(); throw SQLException("database is locked") }
+        try {
+            val (me, _) = ownerAndKid()
+            val dl = startedId(me, body(stream = client(137), audio = client(140), audioOnly = false, phone = true))
+            assertEquals("COMPLETED", finish(dl))
+            assertTrue(refused.get() > 0)
+            assertContentEquals(content(137) + content(140), file(dl).readBytes())
+        } finally {
+            progressStore = saved
+        }
+    }
+
+    @Test
+    fun `the limit still stops a download whose progress can't be saved`() = withDownloads {
+        val (me, _) = ownerAndKid()
+        val owner = me.myId()
+        val folder = DownloadQuota.userFolder(owner).apply { deleteRecursively(); mkdirs() }
+        val saved = progressStore
+        progressStore = { _, _, _ ->
+            // The space fills up while it runs, and nothing can be saved
+            folder.resolve("other.mp4").writeBytes(ByteArray(1024 * 1024 + 10))
+            throw SQLException("database or disk is full")
+        }
+        try {
+            UserRepository.setDownloadAccess(owner, true, 1)
+            val dl = startedId(me, body(stream = client(137), audio = client(140), audioOnly = false, phone = true))
+            assertEquals("FAILED", finish(dl))
+        } finally {
+            progressStore = saved
+            folder.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `how a download ended is stored once the database is free again`() = kotlinx.coroutines.runBlocking {
+        var tries = 0
+        saveOutcome(retryDelayMs = 1) { if (++tries < 4) throw SQLException("database is locked") }
+        assertEquals(4, tries)
+
+        tries = 0
+        assertFailsWith<SQLException> { saveOutcome(retryDelayMs = 1) { tries++; throw SQLException("database is locked") } }
+        assertEquals(10, tries, "gives up in the end")
+    }
+
+    @Test
+    fun `a download cut off by a restart is failed at the next start, others stay as they were`() {
+        val db = tempDatabase()
+        val ids = mutableMapOf<String, Int>()
+        withApi(db) {
+            val owner = ownerAndKid().first.myId()
+            for (state in listOf("PENDING", "DOWNLOADING", "PAUSED", "COMPLETED")) {
+                val dl = DownloadRepository.create(owner, id, "T", "U", "", "/nowhere/$state", "720p", false, null, null, null, null, true)
+                when (state) {
+                    "DOWNLOADING" -> DownloadRepository.updateProgress(dl, 5, -1)
+                    "PAUSED" -> DownloadRepository.markPaused(dl)
+                    "COMPLETED" -> DownloadRepository.markCompleted(dl, 5)
+                }
+                ids[state] = dl
+            }
+        }
+        com.chrupipe.database.DatabaseFactory.init(db)
+        assertEquals(
+            mapOf("PENDING" to "FAILED", "DOWNLOADING" to "FAILED", "PAUSED" to "PAUSED", "COMPLETED" to "COMPLETED"),
+            ids.mapValues { DownloadRepository.getById(it.value)!!.status },
+        )
     }
 }

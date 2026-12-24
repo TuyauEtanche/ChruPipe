@@ -15,7 +15,8 @@
 #   - Only fast-forwards (never merges or overwrites local commits).
 #   - Backs up data/ (the database) to backups/ before switching to a new
 #     commit, keeping the newest 10. deploy/chrupipe-rollback.sh goes back to
-#     the previous commit and its backup.
+#     the previous commit and its backup. The archive video cache
+#     (data/archive-hls) is left out: the app rebuilds it.
 #   - Builds the new images before replacing containers, so a failed build
 #     leaves the running version untouched. A failed build is retried on the
 #     next run, and logged to the journal (journalctl -u chrupipe-autoupdate).
@@ -134,14 +135,16 @@ checks_required() {
 
 # Copies data/ into backups/$2 using the freshly built backend image (the files
 # in data/ belong to the container's root user). The backend is stopped first
-# so the SQLite database is copied in a consistent state.
+# so the SQLite database is copied in a consistent state. It stays down during
+# the copy, so the archive video cache (gigabytes, rebuilt by the app) is left
+# out; chrupipe-rollback.sh leaves that folder alone too.
 backup_data() {
   local repo_dir="$1" name="$2"; shift 2
   local compose=("$@")
   mkdir -p "$repo_dir/backups"
   "${compose[@]}" stop backend >/dev/null 2>&1 || true
   "${compose[@]}" run --rm --no-deps -T -v "$repo_dir/backups:/backups" \
-    --entrypoint tar backend czf "/backups/$name" -C /app/data . || return 1
+    --entrypoint tar backend czf "/backups/$name" --anchored --exclude=./archive-hls -C /app/data . || return 1
   # Keep the newest 10 backups
   ls -1t "$repo_dir"/backups/data-*.tar.gz 2>/dev/null | tail -n +11 | xargs -r rm -f
 }
