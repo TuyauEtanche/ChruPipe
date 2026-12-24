@@ -159,14 +159,19 @@ internal var progressStore: (downloadId: Int, downloadedBytes: Long, totalBytes:
 
 /**
  * Saves progress, and stops the download if its owner is over their limit. A database that is
- * busy for a moment doesn't stop it: the next megabyte saves the progress (and checks the limit).
+ * busy for a moment doesn't stop it: the next megabyte tries again. The limit has its own try, so
+ * progress that can't be saved never switches it off.
  */
 private fun reportProgress(downloadId: Int, downloadedBytes: Long, totalBytes: Long) {
     try {
         progressStore(downloadId, downloadedBytes, totalBytes)
+    } catch (e: SQLException) {
+        println("Download $downloadId: progress couldn't be saved (${e.javaClass.simpleName})")
+    }
+    try {
         DownloadQuota.checkWhileDownloading(downloadId)
     } catch (e: SQLException) {
-        println("Download $downloadId: progress not saved, the database is busy (${e.javaClass.simpleName})")
+        println("Download $downloadId: its owner's limit couldn't be read (${e.javaClass.simpleName})")
     }
 }
 

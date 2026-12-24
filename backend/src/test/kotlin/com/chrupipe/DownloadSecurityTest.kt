@@ -1,6 +1,7 @@
 package com.chrupipe
 
 import com.chrupipe.database.repositories.DownloadRepository
+import com.chrupipe.database.repositories.UserRepository
 import com.chrupipe.models.StreamModel
 import com.chrupipe.models.StreamUrl
 import com.chrupipe.models.SubtitleTrack
@@ -18,6 +19,7 @@ import com.chrupipe.routes.parseContentRange
 import com.chrupipe.routes.progressStore
 import com.chrupipe.routes.saveOutcome
 import com.chrupipe.routes.newDownloadHttpClient
+import com.chrupipe.services.DownloadQuota
 import com.chrupipe.services.DownloadSafety
 import com.chrupipe.services.DownloadSafety.Target
 import com.sun.net.httpserver.HttpExchange
@@ -765,6 +767,27 @@ class DownloadSecurityTest {
             assertContentEquals(content(137) + content(140), file(dl).readBytes())
         } finally {
             progressStore = saved
+        }
+    }
+
+    @Test
+    fun `the limit still stops a download whose progress can't be saved`() = withDownloads {
+        val (me, _) = ownerAndKid()
+        val owner = me.myId()
+        val folder = DownloadQuota.userFolder(owner).apply { deleteRecursively(); mkdirs() }
+        val saved = progressStore
+        progressStore = { _, _, _ ->
+            // The space fills up while it runs, and nothing can be saved
+            folder.resolve("other.mp4").writeBytes(ByteArray(1024 * 1024 + 10))
+            throw SQLException("database or disk is full")
+        }
+        try {
+            UserRepository.setDownloadAccess(owner, true, 1)
+            val dl = startedId(me, body(stream = client(137), audio = client(140), audioOnly = false, phone = true))
+            assertEquals("FAILED", finish(dl))
+        } finally {
+            progressStore = saved
+            folder.deleteRecursively()
         }
     }
 
