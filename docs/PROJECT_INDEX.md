@@ -22,7 +22,7 @@ Navigation only. Each row names the authoritative document; read that one, not a
 
 ## Code map
 
-Go from a feature to its files. Backend = `backend/src/main/kotlin/com/chrupipe/` (`B/`), tests `backend/src/test/kotlin/com/chrupipe/` (`BT/`). Frontend = `frontend/src/` (`F/`); frontend tests sit beside the source as `*.test.ts(x)`. Paths and globs only (no line numbers).
+Go from a feature to its files. Backend = `backend/src/main/kotlin/com/chrupipe/` (`B/`), tests `backend/src/test/kotlin/com/chrupipe/` (`BT/`). Frontend = `frontend/src/` (`F/`); frontend tests sit beside the source as `*.test.ts(x)`. A feature moved into its own slice lives under `B/features/<name>/`. Paths and globs only (no line numbers).
 
 | Feature | Backend | Frontend | Tests | Rules |
 |---|---|---|---|---|
@@ -33,7 +33,7 @@ Go from a feature to its files. Backend = `backend/src/main/kotlin/com/chrupipe/
 | Music | `B/routes/MusicRoutes.kt`, `B/services/MusicService.kt`, `B/database/repositories/MusicLibraryRepository.kt` | `F/music/` (store `useMusicStore.ts`, player `player.ts`), `F/pages/Music*.tsx` | `BT/MusicTest.kt`, `F/music/*.test.ts(x)` | frontend |
 | Podcasts (inside Music) | `B/routes/Podcast*.kt`, `B/services/podcast/`, `B/models/PodcastModels.kt`, `B/database/repositories/Podcast*Repository.kt` | `F/pages/MusicPodcastShow.tsx` (show and episode list), `F/music/Podcast*.tsx`, `F/music/{podcast*,episode*,autoDownload}.ts` | `BT/podcast/` | podcast, backend |
 | Downloads and offline | `B/routes/DownloadRoutes.kt`, `B/services/{DownloadQuota,DownloadSafety}.kt` | `F/offline/` (Dexie `db.ts`, `downloader.ts`), `frontend/public/sw.js`, `F/pages/{Downloads,OnThisPhone,OfflineVideo,OfflineListPage}.tsx` | `BT/{DownloadSecurityTest,FeedAndDownloadsTest}.kt`, `F/offline/*.test.ts` | backend, frontend |
-| Archive (streamer VODs) | `B/routes/Archive*Routes.kt`, `B/services/archive/` (sync: `ArchiveSyncer.kt`; HLS: `hls/`), `B/database/repositories/ArchiveRepository.kt` | `F/pages/{ArchiveList,ArchivePicker,ArchivePlayer,LocalPlayer}.tsx` | `BT/Archive*Test.kt`, `BT/PairingAndHlsTest.kt`, `F/pages/ArchivePlayer.chain.test.ts` | backend |
+| Archive (streamer VODs) | `B/features/archive/` (sync: `sync/ArchiveSyncer.kt`; pairing: `matching/`; HLS: `hls/`) | `F/pages/{ArchiveList,ArchivePicker,ArchivePlayer,LocalPlayer}.tsx` | `BT/features/archive/`, `BT/PairingAndHlsTest.kt`, `F/pages/ArchivePlayer.chain.test.ts` | backend |
 | Library, history, playlists, queue | `B/routes/{LocalRoutes,QueueRoutes,PlaylistContextRoutes}.kt`, `B/database/repositories/{QueueRepository,Repositories}.kt` | `F/pages/{Library,History,Watchlist,PlaylistView}.tsx`, `F/playlist/`, `F/components/playlist/`, `F/music/queue.ts` | `BT/{LibraryApiTest,QueueAndChaptersTest,PlaylistContextTest}.kt`, `F/playlist/*.test.ts` | backend, frontend |
 | Connect and device pairing | `B/routes/{ConnectRoutes,PairingRoutes}.kt`, `B/services/{PlaybackHub,PairingHub}.kt` | `F/connect/` (store `useConnectStore.ts`) | `BT/{PlaybackHubTest,PairingAndHlsTest}.kt`, `F/connect/*.test.ts` | backend, frontend |
 | Auth and profiles | `B/routes/AuthRoutes.kt`, `B/database/repositories/UserRepository.kt` | `F/components/auth/`, `F/components/settings/AccountSettings.tsx`, `F/components/layout/ProfileMenu.tsx` | `BT/{AccountSecurityTest,ProfilesApiTest,ProfilesMigrationTest,PasswordPolicyTest,UserRepositoryTest,SecurityTest}.kt` | backend, frontend |
