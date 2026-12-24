@@ -1,18 +1,25 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useNavigationType } from 'react-router-dom'
 import { feedApi } from '../api/client'
 import { AT_TOP_PX, hasNewVideos, readPlace, savePlace, type HomePlace } from '../pages/homePlace'
 import { useAppStore } from '../store/useAppStore'
 import type { VideoModel } from '../types'
 import { HOME_PAGE_SIZE } from '.'
 
-// Read once, when the app itself loads on Home: this is for reloads, not for
-// coming back to Home from another page
-let fromReload: HomePlace | null =
-  typeof window !== 'undefined' && window.location.pathname === '/' ? readPlace() : null
-
-export const reloadedRecency = () => fromReload?.recency
-
 const scroller = (el: Element | null) => el?.closest('main') ?? null
+
+/**
+ * The place to go back to when Home opens: after a reload or "back" (both are
+ * POP navigations). Opening Home any other way starts at the top.
+ */
+export function useSavedPlace(userId: number) {
+  const back = useNavigationType() === 'POP'
+  const [place] = useState<HomePlace | null>(() => back ? readPlace(userId) : null)
+  useEffect(() => {
+    if (!back) savePlace(null)
+  }, [back])
+  return place
+}
 
 /**
  * When a feed refresh finishes: at the top, re-rank the loaded pages right
@@ -20,9 +27,9 @@ const scroller = (el: Element | null) => el?.closest('main') ?? null
  * set [hasNew] so the reader can ask for it.
  */
 export function useHomeRefresh(
-  lastRefreshAt: number | undefined, loaded: VideoModel[], refetch: () => Promise<unknown>,
+  root: HTMLElement | null, lastRefreshAt: number | undefined, loaded: VideoModel[],
+  refetch: () => Promise<unknown>,
 ) {
-  const root = useRef<HTMLDivElement>(null)
   const [hasNew, setHasNew] = useState(false)
   const seen = useRef(lastRefreshAt)
   const latest = useRef(loaded)
@@ -32,7 +39,7 @@ export function useHomeRefresh(
     const before = seen.current
     seen.current = lastRefreshAt
     if (before === undefined || lastRefreshAt === undefined || before === lastRefreshAt) return
-    if ((scroller(root.current)?.scrollTop ?? 0) <= AT_TOP_PX) {
+    if ((scroller(root)?.scrollTop ?? 0) <= AT_TOP_PX) {
       setHasNew(false)
       void refetch()
       return
@@ -41,64 +48,83 @@ export function useHomeRefresh(
       const hideShorts = useAppStore.getState().hideShorts
       if (hasNewVideos(latest.current, hideShorts ? fresh.filter(v => !v.isShort) : fresh)) setHasNew(true)
     }).catch(() => { /* the next refresh checks again */ })
-  }, [lastRefreshAt, refetch])
+  }, [root, lastRefreshAt, refetch])
 
   const showNew = useCallback(async () => {
     setHasNew(false)
+    savePlace(null)
     await refetch()
-    scroller(root.current)?.scrollTo({ top: 0 })
-  }, [refetch])
+    scroller(root)?.scrollTo({ top: 0 })
+  }, [root, refetch])
 
-  return { root, hasNew, showNew }
+  return { hasNew, showNew }
 }
 
 /**
- * Remembers the video at the top of the view and, after a page reload, loads
- * as many pages as before and scrolls back to it. The n-th card of the grid
- * under [root] is [shown][n].
+ * Loads as many pages as [place] had and scrolls back to its video, then keeps
+ * saving the video at the top of the view. The n-th card of the grid under
+ * [root] is [shown][n]. [root] is null while the grid isn't on screen.
  */
-export function useKeepPlace(
-  root: React.RefObject<HTMLDivElement>, shown: VideoModel[], recency: string,
-  pages: number, hasNextPage: boolean, fetching: boolean, fetchNextPage: () => unknown,
-) {
-  const [restoring, setRestoring] = useState(() => fromReload)
+export function useKeepPlace({ root, place, userId, shown, recency, pages, hasNextPage, fetching, failed, fetchNextPage }: {
+  root: HTMLElement | null
+  place: HomePlace | null
+  userId: number
+  shown: VideoModel[]
+  recency: string
+  pages: number
+  hasNextPage: boolean
+  fetching: boolean
+  failed: boolean
+  fetchNextPage: () => unknown
+}) {
+  const [restoring, setRestoring] = useState(place)
+  const touched = useRef(false)
+
+  // The reader taking over ends the restore
+  useEffect(() => {
+    const main = scroller(root)
+    if (!main || !restoring) return
+    const take = () => {
+      touched.current = true
+      setRestoring(null)
+    }
+    const events = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const
+    events.forEach(e => window.addEventListener(e, take, { passive: true }))
+    return () => events.forEach(e => window.removeEventListener(e, take))
+  }, [root, restoring])
 
   useEffect(() => {
-    if (!restoring || !pages) return
-    const main = scroller(root.current)
-    // The reader has already started scrolling: leave them alone
-    const moved = !main || main.scrollTop > AT_TOP_PX
-    if (!moved && pages < restoring.pages && hasNextPage) {
+    const main = scroller(root)
+    if (!restoring || touched.current || !main || !pages) return
+    if (pages < restoring.pages && hasNextPage && !failed) {
       if (!fetching) void fetchNextPage()
       return
     }
-    if (!moved) {
-      const index = shown.findIndex(v => v.id === restoring.videoId)
-      const card = root.current?.querySelector('.grid')?.children[index]
-      if (card) main.scrollTop += card.getBoundingClientRect().top - main.getBoundingClientRect().top - restoring.offset
-    }
-    fromReload = null
-    setRestoring(null)
-  }, [restoring, root, shown, pages, hasNextPage, fetching, fetchNextPage])
+    const found = shown.findIndex(v => v.id === restoring.videoId)
+    const index = found >= 0 ? found : Math.min(restoring.index, shown.length - 1)
+    const card = root?.querySelector('.grid')?.children[index]
+    if (card) main.scrollTop += card.getBoundingClientRect().top - main.getBoundingClientRect().top - restoring.offset
+    // Cached videos may still be re-ranking: place them again when that is done
+    if (!fetching) setRestoring(null)
+  }, [restoring, root, shown, pages, hasNextPage, fetching, failed, fetchNextPage])
 
   useEffect(() => {
-    const main = scroller(root.current)
-    if (!main || restoring) return
-    let timer: number | undefined
+    const main = scroller(root)
+    if (!root || !main || restoring) return
+    // Saved on the scroll event itself, so nothing is pending when Home closes
     const save = () => {
-      timer = undefined
+      if (!root.isConnected) return
       if (main.scrollTop <= AT_TOP_PX) return savePlace(null)
       const viewTop = main.getBoundingClientRect().top
-      const cards = [...(root.current?.querySelector('.grid')?.children ?? [])]
+      const cards = Array.from(root.querySelector('.grid')?.children ?? [])
       const index = cards.findIndex(c => c.getBoundingClientRect().bottom > viewTop)
       if (index < 0 || !shown[index]) return
-      savePlace({ pages, recency, videoId: shown[index].id, offset: cards[index].getBoundingClientRect().top - viewTop })
+      savePlace({
+        userId, pages, recency, index, videoId: shown[index].id,
+        offset: cards[index].getBoundingClientRect().top - viewTop,
+      })
     }
-    const onScroll = () => { timer ??= window.setTimeout(save, 200) }
-    main.addEventListener('scroll', onScroll, { passive: true })
-    return () => {
-      main.removeEventListener('scroll', onScroll)
-      window.clearTimeout(timer)
-    }
-  }, [root, shown, recency, pages, restoring])
+    main.addEventListener('scroll', save, { passive: true })
+    return () => main.removeEventListener('scroll', save)
+  }, [root, userId, shown, recency, pages, restoring])
 }

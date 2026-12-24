@@ -15,11 +15,15 @@ export function hasNewVideos(loaded: VideoModel[], fresh: VideoModel[]): boolean
 }
 
 export interface HomePlace {
+  /** Profile that was reading */
+  userId: number
   /** Pages loaded */
   pages: number
   recency: string
   /** First video on screen, and how far its top is from the top of the view */
   videoId: string
+  /** Where it was in the list, used if it has left the list since */
+  index: number
   offset: number
 }
 
@@ -33,11 +37,16 @@ export function savePlace(place: HomePlace | null, storage: Storage = sessionSto
   } catch { /* private mode or full: a reload just starts at the top */ }
 }
 
-export function readPlace(storage: Storage = sessionStorage): HomePlace | null {
+/** The saved place, if it is this profile's */
+export function readPlace(userId: number, storage: Storage = sessionStorage): HomePlace | null {
   try {
     const p = JSON.parse(storage.getItem(KEY) ?? 'null') as Partial<HomePlace> | null
-    if (!p || typeof p.videoId !== 'string' || typeof p.offset !== 'number' || typeof p.pages !== 'number') return null
-    return { videoId: p.videoId, offset: p.offset, pages: Math.min(p.pages, MAX_PAGES), recency: String(p.recency) }
+    if (!p || p.userId !== userId || typeof p.videoId !== 'string' || typeof p.offset !== 'number'
+      || typeof p.pages !== 'number' || typeof p.index !== 'number') return null
+    return {
+      userId, videoId: p.videoId, index: p.index, offset: p.offset,
+      pages: Math.min(p.pages, MAX_PAGES), recency: String(p.recency),
+    }
   } catch {
     return null
   }

@@ -12,7 +12,8 @@ menu. When releasing, bump `version` in `frontend/package.json` and
   refreshed in the background. What you've loaded stays where it is; if there is
   something new while you're further down, a **New videos** button appears. At
   the top of the page new videos simply show up.
-- Reloading Home brings you back to the video you were looking at.
+- Reloading Home, or going back to it from a video, brings you back to the video
+  you were looking at.
 
 ## 2.44.4 — 2026-12-24
 

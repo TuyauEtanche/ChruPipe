@@ -25,19 +25,27 @@ describe('Home keeps its place', () => {
     expect(hasNewVideos(videos('a', 'b'), videos('c', 'a'))).toBe(true)
   })
 
-  it('remembers the place across a reload, and forgets it at the top', () => {
+  const place = { userId: 1, pages: 3, recency: 'all', videoId: 'v90', index: 90, offset: -12 }
+
+  it('remembers the place, and forgets it at the top', () => {
     const storage = memory()
-    savePlace({ pages: 3, recency: 'all', videoId: 'v90', offset: -12 }, storage)
-    expect(readPlace(storage)).toEqual({ pages: 3, recency: 'all', videoId: 'v90', offset: -12 })
+    savePlace(place, storage)
+    expect(readPlace(1, storage)).toEqual(place)
     savePlace(null, storage)
-    expect(readPlace(storage)).toBeNull()
+    expect(readPlace(1, storage)).toBeNull()
+  })
+
+  it("never gives one profile another's place", () => {
+    const storage = memory()
+    savePlace(place, storage)
+    expect(readPlace(2, storage)).toBeNull()
   })
 
   it('ignores a damaged value and limits how many pages come back', () => {
     const storage = memory()
     storage.setItem('chrupipe-home-place', '{nope')
-    expect(readPlace(storage)).toBeNull()
-    savePlace({ pages: 9999, recency: 'all', videoId: 'v', offset: 0 }, storage)
-    expect(readPlace(storage)?.pages).toBe(25)
+    expect(readPlace(1, storage)).toBeNull()
+    savePlace({ ...place, pages: 9999 }, storage)
+    expect(readPlace(1, storage)?.pages).toBe(25)
   })
 })

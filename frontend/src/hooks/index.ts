@@ -291,6 +291,10 @@ export function useHomeFeed() {
     // One cache entry whatever the background refresh does, so the loaded pages
     // are never thrown away (useHomeRefresh decides when to re-rank them)
     queryKey: ['home-feed'],
+    // Kept while a video plays, so coming back finds the same pages
+    gcTime: 1000 * 60 * 30,
+    // A network blip must not re-rank the list under the reader
+    refetchOnReconnect: false,
     queryFn: ({ pageParam }) => feedApi.getHome(pageParam, HOME_PAGE_SIZE),
     initialPageParam: 0,
     getNextPageParam: (lastPage, allPages) =>
