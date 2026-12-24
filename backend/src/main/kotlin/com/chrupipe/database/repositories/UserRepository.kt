@@ -3,6 +3,7 @@ package com.chrupipe.database.repositories
 import com.chrupipe.database.tables.*
 import com.chrupipe.models.UserModel
 import com.chrupipe.database.readTransaction
+import com.chrupipe.util.Sides
 import org.jetbrains.exposed.sql.*
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.inList
@@ -257,6 +258,20 @@ object UserRepository {
         MessageDigest.getInstance("SHA-256").digest(value.toByteArray())
             .joinToString("") { "%02x".format(it) }
 
+    /**
+     * Turns one optional side on or off for a profile, leaving the other ids
+     * in the column alone. Returns the profile, or null if there's no such one.
+     */
+    fun setSide(userId: Int, sideId: String, enabled: Boolean): UserModel? = transaction {
+        val row = UsersTable.selectAll().where { UsersTable.id eq userId }.firstOrNull() ?: return@transaction null
+        val ids = sideIds(row[UsersTable.enabledSides]).toMutableSet()
+        if (enabled) ids.add(sideId) else ids.remove(sideId)
+        UsersTable.update({ UsersTable.id eq userId }) { it[enabledSides] = ids.joinToString(",") }
+        UsersTable.selectAll().where { UsersTable.id eq userId }.first().toUser()
+    }
+
+    private fun sideIds(stored: String?): List<String> = stored.orEmpty().split(',').filter { it.isNotBlank() }
+
     private fun ResultRow.toUser() = UserModel(
         id = this[UsersTable.id],
         username = this[UsersTable.username],
@@ -264,6 +279,7 @@ object UserRepository {
         createdAt = this[UsersTable.createdAt].format(DateTimeFormatter.ISO_LOCAL_DATE_TIME),
         canDownload = this[UsersTable.canDownload] ?: this[UsersTable.isAdmin],
         downloadQuotaMb = this[UsersTable.downloadQuotaMb],
-        passwordChangeRequired = this[UsersTable.passwordChangeRequired]
+        passwordChangeRequired = this[UsersTable.passwordChangeRequired],
+        enabledSides = sideIds(this[UsersTable.enabledSides]).filter { it in Sides.OPTIONAL }
     )
 }

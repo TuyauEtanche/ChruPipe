@@ -3,6 +3,7 @@ package com.chrupipe.features.archive
 import io.ktor.client.request.*
 import kotlinx.serialization.json.*
 import kotlin.test.*
+import com.chrupipe.enableArchive
 import com.chrupipe.ADMIN_PASSWORD
 import com.chrupipe.features.archive.matching.ArchiveOrder
 import com.chrupipe.features.archive.sync.ArchiveCatalogue
@@ -118,6 +119,7 @@ class ArchiveCatalogueTest {
         try {
             val owner = person()
             owner.postJson("/auth/setup", """{"username":"Parent","password":"$ADMIN_PASSWORD"}""")
+            owner.enableArchive()
             ArchiveSyncer.syncCatalogue(source)
             ArchiveRepository.insertNewYoutubeMeta("fake", listOf(VodMetadata("YtOnly00002", "Lost", date = "2026-12-08")))
             val ids = owner.get("/archive/fake/vods").jsonArray().map { it.jsonObject["video"]!!.jsonObject["id"]!!.jsonPrimitive.content }

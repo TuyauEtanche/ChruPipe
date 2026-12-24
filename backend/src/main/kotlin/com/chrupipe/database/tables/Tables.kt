@@ -144,6 +144,9 @@ object UsersTable : Table("users") {
     // Must pick a new password before using the app: set when an admin
     // chose it, or when it no longer meets the password rules
     val passwordChangeRequired = bool("password_change_required").default(false)
+    // Optional sides of the app this profile turned on (util/Sides), comma-separated
+    // ids; null or empty = none
+    val enabledSides = text("enabled_sides").nullable()
     override val primaryKey = PrimaryKey(id)
 }
 

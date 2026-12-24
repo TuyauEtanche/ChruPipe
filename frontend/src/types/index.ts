@@ -317,6 +317,8 @@ export interface UserModel {
   canDownload: boolean
   downloadQuotaMb: number | null   // null = no limit
   passwordChangeRequired: boolean  // must pick a new password before using the app
+  /** Optional sides turned on (mode/sides); missing on a profile remembered from before */
+  enabledSides?: string[]
 }
 
 export interface DownloadUsage {

@@ -11,6 +11,7 @@ import java.nio.file.Files
 import javax.imageio.ImageIO
 import kotlin.random.Random
 import kotlin.test.*
+import com.chrupipe.enableArchive
 import com.chrupipe.ADMIN_PASSWORD
 import com.chrupipe.features.archive.hls.ArchiveHls
 import com.chrupipe.features.archive.hls.ArchiveThumbnails
@@ -91,6 +92,7 @@ class ArchiveThumbnailTest {
         try {
             val owner = person()
             owner.postJson("/auth/setup", """{"username":"Parent","password":"$ADMIN_PASSWORD"}""")
+            owner.enableArchive()
             ArchiveSyncer.syncCatalogue(source)
             val matched = "dec_2026/14_no-title_1797241213_000.mp4"
             val framed = "dec_2026/15_no-title_1797330000_000.mp4"

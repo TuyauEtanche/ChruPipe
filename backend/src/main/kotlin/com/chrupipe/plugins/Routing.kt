@@ -12,6 +12,7 @@ package com.chrupipe.plugins
 import com.chrupipe.features.archive.archiveHlsRoutes
 import com.chrupipe.features.archive.archiveRoutes
 import com.chrupipe.routes.*
+import com.chrupipe.util.Sides
 import io.ktor.server.application.*
 import io.ktor.server.routing.*
 
@@ -58,7 +59,10 @@ fun Application.configureRouting() {
             connectRoutes()      // /connect — control playback across devices
             queueRoutes()        // /queue — each profile's Up next
             playlistContextRoutes() // /playlist-context/{id} — Play all's order, so another device can carry on
-            archiveRoutes()      // /archive — streamer VOD archives
+            profileSideRoutes()  // PUT /profile/sides/{id} — turn an optional side on or off
+            sideEnabled(Sides.ARCHIVE) {
+                archiveRoutes()  // /archive — streamer VOD archives, only for profiles that turned it on
+            }
             pairingApproveRoutes() // POST /pair/approve — sign a TV or console in by its code
         }
     }

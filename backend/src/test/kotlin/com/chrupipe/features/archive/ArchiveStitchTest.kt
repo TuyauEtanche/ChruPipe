@@ -7,6 +7,7 @@ import java.io.ByteArrayOutputStream
 import java.io.DataOutputStream
 import java.nio.file.Files
 import kotlin.test.*
+import com.chrupipe.enableArchive
 import com.chrupipe.ADMIN_PASSWORD
 import com.chrupipe.features.archive.hls.ArchiveHls
 import com.chrupipe.features.archive.hls.Mp4Duration
@@ -198,6 +199,7 @@ class ArchiveStitchTest {
         try {
             val owner = person()
             owner.postJson("/auth/setup", """{"username":"Parent","password":"$ADMIN_PASSWORD"}""")
+            owner.enableArchive()
             ArchiveSyncer.syncCatalogue(source)
             assertEquals(3, reads.size, "the isolated file days later is not read")
             ArchiveSyncer.syncCatalogue(source)
