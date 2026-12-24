@@ -4,7 +4,9 @@ import com.chrupipe.database.DatabaseFactory
 import com.chrupipe.database.repositories.FeedRepository
 import com.chrupipe.models.VideoModel
 import com.chrupipe.services.ChannelBrowse
+import com.chrupipe.services.ChannelSource
 import com.chrupipe.services.FeedRefresher
+import org.schabi.newpipe.extractor.linkhandler.ListLinkHandler
 import org.schabi.newpipe.extractor.stream.ContentAvailability
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import org.schabi.newpipe.extractor.stream.StreamType
@@ -41,6 +43,54 @@ class MembersOnlyTest {
         val result = FeedRefresher.withDurations(url, fresh)
         FeedRepository.replaceChannel(url, result, System.currentTimeMillis())
         return FeedRepository.getChannelVideos(url).associateBy { it.id }
+    }
+
+    @Test
+    fun `a members-first stream that became public is unflagged from the Live tab`() {
+        val url = "$channel/e"
+        FeedRepository.replaceChannel(url, listOf(video("vod", 80, true)), 0)
+        tabs(listOf(video("other", 60, false)), live = listOf(video("vod", 80, false)))
+        assertEquals(false, refresh(url, listOf(video("vod"))).getValue("vod").isMembersOnly)
+    }
+
+    @Test
+    fun `an unreadable tab leaves the video unchecked and is not asked again right away`() {
+        val url = "$channel/f"
+        tabs(listOf(video("other", 60, false)))
+        FeedRefresher.fetchLiveVideos = { liveTabLoads++; error("unreadable") }
+        assertNull(refresh(url, listOf(video("vod"))).getValue("vod").isMembersOnly)
+        assertNull(refresh(url, listOf(video("vod"))).getValue("vod").isMembersOnly)
+        assertEquals(1, videoTabLoads)
+        assertEquals(1, liveTabLoads)
+        refresh(url, listOf(video("vod"), video("new")))   // a new upload is looked up at once
+        assertEquals(2, videoTabLoads)
+    }
+
+    @Test
+    fun `a Live tab that exists but can't be loaded is an error, a missing one is empty`() {
+        val original = ChannelBrowse.source
+        fun source(hasTab: Boolean) = object : ChannelSource by original {
+            override fun firstTab(url: String, tabId: String) = ChannelSource.FirstTab(
+                channelName = "c", channelUrl = url, tabs = emptyList(),
+                tab = if (hasTab) ListLinkHandler(url, url, "id", listOf(tabId), "") else null,
+                service = "youtube", items = emptyList(), next = null, unreadable = hasTab,
+            )
+        }
+        try {
+            ChannelBrowse.source = source(hasTab = true)
+            assertFailsWith<IllegalStateException> { ChannelBrowse.liveVideos(channel) }
+            ChannelBrowse.source = source(hasTab = false)
+            assertEquals(emptyList(), ChannelBrowse.liveVideos(channel))
+        } finally {
+            ChannelBrowse.source = original
+        }
+    }
+
+    @Test
+    fun `a listing that can't say leaves the flag unknown`() {
+        val item = StreamInfoItem(0, "https://www.youtube.com/watch?v=aaaaaaaaaaa", "t", StreamType.VIDEO_STREAM)
+        item.contentAvailability = ContentAvailability.UNKNOWN
+        assertNull(ChannelBrowse.toVideo(item, "c", channel, "youtube")?.isMembersOnly)
     }
 
     @Test

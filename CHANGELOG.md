@@ -13,6 +13,8 @@ menu. When releasing, bump `version` in `frontend/package.json` and
   playlists, search, Popular, suggestions or autoplay (#131). History, Watch
   later and your own playlists are unchanged. Videos already in your feed are
   checked at the next feed refresh.
+- "Play all" on a YouTube playlist now skips Shorts when "Hide Shorts" is on,
+  matching what the page shows.
 
 ## 2.44.0 — 2026-12-23
 

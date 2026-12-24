@@ -167,6 +167,11 @@ object FeedRefresher {
     private const val MEMBERS_RECHECK_MS = 6 * 60 * 60_000L
     private val membersCheckedAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
 
+    /** A lookup that couldn't settle some videos (a tab unreadable or empty): when, and which ones */
+    private class Unsettled(val at: Long, val ids: Set<String>)
+    private val unsettled = java.util.concurrent.ConcurrentHashMap<String, Unsettled>()
+    private const val UNSETTLED_RETRY_MS = 6 * 60 * 60_000L
+
     /**
      * Channel RSS feeds don't include video length, or say which videos are
      * members-only. Both are filled in here, in the background, so the Feed and
@@ -197,7 +202,9 @@ object FeedRefresher {
         val now = System.currentTimeMillis()
         val recheck = videos.any { it.isMembersOnly == true } &&
             now - (membersCheckedAt[channelUrl] ?: 0L) >= MEMBERS_RECHECK_MS
-        if (videos.none(::unchecked) && !recheck) return shortsDone(videos)
+        // Videos an earlier lookup couldn't settle wait a while; a new upload is looked up right away
+        val waiting = unsettled[channelUrl]?.takeIf { now - it.at < UNSETTLED_RETRY_MS }?.ids.orEmpty()
+        if (videos.none { unchecked(it) && it.id !in waiting } && !recheck) return shortsDone(videos)
 
         val fromTab = try {
             fetchChannelVideos(channelUrl).associateBy { it.id }
@@ -208,7 +215,9 @@ object FeedRefresher {
         membersCheckedAt[channelUrl] = now
 
         var liveFailed = false
-        val fromLive = if (videos.none { unchecked(it) && it.id !in fromTab }) emptyMap() else try {
+        // A flagged past stream is only in the Live tab, so a recheck needs that one too
+        val needsLive = videos.any { (unchecked(it) || it.isMembersOnly == true) && !it.isShort && it.id !in fromTab }
+        val fromLive = if (!needsLive) emptyMap() else try {
             fetchLiveVideos(channelUrl).associateBy { it.id }
         } catch (e: Exception) {
             log.debug("Couldn't load past streams of $channelUrl: ${e.message}")
@@ -216,7 +225,7 @@ object FeedRefresher {
             emptyMap()
         }
 
-        return shortsDone(videos.map { video ->
+        val result = shortsDone(videos.map { video ->
             val match = fromTab[video.id] ?: fromLive[video.id]
             if (match == null) {
                 // Not listed: checked, unless a tab couldn't be read
@@ -230,6 +239,9 @@ object FeedRefresher {
                 else -> checked.copy(duration = match.duration.coerceAtLeast(0), isShort = video.isShort || match.isShort)
             }
         })
+        val left = result.filter(::unchecked).map { it.id }.toSet()
+        if (left.isEmpty()) unsettled.remove(channelUrl) else unsettled[channelUrl] = Unsettled(now, left)
+        return result
     }
 
     /**

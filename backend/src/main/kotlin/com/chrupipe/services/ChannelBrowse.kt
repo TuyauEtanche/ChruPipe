@@ -103,6 +103,8 @@ internal interface ChannelSource {
         val service: String,
         val items: List<InfoItem>,
         val next: Page?,
+        /** The tab exists but couldn't be loaded ([items] is empty for that reason) */
+        val unreadable: Boolean = false,
     )
 
     class FirstPlaylist(
@@ -157,6 +159,7 @@ private object NewPipeChannelSource : ChannelSource {
             service = service.serviceInfo.name.lowercase(),
             items = first?.relatedItems?.filterNotNull() ?: emptyList(),
             next = first?.nextPage,
+            unreadable = wanted != null && first == null,
         )
     }
 
@@ -309,10 +312,14 @@ object ChannelBrowse {
         return ChannelVideosPageModel(videos(more.items, cursor.channelName, cursor.channelUrl, cursor.service), next)
     }
 
-    /** The first page of a channel's Live tab (empty when it has none); the feed checks past streams with it */
+    /**
+     * The first page of a channel's Live tab (empty when it has none); the feed checks past streams with it.
+     * Throws when the tab is there but couldn't be loaded, which says nothing about its videos.
+     */
     fun liveVideos(url: String): List<VideoModel> {
         if (!isYouTubeHttps(url)) return emptyList()
         val first = source.firstTab(url, ChannelTabs.LIVESTREAMS)
+        check(!first.unreadable) { "Couldn't load the Live tab" }
         return videos(first.items, first.channelName, first.channelUrl, first.service)
     }
 
