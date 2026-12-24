@@ -6,6 +6,13 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.47.0 — 2026-12-24
+
+- Every category under **On this device** (albums and playlists, songs, podcasts,
+  videos and downloads in progress) now folds to its heading, so saved songs no
+  longer take the whole screen. Sections start folded and remember what you left
+  open. Songs keep their Play and Shuffle buttons while folded (#141).
+
 ## 2.46.0 — 2026-12-24
 
 - Saving a video to your device now shows two progress bars in turn: first the
