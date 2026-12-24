@@ -10,7 +10,9 @@ import CoverImage from '../components/common/CoverImage'
 import type { MusicTrack } from '../types'
 import { thumbnailUrl } from '../utils/playback'
 import { addToQueue, playNext, setNowPlayingOpen, startRadio } from './player'
-import { addToMusicPlaylist, artistPath, useIsLiked, useToggleLike } from './library'
+import { addToMusicPlaylist, useIsLiked, useToggleLike } from './library'
+import { ownerPath } from './podcast'
+import { trackMenuRules } from './trackMenuRules'
 import { formatTrackTime } from './queue'
 import { menuOpensUp, visibleBox } from './menuDirection'
 import { selectCurrentTrack, useMusicStore } from './useMusicStore'
@@ -48,6 +50,7 @@ export default function TrackRow({ track, onPlay, number, trailing, menuExtra, c
   const toggleLike = useToggleLike()
   const saved = useSaved('song', track.id)
   const savedDone = saved?.status === 'done'
+  const rules = trackMenuRules(track, liked)
   const saving = saved != null && isActive(saved.status)
 
   useEffect(() => {
@@ -112,15 +115,14 @@ export default function TrackRow({ track, onPlay, number, trailing, menuExtra, c
           <div role="menu" className={clsx('absolute right-0 z-30 w-56', menuUp ? 'bottom-full mb-1' : 'top-full mt-1', 'overflow-hidden rounded-lg border border-neutral-700 bg-neutral-800 shadow-xl')}>
             {menuItem('Play next', ListStart, () => playNext(track))}
             {menuItem('Add to queue', ListEnd, () => addToQueue(track))}
-            {menuItem('Start radio', Radio, () => startRadio(track))}
-            {liked
-              ? menuItem('Remove from liked songs', HeartOff, () => toggleLike.mutate({ track, liked: false }))
-              : menuItem('Like', Heart, () => toggleLike.mutate({ track, liked: true }))}
-            {menuItem('Add to playlist', ListPlus, () => addToMusicPlaylist([track]))}
+            {rules.radio && menuItem('Start radio', Radio, () => startRadio(track))}
+            {rules.like === 'remove' && menuItem('Remove from liked songs', HeartOff, () => toggleLike.mutate({ track, liked: false }))}
+            {rules.like === 'add' && menuItem('Like', Heart, () => toggleLike.mutate({ track, liked: true }))}
+            {rules.playlist && menuItem('Add to playlist', ListPlus, () => addToMusicPlaylist([track]))}
             {saved && saved.status !== 'failed'
               ? menuItem(savedDone ? 'Remove from device' : 'Stop downloading', Trash2, () => { void removeSaved(saved.key) })
               : menuItem('Download to device', ArrowDownToLine, () => { void saveSongs([track]) })}
-            {track.artist && menuItem('Go to artist', User, () => { setNowPlayingOpen(false); navigate(artistPath(track)) })}
+            {rules.goTo && menuItem(rules.goTo, User, () => { setNowPlayingOpen(false); navigate(ownerPath(track)) })}
             {menuExtra?.map(m => <div key={m.label}>{menuItem(m.label, m.icon, m.action)}</div>)}
           </div>
         )}

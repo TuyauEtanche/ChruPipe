@@ -6,12 +6,31 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
-## 2.55.0 — 2026-12-24
+## 2.56.0 — 2026-12-24
 
 - **Hide this video** in the **⋮** menu takes a video out of Home, Subscriptions,
   Popular, Related and autoplay, with **Undo**. Search, channel pages and playlists
   still show it. Settings → Content lists hidden videos, each with **Show again**. The
   list belongs to your profile (#150).
+
+## 2.55.0 — 2026-12-24
+
+- A new podcast player on the phone: large Back 15, Play and Forward 30 buttons,
+  with speed and the sleep timer beside them. All speeds are in one sheet, the
+  title has two lines, a download button sits next to it, and **Watch video** is
+  under the cover (#153).
+- A **⋯** menu in the podcast player: Open in Videos, **Mark as played**, download
+  and Go to show.
+- For songs and episodes, the device's name is bottom left and the queue bottom
+  right. The queue button turns red when an episode has shuffle or repeat on.
+- Podcast episodes are no longer offered Like, radio or playlists in track menus
+  and the side panel.
+
+## 2.54.1 — 2026-12-24
+
+- The trending country list on the Admin page now has every country YouTube offers.
+- Clearing all recent searches asks first. The backup buttons are now called "Export your
+  data" and "Import your data", since the data is kept on the server (#92).
 
 ## 2.54.0 — 2026-12-24
 

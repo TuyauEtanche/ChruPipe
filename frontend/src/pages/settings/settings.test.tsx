@@ -47,7 +47,7 @@ describe('each category page', () => {
     content: ['Hide YouTube Shorts', 'Hide members-only videos', 'Hidden from Popular'],
     sponsorblock: ['Enable SponsorBlock'],
     remote: ['Use remote playback on this device'],
-    privacy: ['Watch history', 'Recent searches', 'Export all local data', 'Import all local data'],
+    privacy: ['Watch history', 'Recent searches', 'Export your data', 'Import your data'],
     about: ['NewPipeExtractor', 'Music diagnostics'],
   }
   it.each(CATEGORIES.map(c => c.id))('%s shows its rows', id => {
