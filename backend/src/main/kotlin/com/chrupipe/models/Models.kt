@@ -469,8 +469,13 @@ data class UserModel(
     val createdAt: String,
     val canDownload: Boolean = false,
     val downloadQuotaMb: Long? = null,  // null = no limit
-    val passwordChangeRequired: Boolean = false
+    val passwordChangeRequired: Boolean = false,
+    val enabledSides: List<String> = emptyList()  // optional sides this profile turned on
 )
+
+/** PUT /profile/sides/{id} */
+@Serializable
+data class SideToggleRequest(val enabled: Boolean)
 
 /** PUT /users/{id}/downloads (admins) */
 @Serializable

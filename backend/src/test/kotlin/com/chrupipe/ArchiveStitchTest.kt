@@ -187,6 +187,7 @@ class ArchiveStitchTest {
         try {
             val owner = person()
             owner.postJson("/auth/setup", """{"username":"Parent","password":"$ADMIN_PASSWORD"}""")
+            owner.enableArchive()
             ArchiveSyncer.syncCatalogue(source)
             assertEquals(3, reads.size, "the isolated file days later is not read")
             ArchiveSyncer.syncCatalogue(source)

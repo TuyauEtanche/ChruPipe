@@ -135,6 +135,7 @@ class ArchiveTest {
         try {
             val owner = person()
             owner.postJson("/auth/setup", """{"username":"Parent","password":"$ADMIN_PASSWORD"}""")
+            owner.enableArchive()
             ArchiveSyncer.syncCatalogue(source)
             val key = "dec_2026/14_no-title_1797241213_000.mp4"
 

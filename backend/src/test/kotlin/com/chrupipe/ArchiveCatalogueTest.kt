@@ -106,6 +106,7 @@ class ArchiveCatalogueTest {
         try {
             val owner = person()
             owner.postJson("/auth/setup", """{"username":"Parent","password":"$ADMIN_PASSWORD"}""")
+            owner.enableArchive()
             ArchiveSyncer.syncCatalogue(source)
             ArchiveRepository.insertNewYoutubeMeta("fake", listOf(VodMetadata("YtOnly00002", "Lost", date = "2026-12-08")))
             val ids = owner.get("/archive/fake/vods").jsonArray().map { it.jsonObject["video"]!!.jsonObject["id"]!!.jsonPrimitive.content }

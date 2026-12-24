@@ -79,6 +79,12 @@ export function apiErrorMessage(error: unknown, fallback = 'Something went wrong
 // Profiles and sign-in
 // ─────────────────────────────────────────────
 
+export const profileApi = {
+  /** Turns one of the optional sides on or off for the signed-in profile */
+  setSide: (id: string, enabled: boolean) =>
+    api.put<UserModel>(`/profile/sides/${encodeURIComponent(id)}`, { enabled }).then(r => r.data),
+}
+
 export const authApi = {
   status: () => api.get<AuthStatus>('/auth/status').then(r => r.data),
   setup: (username: string, password: string) =>

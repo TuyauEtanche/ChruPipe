@@ -78,6 +78,7 @@ class ArchiveThumbnailTest {
         try {
             val owner = person()
             owner.postJson("/auth/setup", """{"username":"Parent","password":"$ADMIN_PASSWORD"}""")
+            owner.enableArchive()
             ArchiveSyncer.syncCatalogue(source)
             val matched = "dec_2026/14_no-title_1797241213_000.mp4"
             val framed = "dec_2026/15_no-title_1797330000_000.mp4"
