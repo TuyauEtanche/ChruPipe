@@ -144,6 +144,9 @@ class FeedShowTest {
         assertTrue(list[0].videoId.startsWith("rss_") && list[0].videoId.length == 28)
         assertNull(list[0].youtubeId)
         assertEquals("complete", PodcastEpisodeRepository.refreshState(id)!!.status)
+        // Search uses this to leave the matched playlist out of "Other results from YouTube"
+        val url = "https://feeds.example.com/show"
+        assertEquals(mapOf(url to Fixtures.CRIME_JUNKIE), PodcastFeedShowRepository.linkedPlaylists(user, listOf(url, "https://other.example.com")))
         // Without ?feed=1 only what an older app can play is listed
         assertEquals((5 downTo 1).map { Eps.id(it) }, episodes(id, withFeed = false).map { it.videoId })
     }
@@ -358,6 +361,14 @@ class FeedShowTest {
                 assertEquals(HttpStatusCode.PartialContent, part.status)
                 assertEquals("bytes 10-19/1000", part.headers[HttpHeaders.ContentRange])
                 assertContentEquals(bytes.copyOfRange(10, 20), part.readBytes())
+
+                // A queue or a paused download from before the video turned up still gets the audio
+                transaction {
+                    PodcastEpisodesTable.update({ PodcastEpisodesTable.videoId eq PodcastFeedShowRepository.episodeId(showId, "a.mp3") }) {
+                        it[youtubeVideoId] = Eps.id(1)
+                    }
+                }
+                assertEquals(HttpStatusCode.OK, me.get(path("a.mp3")).status)
 
                 assertEquals(HttpStatusCode.BadGateway, me.get(path("page")).status)
                 assertEquals(HttpStatusCode.Forbidden, me.get(path("away")).status)

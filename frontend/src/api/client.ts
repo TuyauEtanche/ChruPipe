@@ -19,7 +19,7 @@ import type {
   MusicSearchResult, MusicSearchType, MusicCollectionDetails, MusicTrack,
   ArchiveSourceModel, ArchiveVodModel, ArchivePlayModel,
   MusicArtistPage, MusicPlaylistSummary, MusicPlaylistDetails, FollowedArtist, MusicCollection, MusicArtist,
-  PodcastShow, PodcastResolved, PodcastSubscription, PodcastEpisodePage,
+  PodcastDirectoryShow, PodcastShow, PodcastResolved, PodcastSubscription, PodcastEpisodePage,
 } from '../types'
 
 const api = axios.create({
@@ -589,24 +589,30 @@ export const podcastStateApi = {
 // for shows you follow (owner decision O4); the server enforces it.
 // ─────────────────────────────────────────────
 
+export type FollowBody = { showId: number } | { indexId: number } | { url: string; override?: boolean }
+
 export const podcastApi = {
   search: (q: string, cursor?: string | null) =>
     api.get<{ query: string; results: PodcastShow[]; nextCursor?: string | null }>('/podcasts/search', {
       params: cursor ? { q, cursor } : { q },
     }).then(r => r.data),
+  /** Shows of the public list; `available` is false until the server has its copy */
+  directory: (q: string) =>
+    api.get<{ available: boolean; results: PodcastDirectoryShow[] }>('/podcasts/directory/search', { params: { q } }).then(r => r.data),
   resolve: (url: string) =>
     api.get<PodcastResolved>('/podcasts/resolve', { params: { url } }).then(r => r.data),
   show: (id: number) => api.get<PodcastShow>(`/podcasts/shows/${id}`).then(r => r.data),
   /** Newest first unless `order` says otherwise (the server sorts, so paging stays right) */
   episodes: (id: number, cursor?: string | null, order: 'newest' | 'oldest' = 'newest') =>
     api.get<PodcastEpisodePage>(`/podcasts/shows/${id}/episodes`, {
-      params: cursor ? { limit: 50, order, cursor } : { limit: 50, order },
+      // feed=1: also the episodes that only have the publisher's audio
+      params: cursor ? { limit: 50, order, feed: 1, cursor } : { limit: 50, order, feed: 1 },
     }).then(r => r.data),
   subscriptions: () =>
     api.get<{ subscriptions: PodcastSubscription[] }>('/podcasts/subscriptions').then(r => r.data.subscriptions),
   subscription: (showId: number) =>
     api.get<PodcastSubscription>(`/podcasts/subscriptions/${showId}`).then(r => r.data),
-  follow: (body: { showId: number } | { url: string; override?: boolean }) =>
+  follow: (body: FollowBody) =>
     api.post<PodcastSubscription>('/podcasts/subscriptions', body).then(r => r.data),
   unfollow: (showId: number) => api.delete(`/podcasts/subscriptions/${showId}`).then(() => undefined),
   refresh: (showId: number) =>

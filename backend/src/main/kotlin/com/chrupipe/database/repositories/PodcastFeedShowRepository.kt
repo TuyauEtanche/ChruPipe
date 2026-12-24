@@ -44,6 +44,20 @@ object PodcastFeedShowRepository {
         )
     }
 
+    /**
+     * The YouTube playlist matched with each of these feeds. Shows of the public list count for everybody (their playlist
+     * was found by search); a reused playlist show only for the profiles that may see it.
+     */
+    fun linkedPlaylists(userId: Int, feedUrls: Collection<String>): Map<String, String> {
+        val t = PodcastShowsTable
+        val matched = readTransaction {
+            t.selectAll().where { (t.feedUrl inList feedUrls) and t.youtubePlaylistId.isNotNull() }.toList()
+        }
+        return matched
+            .filter { it[t.sourceType] == SourceType.PODCAST_FEED || PodcastCatalogRepository.findVisible(it[t.id], userId) != null }
+            .associate { it[t.feedUrl]!! to it[t.youtubePlaylistId]!! }
+    }
+
     fun setPlaylistLookup(showId: Int, playlistId: String?, now: LocalDateTime) = transaction {
         PodcastShowsTable.update({ PodcastShowsTable.id eq showId }) {
             if (playlistId != null) it[youtubePlaylistId] = playlistId
@@ -355,7 +369,8 @@ object PodcastFeedShowRepository {
     data class Audio(val url: String)
 
     /**
-     * The feed's audio for an episode that is not on YouTube, of a show this profile follows; null otherwise.
+     * The feed's audio for a feed episode of a show this profile follows; null otherwise. Also once the episode has a
+     * video: a stored queue or a paused download made before that still asks here.
      * The address comes from the database only, never from the request.
      */
     fun audioFor(userId: Int, episodeId: String): Audio? {
@@ -363,7 +378,6 @@ object PodcastFeedShowRepository {
         val (url, shows) = readTransaction {
             val row = PodcastEpisodesTable.selectAll().where { PodcastEpisodesTable.videoId eq episodeId }.firstOrNull()
                 ?: return@readTransaction null
-            if (row[PodcastEpisodesTable.youtubeVideoId] != null) return@readTransaction null
             val url = row[PodcastEpisodesTable.audioUrl] ?: return@readTransaction null
             url to PodcastShowEpisodesTable.selectAll().where { PodcastShowEpisodesTable.videoId eq episodeId }
                 .map { it[PodcastShowEpisodesTable.showId] }

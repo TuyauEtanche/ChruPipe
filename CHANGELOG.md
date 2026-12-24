@@ -6,6 +6,13 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.59.0 — 2026-12-24
+
+- Podcast search shows each show once, with its publisher, from the public list;
+  other YouTube results are folded below it (#157).
+- Episodes that aren't on YouTube are listed, play and download, and carry a
+  "Publisher audio" badge. Their ads aren't skipped.
+
 ## 2.58.0 — 2026-12-24
 
 - Groundwork for complete podcast episode lists (#157); the screens come next.

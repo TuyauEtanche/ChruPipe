@@ -7,6 +7,7 @@ import { thumbnailUrl } from '../utils/playback'
 import { finishEpisode, setNowPlayingOpen } from './player'
 import { playerMenuEntries, type PlayerMenuId } from './playerMenuEntries'
 import { useWatchEpisode } from './PodcastParts'
+import { youtubeIdOf } from './playbackKind'
 import { ownerPath } from './podcast'
 import { useEpisodeDownload } from './useEpisodeDownload'
 import { useMusicStore } from './useMusicStore'
@@ -20,10 +21,11 @@ export default function PlayerMenu({ track, onClose }: { track: MusicTrack; onCl
   const { canDownload, download, start, remove } = useEpisodeDownload(track)
   const watch = useWatchEpisode()
   const navigate = useNavigate()
+  const videoId = youtubeIdOf(track)
 
   const actions: Record<PlayerMenuId, () => void> = {
     video: () => useMusicStore.setState({ episodeVideo: !videoOn }),
-    openVideos: () => { watch(track.id); setNowPlayingOpen(false) },
+    openVideos: () => { if (videoId) watch(track.id, videoId); setNowPlayingOpen(false) },
     played: () => { void finishEpisode() },
     download: () => (download.state === 'none' || download.state === 'failed' ? start() : remove()),
     show: () => { setNowPlayingOpen(false); navigate(ownerPath(track)) },
@@ -41,7 +43,7 @@ export default function PlayerMenu({ track, onClose }: { track: MusicTrack; onCl
               <span className="block truncate text-xs text-neutral-400">{track.artist}</span>
             </span>
           </div>
-          {playerMenuEntries({ videoOn, canDownload, download: download.state, hasShow: track.showId != null }).map(entry => {
+          {playerMenuEntries({ videoOn, canDownload, download: download.state, hasShow: track.showId != null, hasVideo: videoId !== null }).map(entry => {
             const Icon = ICONS[entry.id]
             return (
               <button key={entry.id} type="button" onClick={() => { actions[entry.id](); close() }}
