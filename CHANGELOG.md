@@ -6,6 +6,14 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.49.1 — 2026-12-24
+
+- Home no longer jumps back to the first 40 videos when your subscriptions are
+  refreshed in the background. What you've loaded stays where it is; if there is
+  something new while you're further down, a **New videos** button appears. At
+  the top of the page new videos simply show up.
+- Reloading Home brings you back to the video you were looking at.
+
 ## 2.44.2 — 2026-12-24
 
 - Songs and videos saved on an iPhone no longer lose their cover (the blue square
