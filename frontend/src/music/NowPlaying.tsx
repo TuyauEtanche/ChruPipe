@@ -3,10 +3,10 @@
  */
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ChevronDown, Heart, ListPlus, Loader2, MoreHorizontal, Radio, Tv } from 'lucide-react'
+import { ChevronDown, Heart, MoreHorizontal, Tv } from 'lucide-react'
 import clsx from 'clsx'
 import { thumbnailUrl } from '../utils/playback'
-import { seek, setNowPlayingOpen, startRadio } from './player'
+import { seek, setNowPlayingOpen } from './player'
 import { formatTrackTime } from './queue'
 import { selectCurrentTrack, useMusicStore } from './useMusicStore'
 import QueueSheet from './QueueSheet'
@@ -18,15 +18,17 @@ import SongMainRow from './SongMainRow'
 import PlayerBottomRow from './PlayerBottomRow'
 import { sheetOpen } from '../components/ui/BottomSheet'
 import { useModeStore } from '../mode/appMode'
-import { addToMusicPlaylist, useIsLiked, useToggleLike } from './library'
+import { useIsLiked, useToggleLike } from './library'
+import { likeWithMessage } from './likeWithMessage'
+import SnackbarView from '../components/ui/SnackbarView'
 import { ownerPath } from './podcast'
 import { DownloadButton } from './PodcastParts'
-import { useEpisodeDownload } from './useEpisodeDownload'
+import { useTrackDownload } from './useTrackDownload'
 import EpisodeVideo from './EpisodeVideo'
 import type { MusicTrack } from '../types'
 
 function EpisodeDownloadButton({ track }: { track: MusicTrack }) {
-  const { canDownload, download, start, remove } = useEpisodeDownload(track)
+  const { canDownload, download, start, remove } = useTrackDownload(track)
   if (!canDownload) return null
   return <DownloadButton title={track.title} download={download} onDownload={start} onRemove={remove} className="p-3" />
 }
@@ -39,7 +41,6 @@ export default function NowPlaying() {
   const duration = useMusicStore(s => s.duration)
   const error = useMusicStore(s => s.error)
   const needsTap = useMusicStore(s => s.needsTap)
-  const radioLoading = useMusicStore(s => s.radioLoading)
   const videoOn = useMusicStore(s => s.episodeVideo)
   // One sheet at a time (the sleep timer also opens over the queue, from inside it)
   const [sheet, setSheet] = useState<'queue' | 'speed' | 'sleep' | null>(null)
@@ -68,6 +69,10 @@ export default function NowPlaying() {
     if (!open) { setSheet(null); setMenuFor(null) }
   }, [open])
   useEffect(() => { setMenuFor(null) }, [track?.id])
+  // The speed sheet is for episodes: close it for good when a song takes their place
+  useEffect(() => {
+    if (track?.kind !== 'podcast') setSheet(s => (s === 'speed' ? null : s))
+  }, [track?.kind])
 
   if (!open || !track) return null
 
@@ -87,18 +92,16 @@ export default function NowPlaying() {
     >
       <div className="flex items-center justify-between px-4 py-3">
         <button type="button" onClick={() => setNowPlayingOpen(false)} aria-label="Close the player"
-          className="rounded-full p-2 hover:bg-white/10">
+          className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-white/10">
           <ChevronDown size={26} />
         </button>
         <span className="text-xs font-semibold uppercase tracking-widest text-neutral-400">
           Now playing
         </span>
-        {episode ? (
-          <button type="button" onClick={() => setMenuFor(track)} aria-label="More options" aria-haspopup="dialog"
-            className="rounded-full p-2 hover:bg-white/10">
-            <MoreHorizontal size={26} />
-          </button>
-        ) : <span aria-hidden className="w-[42px]" />}
+        <button type="button" onClick={() => setMenuFor(track)} aria-label="More options" aria-haspopup="dialog"
+          className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-white/10">
+          <MoreHorizontal size={26} />
+        </button>
       </div>
 
       <div className="mx-auto flex w-full max-w-md flex-1 flex-col overflow-hidden px-6">
@@ -129,23 +132,13 @@ export default function NowPlaying() {
               </button>
             </div>
             {episode && <EpisodeDownloadButton track={track} />}
-            {!episode && <div className="flex shrink-0 items-center">
-              <button type="button" onClick={() => toggleLike.mutate({ track, liked: !liked })}
+            {!episode && (
+              <button type="button" onClick={() => { void likeWithMessage(toggleLike.mutateAsync, track, !liked) }}
                 aria-label={liked ? 'Remove from liked songs' : 'Like'} aria-pressed={liked} title={liked ? 'Liked' : 'Like'}
-                className="rounded-full p-2 text-neutral-300 hover:bg-white/10">
-                <Heart size={20} className={clsx(liked && 'text-red-500')} fill={liked ? 'currentColor' : 'none'} />
+                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-neutral-300 hover:bg-white/10">
+                <Heart size={26} className={clsx(liked && 'text-red-500')} fill={liked ? 'currentColor' : 'none'} />
               </button>
-              <button type="button" onClick={() => addToMusicPlaylist([track])}
-                aria-label="Add to playlist" title="Add to playlist"
-                className="rounded-full p-2 text-neutral-300 hover:bg-white/10">
-                <ListPlus size={20} />
-              </button>
-              <button type="button" onClick={() => startRadio(track)} disabled={radioLoading}
-                aria-label="Start a radio from this song" title="Start radio"
-                className="rounded-full p-2 text-neutral-300 hover:bg-white/10 disabled:opacity-50">
-                {radioLoading ? <Loader2 size={20} className="animate-spin" /> : <Radio size={20} />}
-              </button>
-            </div>}
+            )}
           </div>
 
           {(error || needsTap) && (
@@ -180,6 +173,10 @@ export default function NowPlaying() {
               ? <PodcastMainRow onSpeed={() => setSheet('speed')} onSleep={() => setSheet('sleep')} />
               : <SongMainRow />}
           </div>
+          {/* Messages show over the bottom row here: the app's own place for them is under this screen */}
+          <div className="relative z-10 h-0">
+            <SnackbarView className="top-2" />
+          </div>
           <div className="mt-3">
             <PlayerBottomRow episode={episode} onQueue={() => setSheet('queue')} />
           </div>
@@ -188,7 +185,9 @@ export default function NowPlaying() {
       {sheet === 'queue' && <QueueSheet onClose={() => setSheet(null)} />}
       {sheet === 'speed' && episode && <SpeedSheet onClose={() => setSheet(null)} />}
       {sheet === 'sleep' && <SleepSheet episode={episode} onClose={() => setSheet(null)} />}
-      {menuFor && menuFor.id === track.id && <PlayerMenu track={menuFor} onClose={() => setMenuFor(null)} />}
+      {menuFor && menuFor.id === track.id && (
+        <PlayerMenu track={menuFor} onClose={() => setMenuFor(null)} onSleep={() => setSheet('sleep')} />
+      )}
     </div>
   )
 }

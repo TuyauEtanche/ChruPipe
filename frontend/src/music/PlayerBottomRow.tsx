@@ -7,12 +7,15 @@ import { DevicesButton } from './DevicesButton'
 import { useMusicStore } from './useMusicStore'
 
 /**
- * An episode has no shuffle or repeat button, so while either is on the queue button says so (red): otherwise an
- * episode could repeat with no visible reason.
+ * The queue button turns red for what nothing else on the screen shows: an episode has no shuffle or repeat
+ * button (it could repeat with no visible reason), and a song has no sleep button (the music would just stop).
  */
-export function queueButtonState(episode: boolean, shuffle: boolean, repeatOn: boolean): { on: boolean; label: string } {
-  const on = episode && (shuffle || repeatOn)
-  const why = shuffle && repeatOn ? 'Shuffle and repeat are on' : shuffle ? 'Shuffle is on' : 'Repeat is on'
+export function queueButtonState(
+  episode: boolean, shuffle: boolean, repeatOn: boolean, sleepOn: boolean,
+): { on: boolean; label: string } {
+  const on = episode ? shuffle || repeatOn : sleepOn
+  const why = !episode ? 'Sleep timer is on'
+    : shuffle && repeatOn ? 'Shuffle and repeat are on' : shuffle ? 'Shuffle is on' : 'Repeat is on'
   return { on, label: on ? `Show the queue. ${why}` : 'Show the queue' }
 }
 
@@ -20,7 +23,8 @@ export default function PlayerBottomRow({ episode, onQueue }: { episode: boolean
   const shuffle = useMusicStore(s => s.shuffle)
   const repeat = useMusicStore(s => s.repeat)
   const deviceName = useConnectStore(s => s.deviceName)
-  const queue = queueButtonState(episode, shuffle, repeat !== 'off')
+  const sleepOn = useMusicStore(s => s.sleep != null)
+  const queue = queueButtonState(episode, shuffle, repeat !== 'off', sleepOn)
   return (
     <div className="flex items-center justify-between gap-3">
       <DevicesButton label={thisDeviceLabel(deviceName)} size={20}

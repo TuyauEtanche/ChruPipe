@@ -1080,3 +1080,62 @@ describe('mark as played from the player (#153)', () => {
     expect(progress.all()).toEqual({})
   })
 })
+
+describe('a stream recovery waiting when playback is stopped for good (#153)', () => {
+  const breakStream = async (tracks: ReturnType<typeof ep>[]) => {
+    const a = await startPlaying(tracks)
+    a.currentTime = 600
+    a.fire('timeupdate')
+    const client = await import('../api/client')
+    const lookup = vi.mocked(client.extractorApi.getStreamById)
+    a.fire('error')
+    await flush()
+    lookup.mockClear()
+    return { a, lookup }
+  }
+
+  it('marking the last episode as played cancels it; Play then loads from the start', async () => {
+    const { a, lookup } = await breakStream([ep('a')])
+    await p.finishEpisode()
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(lookup).not.toHaveBeenCalled()
+    expect(a.paused).toBe(true)
+    expect(store.getState().loading).toBe(false)
+    expect(progress.get('a')?.done).toBe(true)
+    void p.toggle()
+    await flush()
+    expect(lookup).toHaveBeenCalled()
+    a.loaded(3600)
+    expect(store.getState().position).toBe(0)
+  })
+
+  it('the sleep timer running out cancels it too, keeping the place', async () => {
+    const { a, lookup } = await breakStream([ep('a')])
+    p.startSleepTimer(0.01)
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(a.paused).toBe(true)
+    expect(store.getState().loading).toBe(false)
+    expect(progress.get('a')?.position).toBe(600)
+    void p.toggle()
+    await flush()
+    expect(lookup).toHaveBeenCalled()
+    a.loaded(3600)
+    expect(a.currentTime).toBe(600)
+  })
+})
+
+describe('start radio (#153)', () => {
+  it('an empty answer keeps what is up next', async () => {
+    await startPlaying([ep('a', 'music'), ep('b', 'music')])
+    await expect(p.startRadio(ep('a', 'music'))).resolves.toBe(0)
+    expect(store.getState().queue.map(t => t.id)).toEqual(['a', 'b'])
+  })
+
+  it('songs found replace what is next, and are counted', async () => {
+    const client = await import('../api/client')
+    vi.mocked(client.musicApi.radio).mockResolvedValueOnce([ep('r1', 'music')] as never)
+    await startPlaying([ep('a', 'music'), ep('b', 'music')])
+    await expect(p.startRadio(ep('a', 'music'))).resolves.toBe(1)
+    expect(store.getState().queue.map(t => t.id)).toEqual(['a', 'r1'])
+  })
+})

@@ -115,6 +115,10 @@ let lastProgressRecord = 0
 let recovery: RecoveryState = freshRecovery()
 let recoveringId: string | null = null
 let recoveryInFlight = false
+/** +1 when a waiting recovery is called off */
+let recoveryGen = 0
+/** The load a recovery started (its token), while it may still start playing */
+let recoveryLoad = -1
 /** Episodes whose copy on the phone failed once: streamed instead while the server can be reached */
 const badSaved = new Set<string>()
 /** How long the phone's storage may take to hand over a saved episode before it is streamed instead */
@@ -443,6 +447,7 @@ async function recoverStream(track: MusicTrack, playAfter?: boolean) {
     return
   }
   recoveryInFlight = true
+  const gen = recoveryGen
   try {
     set({ loading: true, error: null })
     links.delete(track.id)
@@ -451,13 +456,32 @@ async function recoverStream(track: MusicTrack, playAfter?: boolean) {
     if (!wasSaved && typeof window !== 'undefined' && navigator.onLine === false) {
       await new Promise<void>(resolve => window.addEventListener('online', () => resolve(), { once: true }))
     }
-    if (token !== loadToken || loadedId !== track.id) return
+    if (gen !== recoveryGen || token !== loadToken || loadedId !== track.id) return
     recoveringId = track.id
     recoveryInFlight = false // load() may need to start another round if it fails
     void load(track, wasPlaying, position)
+    recoveryLoad = loadToken
   } finally {
-    recoveryInFlight = false
+    if (gen === recoveryGen) recoveryInFlight = false
   }
+}
+
+/**
+ * Playback was stopped on purpose (end of the queue, sleep timer) while a broken stream was being reloaded:
+ * call the reload off, or it would start playing again. The stream is broken, so the next Play loads the
+ * episode afresh, from `resumeAt`.
+ */
+function cancelRecovery(resumeAt: number) {
+  if (!recoveryInFlight && !(recoveryLoad === loadToken && get().loading)) return
+  saveProgress(true)
+  recoveryGen++
+  recoveryInFlight = false
+  recovery = freshRecovery()
+  clearStall()
+  loadToken++
+  loadedId = null
+  attached = null
+  set({ loading: false, playing: false, resumeAt, position: resumeAt })
 }
 
 /**
@@ -514,6 +538,7 @@ async function stopAtBoundary(n: number, index: number) {
   if (n < 0 || n === index) {
     a.currentTime = 0
     set({ playing: false, resumeAt: 0, position: 0 })
+    cancelRecovery(0)
     return
   }
   set({ index: n, resumeAt: 0, playing: false })
@@ -524,7 +549,12 @@ const sleep = createSleepController({
   now: Date.now,
   setTimer: (fn, ms) => setTimeout(fn, ms),
   clearTimer: h => clearTimeout(h as ReturnType<typeof setTimeout>),
-  onFire: () => { musicLog('sleep timer: stop'); if (audio) pauseDeliberately() },
+  onFire: () => {
+    musicLog('sleep timer: stop')
+    if (!audio) return
+    pauseDeliberately()
+    cancelRecovery(streamPos)
+  },
   onChange: timer => set({ sleep: timer }),
 })
 
@@ -814,6 +844,8 @@ async function addRadio(seedId: string, replaceUpcoming = false): Promise<number
       const base = replaceUpcoming ? s.queue.slice(0, s.index + 1) : s.queue
       const additions = radioAdditions(base, s.index, radio)
       added = additions.length
+      // Nothing similar found: keep what is up next rather than replace it with nothing
+      if (added === 0) return {}
       return { queue: [...base, ...additions].slice(0, QUEUE_LIMIT) }
     })
     void prefetchNext()
@@ -1037,14 +1069,12 @@ export async function addSimilarSongs(): Promise<number> {
   return current ? addRadio(current.id) : 0
 }
 
-/** Starts a radio from this song: it plays now, similar songs follow */
-export function startRadio(track: MusicTrack) {
+/** Starts a radio from this song: it plays now, similar songs follow; returns how many were added after the current one */
+export function startRadio(track: MusicTrack): Promise<number> {
   const current = selectCurrentTrack(get())
-  if (current?.id === track.id) {
-    void addRadio(track.id, true)
-    return
-  }
+  if (current?.id === track.id) return addRadio(track.id, true)
   playSong(track)
+  return Promise.resolve(0)
 }
 
 export function playNext(track: MusicTrack) {

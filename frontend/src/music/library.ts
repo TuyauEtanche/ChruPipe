@@ -3,7 +3,7 @@
  * playlists made in the Music tab, followed artists, saved albums/playlists.
  * Pure helpers first (unit tested), then the data hooks.
  */
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { create } from 'zustand'
 import { musicApi } from '../api/client'
 import type { FollowedArtist, MusicArtist, MusicCollection, MusicTrack } from '../types'
@@ -68,7 +68,8 @@ export function songCount(n: number): string {
 
 // ── Data ───────────────────────────────────────────────────
 
-const LIKES = ['music-likes']
+export const LIKES_KEY = ['music-likes']
+const LIKES = LIKES_KEY
 const PLAYLISTS = ['music-playlists']
 const ARTISTS = ['music-artists']
 const SAVED = ['music-saved']
@@ -83,20 +84,27 @@ export function useIsLiked(id: string | undefined): boolean {
 }
 
 /** Like or unlike; the heart changes at once and goes back if the server refuses */
-export function useToggleLike() {
-  const qc = useQueryClient()
-  return useMutation({
+export function likeMutationOptions(qc: QueryClient) {
+  return {
     mutationFn: ({ track, liked }: { track: MusicTrack; liked: boolean }) =>
       liked ? musicApi.like(track) : musicApi.unlike(track.id),
-    onMutate: async ({ track, liked }) => {
+    onMutate: async ({ track, liked }: { track: MusicTrack; liked: boolean }) => {
       await qc.cancelQueries({ queryKey: LIKES })
       const before = qc.getQueryData<MusicTrack[]>(LIKES)
       qc.setQueryData<MusicTrack[]>(LIKES, withLike(before ?? [], track, liked))
       return { before }
     },
-    onError: (_e, _v, context) => { if (context?.before) qc.setQueryData(LIKES, context.before) },
+    onError: (_e: unknown, { track, liked }: { track: MusicTrack; liked: boolean }, context?: { before?: MusicTrack[] }) => {
+      if (context?.before) qc.setQueryData(LIKES, context.before)
+      // The list was not loaded yet: undo this one change instead
+      else qc.setQueryData<MusicTrack[]>(LIKES, now => withLike(now ?? [], track, !liked))
+    },
     onSettled: () => qc.invalidateQueries({ queryKey: LIKES }),
-  })
+  }
+}
+
+export function useToggleLike() {
+  return useMutation(likeMutationOptions(useQueryClient()))
 }
 
 export function useMusicPlaylists() {
