@@ -276,3 +276,16 @@ export function pickDefaultStream(
 
   return { stream: null, useHls: false, hlsUrl: null }
 }
+
+/**
+ * What a newly loaded video starts with: the sound only (in the preferred
+ * language) when background audio is on and there is one, else the usual pick.
+ */
+export function pickStartStream(
+  stream: StreamModel,
+  prefs: { preferredQuality: string; backgroundAudio: boolean; audioLanguages: string[] },
+): ReturnType<typeof pickDefaultStream> {
+  const audio = prefs.backgroundAudio ? pickAudioStream(stream, prefs.audioLanguages) : null
+  if (!audio) return pickDefaultStream(stream, prefs.preferredQuality)
+  return { stream: { ...audio, isVideoOnly: false }, useHls: isHlsSource(audio.url, audio.format), hlsUrl: null }
+}

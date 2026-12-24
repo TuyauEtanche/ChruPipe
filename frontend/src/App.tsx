@@ -135,7 +135,7 @@ export default function App() {
                 <Route path="/offline"        element={<OnThisPhone />}   />
                 <Route path="/offline/video/:id" element={<OfflineVideo />} />
                 <Route path="/offline/list"   element={<OfflineListPage />} />
-                <Route path="/settings"       element={<Settings />}      />
+                <Route path="/settings/*"     element={<Settings />}      />
               </Routes>
             </main>
 
