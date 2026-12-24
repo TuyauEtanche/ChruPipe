@@ -4,8 +4,8 @@
  */
 import clsx from 'clsx'
 
-export const chipClass = (picked: boolean, extra?: string) => clsx(
-  'inline-flex min-h-11 shrink-0 items-center justify-center whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-medium transition-colors md:min-h-0',
+export const chipClass = (picked: boolean, padding = 'px-4') => clsx(
+  'inline-flex min-h-11 shrink-0 items-center justify-center whitespace-nowrap rounded-full py-1.5 text-sm font-medium transition-colors md:min-h-0',
   picked ? 'bg-primary text-surface' : 'bg-neutral-800 text-neutral-200 hover:bg-neutral-700',
-  extra,
+  padding,
 )
