@@ -10,9 +10,10 @@
 import { Link, NavLink } from 'react-router-dom'
 import {
   Home, Flame, SquarePlay, UsersRound, Clock,
-  History, ListVideo, Settings, Heart, Library, MonitorSmartphone, Search, Archive,
+  History, ListVideo, Settings, Heart, Library, MonitorSmartphone, Search, Archive, ShieldCheck,
 } from 'lucide-react'
 import clsx from 'clsx'
+import { useAuth } from '../auth/AuthGate'
 import VersionButton from '../updates/VersionButton'
 import { MODE_HOME, MODE_NAMES, useModeStore } from '../../mode/appMode'
 import LibraryPanel from '../../music/desktop/LibraryPanel'
@@ -52,6 +53,7 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
   // Server downloads (/downloads) are no longer in the menu: "On this device"
   // replaced them; older ones are reached from that page
   const mode = useModeStore(s => s.mode)
+  const { user } = useAuth()
   const items = mode === 'music' ? musicNavItems : mode === 'archive' ? archiveNavItems : videoNavItems
 
   const navLinkClassName = ({ isActive }: { isActive: boolean }) =>
@@ -135,6 +137,12 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
               <Settings size={18} />
               Settings
             </NavLink>
+            {user.isAdmin && (
+              <NavLink to="/admin" onClick={onClose} className={navLinkClassName}>
+                <ShieldCheck size={18} />
+                Admin
+              </NavLink>
+            )}
           <VersionButton />
           </div>}
         </div>
