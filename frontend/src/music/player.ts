@@ -1026,6 +1026,12 @@ export function playSong(track: MusicTrack) {
   void addRadio(track.id, true)
 }
 
+/** Puts songs like the current one at the end of the queue, keeping what is queued; returns how many */
+export async function addSimilarSongs(): Promise<number> {
+  const current = selectCurrentTrack(get())
+  return current ? addRadio(current.id) : 0
+}
+
 /** Starts a radio from this song: it plays now, similar songs follow */
 export function startRadio(track: MusicTrack) {
   const current = selectCurrentTrack(get())

@@ -12,7 +12,8 @@ import type { MusicTrack, PodcastEpisode } from '../types'
 import { thumbnailUrl } from '../utils/playback'
 import { cancelSleepTimer, cycleRate, forward, rewind, sleepAtEndOfTrack, startSleepTimer, toggle } from './player'
 import { FORWARD_S, REWIND_S, formatRate } from './playbackKind'
-import { SLEEP_MINUTES, formatRemaining, remainingMs } from './sleepTimer'
+import { SLEEP_MINUTES } from './sleepTimer'
+import { useSleepLabel } from './useSleepLabel'
 import { selectCurrentTrack, useMusicStore } from './useMusicStore'
 import { episodeProgress } from './episodeProgress'
 import { episodeState, formatMinutes, podcastShowPath, watchEpisodePath, type EpisodeState } from './podcast'
@@ -287,17 +288,9 @@ export function PodcastControls({ track, className }: { track: MusicTrack | null
 }
 
 export function SleepButton({ size }: { size: number }) {
-  const sleep = useMusicStore(s => s.sleep)
+  const { sleep, short: label } = useSleepLabel()
   const [open, setOpen] = useState(false)
-  const [now, setNow] = useState(() => Date.now())
   const ref = useRef<HTMLDivElement>(null)
-
-  // The minutes left tick down while a timed sleep runs
-  useEffect(() => {
-    if (sleep?.mode !== 'time') return
-    const t = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(t)
-  }, [sleep])
 
   useEffect(() => {
     if (!open) return
@@ -306,8 +299,6 @@ export function SleepButton({ size }: { size: number }) {
     return () => document.removeEventListener('pointerdown', close)
   }, [open])
 
-  const label = sleep?.mode === 'time' ? formatRemaining(remainingMs(sleep, now))
-    : sleep?.mode === 'track' ? 'End' : null
   const pick = (fn: () => void) => { fn(); setOpen(false) }
   return (
     <div ref={ref} className="relative">

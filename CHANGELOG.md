@@ -6,6 +6,7 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+<<<<<<< HEAD
 ## 2.54.0 — 2026-12-24
 
 - Groundwork for complete podcast episode lists (#157); the screens come next.
@@ -21,6 +22,14 @@ menu. When releasing, bump `version` in `frontend/package.json` and
   public show list, refreshed weekly. To get it, it contacts
   public.podcastindex.org and names itself there as StaveCast with its version.
   A refresh needs 15 GB of free disk. The list is left out of update backups.
+=======
+## 2.53.0 — 2026-12-24
+
+- On the phone, the queue is now a sheet you pull up from the player and push down
+  to close. Shuffle, Repeat and Sleep timer are at its bottom, songs have an
+  **Add similar songs** button, and tracks that already played are listed under
+  **Earlier in the queue** (#153).
+>>>>>>> c655e097f92075249cebe571853af35d433eaa63
 
 ## 2.52.1 — 2026-12-24
 

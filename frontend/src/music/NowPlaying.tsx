@@ -1,21 +1,22 @@
 /**
- * Full-screen Now Playing: big cover, seek bar, controls, and the queue.
+ * Full-screen Now Playing: big cover, seek bar and controls. The queue is a sheet (QueueSheet).
  */
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   ChevronDown, Heart, ListMusic, ListPlus, Loader2, Pause, Play, Radio, Repeat, Repeat1,
-  Shuffle, SkipBack, SkipForward, X,
+  Shuffle, SkipBack, SkipForward,
 } from 'lucide-react'
 import clsx from 'clsx'
 import { thumbnailUrl } from '../utils/playback'
 import {
-  clearQueue, cycleRepeat, jumpTo, next, previous, removeFromQueue, seek,
+  cycleRepeat, next, previous, seek,
   setNowPlayingOpen, startRadio, toggle, toggleShuffle,
 } from './player'
 import { formatTrackTime } from './queue'
 import { selectCurrentTrack, useMusicStore } from './useMusicStore'
-import TrackRow from './TrackRow'
+import QueueSheet from './QueueSheet'
+import { sheetOpen } from '../components/ui/BottomSheet'
 import { useModeStore } from '../mode/appMode'
 import { DevicesButton } from './DevicesButton'
 import { addToMusicPlaylist, useIsLiked, useToggleLike } from './library'
@@ -27,8 +28,6 @@ export default function NowPlaying() {
   const musicMode = useModeStore(s => s.mode) === 'music'
   const open = useMusicStore(s => s.nowPlayingOpen)
   const track = useMusicStore(selectCurrentTrack)
-  const queue = useMusicStore(s => s.queue)
-  const index = useMusicStore(s => s.index)
   const playing = useMusicStore(s => s.playing)
   const loading = useMusicStore(s => s.loading)
   const position = useMusicStore(s => s.position)
@@ -39,7 +38,7 @@ export default function NowPlaying() {
   const needsTap = useMusicStore(s => s.needsTap)
   const radioLoading = useMusicStore(s => s.radioLoading)
   const videoOn = useMusicStore(s => s.episodeVideo)
-  const [showQueue, setShowQueue] = useState(false)
+  const [queueOpen, setQueueOpen] = useState(false)
   // While dragging the seek bar, show where it will go
   const [scrub, setScrub] = useState<number | null>(null)
   const navigate = useNavigate()
@@ -49,7 +48,7 @@ export default function NowPlaying() {
   // Close with Escape; stop the page behind from scrolling
   useEffect(() => {
     if (!open) return
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setNowPlayingOpen(false) }
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !sheetOpen()) setNowPlayingOpen(false) }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [open])
@@ -58,11 +57,15 @@ export default function NowPlaying() {
     if (open && !track) setNowPlayingOpen(false)
   }, [open, track])
 
+  // Leaving the player (e.g. "Go to artist" in the queue) closes the queue with it
+  useEffect(() => {
+    if (!open) setQueueOpen(false)
+  }, [open])
+
   if (!open || !track) return null
 
   const total = duration > 0 ? duration : track.duration
   const shownPosition = scrub ?? position
-  const upcoming = queue.slice(index + 1)
   const RepeatIcon = repeat === 'one' ? Repeat1 : Repeat
   // Episodes: no like, playlist or radio (those are for songs); speed, skip and sleep instead
   const episode = track.kind === 'podcast'
@@ -82,64 +85,25 @@ export default function NowPlaying() {
           <ChevronDown size={26} />
         </button>
         <span className="text-xs font-semibold uppercase tracking-widest text-neutral-400">
-          {showQueue ? 'Queue' : 'Now playing'}
+          Now playing
         </span>
-        <button type="button" onClick={() => setShowQueue(q => !q)}
-          aria-label={showQueue ? 'Show the song' : 'Show the queue'} aria-pressed={showQueue}
-          className={clsx('rounded-full p-2 hover:bg-white/10', showQueue && 'text-red-400')}>
+        <button type="button" onClick={() => setQueueOpen(true)}
+          aria-label="Show the queue" aria-haspopup="dialog"
+          className="rounded-full p-2 hover:bg-white/10">
           <ListMusic size={22} />
         </button>
       </div>
 
       <div className="mx-auto flex w-full max-w-md flex-1 flex-col overflow-hidden px-6">
-        {showQueue ? (
-          <div className="flex-1 overflow-y-auto overscroll-y-contain -mx-2 pb-4">
-            <p className="px-2 pb-1 text-xs uppercase tracking-wide text-neutral-500">Playing</p>
-            <TrackRow track={track} onPlay={() => setShowQueue(false)} />
-            <div className="flex items-center justify-between px-2 pb-1 pt-4">
-              <p className="text-xs uppercase tracking-wide text-neutral-500">
-                Up next{upcoming.length ? ` · ${upcoming.length}` : ''}
-              </p>
-              <div className="flex items-center gap-4">
-                <button type="button" onClick={() => addToMusicPlaylist(queue.slice(index))}
-                  className="text-xs text-neutral-400 hover:text-primary">Save as playlist</button>
-                {upcoming.length > 0 && (
-                  <button type="button" onClick={() => { clearQueue(); setNowPlayingOpen(false) }}
-                    className="text-xs text-neutral-400 hover:text-primary">Clear all</button>
-                )}
-              </div>
-            </div>
-            {upcoming.length === 0 && (
-              <p className="px-2 py-3 text-sm text-neutral-400">
-                {radioLoading ? 'Finding similar songs…' : 'Nothing queued. Start a radio to keep the music going.'}
-              </p>
-            )}
-            {upcoming.map((t, i) => (
-              <TrackRow
-                key={`${t.id}-${index + 1 + i}`}
-                track={t}
-                onPlay={() => jumpTo(index + 1 + i)}
-                trailing={
-                  <button type="button" onClick={() => removeFromQueue(index + 1 + i)}
-                    aria-label={`Remove ${t.title} from the queue`}
-                    className="rounded-full p-2 text-neutral-500 hover:bg-neutral-700 hover:text-primary">
-                    <X size={16} />
-                  </button>
-                }
-              />
-            ))}
-          </div>
-        ) : (
-          <div className="flex flex-1 items-center justify-center py-4 min-h-0">
-            {episode && videoOn ? <EpisodeVideo key={track.id} videoId={track.id} className="max-h-full" /> : (
-              <img
-                src={thumbnailUrl(track.thumbnailUrl)}
-                alt=""
-                className="aspect-square w-full max-h-full max-w-[min(100%,24rem)] rounded-xl object-cover bg-neutral-800 shadow-2xl"
-              />
-            )}
-          </div>
-        )}
+        <div className="flex flex-1 items-center justify-center py-4 min-h-0">
+          {episode && videoOn ? <EpisodeVideo key={track.id} videoId={track.id} className="max-h-full" /> : (
+            <img
+              src={thumbnailUrl(track.thumbnailUrl)}
+              alt=""
+              className="aspect-square w-full max-h-full max-w-[min(100%,24rem)] rounded-xl object-cover bg-neutral-800 shadow-2xl"
+            />
+          )}
+        </div>
 
         <div className="shrink-0 pb-6">
           <div className="flex items-end justify-between gap-3">
@@ -227,6 +191,7 @@ export default function NowPlaying() {
           </div>
         </div>
       </div>
+      {queueOpen && <QueueSheet onClose={() => setQueueOpen(false)} />}
     </div>
   )
 }
