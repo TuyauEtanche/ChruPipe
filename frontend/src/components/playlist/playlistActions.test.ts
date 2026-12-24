@@ -38,14 +38,21 @@ describe('togglePlaylist', () => {
 
 describe('createAndAdd', () => {
   it('adds the video to the new playlist', async () => {
-    expect(await createAndAdd(client, 'New one', video)).toEqual({ text: 'Added to New one' })
+    expect(await createAndAdd(client, 'New one', video)).toEqual({ text: 'Added to New one', created: true })
     expect(playlistApi.create).toHaveBeenCalledWith({ name: 'New one' })
     expect(playlistApi.addVideo).toHaveBeenCalledWith(9, video)
   })
 
+  it('says the playlist exists when only adding failed, so the form closes and makes no second one', async () => {
+    vi.mocked(playlistApi.addVideo).mockRejectedValue(new Error('down'))
+    expect(await createAndAdd(client, 'New one', video)).toMatchObject({ error: true, created: true })
+  })
+
   it('adds nothing when the playlist cannot be made', async () => {
     vi.mocked(playlistApi.create).mockRejectedValue(new Error('down'))
-    expect((await createAndAdd(client, 'New one', video)).error).toBe(true)
+    const result = await createAndAdd(client, 'New one', video)
+    expect(result.error).toBe(true)
+    expect(result.created).toBeUndefined()
     expect(playlistApi.addVideo).not.toHaveBeenCalled()
   })
 })
