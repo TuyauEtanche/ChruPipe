@@ -123,6 +123,11 @@ fun Route.playlistRoutes() {
             }
             call.respond(PlaylistRepository.import(call.userId, items))
         }
+        get("/containing") {
+            val videoId = call.request.queryParameters["videoId"]
+            if (videoId.isNullOrBlank()) return@get call.respond(HttpStatusCode.BadRequest, "Missing videoId")
+            call.respond(PlaylistRepository.containing(call.userId, videoId))
+        }
         get("/{id}") {
             val id = call.parameters["id"]?.toIntOrNull()
                 ?: return@get call.respond(HttpStatusCode.BadRequest, "Invalid id")

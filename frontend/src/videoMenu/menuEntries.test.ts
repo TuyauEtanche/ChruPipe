@@ -11,13 +11,13 @@ const saved = (status: OfflineItem['status']) => ({ status } as OfflineItem)
 
 describe('menuEntries', () => {
   it('lists a normal video in order', () => {
-    expect(labels()).toEqual(['Play next', 'Add to queue', 'Watch later', 'Download to this device', 'Share', 'Mark as watched'])
+    expect(labels()).toEqual(['Play next', 'Add to queue', 'Watch later', 'Add to playlist', 'Download to this device', 'Share', 'Mark as watched'])
     expect(labels({}, { canHideChannel: true })).toContain("Don't show this channel")
   })
 
   it('shows the current state', () => {
     expect(labels({}, { queued: true, inWatchLater: true, watched: true }))
-      .toEqual(['Remove from queue', 'Remove from Watch later', 'Download to this device', 'Share', 'Mark as unwatched'])
+      .toEqual(['Remove from queue', 'Remove from Watch later', 'Add to playlist', 'Download to this device', 'Share', 'Mark as unwatched'])
   })
 
   it('offers only the watched action for archive videos', () => {
@@ -33,7 +33,7 @@ describe('menuEntries', () => {
   })
 
   it('cannot queue a video of negative length', () => {
-    expect(labels({ duration: -1 })).toEqual(['Watch later', 'Share', 'Mark as watched'])
+    expect(labels({ duration: -1 })).toEqual(['Watch later', 'Add to playlist', 'Share', 'Mark as watched'])
   })
 
   it('follows the copy on this device', () => {

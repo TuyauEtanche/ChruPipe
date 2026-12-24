@@ -13,7 +13,7 @@
 import axios from 'axios'
 import type {
   SearchModel, PopularPage, VideoModel, StreamModel, ChannelModel, ChannelVideosPage, ChannelPlaylistsPage, YoutubePlaylistPage,
-  CommentsModel, HistoryModel, WatchlistModel, PlaylistModel,
+  CommentsModel, HistoryModel, WatchlistModel, PlaylistModel, PlaylistMembership,
   PlaylistWithVideos, SubscriptionModel, DownloadModel, ServiceInfo,
   UserModel, AuthStatus, DownloadUsage,
   MusicSearchResult, MusicSearchType, MusicCollectionDetails, MusicTrack,
@@ -291,6 +291,10 @@ export const playlistApi = {
 
   getById: (id: number) =>
     api.get<PlaylistWithVideos>(`/playlists/${id}`).then(r => r.data),
+
+  /** The playlists that hold this video */
+  containing: (videoId: string) =>
+    api.get<PlaylistMembership[]>('/playlists/containing', { params: { videoId } }).then(r => r.data),
 
   create: (data: { name: string; description?: string }) =>
     api.post<{ id: number }>('/playlists', data).then(r => r.data),
