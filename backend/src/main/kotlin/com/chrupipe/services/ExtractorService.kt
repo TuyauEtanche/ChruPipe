@@ -360,7 +360,8 @@ object ExtractorService {
             relatedVideos = related,
             service       = serviceKeyFromExtractorId(service.serviceId),
             thumbnailUrl  = streamInfo.thumbnails.lastOrNull()?.url ?: "",
-            chapters      = chaptersOf(streamInfo.streamSegments.map { it.title to it.startTimeSeconds }, streamInfo.duration)
+            chapters      = chaptersOf(streamInfo.streamSegments.map { it.title to it.startTimeSeconds }, streamInfo.duration),
+            isLive        = streamInfo.streamType == StreamType.LIVE_STREAM || streamInfo.streamType == StreamType.AUDIO_LIVE_STREAM
         )
     }
 
