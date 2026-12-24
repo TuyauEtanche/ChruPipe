@@ -1295,6 +1295,49 @@ describe.each(['music', 'podcast'] as const)('a pause always holds (#153): %s', 
     expect(store.getState().playing).toBe(false)
   })
 
+  /** The app's own listener for any video starting */
+  const videoStarts = () => {
+    class Video { constructor(readonly picture = false) {} hasAttribute() { return this.picture } }
+    vi.stubGlobal('HTMLVideoElement', Video)
+    vi.stubGlobal('window', { addEventListener() {} })
+    let listener!: (e: { target: unknown }) => void
+    vi.stubGlobal('document', { hidden: false, querySelectorAll: () => [], addEventListener: (name: string, l: typeof listener) => { if (name === 'play') listener = l } })
+    p.initMusicPlayer()
+    return (picture = false) => listener({ target: new Video(picture) })
+  }
+
+  it('a page video starting while a track loads holds it back', async () => {
+    const start = videoStarts()
+    const release = await holdSource()
+    p.playTracks(list())
+    await flush()
+    const a = FakeAudio.last
+    a.paused = true // nothing is sounding yet
+    start()
+    await finishLoading(a, release)
+    expectSilent(a)
+  })
+
+  it("the episode's own picture starting pauses nothing", async () => {
+    const start = videoStarts()
+    const a = await startPlaying(list())
+    start(true)
+    expect(a.paused).toBe(false)
+    start()
+    expect(a.paused).toBe(true)
+  })
+
+  it("a pause while the next track is looked up keeps the old track's time out of it", async () => {
+    const a = await startPlaying(list())
+    a.currentTime = 600
+    const release = await holdSource()
+    void p.next(false)
+    await flush()
+    lockScreen.pause!()
+    expect(store.getState().resumeAt).toBe(0)
+    release()
+  })
+
   if (kind === 'podcast') {
     it('a lock screen pause during a recovery wait: no restart, and Play goes on from the same place', async () => {
       const a = await startPlaying(list())
@@ -1313,7 +1356,34 @@ describe.each(['music', 'podcast'] as const)('a pause always holds (#153): %s', 
       expect(a.paused).toBe(false)
       expect(a.currentTime).toBe(600)
     })
+
+    it('an episode cut off early is reloaded and plays on, though the element says paused', async () => {
+      const a = await startPlaying(list())
+      const files = await import('../offline/files')
+      vi.mocked(files.savedSongFile).mockResolvedValue(undefined as never)
+      a.src = 'https://x/stream'
+      a.currentTime = 600
+      a.fire('timeupdate')
+      a.paused = true // a browser already says so when 'ended' fires
+      store.setState({ playing: false })
+      a.fire('ended')
+      await flush()
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(a.paused).toBe(false)
+      vi.mocked(files.savedSongFile).mockResolvedValue({ url: 'blob:saved', duration: 3600 } as never)
+    })
   } else {
+    it('a song that fails at its start is retried once, then skipped', async () => {
+      const a = await startPlaying(list())
+      a.fire('error')
+      await flush()
+      a.fire('error')
+      await flush()
+      expect(store.getState().error).toBeTruthy()
+      await vi.advanceTimersByTimeAsync(5000)
+      expect(store.getState().index).toBe(1)
+    })
+
     it('a song that cannot be played, paused before it moves on: it stays', async () => {
       const a = await startPlaying(list())
       a.currentTime = 10 // a retry from 0 counts as a fresh start and is retried again
