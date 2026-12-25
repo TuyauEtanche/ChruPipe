@@ -8,8 +8,12 @@ const nowPlaying = (page: Page) => page.getByRole('button', { name: /^Now playin
 /** Next five times quickly ends on one song that plays and stays (#227) */
 async function fiveNexts(page: Page) {
   await expectPlaying(page)
-  const next = page.getByRole('button', { name: 'Next song' }).first()
+  // On a phone, Next is only in the full player, not in the mini bar
+  await nowPlaying(page).click()
+  const player = page.getByRole('dialog', { name: 'Now playing' })
+  const next = player.getByRole('button', { name: 'Next song' })
   for (let i = 0; i < 5; i++) await next.click()
+  await player.getByRole('button', { name: 'Close the player' }).click()
   await expectPlaying(page)
   const song = await nowPlaying(page).getAttribute('aria-label')
   await page.waitForTimeout(10_000)

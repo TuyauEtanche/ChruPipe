@@ -9,16 +9,16 @@ export const content = {
   search: 'blender open movie',
   musicSearch: 'daft punk',
   artist: 'UC_kRDKYrUlrbtrSiyu5Tflg',
-  album: 'https://music.youtube.com/playlist?list=OLAK5uy_nMr9h2VlS-2PULNz3M3XVXQj_P3C2bqaY',
+  album: 'https://music.youtube.com/playlist?list=OLAK5uy_mz6eafmqdRHSaR4IwG0ll6J6rgv0_ZpGw',
   /** Put into a playlist of the test profile, for Play all and Shuffle */
   songs: [
-    { id: 'kJQP7kiw5Fk', title: 'Song 1', artist: 'e2e', duration: 282 },
-    { id: 'fJ9rUzIMcZQ', title: 'Song 2', artist: 'e2e', duration: 354 },
-    { id: '60ItHLz5WEA', title: 'Song 3', artist: 'e2e', duration: 212 },
-    { id: 'hT_nvWreIhg', title: 'Song 4', artist: 'e2e', duration: 257 },
-    { id: 'OPf0YbXqDm0', title: 'Song 5', artist: 'e2e', duration: 270 },
-    { id: '09R8_2nJtjg', title: 'Song 6', artist: 'e2e', duration: 235 },
+    { id: 'kJQP7kiw5Fk', title: 'Despacito', artist: 'Luis Fonsi', duration: 282 },
+    { id: 'fJ9rUzIMcZQ', title: 'Bohemian Rhapsody', artist: 'Queen', duration: 359 },
+    { id: '60ItHLz5WEA', title: 'Faded', artist: 'Alan Walker', duration: 213 },
+    { id: 'hT_nvWreIhg', title: 'Counting Stars', artist: 'OneRepublic', duration: 283 },
+    { id: 'OPf0YbXqDm0', title: 'Uptown Funk', artist: 'Mark Ronson', duration: 270 },
+    { id: '09R8_2nJtjg', title: 'Sugar', artist: 'Maroon 5', duration: 301 },
   ],
-  /** A finished show, so its episode list doesn't move */
-  podcastUrl: 'https://www.youtube.com/playlist?list=PL-podcast-to-be-chosen',
+  /** Dolly Parton's America (Radiolab), 12 episodes. A finished show, so its episode list doesn't move */
+  podcastUrl: 'https://www.youtube.com/playlist?list=PLLHAUHF-RPhkusNFP_5IeeffXScgRvF13',
 }
