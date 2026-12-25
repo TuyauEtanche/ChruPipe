@@ -1,8 +1,6 @@
-package com.chrupipe
+package com.chrupipe.features.music
 
-import com.chrupipe.database.repositories.MusicLibraryRepository
-import com.chrupipe.models.MusicTrack
-import com.chrupipe.services.MusicService
+import com.chrupipe.features.music.repository.MusicLibraryRepository
 import kotlinx.serialization.json.*
 import io.ktor.client.request.*
 import io.ktor.client.statement.*
@@ -13,6 +11,12 @@ import org.schabi.newpipe.extractor.playlist.PlaylistInfoItem
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import org.schabi.newpipe.extractor.stream.StreamType
 import kotlin.test.*
+import com.chrupipe.withApi
+import com.chrupipe.postJson
+import com.chrupipe.json
+import com.chrupipe.jsonArray
+import com.chrupipe.field
+import com.chrupipe.ownerAndKid
 
 /** The Music tab: mapping YouTube Music results, and input checks (no network) */
 class MusicTest {

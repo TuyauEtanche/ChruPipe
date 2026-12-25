@@ -1,6 +1,7 @@
 package com.chrupipe.services
 
 import kotlinx.serialization.Serializable
+import com.chrupipe.features.music.MusicService
 
 /** The play order of a YouTube playlist started with Play all, kept so another of the profile's devices can carry on with it */
 @Serializable

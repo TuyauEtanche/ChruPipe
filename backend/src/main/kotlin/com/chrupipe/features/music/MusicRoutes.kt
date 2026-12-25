@@ -1,17 +1,8 @@
-package com.chrupipe.routes
+package com.chrupipe.features.music
 
 import com.chrupipe.services.youtube.rethrowGateRefusal
-import com.chrupipe.database.repositories.MusicLibraryRepository
-import com.chrupipe.database.repositories.MusicLibraryRepository.LimitReached
-import com.chrupipe.models.MusicAddTracksRequest
-import com.chrupipe.models.MusicArtist
-import com.chrupipe.models.MusicCollection
-import com.chrupipe.models.MusicCreatePlaylistRequest
-import com.chrupipe.models.MusicMoveRequest
-import com.chrupipe.models.MusicRadioModel
-import com.chrupipe.models.MusicRenamePlaylistRequest
-import com.chrupipe.models.MusicTrack
-import com.chrupipe.services.MusicService
+import com.chrupipe.features.music.repository.MusicLibraryRepository
+import com.chrupipe.features.music.repository.MusicLibraryRepository.LimitReached
 import io.ktor.http.*
 import io.ktor.server.application.*
 import io.ktor.server.request.*
@@ -19,6 +10,7 @@ import io.ktor.server.response.*
 import io.ktor.server.routing.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.chrupipe.routes.userId
 
 /**
  * The Music tab (YouTube Music):

@@ -17,6 +17,7 @@ import com.chrupipe.routes.*
 import com.chrupipe.util.Sides
 import io.ktor.server.application.*
 import io.ktor.server.routing.*
+import com.chrupipe.features.music.musicRoutes
 
 fun Application.configureRouting() {
     routing {
