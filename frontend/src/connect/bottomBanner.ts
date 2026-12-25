@@ -8,7 +8,7 @@ import { create } from 'zustand'
 import { useLocation } from 'react-router-dom'
 import { useModeStore } from '../mode/appMode'
 import { selectBarMode, useConnectStore, type BarMode } from './useConnectStore'
-import { selectCurrentTrack, useMusicStore } from '../music/useMusicStore'
+import { selectCurrentTrack, useMusicStore } from '../player/useMusicStore'
 
 export type BottomBanner = 'music' | 'connect' | null
 

@@ -11,7 +11,7 @@ import { episodeProgress } from './episodeProgress'
 import { runAutoDownloadPass } from './autoDownload'
 import { isAutoDownload } from './podcastPrefs'
 import { mayRemoveAuto, type PlayerNow } from './autoRemoveRule'
-import { selectCurrentTrack, useMusicStore } from '../../music/useMusicStore'
+import { selectCurrentTrack, useMusicStore } from '../../player/useMusicStore'
 
 /** The sweep's rule: a complete auto-downloaded copy that mayRemoveAuto lets go */
 export function shouldRemoveNow(

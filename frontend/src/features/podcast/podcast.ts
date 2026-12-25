@@ -7,7 +7,6 @@
 import type { MusicTrack } from '../../types'
 import type { PodcastEpisode, PodcastShow } from './types'
 import type { EpisodeProgress } from './episodeProgress'
-import { artistPath } from '../../music/library'
 
 export function podcastShowPath(id: number): string {
   return `/music/podcast/${id}`
@@ -27,12 +26,6 @@ export function episodeTrack(episode: PodcastEpisode, show: Pick<PodcastShow, 'i
     kind: 'podcast',
     showId: show.id,
   }
-}
-
-/** Where the name under the title goes: the show for an episode, the artist for a song */
-export function ownerPath(track: MusicTrack): string {
-  if (track.kind === 'podcast' && track.showId != null) return podcastShowPath(track.showId)
-  return artistPath(track)
 }
 
 /** The longest start time a link may ask for (a day) */

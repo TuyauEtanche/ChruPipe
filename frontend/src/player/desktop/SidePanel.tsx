@@ -9,10 +9,10 @@ import clsx from 'clsx'
 import { thumbnailUrl } from '../../utils/playback'
 import { jumpTo, playTracks, removeFromQueue, showPanel } from '../player'
 import { selectCurrentTrack, useMusicStore } from '../useMusicStore'
-import { artistIdOf, artistPath, isFollowing, useFollowed, useIsLiked, useToggleFollow, useToggleLike } from '../library'
-import { ownerPath } from '../../features/podcast/podcast'
+import { artistIdOf, artistPath, isFollowing, useFollowed, useIsLiked, useToggleFollow, useToggleLike } from '../../music/library'
+import { ownerPath } from '../ownerPath'
 import TrackRow from '../TrackRow'
-import { PublisherBadge } from '../../features/podcast/PodcastParts'
+import { PublisherBadge } from '../PlayerButtons'
 import { isPublisherAudio } from '../playbackKind'
 
 export default function SidePanel() {

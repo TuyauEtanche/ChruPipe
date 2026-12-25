@@ -2,11 +2,11 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useEpisodeActions } from './useEpisodeActions'
-import { playTracks, toggle } from '../../music/player'
-import { useMusicStore } from '../../music/useMusicStore'
+import { playTracks, toggle } from '../../player/player'
+import { useMusicStore } from '../../player/useMusicStore'
 import { episodeTrack } from './podcast'
 
-vi.mock('../../music/player', () => ({
+vi.mock('../../player/player', () => ({
   playTracks: vi.fn(), toggle: vi.fn(),
   cancelSleepTimer: vi.fn(), cycleRate: vi.fn(), forward: vi.fn(), rewind: vi.fn(), sleepAtEndOfTrack: vi.fn(), startSleepTimer: vi.fn(),
 }))

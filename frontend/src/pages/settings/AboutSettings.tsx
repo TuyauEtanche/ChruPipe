@@ -1,4 +1,4 @@
-import MusicDiagnostics from '../../music/MusicDiagnostics'
+import MusicDiagnostics from '../../player/MusicDiagnostics'
 import { versionLabel } from '../../version'
 import SettingsCard from '../../components/settings/ui/SettingsCard'
 

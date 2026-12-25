@@ -8,9 +8,9 @@ import { ArrowDown, ArrowUp, Check, Pencil, Search, Trash2, X } from 'lucide-rea
 import clsx from 'clsx'
 import { apiErrorMessage, musicApi } from '../api/client'
 import { ErrorMessage, LoadingSpinner } from '../components/common'
-import TrackRow from '../music/TrackRow'
+import TrackRow from '../player/TrackRow'
 import ListHeader, { CoverMosaic, HeaderButton } from '../music/ListHeader'
-import { playTracks } from '../music/player'
+import { playTracks } from '../player/player'
 import { songCount, useMusicPlaylist, useRefreshPlaylists } from '../music/library'
 import { listToPlay, PLAYLIST_SORTS, viewPlaylist, type PlaylistSort } from '../music/playlistView'
 

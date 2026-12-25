@@ -18,7 +18,7 @@ vi.mock('./episodeProgress', () => ({
   },
 }))
 const music = { queue: [] as unknown[], index: -1, playing: false, resumeAt: 0 }
-vi.mock('../../music/useMusicStore', () => ({
+vi.mock('../../player/useMusicStore', () => ({
   useMusicStore: Object.assign(() => null, { getState: () => music, subscribe: () => () => {} }),
   selectCurrentTrack: (s: typeof music) => (s.index >= 0 ? s.queue[s.index] : null),
 }))

@@ -7,7 +7,7 @@ import { useBottomBanner } from '../../connect/bottomBanner'
 import { useModeStore } from '../../mode/appMode'
 import { hasTabs } from '../../mode/sides'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
-import { selectCurrentTrack, useMusicStore } from '../../music/useMusicStore'
+import { selectCurrentTrack, useMusicStore } from '../../player/useMusicStore'
 import SnackbarView from './SnackbarView'
 
 /**

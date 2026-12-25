@@ -9,7 +9,7 @@ import { Plus, Search, X } from 'lucide-react'
 import clsx from 'clsx'
 import CreateSheet from '../music/CreateSheet'
 import { DownloadingBar, FilterChips, LibraryRow, LibraryTile, SortButton, ViewToggle } from '../music/LibraryParts'
-import { useMusicStore } from '../music/useMusicStore'
+import { useMusicStore } from '../player/useMusicStore'
 import { setLibraryFilter, setLibrarySort, setLibraryView, useYourLibrary } from '../music/useYourLibrary'
 import { emptyLibraryHint, LIBRARY_FILTERS } from '../music/yourLibrary'
 

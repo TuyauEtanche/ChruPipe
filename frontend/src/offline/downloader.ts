@@ -20,7 +20,7 @@
  * A piece that is cut off is kept as far as it got, and a request that goes
  * silent is stopped and asked again (#210).
  */
-import { publisherAudioUrl, youtubeIdOf } from '../music/playbackKind'
+import { publisherAudioUrl, youtubeIdOf } from '../player/playbackKind'
 import { downloadApi, extractorApi } from '../api/client'
 import { ALL_SPONSOR_CATEGORIES, fetchSponsorSegmentsOrThrow } from '../api/sponsorblock'
 import type { MusicTrack } from '../types'

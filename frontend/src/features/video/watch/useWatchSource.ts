@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import Hls from 'hls.js'
 import { useAppStore } from '../../../store/useAppStore'
-import { musicLog } from '../../../music/diagnostics'
+import { musicLog } from '../../../player/diagnostics'
 import { hlsAudioTrackKind, pickHlsAudioTrack } from '../../../utils/languages'
 import {
   getPlayableHlsQualities, pickDefaultStream,

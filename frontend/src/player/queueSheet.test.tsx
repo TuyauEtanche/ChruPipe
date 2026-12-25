@@ -21,7 +21,7 @@ vi.mock('./player', () => ({
   addSimilarSongs: vi.fn(), clearQueue: vi.fn(), cycleRepeat: vi.fn(), jumpTo: vi.fn(), removeFromQueue: vi.fn(),
   setNowPlayingOpen: vi.fn(), toggleShuffle: vi.fn(),
 }))
-vi.mock('./library', () => ({ addToMusicPlaylist: vi.fn() }))
+vi.mock('../music/library', () => ({ addToMusicPlaylist: vi.fn() }))
 vi.mock('./SleepSheet', () => ({ default: () => null }))
 vi.mock('./TrackRow', () => ({
   default: ({ track, onPlay }: { track: MusicTrack; onPlay: () => void }) => {

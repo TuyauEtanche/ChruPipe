@@ -2,9 +2,9 @@
 import { Heart } from 'lucide-react'
 import { apiErrorMessage } from '../api/client'
 import { ErrorMessage, LoadingSpinner } from '../components/common'
-import TrackRow from '../music/TrackRow'
+import TrackRow from '../player/TrackRow'
 import ListHeader from '../music/ListHeader'
-import { playTracks } from '../music/player'
+import { playTracks } from '../player/player'
 import { songCount, useLikes } from '../music/library'
 
 export default function MusicLiked() {

@@ -5,7 +5,7 @@
  */
 import { useEffect } from 'react'
 import { connectApi } from '../api/client'
-import { useMusicStore } from '../music/useMusicStore'
+import { useMusicStore } from '../player/useMusicStore'
 
 export const PING_EVERY_MS = 5 * 60_000
 export const RETRY_AFTER_MS = 30_000
