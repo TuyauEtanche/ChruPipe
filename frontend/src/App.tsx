@@ -72,6 +72,11 @@ import { ModeSync } from './mode/ModeSwitch'
 import SideRoute     from './mode/SideRoute'
 import VideoMenu     from './videoMenu/VideoMenu'
 import Snackbar      from './components/ui/Snackbar'
+import { setPlaybackProgress } from './music/playbackProgress'
+import { episodeProgress } from './features/podcast/episodeProgress'
+
+// At module level, not in an effect: a child's effect could load a saved episode first and start it at 0
+setPlaybackProgress(episodeProgress)
 
 export default function App() {
   const theme = useAppStore(s => s.theme)

@@ -35,7 +35,7 @@ import {
   idleInterruption, interruptionEnded, interruptionStarted, intentChanged, pausedBySystem, type InterruptionState,
 } from './interruption'
 import { createSleepController } from './sleepTimer'
-import { episodeProgress } from '../features/podcast/episodeProgress'
+import { playbackProgress } from './playbackProgress'
 import {
   freshRecovery, recordFailure, recovered, retryDelayMs, STALL_MS, type RecoveryState,
 } from './streamRecovery'
@@ -563,16 +563,16 @@ function saveProgress(now: boolean) {
   // No metadata yet, or mid-seek: the time isn't the listener's position
   if (audio.readyState < 1 || audio.seeking || audio.src === SILENT) return
   const duration = attached.id === loadedId ? realDuration() : (Number.isFinite(audio.duration) ? audio.duration : 0)
-  episodeProgress.record(attached.id, audio.currentTime, duration)
-  if (now) episodeProgress.flush()
-  else episodeProgress.flushIfDue()
+  playbackProgress().record(attached.id, audio.currentTime, duration)
+  if (now) playbackProgress().flush()
+  else playbackProgress().flushIfDue()
 }
 
 /** The episode played to its end by itself */
 function markEpisodeDone() {
   if (attached?.kind === 'podcast') {
-    episodeProgress.markDone(attached.id)
-    episodeProgress.flush()
+    playbackProgress().markDone(attached.id)
+    playbackProgress().flush()
   }
 }
 
@@ -798,7 +798,7 @@ async function load(track: MusicTrack, play: boolean, startAt = 0, isRetry = fal
   // Not for the retry itself, or a song failing at its start would be retried for ever
   if (startAt === 0 && !isRetry) retried = false
   // Podcasts pick up where that episode was left (0 when new or finished)
-  if (startAt === 0 && kindOf(track) === 'podcast') startAt = episodeProgress.resumePosition(track.id)
+  if (startAt === 0 && kindOf(track) === 'podcast') startAt = playbackProgress().resumePosition(track.id)
   sleep.trackChanged(track.id)
   if (heard.trackId !== track.id) heard = { trackId: track.id, ranges: [] }
   streamPos = startAt
@@ -1288,9 +1288,9 @@ export async function finishEpisode() {
   const track = selectCurrentTrack(get())
   if (!track || kindOf(track) !== 'podcast') return
   saveProgress(true)
-  if (!episodeProgress.get(track.id)) episodeProgress.record(track.id, duration || track.duration, duration || track.duration)
-  episodeProgress.markDone(track.id)
-  episodeProgress.flush()
+  if (!playbackProgress().get(track.id)) playbackProgress().record(track.id, duration || track.duration, duration || track.duration)
+  playbackProgress().markDone(track.id)
+  playbackProgress().flush()
   finished = track.id
   const n = nextIndex(queue.length, index, 'off', false)
   // An "end of episode" timer stops here, as does the end of the queue
