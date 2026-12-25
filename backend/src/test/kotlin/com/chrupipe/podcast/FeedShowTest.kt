@@ -27,10 +27,10 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import kotlin.random.Random
 import kotlin.test.*
-import com.chrupipe.features.podcast.data.PodcastCatalogRepository
-import com.chrupipe.features.podcast.data.PodcastEpisodeRepository
-import com.chrupipe.features.podcast.data.PodcastFeedShowRepository
-import com.chrupipe.features.podcast.data.PodcastSubscriptionRepository
+import com.chrupipe.features.podcast.repository.PodcastCatalogRepository
+import com.chrupipe.features.podcast.repository.PodcastEpisodeRepository
+import com.chrupipe.features.podcast.repository.PodcastFeedShowRepository
+import com.chrupipe.features.podcast.repository.PodcastSubscriptionRepository
 
 /** Shows whose episodes come from their feed and from YouTube (#157): pairing, ids, the switch and the audio route */
 class FeedShowTest {

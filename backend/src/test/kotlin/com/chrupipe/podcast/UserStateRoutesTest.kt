@@ -1,7 +1,7 @@
 package com.chrupipe.podcast
 
 import com.chrupipe.*
-import com.chrupipe.features.podcast.data.PodcastUserStateRepository
+import com.chrupipe.features.podcast.repository.PodcastUserStateRepository
 import io.ktor.client.HttpClient
 import io.ktor.client.request.*
 import io.ktor.client.statement.*
@@ -296,7 +296,7 @@ class UserStateRoutesTest {
         try {
             withApi {
                 val (me, _) = ownerAndKid()
-                val show = com.chrupipe.features.podcast.data.PodcastCatalogRepository.upsertFlagged(
+                val show = com.chrupipe.features.podcast.repository.PodcastCatalogRepository.upsertFlagged(
                     com.chrupipe.features.podcast.source.ParsedLockup(com.chrupipe.features.podcast.source.LockupType.PODCAST, null, Fixtures.SOLVED, "S", "P", "", "", "", null)).id
                 me.postJson("/podcasts/subscriptions", """{"showId":$show}""")
                 r.processAll()

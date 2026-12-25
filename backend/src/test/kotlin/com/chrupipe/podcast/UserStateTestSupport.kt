@@ -1,6 +1,6 @@
 package com.chrupipe.podcast
 
-import com.chrupipe.features.podcast.data.PodcastUserStateRepository
+import com.chrupipe.features.podcast.repository.PodcastUserStateRepository
 import com.chrupipe.features.podcast.PodcastEpisodesTable
 import com.chrupipe.features.podcast.PodcastProgressItem
 import org.jetbrains.exposed.sql.insertIgnore

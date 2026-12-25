@@ -2,8 +2,8 @@ package com.chrupipe.podcast
 
 import com.chrupipe.database.DatabaseFactory
 import com.chrupipe.tempDatabase
-import com.chrupipe.features.podcast.data.PodcastCatalogRepository
-import com.chrupipe.features.podcast.data.PodcastEpisodeRepository
+import com.chrupipe.features.podcast.repository.PodcastCatalogRepository
+import com.chrupipe.features.podcast.repository.PodcastEpisodeRepository
 import com.chrupipe.database.tables.*
 import com.chrupipe.features.podcast.source.*
 import org.jetbrains.exposed.sql.*
@@ -447,7 +447,7 @@ class EpisodeRepositoryTest {
         val c = PodcastCatalogRepository.upsertFlagged(ParsedLockup(LockupType.PODCAST, null, Fixtures.CRIME_JUNKIE, "C", "", "", "", "", null)).id
         assertEquals(emptyList(), PodcastEpisodeRepository.dueShows(t0, 10))          // nobody follows anything yet
         val user = com.chrupipe.database.repositories.UserRepository.create("Parent", "Correct-Horse-42", isAdmin = true).id
-        for (s in listOf(a, b, c)) com.chrupipe.features.podcast.data.PodcastSubscriptionRepository.subscribeFlagged(user, s, t0)
+        for (s in listOf(a, b, c)) com.chrupipe.features.podcast.repository.PodcastSubscriptionRepository.subscribeFlagged(user, s, t0)
         apply(a, result(RefreshKind.COMPLETE, 0..1), t0)                                // next: t0+1h
         apply(b, WalkResult(RefreshKind.FAILED, RefreshReason.UPSTREAM, emptyList(), null), t0.minusHours(5))   // next: ~t0-4h
         assertEquals(listOf(c, b), PodcastEpisodeRepository.dueShows(t0, 10))          // never tried (c) first, then the overdue one

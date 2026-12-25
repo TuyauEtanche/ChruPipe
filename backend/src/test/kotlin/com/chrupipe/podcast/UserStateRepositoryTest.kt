@@ -2,7 +2,7 @@ package com.chrupipe.podcast
 
 import com.chrupipe.database.DatabaseFactory
 import com.chrupipe.database.repositories.*
-import com.chrupipe.features.podcast.data.PodcastUserStateRepository as Repo
+import com.chrupipe.features.podcast.repository.PodcastUserStateRepository as Repo
 import com.chrupipe.database.tables.*
 import com.chrupipe.models.*
 import com.chrupipe.tempDatabase
@@ -26,7 +26,7 @@ import com.chrupipe.features.podcast.PodcastSavedItem
 import com.chrupipe.features.podcast.PodcastSavedTable
 import com.chrupipe.features.podcast.PodcastStateExport
 import com.chrupipe.features.podcast.PodcastUserStateTable
-import com.chrupipe.features.podcast.data.PodcastCatalogRepository
+import com.chrupipe.features.podcast.repository.PodcastCatalogRepository
 
 /** D9 at the repository level: gates, LWW, per-episode resets, clear-all, caps, isolation, import */
 class UserStateRepositoryTest {

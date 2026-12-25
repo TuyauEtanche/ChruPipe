@@ -10,9 +10,9 @@ import java.time.LocalDateTime
 import java.util.Collections
 import kotlin.random.Random
 import kotlin.test.*
-import com.chrupipe.features.podcast.data.PodcastCatalogRepository
-import com.chrupipe.features.podcast.data.PodcastEpisodeRepository
-import com.chrupipe.features.podcast.data.PodcastSubscriptionRepository
+import com.chrupipe.features.podcast.repository.PodcastCatalogRepository
+import com.chrupipe.features.podcast.repository.PodcastEpisodeRepository
+import com.chrupipe.features.podcast.repository.PodcastSubscriptionRepository
 
 /** Which gate priority a refresh's YouTube requests get: a person's request is interactive, everything else background */
 class ManualRefreshPriorityTest {
