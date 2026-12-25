@@ -3,7 +3,7 @@
 import {
   OTHER_DEVICE, VIDEO_A, VIDEO_B, anotherDeviceIsActive, click, findButton, fire, hls, hlsInstances, lastOf, goTo,
   open, play, related, requests, server, settle, setupWatchHarness, streamFor, text,
-  tick, video, videoElement, videoEnds,
+  tick, video, videoElement, videoEnds, page, queryClient,
 } from './watchHarness'
 import { act } from 'react'
 import { describe, expect, it, vi } from 'vitest'
@@ -213,5 +213,50 @@ describe('commands for this page', () => {
     await goTo(`/watch/${VIDEO_B}`)
     expect(videoElement()).not.toBeNull()
     expect(findButton('Tap for sound')).toBeUndefined()
+  })
+})
+
+describe('what goes to the other device', () => {
+  const offered = () => page().querySelector('[role="dialog"][aria-label="Up next"]')
+
+  it('keeps the Up next offer off the remote card', async () => {
+    server.streams[VIDEO_A] = streamFor(VIDEO_A, { relatedVideos: [related(VIDEO_B)] })
+    anotherDeviceIsActive()
+    await open()
+    await act(async () => useConnectStore.getState().setPendingLoad({ videoId: VIDEO_A, position: 20, play: false }))
+    await settle()
+    const element = video()
+    await videoEnds()
+    expect(offered()).not.toBeNull()
+    await fire('canplay', element)
+    expect(videoElement()).toBeNull()
+    expect(offered()).toBeNull()
+  })
+
+  it('sends the link of another service, and keeps it in History', async () => {
+    const link = 'https://soundcloud.com/artist/track'
+    server.streams[link] = streamFor('sc-track', { service: 'soundcloud' })
+    anotherDeviceIsActive()
+    await open(`/watch?url=${encodeURIComponent(link)}`)
+    expect(commands()[0].command.video).toMatchObject({ videoId: 'sc-track', url: link })
+    expect(requests('POST', '/history').map(r => r.data)).toEqual([expect.objectContaining({ url: link })])
+  })
+
+  it('sends a video once, also when its details are fetched again', async () => {
+    anotherDeviceIsActive()
+    await open()
+    server.streams[VIDEO_A] = streamFor(VIDEO_A, { title: 'New title' })
+    await act(async () => { await queryClient.invalidateQueries() })
+    await settle()
+    expect(loads()).toHaveLength(2)
+    expect(commands()).toHaveLength(1)
+  })
+
+  it('does not send a video that was handed to this page back to the other device', async () => {
+    anotherDeviceIsActive()
+    useConnectStore.getState().setPendingLoad({ videoId: VIDEO_A, position: 20, play: true })
+    await open()
+    expect(videoElement()).not.toBeNull()
+    expect(commands()).toEqual([])
   })
 })
