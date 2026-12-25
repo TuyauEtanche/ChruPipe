@@ -6,6 +6,11 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.75.1 — 2026-12-25
+
+- No visible change: the server code for videos and search moved into its own
+  folders (#108).
+
 ## 2.75.0 — 2026-12-25
 
 - A device nobody has used for 2 hours, with nothing playing, no longer shows
