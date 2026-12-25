@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import Hls from 'hls.js'
 import { useAppStore } from '../../../store/useAppStore'
+import { selectRemoteActive, useConnectStore } from '../../../connect/useConnectStore'
 import { musicLog } from '../../../player/diagnostics'
 import { hlsAudioTrackKind, pickHlsAudioTrack } from '../../../utils/languages'
 import {
@@ -37,8 +38,9 @@ interface Options {
 /** Plays [url] on the element, and empties the element again on clean-up so nothing of it is left for the next video */
 function playAddress(video: HTMLVideoElement, url: string) {
   video.src = url
-  // autoPlay would start it too, but only play() right after a tap lets iPhone start the videos after this one
-  video.play().catch(() => { })
+  // autoPlay would start it too, but only play() right after a tap lets iPhone start the videos after this one.
+  // Not while another device plays: this page is about to become its remote, and starting here would take over.
+  if (!selectRemoteActive(useConnectStore.getState())) video.play().catch(() => { })
   return () => {
     // Taken off the page: left as it is, so the position can still be saved
     if (!video.isConnected) return

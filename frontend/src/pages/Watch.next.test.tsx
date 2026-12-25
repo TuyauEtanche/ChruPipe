@@ -2,12 +2,13 @@
 // Going from one video to the next on the same <video> (#241): iPhone only lets an element start by itself once a
 // tap has started it, and nothing of the previous video may be left on it.
 import {
-  VIDEO_A, VIDEO_B, byTap, click, currentAddress, fire, goTo, hls, manifestParsed, open, page, playLikeIphone,
+  VIDEO_A, VIDEO_B, anotherDeviceIsActive, byTap, click, currentAddress, fire, goTo, hls, manifestParsed, open, page, play, playLikeIphone,
   playTo, proxied, related, requests, server, settle, setupWatchHarness, sourceOf, streamFor, text, tick, video, videoEnds,
 } from './watchHarness'
 import { act } from 'react'
 import { describe, expect, it } from 'vitest'
 import { useAppStore } from '../store/useAppStore'
+import { useConnectStore } from '../connect/useConnectStore'
 import type { HistoryModel } from '../types'
 
 setupWatchHarness()
@@ -65,6 +66,38 @@ describe('the next video on iPhone', () => {
     await open()
     await manifestParsed()
     expect(video().paused).toBe(true)
+  })
+})
+
+describe('while another device plays', () => {
+  it('never starts here on the way to the remote card', async () => {
+    for (const id of [VIDEO_A, VIDEO_B]) server.streams[id] = progressive(id)
+    await open()
+    await act(async () => anotherDeviceIsActive())
+    play.mockClear()
+    await goTo(`/watch/${VIDEO_B}`)
+    expect(text()).toContain('Living room')
+    expect(play).not.toHaveBeenCalled()
+  })
+
+  it('leaves the paused player under the card alone', async () => {
+    for (const id of [VIDEO_A, VIDEO_B]) server.streams[id] = progressive(id)
+    useConnectStore.setState({ enabled: true, connected: true, deviceId: 'this-device', activeDeviceId: 'this-device' })
+    await open()
+    await goTo(`/watch/${VIDEO_B}`)
+    const element = video()
+    await playTo(60)
+    await act(async () => element.pause())
+    play.mockClear()
+    await act(async () => anotherDeviceIsActive({ playback: { video: { videoId: VIDEO_B, title: 'T', thumbnailUrl: '', duration: 100 } } }))
+    await settle()
+    expect(text()).toContain('Living room')
+    await act(async () => useConnectStore.setState({ activeDeviceId: null }))
+    await settle()
+    expect(video()).toBe(element)
+    expect(element.currentTime).toBe(60)
+    expect(element.paused).toBe(true)
+    expect(play).not.toHaveBeenCalled()
   })
 })
 
