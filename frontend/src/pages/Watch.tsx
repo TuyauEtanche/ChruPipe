@@ -60,9 +60,8 @@ import {
   Bell, BellOff, ListVideo, PictureInPicture2,
   Headphones, SkipForward, MonitorSpeaker,
 } from 'lucide-react'
-import type { SubtitleTrack } from '../types'
-import { pickSubtitle } from '../utils/playback'
 import { useWatchSource } from '../features/video/watch/useWatchSource'
+import { useSubtitles } from '../features/video/watch/useSubtitles'
 
 export default function Watch() {
   const { id } = useParams<{ id: string }>()
@@ -93,7 +92,6 @@ export default function Watch() {
   // ─── Global preferences from store ────────────────────────
   const {
     subtitlesEnabled, setSubtitlesEnabled,
-    subtitleLanguages,
     sponsorBlockEnabled,
     hideShorts,
     hideMembersOnly,
@@ -103,10 +101,8 @@ export default function Watch() {
   const videoRef = useRef<HTMLVideoElement>(null)
   const playerShellRef = useRef<HTMLDivElement>(null)
   const [playerFullscreen, setPlayerFullscreen] = useAnimatedFullscreen(playerShellRef)
-  const trackRef = useRef<HTMLTrackElement>(null)
   useRotateFullscreen(videoRef, playerShellRef, playerFullscreen, setPlayerFullscreen)
 
-  const [selectedSubtitle, setSelectedSubtitle] = useState<SubtitleTrack | null>(null)
   const [showComments, setShowComments] = useState(false)
   const [showPlaylistModal, setShowPlaylistModal] = useState(false)
   const [isPiP, setIsPiP] = useState(false)
@@ -145,6 +141,8 @@ export default function Watch() {
     hlsFallbackNotice, mediaError, backgroundAudioMode, pendingPlaybackPositionRef,
     handleError, handleVolumeChange, handleRateChange, handleBackgroundAudio,
   } = useWatchSource({ videoRef, stream, contentKey, reloadNonce, showRemote })
+
+  const { selectedSubtitle, trackRef } = useSubtitles({ videoRef, stream, videoElementKey })
 
   // ─── Device playback (Spotify-style) ──────────────────────
   const connectVideo = useMemo<ConnectVideo | null>(() => stream ? {
@@ -251,34 +249,6 @@ export default function Watch() {
         ? playlistWatchPath(upNext.video, listId, playlistPosition(loadContext(listId), contentKey, listIndex, listResume), true)
         : watchPath({ id: upNext.video.videoId, url: upNext.video.url || undefined }))
   }, [upNext, navigate, queueActions.remove, listId, contentKey, listIndex, listResume])
-  // Subtitles: pick from the preferred languages in Settings. Kept separate
-  // from stream selection so turning CC on/off doesn't reload the video.
-  useEffect(() => {
-    if (!stream) return
-    setSelectedSubtitle(subtitlesEnabled ? pickSubtitle(stream.subtitles, subtitleLanguages) : null)
-  }, [stream?.id, subtitlesEnabled, subtitleLanguages.join(',')])
-
-  // A <track> added after the video loaded isn't shown automatically (and
-  // without the browser's own controls there's no CC menu), so turn it on.
-  useEffect(() => {
-    const video = videoRef.current
-    if (!video) return
-    const apply = () => {
-      const ours = trackRef.current?.track
-      for (const track of Array.from(video.textTracks)) {
-        track.mode = subtitlesEnabled && track === ours ? 'showing' : 'disabled'
-      }
-    }
-    apply()
-    const element = trackRef.current
-    element?.addEventListener('load', apply)
-    video.textTracks.addEventListener('addtrack', apply)
-    return () => {
-      element?.removeEventListener('load', apply)
-      video.textTracks.removeEventListener('addtrack', apply)
-    }
-  }, [selectedSubtitle?.url, subtitlesEnabled, videoElementKey])
-
   // Resume position, saving progress and adding to History: see hooks/useWatchProgress
   const progressInfo = stream && contentKey
     ? {
