@@ -18,7 +18,7 @@ Since decision 0012, a PR with `Closes #N` closes its issue when it merges into 
 
 ## Other fields
 
-No custom fields. Priority, type and area stay labels (`docs/ISSUE_CONVENTIONS.md`). The board shows Labels, Assignees, Linked pull requests and Parent issue. Dependencies use GitHub's native "blocked by" relationships.
+No custom fields. Labels are GitHub's defaults plus a few (`docs/ISSUE_CONVENTIONS.md`). The board shows Labels, Assignees, Linked pull requests and Parent issue. Dependencies use GitHub's native "blocked by" relationships.
 
 ## Workflows (GitHub built-in only)
 
@@ -29,7 +29,7 @@ Limits: auto-archive filters cannot use project fields, so it cannot be limited 
 
 ## Views
 
-"Board", "Needs owner" (`label:needs-owner`), "By priority". Views and workflow settings can only be edited in the GitHub UI.
+"Board". The "Needs owner" and "By priority" views have nothing to filter on since decision 0017. Views and workflow settings can only be edited in the GitHub UI.
 
 ## Manual moves
 
@@ -37,4 +37,4 @@ Ready (owner approved), In Progress (work started), In Review (PR open), Release
 
 ## Cloud limitation
 
-Cloud sessions cannot read or write GitHub Projects (the API returns 403). That is why the `needs-owner` and `status:` labels remain the agents' interface; board changes that need the API run in a device thread on the owner's PC with `gh` (token scope `project`).
+Cloud sessions cannot read or write GitHub Projects (the API returns 403). So agents use the status line in the issue body (`docs/ISSUE_CONVENTIONS.md`), and board changes that need the API run in a device thread on the owner's PC with `gh` (token scope `project`).

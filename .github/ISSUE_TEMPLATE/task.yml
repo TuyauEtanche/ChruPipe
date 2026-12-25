@@ -1,6 +1,6 @@
 name: Task
 description: A defined piece of work (not a bug or a new feature)
-labels: ["type: task", "status: needs-triage"]
+labels: []
 body:
   - type: checkboxes
     attributes:

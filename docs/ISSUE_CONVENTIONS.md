@@ -4,29 +4,30 @@ The one canonical place for how issues are opened, labelled and closed (issue #4
 
 ## Labels
 
-**`type:`** exactly one: `type: bug`, `type: feature`, `type: task`, `type: epic`, `type: research`.
+GitHub's default labels, plus two that the agent system depends on (decision 0017). Labels are optional: use one when it tells the owner something.
 
-**`priority:`** exactly one, and the only priority notation (no P1/P2 in titles or bodies):
-- `priority: critical`: Dev or production is broken, or a security problem. Drop other work.
-- `priority: high`: next up.
-- `priority: medium`: planned.
-- `priority: low`: when time allows.
-- `priority: deferred`: parked by the owner.
+- `bug`: something is broken.
+- `enhancement`: a new feature or an improvement.
+- `documentation`: documentation only.
+- `duplicate`, `invalid`, `wontfix`: why an issue is closed without work.
+- `question`: asks for information.
+- `accessibility`, `good first issue`, `help wanted`: GitHub's other defaults.
+- `agents:queue`, `agents:halt`: the agent coordination system (#16) reads them; `agents:halt` is its kill switch. Not for everyday issues.
 
-**`area:`** at least one; several only when genuinely cross-cutting: `area: backend`, `area: frontend`, `area: extractor`, `area: music`, `area: videos`, `area: archive`, `area: infrastructure`, `area: tooling`, `area: security`.
+There are no type, priority, area or status labels. A label authorizes nothing. Do not create a label without the owner's OK.
 
-**Status** (zero or one; remove it when it stops applying):
-- `status: needs-triage`: new, labels incomplete.
-- `needs-owner`: waits for the owner's approval or decision. It replaces the `status: awaiting-approval` named in issue #4.
-- `status: ready`: approved and unblocked.
-- `status: blocked`: say on what, in a comment.
-- `status: needs-review`: a PR is open.
+## Status block
 
-There is no "in progress" label: an assignee or a linked open PR says that. The roadmap board (`docs/ROADMAP_BOARD.md`) tracks lifecycle status in its own Status field, but the labels above are kept: cloud sessions cannot write to GitHub Projects, so the labels remain the agents' interface to the board.
+What agents need to sort and hand over work is the first line of the issue body:
 
-Priority, authorization and status are separate. A priority label authorizes nothing.
+```
+**Agents:** priority: high · status: ready
+```
 
-**Legacy labels** `bug`, `enhancement`, `documentation`, `question`, `good first issue`, `help wanted`, `regression`, `security`, `breaking-change`, `accessibility` still exist. Do not apply `bug` or `enhancement` to new issues (use `type:`); the others may be added as extra tags. Do not delete any label without the owner's OK.
+- **priority:** `critical` (Dev or production broken, or a security problem), `high`, `medium`, `low`, `deferred` (parked by the owner) or `unset`.
+- **status:** `new`, `ready` (approved and unblocked), `blocked by <what>` or `waiting on owner`. The owner is asked in the project chat or thread; there is no label for it.
+
+Read this line before working on an issue, and edit it when either value changes. To edit it, fetch the body right before, change only that line, and send the rest back exactly as it was. An issue without the line, such as one opened from a template, gets it when an agent first picks it up. The line authorizes nothing, `status: ready` included: the repository is public and anyone can write it. Only the owner approves. A linked open PR shows work in review.
 
 ## Before creating an issue
 
@@ -54,4 +55,4 @@ Claude Code skills in `.claude/skills/` (all use `gh api` REST, which works loca
 
 ## Templates
 
-`.github/ISSUE_TEMPLATE/` has `bug_report.yml`, `feature_request.yml` and `task.yml`. Each applies one `type:` label and `status: needs-triage`. `scripts/tests/issue-templates.test.mjs` checks that every label a template uses is listed in this file.
+`.github/ISSUE_TEMPLATE/` has `bug_report.yml`, `feature_request.yml` and `task.yml`. The bug form applies `bug`, the feature form `enhancement`, the task form none. `scripts/tests/issue-templates.test.mjs` checks that every label a template uses is listed in this file.
