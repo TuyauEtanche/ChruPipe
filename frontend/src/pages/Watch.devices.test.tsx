@@ -133,19 +133,57 @@ describe('this device and another', () => {
 describe('the video moves to another device while this page is open', () => {
   const playing = (videoId: string) => ({ playback: { video: { videoId, title: 'T', thumbnailUrl: '', duration: 100 } } })
 
-  it('shows the remote card without sending the video again, and "Play here instead" brings it back', async () => {
+  /** Paused at 60 s here, then the video moves to the other device (the server pauses this one first) */
+  async function movedToOtherDevice() {
     thisDeviceIsActive()
     await open()
+    const element = video()
+    await act(async () => { await element.play() })
+    element.currentTime = 60
+    await receive({ type: 'pause' })
     await act(async () => anotherDeviceIsActive(playing(VIDEO_A)))
     await settle()
-    expect(videoElement()).toBeNull()
+    return element
+  }
+  function expectPausedPlayerWithoutCard(element: HTMLVideoElement) {
+    expect(videoElement()).toBe(element)
+    expect(element.paused).toBe(true)
+    expect(element.currentTime).toBe(60)
+    expect(text()).not.toContain('Playing on')
+  }
+
+  it('lays the remote card over the paused player, and "Play here instead" resumes that player', async () => {
+    const element = await movedToOtherDevice()
     expect(text()).toContain(`Playing on ${OTHER_DEVICE.name}`)
+    expect(videoElement()).toBe(element)
+    expect(element.paused).toBe(true)
     expect(commands()).toEqual([])
 
     await click('Play here instead')
+    await receive(loadCommand(75))
     await act(async () => thisDeviceIsActive())
     await settle()
-    expect(videoElement()).not.toBeNull()
+    expect(videoElement()).toBe(element)
+    expect(element.currentTime).toBe(75)
+    expect(element.paused).toBe(false)
+    expect(text()).not.toContain('Playing on')
+  })
+
+  it.each([
+    ['the other device leaves', { activeDeviceId: null, devices: [] }],
+    ['the connection drops', { connected: false }],
+  ])('stays paused where it was when %s', async (_name, change) => {
+    const element = await movedToOtherDevice()
+    await act(async () => useConnectStore.setState(change))
+    await settle()
+    expectPausedPlayerWithoutCard(element)
+  })
+
+  it('takes the card away when the other device goes on to another video', async () => {
+    const element = await movedToOtherDevice()
+    await act(async () => anotherDeviceIsActive(playing(VIDEO_B)))
+    await settle()
+    expectPausedPlayerWithoutCard(element)
   })
 
   it('keeps its player when the other device plays a different video', async () => {

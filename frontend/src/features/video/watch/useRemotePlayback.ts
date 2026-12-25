@@ -18,14 +18,17 @@ export function useRemoteTarget({ contentKey, refetch }: { contentKey: string; r
   const showRemote = Boolean(remoteActive && remoteFor === contentKey && pendingLoadId !== contentKey)
 
   // The video moved to another device while this page was open: become its remote. Only a change counts, because a
-  // page that was just handed the video can still see the old device marked as playing it.
+  // page that was just handed the video can still see the old device marked as playing it. The paused player stays
+  // under the card: a new one would start by itself, from the beginning, once the other device goes away.
+  const [movedFor, setMovedFor] = useState<string | null>(null)
   const takenBy = useConnectStore(s => (s.playback?.video?.videoId === contentKey ? selectRemoteActive(s)?.id : null) ?? null)
   const previousRef = useRef({ contentKey, takenBy })
   useEffect(() => {
     const previous = previousRef.current
     previousRef.current = { contentKey, takenBy }
-    if (takenBy && previous.contentKey === contentKey && previous.takenBy !== takenBy) setRemoteFor(contentKey)
+    if (takenBy && previous.contentKey === contentKey && previous.takenBy !== takenBy) setMovedFor(contentKey)
   }, [contentKey, takenBy])
+  const movedAway = Boolean(takenBy && movedFor === contentKey && pendingLoadId !== contentKey && !showRemote)
 
   /**
    * Fetches fresh video links and rebuilds the player at [position]. Used
@@ -38,7 +41,7 @@ export function useRemoteTarget({ contentKey, refetch }: { contentKey: string; r
     await refetch()
     setReloadNonce(n => n + 1)
   }, [contentKey, refetch])
-  return { remoteActive, showRemote, reloadNonce, reloadStream, setRemoteFor }
+  return { remoteActive, showRemote, movedAway, reloadNonce, reloadStream, setRemoteFor }
 }
 
 interface Options {
