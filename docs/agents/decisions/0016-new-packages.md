@@ -8,6 +8,6 @@
   - **Test and build tools:** agents choose them, once an Opus review agrees they are needed.
   - **Packages that ship in the app or run on the server:** if one is really worth adding, ask the owner, with the reason.
 - **Rationale:** every package is outside code to trust and keep updated, but a tool used only to test or build never reaches users or the server.
-- **Consequences and constraints:** say in the PR which kind the package is, and for a tool, link the Opus review. A package used both ways counts as shipped. Upgrades of existing packages, CI workflow changes and server or deploy changes keep their existing rules. The edit guard is unchanged and may still prompt when a manifest or lockfile is edited.
+- **Consequences and constraints:** say in the PR which kind the package is, and for a tool, link the Opus review. A package used both ways, including a build tool that adds code to the shipped output, counts as shipped. Upgrades of existing packages, CI workflow changes and server or deploy changes keep their existing rules. The edit guard is unchanged and may still prompt when a manifest or lockfile is edited.
 - **Supersedes:** none
 - **Canonical records:** issue #224.
