@@ -6,11 +6,30 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
-## 2.72.3 — 2026-12-25
+## 2.73.2 — 2026-12-25
 
 - Internal: the server code that reads YouTube is split into one file per job
   (videos, channels, search, popular videos, comments). Nothing changes in how
   the app behaves (#108).
+
+## 2.73.1 — 2026-12-25
+
+- Internal: the music player no longer depends on the podcast code. Nothing
+  changes in how the app works.
+
+## 2.73.0 — 2026-12-25
+
+- Prototype: the video player now grows into fullscreen and shrinks back out
+  instead of jumping, on rotation and with the fullscreen button (#137). The
+  rotation itself is still animated by the phone. Off when the system asks for
+  reduced motion.
+
+## 2.72.3 — 2026-12-25
+
+- Fixed: saving to the phone on a slow or poor connection no longer loses what
+  had arrived when the connection drops, the phone sleeps or you switch apps. A
+  download that goes silent is asked for again, pieces get smaller when it's
+  slow, and the MB count moves while a piece is arriving (#210).
 
 ## 2.72.2 — 2026-12-25
 
