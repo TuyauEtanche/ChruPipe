@@ -5,7 +5,8 @@ import {
   proxied, server, setupWatchHarness, source, sourceOf, streamFor, text, unmount, video,
 } from './watchHarness'
 import { act } from 'react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import Hls from 'hls.js'
 import { useAppStore } from '../store/useAppStore'
 
 setupWatchHarness()
@@ -182,5 +183,130 @@ describe('subtitles', () => {
     expect(track()?.getAttribute('srclang')).toBe('fr')
     expect(video()).toBe(element)
     expect(sourceOf()).toBe(src)
+  })
+})
+
+describe('source set-up and fallbacks', () => {
+  const notice = 'Adaptive playback is unavailable. Using a progressive stream.'
+  const audio = () => source('https://media/audio-en', '128', { format: 'M4A', audioLanguage: 'en' })
+  async function failTwice() {
+    await hlsEvent('error', { fatal: true, type: 'network' })
+    await hlsEvent('error', { fatal: true, type: 'network' })
+  }
+
+  it('falls back to a progressive stream where the browser cannot do HLS', async () => {
+    const unsupported = vi.spyOn(Hls, 'isSupported').mockReturnValue(false)
+    await open()
+    expect(text()).toContain(notice)
+    expect(sourceOf()).toBe(proxied(P720))
+    unsupported.mockRestore()
+  })
+
+  it('gives another service\'s HLS straight to a browser that plays it itself', async () => {
+    vi.spyOn(HTMLMediaElement.prototype, 'canPlayType').mockReturnValue('maybe')
+    server.streams[VIDEO_A] = streamFor(VIDEO_A, { service: 'soundcloud', videoStreams: [] })
+    await open()
+    expect(sourceOf()).toBe(proxied(MASTER))
+    expect(hlsInstances()).toHaveLength(0)
+  })
+
+  it('sends the addresses hls.js asks for through the proxy', async () => {
+    await open()
+    const opened = vi.fn()
+    hls().options.xhrSetup({ open: opened }, 'https://media/segment.ts')
+    expect(opened).toHaveBeenCalledWith('GET', proxied('https://media/segment.ts'), true)
+  })
+
+  it('picks the language from audio tracks that arrive after the manifest', async () => {
+    useAppStore.setState({ audioLanguages: ['fr'] })
+    await open()
+    await manifestParsed()
+    await hlsEvent('audioTracks', {
+      audioTracks: [
+        { id: 0, name: 'English', lang: 'en', default: true, autoselect: true },
+        { id: 1, name: 'French', lang: 'fr', default: false, autoselect: true },
+      ],
+    })
+    expect(hls().audioTrack).toBe(1)
+  })
+
+  it('falls back when the manifest has no usable picture height', async () => {
+    await open()
+    await manifestParsed([0])
+    expect(text()).toContain(notice)
+    expect(sourceOf()).toBe(proxied(P720))
+  })
+
+  it('plays the sound stream when Audio only is already on', async () => {
+    server.streams[VIDEO_A] = streamFor(VIDEO_A, { audioStreams: [audio()] })
+    useAppStore.setState({ backgroundAudioMode: true })
+    await open()
+    expect(sourceOf()).toBe(proxied('https://media/audio-en'))
+    expect(hlsInstances()).toHaveLength(0)
+  })
+
+  it('falls back to a sound stream while Audio only is on', async () => {
+    server.streams[VIDEO_A] = streamFor(VIDEO_A, { audioStreams: [audio()] })
+    await open()
+    await act(async () => useAppStore.setState({ backgroundAudioMode: true }))
+    await failTwice()
+    expect(sourceOf()).toBe(proxied('https://media/audio-en'))
+  })
+
+  // Today's behaviour: with nothing to fall back to, the "could not be played" message is cleared at once by the
+  // reset that runs when the source changes, and only this is left
+  it('says there is no playable stream when there is nothing to fall back to', async () => {
+    server.streams[VIDEO_A] = streamFor(VIDEO_A, { videoStreams: [] })
+    await open()
+    await failTwice()
+    expect(text()).toContain('No playable stream found')
+    expect(text()).not.toContain('This video could not be played')
+  })
+
+  it('takes the fallback notice away with the next video', async () => {
+    await open()
+    await failTwice()
+    expect(text()).toContain(notice)
+    await goTo(`/watch/${VIDEO_B}`)
+    expect(text()).not.toContain(notice)
+  })
+
+  it('stops at the end of a new source that is shorter than the kept position', async () => {
+    noHls()
+    await open()
+    await playTo(150)
+    await click('360p')
+    await fire('loadedmetadata')
+    expect(video().currentTime).toBe(100)
+  })
+
+  it('marks the chosen quality', async () => {
+    useAppStore.setState({ preferredQuality: '360p' })
+    await open()
+    await manifestParsed([360, 720])
+    expect(findButton('360p')!.classList).toContain('bg-red-600')
+    expect(findButton('Auto')!.classList).not.toContain('bg-red-600')
+    await click('720p')
+    expect(findButton('720p')!.classList).toContain('bg-red-600')
+  })
+
+  it('remembers the volume and speed changed on the player', async () => {
+    await open()
+    video().volume = 0.3
+    await fire('volumechange')
+    video().playbackRate = 1.75
+    await fire('ratechange')
+    expect(useAppStore.getState()).toMatchObject({ volume: 0.3, playbackRate: 1.75 })
+  })
+
+  it('shows our subtitle track and disables the others', async () => {
+    server.streams[VIDEO_A] = streamFor(VIDEO_A, {
+      hlsUrl: undefined,
+      subtitles: [{ url: 'https://subs/en', languageCode: 'en', languageName: 'English', isAutoGenerated: false }],
+    })
+    useAppStore.setState({ subtitlesEnabled: true })
+    await open()
+    const modes = () => [...(video().textTracks as unknown as Iterable<{ mode: string }>)].map(t => t.mode)
+    expect(modes()).toEqual(['disabled', 'showing'])
   })
 })

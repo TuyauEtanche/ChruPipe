@@ -11,7 +11,7 @@ import { HIDDEN_IDS_KEY, hideVideo, idsSettled, showInSuggestionsAgain, useSugge
 import home from '../pages/Home.tsx?raw'
 import feed from '../pages/Feed.tsx?raw'
 import popular from '../pages/Popular.tsx?raw'
-import watch from '../pages/Watch.tsx?raw'
+import upNext from '../features/video/watch/useUpNext.ts?raw'
 import search from '../pages/Search.tsx?raw'
 import channel from '../pages/Channel.tsx?raw'
 import youtubePlaylist from '../pages/YoutubePlaylist.tsx?raw'
@@ -86,7 +86,7 @@ describe('suggestion screens', () => {
       expect(page).toContain('useSuggestedVideos(')
       expect(page).toMatch(/<VideoGrid[^>]* suggestion /)
     }
-    expect(watch).toContain('hidden: hiddenIds')
+    expect(upNext).toContain('hidden: hiddenIds')
     for (const page of [search, channel, youtubePlaylist, grid]) expect(page).not.toContain('hiddenVideos')
   })
 

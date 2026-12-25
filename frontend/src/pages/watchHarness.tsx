@@ -38,7 +38,8 @@ vi.mock('hls.js', () => {
     destroy = vi.fn()
     startLoad = vi.fn()
     recoverMediaError = vi.fn()
-    constructor() { hlsState.instances.push(this) }
+    options: unknown
+    constructor(options?: unknown) { this.options = options; hlsState.instances.push(this) }
     on(event: string, handler: HlsHandler) { this.handlers[event] = handler }
     emit(event: string, data: unknown = {}) { this.handlers[event]?.(event, data) }
   }
@@ -48,6 +49,7 @@ vi.mock('hls.js', () => {
 vi.mock('../components/auth/AuthGate', () => ({ useAuth: () => ({ user: { canDownload: false } }) }))
 
 export interface FakeHls {
+  options: { xhrSetup: (xhr: { open: (...args: unknown[]) => void }, url: string) => void }
   levels: { height: number }[]
   audioTracks: unknown[]
   audioTrack: number
@@ -68,6 +70,10 @@ export interface Server {
   history: HistoryModel[]
   queue: unknown[]
   hiddenIds: string[]
+  watchlist: unknown[]
+  subscriptions: unknown[]
+  /** Playlist orders the server has, by id */
+  playlists: Record<string, unknown>
   /** "METHOD /path" → an HTTP status to fail with */
   fail: Record<string, { status: number; data?: unknown }>
   /** Paths whose answer is held back until release() */
@@ -140,6 +146,16 @@ export const pause = vi.fn(function (this: HTMLMediaElement) {
 function fakeMedia() {
   const proto = HTMLMediaElement.prototype
   const tracks = new WeakMap<HTMLMediaElement, unknown>()
+  const elementTracks = new WeakMap<HTMLTrackElement, { mode: string }>()
+  const trackOf = (element: HTMLTrackElement) => {
+    let track = elementTracks.get(element)
+    if (!track) elementTracks.set(element, track = { mode: 'disabled' })
+    return track
+  }
+  Object.defineProperty(HTMLTrackElement.prototype, 'track', {
+    configurable: true,
+    get(this: HTMLTrackElement) { return trackOf(this) },
+  })
   const define = (name: string, descriptor: PropertyDescriptor) =>
     Object.defineProperty(proto, name, { configurable: true, ...descriptor })
   define('play', { value: play, writable: true })
@@ -157,7 +173,16 @@ function fakeMedia() {
   define('textTracks', {
     get(this: HTMLMediaElement) {
       let list = tracks.get(this)
-      if (!list) tracks.set(this, list = Object.assign(new EventTarget(), { length: 0, [Symbol.iterator]: function* () {} }))
+      if (!list) {
+        // One track the video brings itself (showing, as browsers may have it), then those of its <track> elements
+        const own = { mode: 'showing' }
+        const element = this
+        const all = () => [own, ...[...element.querySelectorAll('track')].map(trackOf)]
+        tracks.set(this, list = Object.defineProperty(
+          Object.assign(new EventTarget(), { [Symbol.iterator]: () => all()[Symbol.iterator]() }),
+          'length', { get: () => all().length },
+        ))
+      }
       return list
     },
   })
@@ -184,7 +209,7 @@ function fakeServer(): Server {
   const waiting = new Map<string, (() => void)[]>()
   const fresh: Server = {
     streams: { [VIDEO_A]: streamFor(VIDEO_A), [VIDEO_B]: streamFor(VIDEO_B), [VIDEO_C]: streamFor(VIDEO_C) },
-    history: [], queue: [], hiddenIds: [], fail: {}, hold: new Set(), sent: [],
+    history: [], queue: [], hiddenIds: [], watchlist: [], subscriptions: [], playlists: {}, fail: {}, hold: new Set(), sent: [],
     release: async path => {
       fresh.hold.delete(path)
       waiting.get(path)?.forEach(go => go())
@@ -196,7 +221,9 @@ function fakeServer(): Server {
     const method = (config.method ?? 'get').toUpperCase()
     const path = config.url ?? ''
     // The page asks for a video by its full link; name the request after the video, as tests read it
-    const videoId = path === '/stream' ? String((config.params as { url?: string }).url).split('v=')[1] : ''
+    // Another service has no v=, so its whole link is the name
+    const link = path === '/stream' ? String((config.params as { url?: string }).url) : ''
+    const videoId = link.split('v=')[1] ?? link
     const url = videoId ? `/stream/${videoId}` : path
     const data: unknown = typeof config.data === 'string' ? JSON.parse(config.data) : config.data
     fresh.sent.push({ method, url, data })
@@ -213,7 +240,11 @@ function fakeServer(): Server {
     if (url === '/queue') return answer(200, structuredClone(fresh.queue))
     if (url === '/videos/hidden/ids') return answer(200, fresh.hiddenIds)
     if (url === '/comments') return answer(200, { comments: [] })
+    if (url === '/watchlist') return answer(200, fresh.watchlist)
+    if (url === '/subscriptions') return answer(200, fresh.subscriptions)
     if (url.startsWith('/playlist-context/')) {
+      const context = fresh.playlists[url.slice('/playlist-context/'.length)]
+      if (context) return answer(200, structuredClone(context))
       throw new AxiosError('not found', 'ERR_BAD_REQUEST', config, null, answer(404, {}))
     }
     return answer(200, [])
