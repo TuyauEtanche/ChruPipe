@@ -11,9 +11,9 @@ import java.util.concurrent.atomic.AtomicReference
 import kotlin.random.Random
 import org.jetbrains.exposed.sql.selectAll
 import kotlin.test.*
-import com.chrupipe.features.podcast.data.PodcastCatalogRepository
-import com.chrupipe.features.podcast.data.PodcastEpisodeRepository
-import com.chrupipe.features.podcast.data.PodcastSubscriptionRepository
+import com.chrupipe.features.podcast.repository.PodcastCatalogRepository
+import com.chrupipe.features.podcast.repository.PodcastEpisodeRepository
+import com.chrupipe.features.podcast.repository.PodcastSubscriptionRepository
 
 /** The queue, its lanes and limits, scheduling and recovery */
 class PodcastRefresherTest {

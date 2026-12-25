@@ -1,6 +1,6 @@
 package com.chrupipe.features.podcast
 
-import com.chrupipe.features.podcast.data.PodcastFeedShowRepository
+import com.chrupipe.features.podcast.repository.PodcastFeedShowRepository
 import com.chrupipe.features.podcast.PodcastApiError
 import com.chrupipe.features.podcast.source.feedUrlGuard
 import io.ktor.client.statement.*
