@@ -21,7 +21,7 @@ describe('page', () => {
     server.hold.add(`/stream/${VIDEO_B}`)
     await goTo(`/watch/${VIDEO_B}`)
     expect(text()).toContain('Loading video...')
-    expect(videoElement()).toBeNull()
+    expect(videoElement()?.getAttribute('src')).toBeNull()
     expect(shell()).toBe(before)
 
     await server.release(`/stream/${VIDEO_B}`)

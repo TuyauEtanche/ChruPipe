@@ -1,0 +1,135 @@
+// @vitest-environment jsdom
+// Going from one video to the next on the same <video> (#241): iPhone only lets an element start by itself once a
+// tap has started it, and nothing of the previous video may be left on it.
+import {
+  VIDEO_A, VIDEO_B, byTap, click, currentAddress, fire, goTo, hls, manifestParsed, open, page, playLikeIphone,
+  playTo, proxied, related, requests, server, settle, setupWatchHarness, sourceOf, streamFor, text, tick, video, videoEnds,
+} from './watchHarness'
+import { act } from 'react'
+import { describe, expect, it } from 'vitest'
+import { useAppStore } from '../store/useAppStore'
+import type { HistoryModel } from '../types'
+
+setupWatchHarness()
+
+const progressive = (id: string) => streamFor(id, { hlsUrl: undefined })
+async function countDown() {
+  for (let second = 0; second < 5; second++) await tick(1000)
+  await settle()
+}
+const saves = (videoId: string) => requests('POST', '/history')
+  .map(r => r.data as HistoryModel).filter(h => h.videoId === videoId && h.watchedSeconds >= 0)
+
+describe('the next video on iPhone', () => {
+  const kinds = {
+    'an adaptive stream': () => {},
+    'a plain file': () => { for (const id of [VIDEO_A, VIDEO_B]) server.streams[id] = progressive(id) },
+    'Audio only': () => {
+      for (const id of [VIDEO_A, VIDEO_B]) {
+        server.streams[id] = streamFor(id, {
+          audioStreams: [{ url: `https://media/${id}/audio`, quality: '128k', format: 'M4A', isVideoOnly: false, codec: 'mp4a' }],
+        })
+      }
+      useAppStore.setState({ backgroundAudioMode: true })
+    },
+  }
+  for (const [kind, prepare] of Object.entries(kinds)) {
+    for (const fullscreen of [true, false]) {
+      it(`starts by itself after the countdown: ${kind}, ${fullscreen ? 'fullscreen' : 'on the page'}`, async () => {
+        playLikeIphone()
+        prepare()
+        const adaptive = kind === 'an adaptive stream'
+        server.streams[VIDEO_A].relatedVideos = [related(VIDEO_B)]
+        await byTap(async () => {
+          await open()
+          if (adaptive) await manifestParsed()
+        })
+        expect(video().paused).toBe(false)
+        if (fullscreen) await click('Full screen')
+        await videoEnds()
+        await countDown()
+        expect(currentAddress()).toBe(`/watch/${VIDEO_B}`)
+        if (adaptive) {
+          await manifestParsed()
+          expect(hls().attachMedia).toHaveBeenCalledWith(video())
+        } else {
+          expect(sourceOf()).toContain(VIDEO_B)
+        }
+        expect(video().paused).toBe(false)
+      })
+    }
+  }
+
+  it('would refuse a <video> that no tap has started', async () => {
+    playLikeIphone()
+    await open()
+    await manifestParsed()
+    expect(video().paused).toBe(true)
+  })
+})
+
+describe('nothing of the previous video is left', () => {
+  it('stops it while the next one loads', async () => {
+    server.streams[VIDEO_A] = progressive(VIDEO_A)
+    await open()
+    await playTo(40)
+    server.hold.add(`/stream/${VIDEO_B}`)
+    await goTo(`/watch/${VIDEO_B}`)
+    expect(text()).toContain('Loading video...')
+    expect(sourceOf()).toBeNull()
+    expect(video().currentTime).toBe(0)
+    expect(video().paused).toBe(true)
+  })
+
+  for (const kind of ['adaptive', 'plain'] as const) {
+    it(`resumes an already loaded video at its own place and saves nothing wrong (${kind})`, async () => {
+      if (kind === 'plain') for (const id of [VIDEO_A, VIDEO_B]) server.streams[id] = progressive(id)
+      server.history = [{ id: 1, videoId: VIDEO_B, watchedSeconds: 30, duration: 100 } as HistoryModel]
+      await open(`/watch/${VIDEO_B}`)
+      await goTo(`/watch/${VIDEO_A}`)
+      await playTo(72)
+      await goTo(`/watch/${VIDEO_B}`)
+      await fire('loadedmetadata')
+      await fire('pause')
+      expect(video().currentTime).not.toBe(72)
+      expect(saves(VIDEO_B).map(s => s.watchedSeconds)).not.toContain(72)
+    })
+  }
+
+  it('starts the next video where History says', async () => {
+    server.streams[VIDEO_A] = progressive(VIDEO_A)
+    server.streams[VIDEO_B] = progressive(VIDEO_B)
+    server.history = [{ id: 1, videoId: VIDEO_B, watchedSeconds: 30, duration: 100 } as HistoryModel]
+    await open()
+    await playTo(72)
+    await goTo(`/watch/${VIDEO_B}`)
+    await fire('loadedmetadata')
+    expect(video().currentTime).toBe(30)
+  })
+
+  it('keeps the chosen speed', async () => {
+    server.streams[VIDEO_A] = progressive(VIDEO_A)
+    server.streams[VIDEO_B] = progressive(VIDEO_B)
+    await open()
+    await act(async () => { video().playbackRate = 1.5 })
+    await fire('ratechange')
+    await goTo(`/watch/${VIDEO_B}`)
+    expect(sourceOf()).toBe(proxied(`https://media/${VIDEO_B}/720`, VIDEO_B))
+    expect(video().playbackRate).toBe(1.5)
+    await fire('ratechange')
+    expect(useAppStore.getState().playbackRate).toBe(1.5)
+  })
+})
+
+it('shows the player while the next video loads, and the plain page for a first one', async () => {
+  server.hold.add(`/stream/${VIDEO_A}`)
+  await open()
+  expect(page().querySelector('video')).toBeNull()
+  await server.release(`/stream/${VIDEO_A}`)
+  const element = video()
+  server.hold.add(`/stream/${VIDEO_B}`)
+  await goTo(`/watch/${VIDEO_B}`)
+  expect(video()).toBe(element)
+  await server.release(`/stream/${VIDEO_B}`)
+  expect(video()).toBe(element)
+})

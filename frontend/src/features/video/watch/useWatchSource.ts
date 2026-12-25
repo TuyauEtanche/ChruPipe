@@ -34,6 +34,19 @@ interface Options {
   showRemote: boolean
 }
 
+/** Plays [url] on the element, and empties the element again on clean-up so nothing of it is left for the next video */
+function playAddress(video: HTMLVideoElement, url: string) {
+  video.src = url
+  // autoPlay would start it too, but only play() right after a tap lets iPhone start the videos after this one
+  video.play().catch(() => { })
+  return () => {
+    // Taken off the page: left as it is, so the position can still be saved
+    if (!video.isConnected) return
+    video.removeAttribute('src')
+    video.load()
+  }
+}
+
 export function useWatchSource({ videoRef, stream, contentKey, reloadNonce, showRemote }: Options) {
   const {
     volume, setVolume,
@@ -66,11 +79,11 @@ export function useWatchSource({ videoRef, stream, contentKey, reloadNonce, show
   const playbackUrl = playbackSourceUrl ? proxyMediaUrl(playbackSourceUrl, stream?.title) : ''
   const effectivePlaybackUrl = directPlaybackFallback ? playbackSourceUrl : playbackUrl
   const isYoutubeHls = stream?.service === 'youtube' && Boolean(hlsSourceUrl) && useHls
-  // While this video plays on another device there is no <video> here. The effects that attach to the element
-  // (HLS, subtitles, Up next, device reporting) are keyed on videoElementKey, so the key changes when the
-  // element appears ("Play here instead") and they run again. The same goes for a video that is still loading:
-  // without '#loading' the second HLS video in a row had the same key before and after its element appeared.
-  const videoElementKey = `${useHls ? `hls-${contentKey}` : effectivePlaybackUrl}#${reloadNonce}${showRemote ? '#remote' : ''}${stream ? '' : '#loading'}`
+  // Changes with whatever the <video> plays, and when the element itself comes or goes. The effects that attach to
+  // it (the source, subtitles, Up next, device reporting) are keyed on it. The element is NOT: iPhone only lets an
+  // element that was once started by a tap start by itself, so the next video must reuse it (#241).
+  // '#loading' empties the player while the next video loads; '#remote' is a video that plays on another device.
+  const videoElementKey = `${useHls ? 'hls' : effectivePlaybackUrl}-${contentKey}#${reloadNonce}${showRemote ? '#remote' : ''}${stream ? '' : '#loading'}`
 
   const preferredQualityRef = useRef(preferredQuality)
   preferredQualityRef.current = preferredQuality
@@ -139,11 +152,10 @@ export function useWatchSource({ videoRef, stream, contentKey, reloadNonce, show
   // HLS playback (YouTube adaptive streams and existing HLS sources)
   useEffect(() => {
     const video = videoRef.current
-    if (!video || !playbackUrl || !useHls) return
+    if (!video || !playbackUrl || !useHls || !stream) return
 
     if (!isYoutubeHls && video.canPlayType('application/vnd.apple.mpegurl')) {
-      video.src = playbackUrl
-      return
+      return playAddress(video, playbackUrl)
     }
 
     if (!Hls.isSupported()) {
@@ -246,8 +258,18 @@ export function useWatchSource({ videoRef, stream, contentKey, reloadNonce, show
     return () => {
       if (hlsRef.current === hls) hlsRef.current = null
       hls.destroy()
+      // hls.js turns AirPlay off on iPhone; the next source on this element may be able to use it
+      video.disableRemotePlayback = false
     }
-  }, [playbackUrl, useHls, isYoutubeHls, stream?.title, fallbackFromHls, reloadNonce, showRemote])
+  }, [playbackUrl, useHls, isYoutubeHls, stream?.title, fallbackFromHls, videoElementKey])
+
+  // Any other source. Not a src attribute in the page: React would set it before the HLS player above has let go
+  // of the element, and hls.js would then remove it again on iPhone.
+  useEffect(() => {
+    const video = videoRef.current
+    if (!video || !effectivePlaybackUrl || useHls || !stream) return
+    return playAddress(video, effectivePlaybackUrl)
+  }, [effectivePlaybackUrl, useHls, videoElementKey])
 
   // ─────────────────────────────────────────────────────────
   // Sync volume and playback rate from stored preferences
@@ -255,8 +277,10 @@ export function useWatchSource({ videoRef, stream, contentKey, reloadNonce, show
   useEffect(() => {
     if (!videoRef.current) return
     videoRef.current.volume = volume
+    // A new source goes back to the default speed, so that has to be the chosen one too
+    videoRef.current.defaultPlaybackRate = playbackRate
     videoRef.current.playbackRate = playbackRate
-  }, [playbackUrl, volume, playbackRate, showRemote])
+  }, [videoElementKey, volume, playbackRate])
 
   // ─────────────────────────────────────────────────────────
   // Volume + playback rate change handlers (persist to store)
