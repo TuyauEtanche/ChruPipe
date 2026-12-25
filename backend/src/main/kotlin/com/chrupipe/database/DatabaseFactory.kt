@@ -25,6 +25,11 @@ import com.chrupipe.features.podcast.PodcastShowEpisodesTable
 import com.chrupipe.features.podcast.PodcastShowsTable
 import com.chrupipe.features.podcast.PodcastSubscriptionsTable
 import com.chrupipe.features.podcast.PodcastUserStateTable
+import com.chrupipe.features.music.MusicLikesTable
+import com.chrupipe.features.music.MusicPlaylistsTable
+import com.chrupipe.features.music.MusicPlaylistItemsTable
+import com.chrupipe.features.music.MusicArtistsTable
+import com.chrupipe.features.music.MusicSavedTable
 
 /**
  * A transaction for work that only reads. It doesn't take SQLite's write lock, so it doesn't wait
