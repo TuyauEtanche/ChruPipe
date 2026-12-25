@@ -13,6 +13,12 @@ menu. When releasing, bump `version` in `frontend/package.json` and
   first megabyte, so Audio only now plays the same kind of sound as the video
   does, which was never refused (#239).
 
+## 2.76.7 — 2026-12-25
+
+- Fixed: after you send a video to another device, this one now shows where it
+  is playing, with "Play here instead", instead of keeping its paused player
+  (#237).
+
 ## 2.76.6 — 2026-12-25
 
 - Internal: the music screens now live in their own folder. Nothing changes in

@@ -116,7 +116,7 @@ export default function Watch() {
 
   // ─── Playing on other devices: which one ──────────────────
   const remoteTarget = useRemoteTarget({ contentKey, refetch })
-  const { remoteActive, showRemote, reloadNonce } = remoteTarget
+  const { remoteActive, showRemote, movedAway, reloadNonce } = remoteTarget
 
   const dataUpdatedAtRef = useRef(dataUpdatedAt)
   dataUpdatedAtRef.current = dataUpdatedAt
@@ -331,11 +331,17 @@ export default function Watch() {
             </div>
           )}
 
-          {effectivePlaybackUrl && !showRemote && <TapForSound videoRef={videoRef} />}
-          {upNext && !showRemote && (
+          {movedAway && remoteActive && (
+            <div className="absolute inset-0">
+              <RemotePlayerCard device={remoteActive} onPickDevice={() => setShowDevicePicker(true)} />
+            </div>
+          )}
+
+          {effectivePlaybackUrl && !showRemote && !movedAway && <TapForSound videoRef={videoRef} />}
+          {upNext && !showRemote && !movedAway && (
             <UpNextOverlay next={upNext} onPlay={playUpNext} onCancel={cancelUpNext} />
           )}
-          {effectivePlaybackUrl && !showRemote && (
+          {effectivePlaybackUrl && !showRemote && !movedAway && (
             <PlayerControls
               videoRef={videoRef}
               videoKey={videoElementKey ?? ''}
@@ -359,7 +365,7 @@ export default function Watch() {
 
         </div>
 
-        {sponsorBlockEnabled && isYoutube && !showRemote && (
+        {sponsorBlockEnabled && isYoutube && !showRemote && !movedAway && (
           <SponsorBlockTrack
             videoRef={videoRef}
             videoKey={videoElementKey ?? ''}
