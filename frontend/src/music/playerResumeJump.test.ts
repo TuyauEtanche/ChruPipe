@@ -135,6 +135,19 @@ describe('resuming from progress saved by an older version', () => {
     expect(progress.get('a')?.position).toBe(700)
   })
 
+  it('keeps the saved place when the stream breaks before the jump works', async () => {
+    const a = await load()
+    tick(a, 1)
+    a.currentTime = 1 // the jump was refused
+    a.fire('timeupdate')
+    a.fire('error')
+    await vi.advanceTimersByTimeAsync(10_000)
+    a.loaded(3600)
+    await flush()
+    expect(progress.get('a')?.position).toBe(700)
+    expect(a.currentTime).toBe(700)
+  })
+
   it('counts a jump to the end of a shorter file as done', async () => {
     p.playTracks([ep('a')])
     await flush()
