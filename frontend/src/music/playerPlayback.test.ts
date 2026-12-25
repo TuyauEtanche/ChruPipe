@@ -674,7 +674,7 @@ describe('streaming long episodes (M2b)', () => {
   it('waits for the network to come back before reloading', async () => {
     const online: (() => void)[] = []
     vi.stubGlobal('window', { addEventListener: (_: string, fn: () => void) => online.push(fn) })
-    vi.stubGlobal('navigator', { onLine: false })
+    vi.stubGlobal('navigator', { onLine: false, userAgent: 'test' })
     const a = await startPlaying([ep('a')])
     a.currentTime = 500
     a.fire('timeupdate')
@@ -912,7 +912,7 @@ describe('episodes saved on the phone', () => {
 
   it('offline, one playback error does not lose the saved copy: it is tried again at the same spot', async () => {
     vi.stubGlobal('window', { addEventListener() {} })
-    vi.stubGlobal('navigator', { onLine: false })
+    vi.stubGlobal('navigator', { onLine: false, userAgent: 'test' })
     const a = await startPlaying([ep('a')])
     a.currentTime = 500
     a.fire('timeupdate')
@@ -928,7 +928,7 @@ describe('episodes saved on the phone', () => {
   })
 
   it('offline, slow phone storage is waited for', async () => {
-    vi.stubGlobal('navigator', { onLine: false })
+    vi.stubGlobal('navigator', { onLine: false, userAgent: 'test' })
     ;(await savedSongFile()).mockImplementation(() => new Promise(resolve => { setTimeout(() => resolve({ url: 'blob:saved', duration: 3600 }), 6000) }))
     p.playTracks([ep('a')], 0)
     await vi.advanceTimersByTimeAsync(7000)
@@ -1398,4 +1398,78 @@ describe.each(['music', 'podcast'] as const)('a pause always holds (#153): %s', 
       expect(a.paused).toBe(true)
     })
   }
+})
+
+describe('removing the download of what is playing (#182)', () => {
+  /** Plays `track` from its saved copy, 100 s in */
+  afterEach(async () => {
+    const { savedSongFile } = await import('../offline/files')
+    vi.mocked(savedSongFile).mockResolvedValue({ url: 'blob:saved', duration: 3600 })
+  })
+  function init(onLine = true) {
+    vi.stubGlobal('navigator', { onLine, userAgent: 'test' })
+    vi.stubGlobal('window', { addEventListener() {} })
+    p.initMusicPlayer()
+  }
+  async function playSaved(kind: 'podcast' | 'music') {
+    init()
+    const a = await startPlaying([ep('a', kind)])
+    expect(a.src).toBe('blob:saved')
+    a.currentTime = 100
+    return a
+  }
+  async function remove(id: string) {
+    const { savedSongFile } = await import('../offline/files')
+    vi.mocked(savedSongFile).mockResolvedValue(null)
+    const { savedSongRemoved } = await import('../offline/removed')
+    savedSongRemoved(id)
+    await flush()
+  }
+
+  it.each(['music', 'podcast'] as const)('carries on from the stream at the same spot (%s)', async kind => {
+    const a = await playSaved(kind)
+    await remove('a')
+    expect(a.src).not.toBe('blob:saved')
+    expect(a.src).toBeTruthy()
+    a.loaded(3600)
+    await flush()
+    expect(a.currentTime).toBe(100)
+    expect(a.paused).toBe(false)
+  })
+
+  it('offline it stops and says why', async () => {
+    const a = await playSaved('music')
+    vi.stubGlobal('navigator', { onLine: false, userAgent: 'test' })
+    await remove('a')
+    expect(a.src).toBe('')
+    expect(a.paused).toBe(true)
+    expect(store.getState()).toMatchObject({ playing: false, resumeAt: 100 })
+    expect(store.getState().error).toContain('Removed from this device')
+  })
+
+  it('paused, it stays paused and Play loads it from the stream', async () => {
+    const a = await playSaved('music')
+    void p.toggle()
+    await remove('a')
+    expect(a.src).toBe('')
+    expect(a.paused).toBe(true)
+    void p.toggle()
+    await flush()
+    a.loaded(3600)
+    await flush()
+    expect(a.src).not.toBe('blob:saved')
+    expect(a.paused).toBe(false)
+    expect(a.currentTime).toBe(100)
+  })
+
+  it('does not reuse the copy of a removed item that was not playing', async () => {
+    init()
+    const a = await startPlaying([ep('a', 'music'), ep('b', 'music')])
+    void p.next(false)
+    await flush()
+    await remove('a')
+    p.jumpTo(0)
+    await flush()
+    expect(a.src).not.toBe('blob:saved')
+  })
 })

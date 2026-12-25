@@ -25,6 +25,7 @@ import type { MusicTrack } from '../types'
 import { proxyMediaUrl } from '../utils/playback'
 import { deleteItem, deleteList, getItem, listItems, putCover, putItem, putList, resetItem, savePiece } from './db'
 import { exactLength, fitsOnPhone, pickPhoneStreams, pickSongAudio, pieceRange, totalSize } from './helpers'
+import { savedSongRemoved } from './removed'
 import { hideItem, hideList, refreshEstimate, refreshOffline, setWaiting, showItem, showList, useOfflineStore } from './useOfflineStore'
 import { isActive, listKey, offlineKey, type OfflineItem, type OfflineList, type VideoQuality } from './types'
 
@@ -239,10 +240,13 @@ export async function saveVideo(
 export async function removeSaved(key: string): Promise<void> {
   working.get(key)?.abort()
   const item = await getItem(key).catch(() => undefined)
+  const removed = item ?? useOfflineStore.getState().items[key]
   if (item?.serverDownloadId) void downloadApi.delete(item.serverDownloadId).catch(() => {})
   await deleteItem(key)
   refusals.delete(key)
   hideItem(key)
+  // Only now: a player that loads it again must no longer find the copy
+  if (removed?.kind === 'song') savedSongRemoved(removed.id)
   void refreshEstimate()
 }
 
