@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import Hls from 'hls.js'
 import { useAppStore } from '../../../store/useAppStore'
+import { audioPlaylistUrl, wantsAudioPlaylist } from '../../../player/audioPlaylist'
 import { musicLog } from '../../../player/diagnostics'
 import { hlsAudioTrackKind, pickHlsAudioTrack } from '../../../utils/languages'
 import {
@@ -56,6 +57,7 @@ export function useWatchSource({ videoRef, stream, contentKey, reloadNonce, show
   const [selectedHlsAudioTrack, setSelectedHlsAudioTrack] = useState<number | null>(null)
   const [hlsFallbackNotice, setHlsFallbackNotice] = useState(false)
   const [directPlaybackFallback, setDirectPlaybackFallback] = useState(false)
+  const [audioPlaylistFailed, setAudioPlaylistFailed] = useState(false)
   const [mediaError, setMediaError] = useState(false)
 
   const playbackSourceUrl = useMemo(() => {
@@ -64,7 +66,13 @@ export function useWatchSource({ videoRef, stream, contentKey, reloadNonce, show
   }, [useHls, hlsSourceUrl, selectedStream?.url])
 
   const playbackUrl = playbackSourceUrl ? proxyMediaUrl(playbackSourceUrl, stream?.title) : ''
-  const effectivePlaybackUrl = directPlaybackFallback ? playbackSourceUrl : playbackUrl
+  // Audio only on an iPhone: YouTube's sound file as a playlist, since Safari can't play the plain file properly
+  const audioPlaylist = useMemo(
+    () => (!useHls && wantsAudioPlaylist(document.createElement('video')) ? audioPlaylistUrl(playbackUrl) : null),
+    [useHls, playbackUrl],
+  )
+  const usesAudioPlaylist = audioPlaylist !== null && !audioPlaylistFailed
+  const effectivePlaybackUrl = usesAudioPlaylist ? audioPlaylist : directPlaybackFallback ? playbackSourceUrl : playbackUrl
   const isYoutubeHls = stream?.service === 'youtube' && Boolean(hlsSourceUrl) && useHls
   // While this video plays on another device there is no <video> here. The effects that attach to the element
   // (HLS, subtitles, Up next, device reporting) are keyed on videoElementKey, so the key changes when the
@@ -112,6 +120,7 @@ export function useWatchSource({ videoRef, stream, contentKey, reloadNonce, show
   }, [stream, backgroundAudioMode])
 
   useEffect(() => {
+    setAudioPlaylistFailed(false)
     setDirectPlaybackFallback(false)
     setMediaError(false)
   }, [playbackUrl])
@@ -321,9 +330,12 @@ export function useWatchSource({ videoRef, stream, contentKey, reloadNonce, show
     setHlsSourceUrl(null)
   }
 
-  /** The <video> could not play its address: try the link directly once, then give up */
+  /** The <video> could not play its address: a playlist gives way to the plain file, then the link directly once */
   const handleError = () => {
-    if (!useHls && !directPlaybackFallback && playbackSourceUrl) {
+    if (usesAudioPlaylist) {
+      keepPosition()
+      setAudioPlaylistFailed(true)
+    } else if (!useHls && !directPlaybackFallback && playbackSourceUrl) {
       setDirectPlaybackFallback(true)
     } else {
       setMediaError(true)

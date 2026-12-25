@@ -5,7 +5,7 @@ import {
   proxied, server, setupWatchHarness, source, sourceOf, streamFor, text, unmount, video,
 } from './watchHarness'
 import { act } from 'react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import Hls from 'hls.js'
 import { useAppStore } from '../store/useAppStore'
 
@@ -243,6 +243,46 @@ describe('source set-up and fallbacks', () => {
     await open()
     expect(sourceOf()).toBe(proxied('https://media/audio-en'))
     expect(hlsInstances()).toHaveLength(0)
+  })
+
+  describe('Audio only in Safari', () => {
+    const FILE = 'https://r1.googlevideo.com/videoplayback?itag=140&mime=audio%2Fmp4'
+    const playlist = `/api/audio.m3u8?url=${encodeURIComponent(FILE)}`
+    async function openInSafari() {
+      vi.spyOn(HTMLMediaElement.prototype, 'canPlayType').mockReturnValue('maybe')
+      vi.spyOn(navigator, 'vendor', 'get').mockReturnValue('Apple Computer, Inc.')
+      server.streams[VIDEO_A] = streamFor(VIDEO_A, { audioStreams: [source(FILE, '128', { format: 'M4A' })] })
+      await open()
+      await manifestParsed()
+      await playTo(25)
+      await click('Background audio only')
+    }
+    afterEach(() => { vi.restoreAllMocks() })
+
+    it('plays the sound as a playlist at the same position, and goes back to the video', async () => {
+      await openInSafari()
+      expect(sourceOf()).toBe(playlist)
+      await fire('loadedmetadata')
+      expect(video().currentTime).toBe(25)
+
+      await click('Background audio only')
+      expect(sourceOf()).toBeNull()
+      expect(hls().loadSource).toHaveBeenCalledWith(proxied(MASTER))
+    })
+
+    it('falls back to the plain file, then the direct link, keeping the position', async () => {
+      await openInSafari()
+      await fire('loadedmetadata')
+      await playTo(40)
+      await fire('error')
+      expect(sourceOf()).toBe(proxied(FILE))
+      await fire('loadedmetadata')
+      expect(video().currentTime).toBe(40)
+      await fire('error')
+      expect(sourceOf()).toBe(FILE)
+      await fire('error')
+      expect(text()).toContain('This video could not be played')
+    })
   })
 
   it('falls back to a sound stream while Audio only is on', async () => {
