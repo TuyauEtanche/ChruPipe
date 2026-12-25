@@ -1,7 +1,7 @@
-package com.chrupipe.services
+package com.chrupipe.features.subscription
 
-import com.chrupipe.database.repositories.FeedRepository
-import com.chrupipe.database.repositories.SubscriptionRepository
+import com.chrupipe.features.subscription.repository.FeedRepository
+import com.chrupipe.features.subscription.repository.SubscriptionRepository
 import com.chrupipe.models.VideoModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -23,6 +23,8 @@ import org.slf4j.LoggerFactory
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
+import com.chrupipe.services.ChannelBrowse
+import com.chrupipe.services.ExtractorService
 
 /**
  * Keeps the subscription feed up to date in the background.

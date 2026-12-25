@@ -18,6 +18,11 @@ import com.chrupipe.util.Sides
 import io.ktor.server.application.*
 import io.ktor.server.routing.*
 import com.chrupipe.features.music.musicRoutes
+import com.chrupipe.features.library.historyRoutes
+import com.chrupipe.features.library.playlistRoutes
+import com.chrupipe.features.library.watchlistRoutes
+import com.chrupipe.features.subscription.feedRoutes
+import com.chrupipe.features.subscription.subscriptionRoutes
 
 fun Application.configureRouting() {
     routing {

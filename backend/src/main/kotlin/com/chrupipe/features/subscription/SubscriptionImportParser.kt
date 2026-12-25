@@ -1,4 +1,4 @@
-package com.chrupipe.services
+package com.chrupipe.features.subscription
 
 import com.chrupipe.models.SubscribeRequest
 import kotlinx.serialization.Serializable

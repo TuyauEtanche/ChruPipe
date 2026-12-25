@@ -30,6 +30,13 @@ import com.chrupipe.features.music.MusicPlaylistsTable
 import com.chrupipe.features.music.MusicPlaylistItemsTable
 import com.chrupipe.features.music.MusicArtistsTable
 import com.chrupipe.features.music.MusicSavedTable
+import com.chrupipe.features.library.HistoryTable
+import com.chrupipe.features.library.PlaylistItemsTable
+import com.chrupipe.features.library.PlaylistsTable
+import com.chrupipe.features.library.WatchlistTable
+import com.chrupipe.features.subscription.FeedChannelStateTable
+import com.chrupipe.features.subscription.FeedVideosTable
+import com.chrupipe.features.subscription.SubscriptionsTable
 
 /**
  * A transaction for work that only reads. It doesn't take SQLite's write lock, so it doesn't wait

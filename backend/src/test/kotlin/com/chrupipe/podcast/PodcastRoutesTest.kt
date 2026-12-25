@@ -3,7 +3,7 @@ package com.chrupipe.podcast
 import com.chrupipe.*
 import com.chrupipe.features.podcast.repository.PodcastCatalogRepository
 import com.chrupipe.features.podcast.PodcastShowsTable
-import com.chrupipe.database.tables.SubscriptionsTable
+import com.chrupipe.features.subscription.SubscriptionsTable
 import com.chrupipe.features.podcast.source.*
 import io.ktor.client.request.*
 import io.ktor.client.statement.*

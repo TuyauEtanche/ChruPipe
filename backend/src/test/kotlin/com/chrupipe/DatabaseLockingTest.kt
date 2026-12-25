@@ -2,7 +2,7 @@ package com.chrupipe
 
 import com.chrupipe.database.DatabaseFactory
 import com.chrupipe.database.readTransaction
-import com.chrupipe.database.repositories.FeedRepository
+import com.chrupipe.features.subscription.repository.FeedRepository
 import com.chrupipe.database.repositories.UserRepository
 import com.chrupipe.database.tables.SessionsTable
 import com.chrupipe.database.tables.UsersTable

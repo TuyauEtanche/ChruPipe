@@ -3,6 +3,7 @@ package com.chrupipe.services
 import com.chrupipe.models.SubscribeRequest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import com.chrupipe.features.subscription.SubscriptionImportParser
 
 class SubscriptionImportParserTest {
     @Test
