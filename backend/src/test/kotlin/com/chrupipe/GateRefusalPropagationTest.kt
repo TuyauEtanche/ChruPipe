@@ -5,6 +5,10 @@ import com.chrupipe.features.subscription.repository.FeedRepository
 import com.chrupipe.features.subscription.FeedChannelStateTable
 import org.jetbrains.exposed.sql.selectAll
 import com.chrupipe.services.youtube.VideoLookup
+import com.chrupipe.services.youtube.ChannelLookup
+import com.chrupipe.services.VideoSearch
+import com.chrupipe.services.PopularVideos
+import com.chrupipe.services.VideoComments
 import com.chrupipe.features.subscription.FeedRefresher
 import com.chrupipe.services.youtube.*
 import io.ktor.client.request.*
@@ -53,18 +57,18 @@ class GateRefusalPropagationTest {
         RuntimeException("ordinary").rethrowGateRefusal()   // nothing to rethrow
     }
 
-    // ── Every affected VideoLookup site ──────────────────
+    // ── Every affected lookup ──────────────────
 
     @Test
     fun `search, streams, channels and trending hand the refusal on instead of an empty or generic result`() {
         downloader.gate = coolingGate()
-        assertFailsWith<YouTubeCooldownException> { VideoLookup.search("lofi") }
+        assertFailsWith<YouTubeCooldownException> { VideoSearch.search("lofi") }
         assertFailsWith<YouTubeCooldownException> { VideoLookup.getStreams(video) }
-        assertFailsWith<YouTubeCooldownException> { VideoLookup.getChannelFeed(channel, 5) }
-        assertFailsWith<YouTubeCooldownException> { VideoLookup.getChannel(channel) }
-        assertFailsWith<YouTubeCooldownException> { VideoLookup.getTrending() }
-        assertFailsWith<YouTubeCooldownException> { VideoLookup.getComments(video) }
-        assertFailsWith<YouTubeCooldownException> { VideoLookup.getChannelAvatar(channel) }
+        assertFailsWith<YouTubeCooldownException> { ChannelLookup.getChannelFeed(channel, 5) }
+        assertFailsWith<YouTubeCooldownException> { ChannelLookup.getChannel(channel) }
+        assertFailsWith<YouTubeCooldownException> { PopularVideos.getTrending() }
+        assertFailsWith<YouTubeCooldownException> { VideoComments.getComments(video) }
+        assertFailsWith<YouTubeCooldownException> { ChannelLookup.getChannelAvatar(channel) }
     }
 
     @Test
@@ -149,7 +153,7 @@ class GateRefusalPropagationTest {
         val gate = coolingGate()
         val until = gate.cooldownRemainingMs()
         downloader.gate = gate
-        repeat(3) { assertFailsWith<YouTubeCooldownException> { VideoLookup.search("lofi") } }
+        repeat(3) { assertFailsWith<YouTubeCooldownException> { VideoSearch.search("lofi") } }
         assertTrue(gate.cooldownRemainingMs() <= until, "a refusal must not extend the cooldown")
         // 429 is noted once, by the leaf: a second note would double the base, so the cooldown stayed at one base period
         assertTrue(gate.cooldownRemainingMs() <= 60_000)

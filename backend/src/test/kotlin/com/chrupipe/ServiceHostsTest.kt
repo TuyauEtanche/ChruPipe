@@ -2,6 +2,8 @@ package com.chrupipe
 
 import com.chrupipe.services.ChannelBrowse
 import com.chrupipe.services.youtube.VideoLookup
+import com.chrupipe.services.youtube.ChannelLookup
+import com.chrupipe.services.VideoComments
 import com.chrupipe.services.ServiceHosts
 import org.schabi.newpipe.extractor.NewPipe
 import org.schabi.newpipe.extractor.ServiceList
@@ -74,10 +76,10 @@ class ServiceHostsTest {
     @Test
     fun `the url routes refuse hostile links without a single request`() {
         for (url in hostile) {
-            assertFailsWith<IllegalArgumentException>(url) { VideoLookup.getComments(url) }
-            assertFailsWith<IllegalArgumentException>(url) { VideoLookup.getChannelAvatar(url) }
+            assertFailsWith<IllegalArgumentException>(url) { VideoComments.getComments(url) }
+            assertFailsWith<IllegalArgumentException>(url) { ChannelLookup.getChannelAvatar(url) }
             assertFailsWith<IllegalArgumentException>(url) { VideoLookup.getVideoDetails(url) }
-            assertFailsWith<IllegalArgumentException>(url) { VideoLookup.getChannelFeed(url, 5) }
+            assertFailsWith<IllegalArgumentException>(url) { ChannelLookup.getChannelFeed(url, 5) }
             if (url.startsWith("https://")) assertFailsWith<IllegalArgumentException>(url) { ChannelBrowse.serviceOf(url) }
         }
         assertEquals(emptyList(), recorder.requested.toList())
@@ -86,7 +88,7 @@ class ServiceHostsTest {
     @Test
     fun `a legacy service link still resolves to its own service`() {
         // Comments exist only on YouTube: another offered service answers an empty list, as before, without fetching
-        assertTrue(VideoLookup.getComments("https://soundcloud.com/artist/track").comments.isEmpty())
+        assertTrue(VideoComments.getComments("https://soundcloud.com/artist/track").comments.isEmpty())
         assertEquals(emptyList(), recorder.requested.toList())
     }
 }

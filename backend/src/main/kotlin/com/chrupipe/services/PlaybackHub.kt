@@ -7,7 +7,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import com.chrupipe.features.music.MusicService
+import com.chrupipe.services.youtube.YouTubeIds
 
 /**
  * Spotify-style device playback ("Connect"), per profile.
@@ -134,7 +134,7 @@ object PlaybackHub {
         val target = targetId ?: profile.activeDeviceId ?: return Result.NO_ACTIVE_DEVICE
         if (target !in profile.devices) return Result.UNKNOWN_DEVICE
         if (command.type !in COMMANDS) return Result.BAD_COMMAND
-        if (command.playlist != null && !MusicService.isListId(command.playlist.id)) return Result.BAD_COMMAND
+        if (command.playlist != null && !YouTubeIds.isListId(command.playlist.id)) return Result.BAD_COMMAND
         if (command.type == "load") {
             // Playing a video on a device makes it the active one
             if (command.video == null) return Result.BAD_COMMAND

@@ -5,7 +5,7 @@ import com.chrupipe.models.ChannelPlaylistsPageModel
 import com.chrupipe.models.ChannelVideosPageModel
 import com.chrupipe.models.VideoModel
 import com.chrupipe.models.YoutubePlaylistModel
-import com.chrupipe.services.youtube.VideoLookup
+import com.chrupipe.services.youtube.YouTubeIds
 import com.chrupipe.services.youtube.rethrowGateRefusal
 import com.chrupipe.util.isMembersOnlyVideo
 import com.chrupipe.util.looksLikeShort
@@ -23,7 +23,6 @@ import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import org.schabi.newpipe.extractor.stream.StreamType
 import java.security.SecureRandom
 import java.util.Base64
-import com.chrupipe.features.music.MusicService
 
 /** A page token was never issued, has expired, was evicted, or belongs to another profile: restart from page 1 */
 class PageTokenGoneException : RuntimeException("This page has expired. Start again from the first page.")
@@ -224,7 +223,7 @@ object ChannelBrowse {
     }
 
     fun playlistUrl(id: String): String {
-        require(MusicService.isListId(id)) { "Invalid playlist id" }
+        require(YouTubeIds.isListId(id)) { "Invalid playlist id" }
         return "https://www.youtube.com/playlist?list=$id"
     }
 
@@ -232,7 +231,7 @@ object ChannelBrowse {
 
     internal fun toVideo(item: StreamInfoItem, uploader: String, uploaderUrl: String, service: String): VideoModel? = try {
         VideoModel(
-            id = VideoLookup.extractId(item.url),
+            id = YouTubeIds.extractId(item.url),
             title = item.name ?: "Unknown",
             uploader = uploader,
             uploaderUrl = uploaderUrl,
@@ -256,7 +255,7 @@ object ChannelBrowse {
         items.filterIsInstance<StreamInfoItem>().mapNotNull { toVideo(it, uploader, uploaderUrl, service) }
 
     internal fun toPlaylistItem(item: PlaylistInfoItem): ChannelPlaylistItem? {
-        val id = MusicService.playlistIdOf(item.url ?: return null) ?: return null
+        val id = YouTubeIds.playlistIdOf(item.url ?: return null) ?: return null
         return ChannelPlaylistItem(
             id = id,
             title = item.name ?: "",

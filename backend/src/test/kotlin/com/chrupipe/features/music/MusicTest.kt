@@ -17,6 +17,7 @@ import com.chrupipe.json
 import com.chrupipe.jsonArray
 import com.chrupipe.field
 import com.chrupipe.ownerAndKid
+import com.chrupipe.services.youtube.YouTubeIds
 
 /** The Music tab: mapping YouTube Music results, and input checks (no network) */
 class MusicTest {
@@ -84,13 +85,13 @@ class MusicTest {
 
     @Test
     fun `only YouTube album and playlist links are accepted`() {
-        assertEquals("OLAK5uy_abc", MusicService.playlistIdOf("https://music.youtube.com/playlist?list=OLAK5uy_abc"))
-        assertEquals("PLx-1_y", MusicService.playlistIdOf("https://www.youtube.com/watch?v=abc&list=PLx-1_y&index=2"))
-        assertNull(MusicService.playlistIdOf("https://evil.example/playlist?list=PLabc"))
-        assertNull(MusicService.playlistIdOf("https://youtube.com.evil.example/playlist?list=PLabc"))
-        assertNull(MusicService.playlistIdOf("http://www.youtube.com/playlist?list=PLabc"))
-        assertNull(MusicService.playlistIdOf("https://www.youtube.com/playlist?list=PL%2F..%2F"))
-        assertNull(MusicService.playlistIdOf("https://www.youtube.com/watch?v=abc"))
+        assertEquals("OLAK5uy_abc", YouTubeIds.playlistIdOf("https://music.youtube.com/playlist?list=OLAK5uy_abc"))
+        assertEquals("PLx-1_y", YouTubeIds.playlistIdOf("https://www.youtube.com/watch?v=abc&list=PLx-1_y&index=2"))
+        assertNull(YouTubeIds.playlistIdOf("https://evil.example/playlist?list=PLabc"))
+        assertNull(YouTubeIds.playlistIdOf("https://youtube.com.evil.example/playlist?list=PLabc"))
+        assertNull(YouTubeIds.playlistIdOf("http://www.youtube.com/playlist?list=PLabc"))
+        assertNull(YouTubeIds.playlistIdOf("https://www.youtube.com/playlist?list=PL%2F..%2F"))
+        assertNull(YouTubeIds.playlistIdOf("https://www.youtube.com/watch?v=abc"))
     }
 
     @Test
