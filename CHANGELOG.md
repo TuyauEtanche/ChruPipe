@@ -13,6 +13,13 @@ menu. When releasing, bump `version` in `frontend/package.json` and
   rotation itself is still animated by the phone. Off when the system asks for
   reduced motion.
 
+## 2.72.3 — 2026-12-25
+
+- Fixed: saving to the phone on a slow or poor connection no longer loses what
+  had arrived when the connection drops, the phone sleeps or you switch apps. A
+  download that goes silent is asked for again, pieces get smaller when it's
+  slow, and the MB count moves while a piece is arriving (#210).
+
 ## 2.72.2 — 2026-12-25
 
 - Fixed: "Export your data" now includes the podcasts you follow, and importing
