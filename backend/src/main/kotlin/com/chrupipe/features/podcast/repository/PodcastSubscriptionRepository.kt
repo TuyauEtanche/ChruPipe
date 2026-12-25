@@ -3,6 +3,9 @@ package com.chrupipe.features.podcast.repository
 import com.chrupipe.features.podcast.PodcastShowsTable
 import com.chrupipe.features.podcast.PodcastSubscriptionsTable
 import com.chrupipe.features.podcast.PodcastDirectoryShow
+import com.chrupipe.features.podcast.PodcastFollowItem
+import com.chrupipe.features.podcast.source.PodcastUrl
+import com.chrupipe.features.podcast.source.ShowRef
 import com.chrupipe.features.podcast.PodcastShowModel
 import com.chrupipe.features.podcast.source.ParsedShow
 import com.chrupipe.features.podcast.source.SourceType
@@ -140,6 +143,70 @@ object PodcastSubscriptionRepository {
     fun count(userId: Int): Long = readTransaction {
         PodcastSubscriptionsTable.selectAll().where { PodcastSubscriptionsTable.userId eq userId }.count()
     }
+
+    // ── Backup ───────────────────────────────────────────────
+
+    /** The profile's follows as a backup carries them, oldest first */
+    fun export(userId: Int): List<PodcastFollowItem> = readTransaction {
+        list(userId).asReversed().map { (sub, show) ->
+            PodcastFollowItem(
+                show.sourceType, show.sourceId, show.title, show.publisher, show.thumbnailUrl,
+                sub.addedVia, sub.subscribedAt.toString(),
+            )
+        }
+    }
+
+    data class Restored(val addedShowIds: List<Int>, val skipped: Int, val limitReached: Boolean)
+
+    /**
+     * Follows the shows of a backup. MUST run inside the caller's transaction, which has to roll back on
+     * [Restored.limitReached]. Existing follows and existing shows are never changed. A show this server does not
+     * know yet is made from the file only for a YouTube playlist (the server builds every address from its id, and
+     * only followers see it until YouTube flags it). A show of the public list comes from [listed], the server's own
+     * copy of that list, so a file can't point the shared catalog at a feed of its choosing.
+     */
+    fun restoreInTransaction(
+        userId: Int, follows: List<PodcastFollowItem>, listed: Map<String, Pair<PodcastDirectoryShow, String>>, now: LocalDateTime,
+    ): Restored {
+        val added = ArrayList<Int>()
+        var skipped = 0
+        for (item in follows) {
+            val showId = showFor(userId, item, listed, now)
+            if (showId == null) { skipped++; continue }
+            val since = item.subscribedAt?.let { runCatching { LocalDateTime.parse(it) }.getOrNull() }
+                ?.takeIf { it.isBefore(now) && it.year >= 2000 } ?: now
+            when (subscribe(userId, showId, if (item.addedVia == AUTOMATIC) AUTOMATIC else MANUAL, since)) {
+                is Result.Created -> added += showId
+                Result.LimitReached -> return Restored(added, skipped, true)
+                else -> {}
+            }
+        }
+        return Restored(added, skipped, false)
+    }
+
+    private fun showFor(
+        userId: Int, item: PodcastFollowItem, listed: Map<String, Pair<PodcastDirectoryShow, String>>, now: LocalDateTime,
+    ): Int? {
+        val ref = ShowRef(item.sourceType, item.sourceId)
+        val usable = when (ref.sourceType) {
+            SourceType.YT_PLAYLIST -> PodcastUrl.PLAYLIST_ID.matches(ref.sourceId)
+            SourceType.PODCAST_FEED -> ref.sourceId.toLongOrNull() != null
+            else -> false
+        }
+        if (!usable) return null
+        PodcastCatalogRepository.findBySource(ref)?.let { return it.id }
+        if (ref.sourceType == SourceType.PODCAST_FEED) {
+            val (show, feedUrl) = listed[ref.sourceId] ?: return null
+            return PodcastFeedShowRepository.showForInTransaction(userId, show, feedUrl, now)
+        }
+        val thumbnail = item.thumbnailUrl.takeIf { THUMBNAIL.matches(it) }.orEmpty()
+        return PodcastCatalogRepository.upsertManualInTransaction(
+            ParsedShow(ref, item.title.take(500), item.publisher.take(500), "", "", thumbnail.take(2000), null, null), now,
+        ).first
+    }
+
+    /** Only YouTube's own picture hosts: other addresses in a file are dropped */
+    private val THUMBNAIL = Regex("^https://(i\\.ytimg\\.com|yt3\\.ggpht\\.com|yt3\\.googleusercontent\\.com)/\\S*$")
 
     private fun toSubscription(row: ResultRow) = Subscription(
         row[PodcastSubscriptionsTable.userId], row[PodcastSubscriptionsTable.showId],

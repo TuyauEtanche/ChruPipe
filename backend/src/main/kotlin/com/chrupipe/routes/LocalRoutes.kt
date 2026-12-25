@@ -6,12 +6,18 @@ import io.ktor.server.application.*
 import io.ktor.server.request.*
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.jsonObject
 import com.chrupipe.features.podcast.PodcastApiError
 import com.chrupipe.features.podcast.PodcastImportSummary
 import com.chrupipe.features.podcast.PodcastStateExport
+import com.chrupipe.features.podcast.directory.PodcastDirectory
+import com.chrupipe.features.podcast.repository.PodcastSubscriptionRepository
+import com.chrupipe.features.podcast.source.PodcastRefresh
+import com.chrupipe.features.podcast.source.SourceType
 import com.chrupipe.features.podcast.repository.PodcastUserStateRepository
 import com.chrupipe.features.podcast.validProgress
 import com.chrupipe.features.library.repository.HistoryRepository
@@ -79,7 +85,7 @@ fun Route.dataRoutes() {
             if (podcastSection != null) {
                 val section = runCatching { podcastImportJson.decodeFromJsonElement<PodcastStateExport>(podcastSection) }.getOrNull()
                     ?: return@post call.respond(HttpStatusCode.BadRequest, PodcastApiError("Invalid podcasts section", "invalid_request"))
-                val tooMany = listOf(section.progress.size, section.resets.size, section.saved.size, section.history.size).any { it > MAX_PODCAST_IMPORT_ITEMS }
+                val tooMany = listOf(section.progress.size, section.resets.size, section.saved.size, section.history.size, section.follows.size).any { it > MAX_PODCAST_IMPORT_ITEMS }
                 if (tooMany || !section.progress.all(::validProgress) ||
                     section.progress.any { it.resetToken != null && it.resetToken.length > 64 } ||
                     section.resets.any { it.token.isEmpty() || it.token.length > 64 || !VALID_ID.matches(it.videoId) } ||
@@ -93,8 +99,18 @@ fun Route.dataRoutes() {
                         ),
                     )
                 }
-                podcastSummary = when (val r = PodcastUserStateRepository.import(call.userId, section)) {
-                    is PodcastUserStateRepository.ImportOutcome.Ok -> r.summary
+                // Shows of the public list are looked up in the server's own copy, outside the database transaction
+                val listed = if (section.follows.size > PodcastSubscriptionRepository.MAX_SUBSCRIPTIONS) emptyMap() else withContext(Dispatchers.IO) {
+                    section.follows.filter { it.sourceType == SourceType.PODCAST_FEED }.mapNotNull { f ->
+                        val show = f.sourceId.toLongOrNull()?.let { id -> runCatching { PodcastDirectory.store.find(id) }.getOrNull() }
+                        show?.let { f.sourceId to it }
+                    }.toMap()
+                }
+                podcastSummary = when (val r = PodcastUserStateRepository.import(call.userId, section, listed)) {
+                    is PodcastUserStateRepository.ImportOutcome.Ok -> {
+                        r.followedShowIds.forEach { PodcastRefresh.current().requestFirstSync(it, call.userId) }
+                        r.summary
+                    }
                     is PodcastUserStateRepository.ImportOutcome.LimitReached -> return@post call.respond(
                         HttpStatusCode.Conflict,
                         PodcastApiError("The import would pass the limit for ${r.what}. Nothing was imported.", "${r.what}_limit".replace("tombstones", "tombstone"), limit = r.limit),

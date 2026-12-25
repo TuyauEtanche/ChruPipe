@@ -6,10 +6,12 @@ import { useClearHistory, useHistory } from '../../hooks'
 import { useSides } from '../../mode/useSides'
 import { confirmClear } from '../../utils/clearHistory'
 import { appDataApi } from '../../api/client'
+import { invalidateFollows } from '../../features/podcast/podcastData'
 import SettingsCard from '../../components/settings/ui/SettingsCard'
 import SettingRow from '../../components/settings/ui/SettingRow'
 import type { ShowToast } from './toast'
 import { confirmClearSearches } from './clearSearches'
+import { importMessage } from './importMessage'
 
 export default function PrivacySettings({ showToast }: { showToast: ShowToast }) {
   const clearHistory = useClearHistory()
@@ -49,7 +51,8 @@ export default function PrivacySettings({ showToast }: { showToast: ShowToast })
       queryClient.invalidateQueries({ queryKey: ['watchlist'] })
       queryClient.invalidateQueries({ queryKey: ['playlists'] })
       queryClient.invalidateQueries({ queryKey: ['subscriptions'] })
-      showToast(`Imported: ${summary.subscriptions.added} subs · ${summary.playlists.added} playlists`, 'success')
+      invalidateFollows(queryClient)
+      showToast(importMessage(summary), 'success')
     } catch {
       showToast('Import failed', 'error')
     } finally {
@@ -118,7 +121,7 @@ export default function PrivacySettings({ showToast }: { showToast: ShowToast })
       <SettingsCard title="Data backup">
         <SettingRow
           label="Export your data"
-          description="Channels, playlists, history, Watch later, and podcast progress and saved episodes for your profile."
+          description="Channels, playlists, history, Watch later, and followed podcasts with their progress and saved episodes for your profile."
           scope="profile"
         >
           <button onClick={handleExportAll} className="btn-secondary text-sm flex items-center gap-1.5">
