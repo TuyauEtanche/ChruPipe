@@ -187,11 +187,16 @@ function MiniRing({ progress }: { progress: number }) {
   )
 }
 
-/** "…": played or not, download or remove, watch the video */
-function EpisodeMenu({ title, played, download, canDownload, onWatch, onDownload, onRemove, onMarkPlayed, onMarkUnplayed }: {
+interface EpisodeMenuProps {
   title: string; played: boolean; download: EpisodeDownload; canDownload: boolean
   onWatch?: () => void; onDownload?: () => void; onRemove?: () => void; onMarkPlayed?: () => void; onMarkUnplayed?: () => void
-}) {
+  onGoToShow?: () => void
+  /** Open below the button (rows near the top of a page would open under the top bar) */
+  down?: boolean
+}
+
+/** "…": played or not, download or remove, watch the video, go to the show */
+export function EpisodeMenu({ down = false, ...props }: EpisodeMenuProps) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -200,25 +205,37 @@ function EpisodeMenu({ title, played, download, canDownload, onWatch, onDownload
     document.addEventListener('pointerdown', close)
     return () => document.removeEventListener('pointerdown', close)
   }, [open])
-  const item = (label: string, fn: (() => void) | undefined) => fn && (
-    <button type="button" role="menuitem" onClick={() => { setOpen(false); fn() }} className="block w-full px-4 py-2.5 text-left text-sm hover:bg-neutral-700">{label}</button>
-  )
   return (
     <div ref={ref} className="relative">
       <button type="button" onClick={() => setOpen(o => !o)} aria-haspopup="menu" aria-expanded={open}
-        aria-label={`More options for ${title}`} title="More"
+        aria-label={`More options for ${props.title}`} title="More"
         className="shrink-0 rounded-full p-2 text-neutral-300 hover:bg-neutral-700">
         <MoreHorizontal size={20} />
       </button>
       {open && (
-        <div role="menu" className="absolute bottom-full right-0 z-20 mb-1 w-52 overflow-hidden rounded-lg bg-neutral-800 py-1 shadow-xl">
-          {played ? item('Mark as unplayed', onMarkUnplayed) : item('Mark as played', onMarkPlayed)}
-          {canDownload && (download.state === 'none' || download.state === 'failed') && item('Download', onDownload)}
-          {canDownload && (download.state === 'saved' || download.state === 'working') && item('Remove download', onRemove)}
-          {item('Watch video', onWatch)}
+        <div role="menu" className={clsx('absolute right-0 z-20 w-52 overflow-hidden rounded-lg bg-neutral-800 py-1 shadow-xl', down ? 'top-full mt-1' : 'bottom-full mb-1')}>
+          <EpisodeMenuItems {...props} onPick={() => setOpen(false)} />
         </div>
       )}
     </div>
+  )
+}
+
+/** The menu's entries (render-tested) */
+export function EpisodeMenuItems({
+  played, download, canDownload, onWatch, onDownload, onRemove, onMarkPlayed, onMarkUnplayed, onGoToShow, onPick,
+}: Omit<EpisodeMenuProps, 'down' | 'title'> & { title?: string; onPick: () => void }) {
+  const item = (label: string, fn: (() => void) | undefined) => fn && (
+    <button type="button" role="menuitem" onClick={() => { onPick(); fn() }} className="block w-full px-4 py-2.5 text-left text-sm hover:bg-neutral-700">{label}</button>
+  )
+  return (
+    <>
+      {played ? item('Mark as unplayed', onMarkUnplayed) : item('Mark as played', onMarkPlayed)}
+      {canDownload && (download.state === 'none' || download.state === 'failed') && item('Download', onDownload)}
+      {canDownload && (download.state === 'saved' || download.state === 'working') && item('Remove download', onRemove)}
+      {item('Watch video', onWatch)}
+      {item('Go to show', onGoToShow)}
+    </>
   )
 }
 

@@ -39,6 +39,8 @@ private const val MAX_CURSOR = 8192
  *   DELETE /podcasts/subscriptions/{showId}              unfollow (the shared show and its episodes stay)
  *   POST   /podcasts/subscriptions/{showId}/refresh      ask for a refresh now
  *   GET    /podcasts/shows/{id}/episodes?limit=&cursor=&include=all&order=newest|oldest   episodes of a show this profile follows (newest first by default)
+ *   GET    /podcasts/new-episodes                        what the followed shows published lately
+ *   GET    /podcasts/episodes?ids=a,b,c                  up to 20 episodes of followed shows
  */
 fun Route.podcastRoutes() {
     route("/podcasts") {
@@ -121,6 +123,22 @@ fun Route.podcastRoutes() {
         }
 
         get("/shows/{id}/episodes") { episodeList() }
+
+        get("/new-episodes") {
+            val userId = call.userId
+            val episodes = withContext(Dispatchers.IO) { PodcastEpisodeRepository.newFor(userId, LocalDateTime.now()) }
+            call.respond(PodcastFollowedEpisodes(episodes))
+        }
+
+        get("/episodes") {
+            val ids = call.parameters["ids"].orEmpty().split(',').filter { it.isNotBlank() }.distinct()
+            if (ids.isEmpty() || ids.size > MAX_EPISODE_IDS || ids.any { it.length > MAX_EPISODE_ID }) {
+                return@get call.respond(HttpStatusCode.BadRequest, PodcastApiError("Send 1 to $MAX_EPISODE_IDS episode ids", "invalid_ids"))
+            }
+            val userId = call.userId
+            val episodes = withContext(Dispatchers.IO) { PodcastEpisodeRepository.followedByIds(userId, ids) }
+            call.respond(PodcastFollowedEpisodes(episodes))
+        }
 
         // One episode, for the text under the player: a queued track carries no description
         get("/episodes/{id}") {
@@ -314,6 +332,8 @@ private suspend fun PipelineContext<Unit, ApplicationCall>.subscribe() {
 
 /** Longer than any video id or feed episode id */
 private const val MAX_EPISODE_ID = 100
+/** How many episodes one request for details may name */
+private const val MAX_EPISODE_IDS = 20
 
 private suspend fun PipelineContext<Unit, ApplicationCall>.refreshNow() {
     val showId = call.parameters["showId"]?.toIntOrNull()

@@ -131,6 +131,13 @@ data class PodcastEpisodeModel(
     val audioSource: String = "youtube",
 )
 
+/** An episode of a followed show, as Music Home lists it */
+@Serializable
+data class PodcastFollowedEpisode(val showId: Int, val episode: PodcastEpisodeModel)
+
+@Serializable
+data class PodcastFollowedEpisodes(val episodes: List<PodcastFollowedEpisode>)
+
 @Serializable
 data class PodcastEpisodeListResponse(
     val showId: Int,

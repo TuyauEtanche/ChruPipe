@@ -1,13 +1,16 @@
 /**
- * ChruPipe Music's Home tab: a greeting, quick tiles for what you opened
- * lately, then shelves: recently played, radios from artists you play, your
- * playlists and albums, your artists, and new from artists you follow.
- * Search has its own tab (/music/search).
+ * ChruPipe Music's Home tab: chips (All, Music, Podcasts), quick tiles for
+ * what you opened lately, then shelves: recently played, new podcast episodes,
+ * radios from artists you play, your playlists and albums, your artists, and
+ * new from artists you follow. The Podcasts chip has its own content
+ * (features/podcast/PodcastHome). Search has its own tab (/music/search).
  */
-import { Navigate, useLocation } from 'react-router-dom'
+import { Link, Navigate, useLocation } from 'react-router-dom'
 import { useQueries } from '@tanstack/react-query'
 import { Radio } from 'lucide-react'
 import { musicApi } from '../api/client'
+import { chipClass } from '../components/ui/chip'
+import { NewEpisodes, PodcastHome } from '../features/podcast/PodcastHome'
 import { Card, QuickTile, Shelf } from '../music/HomeParts'
 import { collectionPath } from '../music/CollectionGrid'
 import { useFollowed } from '../music/library'
@@ -17,7 +20,7 @@ import { useMusicStore } from '../music/useMusicStore'
 import { useYourLibrary } from '../music/useYourLibrary'
 import { legacySearchPath } from '../music/tabs'
 import {
-  artistsToCheck, fromYourArtists, greeting, quickTiles, radioSeeds, radioTitle, recentSongs,
+  HOME_CHIPS, artistsToCheck, fromYourArtists, homeShow, quickTiles, radioSeeds, radioTitle, recentSongs,
 } from '../music/home'
 
 const EVERYTHING = { filter: 'all', sort: 'recents' } as const
@@ -30,10 +33,29 @@ export default function Music() {
 }
 
 function MusicHome() {
+  const show = homeShow(useLocation().search)
+  return (
+    <div className="mx-auto max-w-6xl space-y-8 px-4 pb-8 pt-3 md:p-6">
+      <div>
+        <h1 className="sr-only">Music home</h1>
+        <nav aria-label="Show on Home" className="-mx-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:px-0">
+          {HOME_CHIPS.map(c => (
+            <Link key={c.id} to={c.to} replace aria-current={c.id === show ? 'page' : undefined} className={chipClass(c.id === show)}>
+              {c.label}
+            </Link>
+          ))}
+        </nav>
+      </div>
+      {show === 'podcasts' ? <PodcastHome /> : <MusicShelves withPodcasts={show === 'all'} />}
+    </div>
+  )
+}
+
+function MusicShelves({ withPodcasts }: { withPodcasts: boolean }) {
   const recent = useMusicStore(s => s.recent)
   const { items } = useYourLibrary('', EVERYTHING)
   const { data: followed } = useFollowed()
-  const tiles = quickTiles(items)
+  const tiles = quickTiles(withPodcasts ? items : items.filter(i => i.kind !== 'podcast'))
   const songs = recentSongs(recent)
   const radios = radioSeeds(recent)
   const lists = items.filter(i => i.kind === 'playlist' || i.kind === 'album')
@@ -50,10 +72,8 @@ function MusicHome() {
   const releases = fromYourArtists(pages.flatMap(p => (p.data ? [p.data] : [])))
 
   return (
-    <div className="mx-auto max-w-6xl space-y-8 px-4 pb-8 pt-3 md:p-6">
-      <h1 className="text-2xl font-bold md:text-3xl">{greeting(new Date().getHours())}</h1>
-
-      <div className="-mt-4 grid grid-cols-2 gap-2 md:grid-cols-4" data-testid="quick-tiles">
+    <>
+      <div className="!mt-4 grid grid-cols-2 gap-2 md:grid-cols-4" data-testid="quick-tiles">
         {tiles.map(item => <QuickTile key={item.key} item={item} />)}
       </div>
 
@@ -65,6 +85,8 @@ function MusicHome() {
           ))}
         </Shelf>
       )}
+
+      {withPodcasts && <NewEpisodes max={3} />}
 
       {radios.length > 0 && (
         <Shelf title="Radio for you" testId="shelf-radio">
@@ -113,6 +135,6 @@ function MusicHome() {
           {followed && followed.length === 0 && <>Follow artists to see their albums here.</>}
         </p>
       )}
-    </div>
+    </>
   )
 }

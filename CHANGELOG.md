@@ -6,6 +6,13 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.72.0 — 2026-12-25
+
+- Music Home has three filters: All, Music and Podcasts. Podcasts shows the
+  episodes you started, the new ones from shows you follow, and those shows.
+  All also lists up to three new episodes. The greeting is gone (#184).
+- A podcast tile no longer has a play button that did nothing.
+
 ## 2.71.7 — 2026-12-25
 
 - Internal: the server's music code now lives in one folder. Nothing changes in
