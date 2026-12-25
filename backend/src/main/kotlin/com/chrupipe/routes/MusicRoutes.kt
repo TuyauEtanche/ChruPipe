@@ -1,6 +1,6 @@
 package com.chrupipe.routes
 
-import com.chrupipe.services.podcast.rethrowGateRefusal
+import com.chrupipe.services.youtube.rethrowGateRefusal
 import com.chrupipe.database.repositories.MusicLibraryRepository
 import com.chrupipe.database.repositories.MusicLibraryRepository.LimitReached
 import com.chrupipe.models.MusicAddTracksRequest

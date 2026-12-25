@@ -2,13 +2,17 @@ package com.chrupipe.podcast
 
 import com.chrupipe.database.DatabaseFactory
 import com.chrupipe.database.repositories.*
-import com.chrupipe.services.podcast.*
+import com.chrupipe.features.podcast.source.*
+import com.chrupipe.services.youtube.*
 import com.chrupipe.tempDatabase
 import kotlinx.coroutines.*
 import java.time.LocalDateTime
 import java.util.Collections
 import kotlin.random.Random
 import kotlin.test.*
+import com.chrupipe.features.podcast.data.PodcastCatalogRepository
+import com.chrupipe.features.podcast.data.PodcastEpisodeRepository
+import com.chrupipe.features.podcast.data.PodcastSubscriptionRepository
 
 /** Which gate priority a refresh's YouTube requests get: a person's request is interactive, everything else background */
 class ManualRefreshPriorityTest {

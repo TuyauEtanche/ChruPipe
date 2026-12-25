@@ -433,7 +433,7 @@ export interface FollowedArtist {
   followedAt: number
 }
 
-// ── Podcasts (M5.2a). Server models: backend/.../models/PodcastModels.kt ──
+// ── Podcasts (M5.2a). Server models: backend/.../features/podcast/PodcastModels.kt ──
 
 /** A show in the shared catalog */
 export interface PodcastShow {

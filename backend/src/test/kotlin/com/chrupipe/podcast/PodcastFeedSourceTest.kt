@@ -1,7 +1,7 @@
 package com.chrupipe.podcast
 
 import com.chrupipe.routes.proxyAddressAllowed
-import com.chrupipe.services.podcast.*
+import com.chrupipe.features.podcast.source.*
 import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.runBlocking
 import java.net.InetAddress

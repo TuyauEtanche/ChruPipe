@@ -26,7 +26,7 @@ package com.chrupipe.services
 
 import com.chrupipe.NewPipeDownloader
 
-import com.chrupipe.services.podcast.rethrowGateRefusal
+import com.chrupipe.services.youtube.rethrowGateRefusal
 import com.chrupipe.util.Popular
 import com.chrupipe.util.chaptersOf
 
@@ -267,9 +267,9 @@ object ExtractorService {
         val service   = serviceFromUrl(url)
         val began = System.nanoTime()
         // Measurement for the music start time (P1): where the time of one lookup goes
-        var tally: com.chrupipe.services.podcast.RequestGate.Tally? = null
+        var tally: com.chrupipe.services.youtube.RequestGate.Tally? = null
         val streamInfo = try {
-            com.chrupipe.services.podcast.RequestGate.tallied { t -> tally = t; StreamInfo.getInfo(service, url) }
+            com.chrupipe.services.youtube.RequestGate.tallied { t -> tally = t; StreamInfo.getInfo(service, url) }
         } catch (e: Exception) {
             e.rethrowGateRefusal()
             throw videoUnavailable(e) ?: IllegalArgumentException("Extraction failed for $url: ${e.message}", e)

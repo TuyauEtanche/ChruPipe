@@ -1,9 +1,10 @@
 package com.chrupipe.podcast
 
 import com.chrupipe.*
-import com.chrupipe.database.repositories.PodcastCatalogRepository
-import com.chrupipe.database.repositories.PodcastEpisodeRepository
-import com.chrupipe.services.podcast.*
+import com.chrupipe.features.podcast.data.PodcastCatalogRepository
+import com.chrupipe.features.podcast.data.PodcastEpisodeRepository
+import com.chrupipe.features.podcast.source.*
+import com.chrupipe.services.youtube.*
 import io.ktor.client.HttpClient
 import io.ktor.client.request.*
 import io.ktor.client.statement.*
