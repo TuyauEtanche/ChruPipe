@@ -34,9 +34,14 @@ export function watchRotation(onRotate: (landscape: boolean) => void, win: Windo
 }
 
 /** Real fullscreen where the browser has it, otherwise the player fills the window */
-export function enterFullscreen(shell: HTMLElement, onChange: (fullscreen: boolean) => void) {
+export function enterFullscreen(shell: HTMLElement, onChange: (fullscreen: boolean) => void, sideways = false) {
+  delete shell.dataset.sideways
   // Marked on the element, which outlives the controls while the next video loads
-  const fill = () => { shell.dataset.fill = 'true'; onChange(true) }
+  const fill = () => {
+    shell.dataset.fill = 'true'
+    if (sideways) shell.dataset.sideways = 'true' // styled in index.css
+    onChange(true)
+  }
   if (shell.requestFullscreen && document.fullscreenEnabled) {
     delete shell.dataset.fill
     shell.requestFullscreen().catch(fill)
@@ -77,9 +82,31 @@ export function rotationHandler(player: RotationPlayer) {
     if (!typing && !player.fullscreen() && !doc.fullscreenElement) player.enter(shell)
   }
   const rotate = (landscape: boolean) => {
+    // The screen turns after all (no rotation lock): the player no longer needs to
+    if (landscape) delete player.shell()?.dataset.sideways
     pending = landscape
     if (landscape) apply()
     else if (player.fullscreen() || player.doc().fullscreenElement) player.exit()
   }
   return { rotate, apply }
+}
+
+/**
+ * The fullscreen button on a phone held upright turns a wide video sideways
+ * (#220), for watching with the rotation lock on. A page can't tell whether the
+ * lock is on, so it always does, and always the same way.
+ */
+export function wantsSideways(video: HTMLVideoElement | null, win: Window = window): boolean {
+  const upright = Boolean(win.matchMedia?.('(orientation: portrait)').matches)
+  return isPhone(win) && upright && !(video && video.videoHeight > video.videoWidth)
+}
+
+/** Whether the player is turned right now */
+export function isTurned(shell: HTMLElement | null, win: Window = window): boolean {
+  return Boolean(shell?.dataset.sideways) && Boolean(win.matchMedia?.('(orientation: portrait)').matches)
+}
+
+/** How far across the player a touch is, 0 to 1. Turned, "across" runs down the screen */
+export function fractionAcross(point: { clientX: number; clientY: number }, rect: DOMRect, turned: boolean): number {
+  return turned ? (point.clientY - rect.top) / rect.height : (point.clientX - rect.left) / rect.width
 }

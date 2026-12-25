@@ -176,3 +176,24 @@
 @media (prefers-reduced-motion: reduce) {
   .sheet-panel, .sheet-backdrop { animation: none; transition: none; }
 }
+
+/* Fullscreen button on an upright phone: the player turns 90deg clockwise (#220),
+   so the video's top is the phone's right edge. Only the window-filling fullscreen. */
+@media (orientation: portrait) {
+  .fixed[data-sideways] > div {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 100vh;
+    height: 100vw;
+    width: 100dvh;
+    height: 100dvw;
+    transform: translate(-50%, -50%) rotate(90deg);
+  }
+  /* The notch and home bar are now at the player's left and right ends */
+  .fixed[data-sideways] .player-bar {
+    padding-left: max(0.75rem, env(safe-area-inset-top));
+    padding-right: max(0.75rem, env(safe-area-inset-bottom));
+    padding-bottom: 0.25rem;
+  }
+}
