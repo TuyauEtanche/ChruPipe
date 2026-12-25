@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { FollowedArtist, MusicTrack } from '../types'
+import type { FollowedArtist, MusicTrack } from '../../types'
 import {
   artistIdOf, artistPath, isChannelId, isFollowing, isSaved, listIdOf, songCount, withLike,
 } from './library'

@@ -5,8 +5,8 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ListMusic, X } from 'lucide-react'
-import { apiErrorMessage, musicApi } from '../api/client'
-import BottomSheet from '../components/ui/BottomSheet'
+import { apiErrorMessage, musicApi } from '../../api/client'
+import BottomSheet from '../../components/ui/BottomSheet'
 import { musicPlaylistPath, useRefreshPlaylists } from './library'
 
 export default function CreateSheet({ onClose }: { onClose: () => void }) {

@@ -5,8 +5,8 @@
  */
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { create } from 'zustand'
-import { musicApi } from '../api/client'
-import type { FollowedArtist, MusicArtist, MusicCollection, MusicTrack } from '../types'
+import { musicApi } from '../../api/client'
+import type { FollowedArtist, MusicArtist, MusicCollection, MusicTrack } from '../../types'
 
 // ── Pure helpers ───────────────────────────────────────────
 

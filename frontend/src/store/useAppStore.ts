@@ -13,7 +13,7 @@
  */
 
 import type { VideoLibraryFilter, VideoLibrarySort } from '../components/library/videoLibrary'
-import type { LibraryView } from '../music/yourLibrary'
+import type { LibraryView } from '../components/library/libraryItems'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 

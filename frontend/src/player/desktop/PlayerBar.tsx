@@ -16,7 +16,7 @@ import {
 } from '../player'
 import { formatTrackTime } from '../queue'
 import { selectCurrentTrack, useMusicStore } from '../useMusicStore'
-import { useIsLiked, useToggleLike } from '../../music/library'
+import { useIsLiked, useToggleLike } from '../../features/music/library'
 import { ownerPath } from '../ownerPath'
 import { PublisherBadge, RateButton, SkipButton, SleepButton, WatchButton } from '../PlayerButtons'
 import { isPublisherAudio } from '../playbackKind'

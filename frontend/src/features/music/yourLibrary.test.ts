@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
-  downloadingLine, emptyLibraryHint, libraryItems, libraryPageOf, rememberOpened, searchLibrary, sortLibrary,
+  downloadingLine, emptyLibraryHint, libraryItems, libraryPageOf, rememberOpened,
 } from './yourLibrary'
-import type { FollowedArtist, MusicCollection, MusicPlaylistSummary } from '../types'
-import type { PodcastSubscription } from '../features/podcast/types'
+import { searchLibrary, sortLibrary } from '../../components/library/libraryItems'
+import type { FollowedArtist, MusicCollection, MusicPlaylistSummary } from '../../types'
+import type { PodcastSubscription } from '../podcast/types'
 
 const playlist: MusicPlaylistSummary = { id: 4, name: 'Road trip', trackCount: 12, covers: ['a.jpg'], updatedAt: 300 }
 const artist: FollowedArtist = { channelId: 'UCabcdefghijklmnopqrstuv', name: 'Neon Coast', url: 'https://www.youtube.com/channel/UCabcdefghijklmnopqrstuv', thumbnailUrl: 'n.jpg', followedAt: 100 }

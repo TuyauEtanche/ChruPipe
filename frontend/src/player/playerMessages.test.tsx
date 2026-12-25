@@ -5,7 +5,7 @@ import SnackbarView from '../components/ui/SnackbarView'
 import { coveredByPlayer } from '../components/ui/Snackbar'
 import { hideMessage, showMessage, useSnackbar } from '../components/ui/snackbarStore'
 import { likeWithMessage } from './likeWithMessage'
-import { LIKES_KEY, likeMutationOptions } from '../music/library'
+import { LIKES_KEY, likeMutationOptions } from '../features/music/library'
 import { musicApi } from '../api/client'
 import { startRadioWithMessage } from './PlayerMenu'
 import { startRadio } from './player'
@@ -16,7 +16,7 @@ const picker = vi.hoisted(() => vi.fn())
 
 vi.mock('./player', () => ({ startRadio: vi.fn(), finishEpisode: vi.fn(), setNowPlayingOpen: vi.fn() }))
 vi.mock('./useMusicStore', () => ({ useMusicStore: { getState: () => state }, selectCurrentTrack: () => null }))
-vi.mock('../music/library', async importOriginal => ({ ...await importOriginal<object>(), addToMusicPlaylist: picker }))
+vi.mock('../features/music/library', async importOriginal => ({ ...await importOriginal<object>(), addToMusicPlaylist: picker }))
 
 const song = (id: string) => ({ id, title: id, artist: 'A', duration: 60, thumbnailUrl: '' }) as MusicTrack
 const message = () => useSnackbar.getState().message

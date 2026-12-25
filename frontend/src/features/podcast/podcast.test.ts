@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { episodeState, episodeTrack, formatMinutes, podcastQueryKind, startSecondsParam, watchEpisodePath } from './podcast'
 import { ownerPath } from '../../player/ownerPath'
-import { artistPath } from '../../music/library'
+import { artistPath } from '../music/library'
 import type { MusicTrack } from '../../types'
 import type { PodcastEpisode } from './types'
 

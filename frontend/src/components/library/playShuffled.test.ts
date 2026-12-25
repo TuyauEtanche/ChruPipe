@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const played: { titles: string[]; start: number }[] = []
-vi.mock('../player/player', () => ({ playTracks: (t: { title: string }[], start = 0) => { played.push({ titles: t.map(x => x.title), start }) } }))
-vi.mock('../offline/SaveButtons', () => ({ SaveAllButton: () => null }))
-vi.mock('../player/useMusicStore', () => ({ useMusicStore: { getState: () => ({ shuffle: false }) } }))
+vi.mock('../../player/player', () => ({ playTracks: (t: { title: string }[], start = 0) => { played.push({ titles: t.map(x => x.title), start }) } }))
+vi.mock('../../offline/SaveButtons', () => ({ SaveAllButton: () => null }))
+vi.mock('../../player/useMusicStore', () => ({ useMusicStore: { getState: () => ({ shuffle: false }) } }))
 
 import { playShuffled } from './ListHeader'
 

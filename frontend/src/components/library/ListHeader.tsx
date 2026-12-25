@@ -5,13 +5,13 @@
  */
 import { useLocation } from 'react-router-dom'
 import { Play, Shuffle } from 'lucide-react'
-import type { MusicTrack } from '../types'
-import { thumbnailUrl } from '../utils/playback'
-import { playTracks } from '../player/player'
-import type { PlayFrom } from '../player/playingFrom'
-import { shuffleUpcoming } from '../player/queue'
-import { useMusicStore } from '../player/useMusicStore'
-import { SaveAllButton } from '../offline/SaveButtons'
+import type { MusicTrack } from '../../types'
+import { thumbnailUrl } from '../../utils/playback'
+import { playTracks } from '../../player/player'
+import type { PlayFrom } from '../../player/playingFrom'
+import { shuffleUpcoming } from '../../player/queue'
+import { useMusicStore } from '../../player/useMusicStore'
+import { SaveAllButton } from '../../offline/SaveButtons'
 
 /** Plays the whole list in a random order, without turning shuffle on for later */
 export function playShuffled(tracks: MusicTrack[], from?: PlayFrom) {

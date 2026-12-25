@@ -8,20 +8,20 @@
 import { Link, Navigate, useLocation } from 'react-router-dom'
 import { useQueries } from '@tanstack/react-query'
 import { Radio } from 'lucide-react'
-import { musicApi } from '../api/client'
-import { chipClass } from '../components/ui/chip'
-import { NewEpisodes, PodcastHome } from '../features/podcast/PodcastHome'
-import { Card, QuickTile, Shelf } from '../music/HomeParts'
-import { collectionPath } from '../music/CollectionGrid'
-import { useFollowed } from '../music/library'
-import { playFrom } from '../music/playFrom'
-import { playTracks, startRadio } from '../player/player'
-import { useMusicStore } from '../player/useMusicStore'
-import { useYourLibrary } from '../music/useYourLibrary'
-import { legacySearchPath } from '../music/tabs'
+import { musicApi } from '../../api/client'
+import { chipClass } from '../../components/ui/chip'
+import { NewEpisodes, PodcastHome } from '../podcast/PodcastHome'
+import { Card, QuickTile, Shelf } from './HomeParts'
+import { collectionPath } from './CollectionGrid'
+import { useFollowed } from './library'
+import { playFrom } from './playFrom'
+import { playTracks, startRadio } from '../../player/player'
+import { useMusicStore } from '../../player/useMusicStore'
+import { useYourLibrary } from './useYourLibrary'
+import { legacySearchPath } from './tabs'
 import {
   HOME_CHIPS, artistsToCheck, fromYourArtists, homeShow, quickTiles, radioSeeds, radioTitle, recentSongs,
-} from '../music/home'
+} from './home'
 
 const EVERYTHING = { filter: 'all', sort: 'recents' } as const
 

@@ -7,10 +7,10 @@ import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Loader, Play } from 'lucide-react'
 import clsx from 'clsx'
-import { thumbnailUrl } from '../utils/playback'
-import { LibraryCover } from './LibraryParts'
+import { thumbnailUrl } from '../../utils/playback'
+import { LibraryCover } from '../../components/library/LibraryParts'
 import { playFrom, sourceOf } from './playFrom'
-import type { LibraryItem } from './yourLibrary'
+import type { LibraryItem } from '../../components/library/libraryItems'
 
 /** The round red play button; `run` resolves when the music starts */
 export function HoverPlay({ label, run, className }: { label: string; run: () => Promise<unknown> | void; className?: string }) {

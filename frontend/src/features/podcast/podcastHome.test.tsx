@@ -4,10 +4,10 @@ import { describe, expect, it, vi } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { EpisodeCompactRow, type EpisodeCompactRowProps } from './EpisodeCompactRow'
 import { EpisodeMenuItems } from './PodcastParts'
-import { QuickTile } from '../../music/HomeParts'
-import Music from '../../pages/Music'
+import { QuickTile } from '../music/HomeParts'
+import Music from '../music/Music'
 
-vi.mock('../../music/useYourLibrary', () => ({
+vi.mock('../music/useYourLibrary', () => ({
   useYourLibrary: () => ({
     items: [{ key: 'pod1', kind: 'podcast', title: 'A Show', subtitle: '', covers: [], to: '/music/podcast/1', addedAt: 0, download: null, pinned: false }],
     loading: false, downloading: null, downloadProgress: 0,

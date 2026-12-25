@@ -7,11 +7,11 @@
 import { useState } from 'react'
 import { Plus, Search, X } from 'lucide-react'
 import clsx from 'clsx'
-import CreateSheet from '../music/CreateSheet'
-import { DownloadingBar, FilterChips, LibraryRow, LibraryTile, SortButton, ViewToggle } from '../music/LibraryParts'
-import { useMusicStore } from '../player/useMusicStore'
-import { setLibraryFilter, setLibrarySort, setLibraryView, useYourLibrary } from '../music/useYourLibrary'
-import { emptyLibraryHint, LIBRARY_FILTERS } from '../music/yourLibrary'
+import CreateSheet from './CreateSheet'
+import { DownloadingBar, FilterChips, LibraryRow, LibraryTile, SortButton, ViewToggle } from '../../components/library/LibraryParts'
+import { useMusicStore } from '../../player/useMusicStore'
+import { setLibraryFilter, setLibrarySort, setLibraryView, useYourLibrary } from './useYourLibrary'
+import { emptyLibraryHint, LIBRARY_FILTERS } from './yourLibrary'
 
 export default function MusicLibrary() {
   const [searching, setSearching] = useState(false)

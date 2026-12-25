@@ -23,7 +23,7 @@ vi.mock('./player', () => ({
   removeFromQueue: vi.fn(), startSleepTimer: vi.fn(), cancelSleepTimer: vi.fn(), sleepAtEndOfTrack: vi.fn(),
   finishEpisode: vi.fn(), setRate: vi.fn(), REWIND_S: 15, FORWARD_S: 30,
 }))
-vi.mock('../music/library', async importOriginal => ({
+vi.mock('../features/music/library', async importOriginal => ({
   ...await importOriginal<object>(),
   addToMusicPlaylist: vi.fn(), artistPath: () => '/music/artist/x',
   useIsLiked: () => state.liked, useToggleLike: () => ({ mutate: vi.fn() }),

@@ -17,7 +17,7 @@ const auth = vi.hoisted(() => ({ isAdmin: true }))
 vi.mock('../../components/auth/AuthGate', () => ({
   useAuth: () => ({ user: { id: 1, username: 'sam', isAdmin: auth.isAdmin }, signOut: () => {} }),
 }))
-vi.mock('../../music/desktop/LibraryPanel', () => ({ default: () => null }))
+vi.mock('../../features/music/desktop/LibraryPanel', () => ({ default: () => null }))
 // The Music side menu (static rendering would otherwise see the store's first mode, videos)
 vi.mock('../../mode/appMode', async original => ({
   ...await original<typeof import('../../mode/appMode')>(),

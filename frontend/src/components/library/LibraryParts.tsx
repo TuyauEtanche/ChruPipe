@@ -7,12 +7,12 @@ import { useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { ArrowDown, ArrowUpDown, Check, Clock, Heart, History, LayoutGrid, List, ListMusic, Loader, MonitorSmartphone, X } from 'lucide-react'
 import clsx from 'clsx'
-import { thumbnailUrl } from '../utils/playback'
+import { thumbnailUrl } from '../../utils/playback'
 import { CoverMosaic } from './ListHeader'
-import { LIBRARY_SORTS, type LibraryItem, type LibrarySort, type LibraryView } from './yourLibrary'
-import ChannelAvatar from '../components/common/ChannelAvatar'
-import BottomSheet from '../components/ui/BottomSheet'
-import { chipClass } from '../components/ui/chip'
+import { LIBRARY_SORTS, type LibraryItem, type LibrarySort, type LibraryView } from './libraryItems'
+import ChannelAvatar from '../common/ChannelAvatar'
+import BottomSheet from '../ui/BottomSheet'
+import { chipClass } from '../ui/chip'
 
 export function FilterChips<T extends string>({ className, options, value: filter, onChange }: {
   className?: string

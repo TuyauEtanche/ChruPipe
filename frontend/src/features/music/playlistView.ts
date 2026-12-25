@@ -3,7 +3,7 @@
  * search text and sorted. Pure and local: nothing here asks the server, and
  * the playlist itself (its saved order) is never changed by it.
  */
-import type { MusicPlaylistEntry, MusicTrack } from '../types'
+import type { MusicPlaylistEntry, MusicTrack } from '../../types'
 
 export type PlaylistSort = 'order' | 'title' | 'artist'
 

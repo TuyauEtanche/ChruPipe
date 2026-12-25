@@ -5,7 +5,7 @@
 import type { MusicTrack } from '../types'
 import { apiErrorMessage } from '../api/client'
 import { showMessage } from '../components/ui/snackbarStore'
-import { addToMusicPlaylist } from '../music/library'
+import { addToMusicPlaylist } from '../features/music/library'
 
 let latest = 0
 
