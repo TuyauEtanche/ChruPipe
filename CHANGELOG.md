@@ -6,6 +6,12 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.76.0 — 2026-12-25
+
+- Prototype: on a phone held upright, the fullscreen button turns a wide video
+  sideways so it fills the screen, also with the rotation lock on (#220). It
+  always turns the same way: the top of the phone goes to your left.
+
 ## 2.75.1 — 2026-12-25
 
 - No visible change: the server code for videos and search moved into its own
