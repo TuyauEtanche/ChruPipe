@@ -6,6 +6,11 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.71.6 — 2026-12-25
+
+- Internal: a folder of the server's podcast code is renamed so search tools no
+  longer skip it. Nothing changes in how the app behaves (#108).
+
 ## 2.71.5 — 2026-12-25
 
 - Internal: the app's podcast screens and code now live in one folder. Nothing

@@ -1,7 +1,7 @@
 package com.chrupipe.features.podcast.source
 
-import com.chrupipe.features.podcast.data.PodcastEpisodeRepository
-import com.chrupipe.features.podcast.data.PodcastFeedShowRepository
+import com.chrupipe.features.podcast.repository.PodcastEpisodeRepository
+import com.chrupipe.features.podcast.repository.PodcastFeedShowRepository
 import kotlinx.coroutines.*
 import org.slf4j.LoggerFactory
 import java.time.LocalDateTime

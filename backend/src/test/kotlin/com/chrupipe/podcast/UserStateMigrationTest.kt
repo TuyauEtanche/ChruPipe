@@ -13,9 +13,9 @@ import java.time.LocalDateTime
 import kotlin.test.*
 import com.chrupipe.features.podcast.PodcastEpisodesTable
 import com.chrupipe.features.podcast.PodcastShowEpisodesTable
-import com.chrupipe.features.podcast.data.PodcastCatalogRepository
-import com.chrupipe.features.podcast.data.PodcastSubscriptionRepository
-import com.chrupipe.features.podcast.data.PodcastUserStateRepository
+import com.chrupipe.features.podcast.repository.PodcastCatalogRepository
+import com.chrupipe.features.podcast.repository.PodcastSubscriptionRepository
+import com.chrupipe.features.podcast.repository.PodcastUserStateRepository
 
 /** An M5.1b database (no user-state tables, no first_seen_at) upgrades in place without losing anything */
 class UserStateMigrationTest {

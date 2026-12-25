@@ -1,7 +1,7 @@
 package com.chrupipe.podcast
 
 import com.chrupipe.*
-import com.chrupipe.features.podcast.data.PodcastCatalogRepository
+import com.chrupipe.features.podcast.repository.PodcastCatalogRepository
 import com.chrupipe.features.podcast.PodcastShowsTable
 import com.chrupipe.database.tables.SubscriptionsTable
 import com.chrupipe.features.podcast.source.*

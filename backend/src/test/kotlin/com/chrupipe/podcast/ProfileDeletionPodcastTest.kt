@@ -15,9 +15,9 @@ import kotlin.test.*
 import com.chrupipe.features.podcast.PodcastShowEpisodesTable
 import com.chrupipe.features.podcast.PodcastShowsTable
 import com.chrupipe.features.podcast.PodcastSubscriptionsTable
-import com.chrupipe.features.podcast.data.PodcastCatalogRepository
-import com.chrupipe.features.podcast.data.PodcastEpisodeRepository
-import com.chrupipe.features.podcast.data.PodcastSubscriptionRepository
+import com.chrupipe.features.podcast.repository.PodcastCatalogRepository
+import com.chrupipe.features.podcast.repository.PodcastEpisodeRepository
+import com.chrupipe.features.podcast.repository.PodcastSubscriptionRepository
 
 /** Deleting a profile takes its podcast follows with it, and only those */
 class ProfileDeletionPodcastTest {

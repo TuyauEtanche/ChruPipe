@@ -20,7 +20,7 @@ import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.PBEKeySpec
 import com.chrupipe.features.download.DownloadsTable
 import com.chrupipe.features.podcast.PodcastSubscriptionsTable
-import com.chrupipe.features.podcast.data.PodcastUserStateRepository
+import com.chrupipe.features.podcast.repository.PodcastUserStateRepository
 
 /**
  * Profiles, passwords and login sessions.

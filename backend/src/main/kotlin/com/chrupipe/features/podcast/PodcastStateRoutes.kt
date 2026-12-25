@@ -1,7 +1,7 @@
 package com.chrupipe.features.podcast
 
 
-import com.chrupipe.features.podcast.data.PodcastUserStateRepository as State
+import com.chrupipe.features.podcast.repository.PodcastUserStateRepository as State
 import com.chrupipe.models.*
 import io.ktor.http.*
 import io.ktor.server.application.*

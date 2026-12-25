@@ -1,8 +1,8 @@
 package com.chrupipe.features.podcast.source
 
-import com.chrupipe.features.podcast.data.PodcastCatalogRepository
-import com.chrupipe.features.podcast.data.PodcastEpisodeRepository
-import com.chrupipe.features.podcast.data.PodcastFeedShowRepository
+import com.chrupipe.features.podcast.repository.PodcastCatalogRepository
+import com.chrupipe.features.podcast.repository.PodcastEpisodeRepository
+import com.chrupipe.features.podcast.repository.PodcastFeedShowRepository
 import com.chrupipe.features.podcast.PodcastRefreshInfo
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel

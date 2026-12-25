@@ -1,4 +1,4 @@
-package com.chrupipe.features.podcast.data
+package com.chrupipe.features.podcast.repository
 
 import com.chrupipe.features.podcast.PodcastEpisodesTable
 import com.chrupipe.features.podcast.PodcastShowEpisodesTable
