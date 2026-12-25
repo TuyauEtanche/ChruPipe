@@ -133,7 +133,7 @@ export default function SponsorBlockTrack({ videoRef, videoKey, segments, onSkip
       {notice && (
         <div
           role="status"
-          className="absolute right-3 bottom-24 z-10 flex items-center gap-2 rounded-lg
+          className="sb-notice absolute right-3 bottom-24 z-10 flex items-center gap-2 rounded-lg
                      bg-black/85 px-3 py-1.5 text-xs text-white"
         >
           <span className="h-2.5 w-2.5 rounded-full shrink-0" style={{ background: SPONSOR_COLORS[notice.category] }} />
