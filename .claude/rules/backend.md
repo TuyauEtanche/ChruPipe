@@ -11,5 +11,5 @@ paths:
 - All YouTube extraction goes through the application-wide gate. Refusals are typed (`YouTubeGateRefusal`: `YouTubeCooldownException`, `YouTubeGateBusyException`, found with `Throwable.gateRefusal()`). Never detect a cooldown by searching messages for "429".
 - Every authenticated route is scoped to the profile's `user_id`. Deleting a profile must remove its dependent rows.
 - Client-supplied URLs are never fetched without an address check (SSRF).
-- New behaviour needs a test that fails without it. No new dependency without a stated need.
+- New behaviour needs a test that fails without it. New packages follow decision 0016: a test or build tool needs an Opus review; a package that ships in the app or runs on the server needs the owner's OK.
 - Do not fix the known failures: `FeedAndDownloadsTest` (Windows path) and the intermittent `LibraryApiTest` ordering.
