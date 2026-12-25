@@ -5,7 +5,7 @@ import com.chrupipe.models.ChannelPlaylistsPageModel
 import com.chrupipe.models.ChannelVideosPageModel
 import com.chrupipe.models.VideoModel
 import com.chrupipe.models.YoutubePlaylistModel
-import com.chrupipe.services.podcast.rethrowGateRefusal
+import com.chrupipe.services.youtube.rethrowGateRefusal
 import com.chrupipe.util.isMembersOnlyVideo
 import com.chrupipe.util.looksLikeShort
 import org.schabi.newpipe.extractor.InfoItem

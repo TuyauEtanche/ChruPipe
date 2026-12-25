@@ -2,7 +2,8 @@ package com.chrupipe.podcast
 
 import com.chrupipe.database.DatabaseFactory
 import com.chrupipe.database.repositories.*
-import com.chrupipe.services.podcast.*
+import com.chrupipe.features.podcast.source.*
+import com.chrupipe.services.youtube.*
 import com.chrupipe.tempDatabase
 import kotlinx.coroutines.*
 import java.time.LocalDateTime
@@ -10,6 +11,9 @@ import java.util.concurrent.atomic.AtomicReference
 import kotlin.random.Random
 import org.jetbrains.exposed.sql.selectAll
 import kotlin.test.*
+import com.chrupipe.features.podcast.data.PodcastCatalogRepository
+import com.chrupipe.features.podcast.data.PodcastEpisodeRepository
+import com.chrupipe.features.podcast.data.PodcastSubscriptionRepository
 
 /** The queue, its lanes and limits, scheduling and recovery */
 class PodcastRefresherTest {
@@ -232,7 +236,7 @@ class PodcastRefresherTest {
         assertEquals("never", s.status)
         assertEquals(0, s.failures)
         assertNull(s.lastAttemptAt)
-        assertEquals(0, org.jetbrains.exposed.sql.transactions.transaction { com.chrupipe.database.tables.PodcastShowEpisodesTable.selectAll().count() })
+        assertEquals(0, org.jetbrains.exposed.sql.transactions.transaction { com.chrupipe.features.podcast.PodcastShowEpisodesTable.selectAll().count() })
         assertFalse(r.isRefreshing(id))
         r.tick()                   // still due
         assertTrue(r.isQueued(id))

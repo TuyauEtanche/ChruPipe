@@ -2,7 +2,7 @@ package com.chrupipe.podcast
 
 import com.chrupipe.*
 import com.chrupipe.routes.proxyAddressAllowed
-import com.chrupipe.services.podcast.directory.*
+import com.chrupipe.features.podcast.directory.*
 import com.sun.net.httpserver.HttpServer
 import io.ktor.client.request.*
 import io.ktor.client.statement.*

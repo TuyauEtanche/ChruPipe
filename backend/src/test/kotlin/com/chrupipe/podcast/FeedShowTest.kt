@@ -3,13 +3,14 @@ package com.chrupipe.podcast
 import com.chrupipe.*
 import com.chrupipe.database.DatabaseFactory
 import com.chrupipe.database.repositories.*
-import com.chrupipe.database.tables.PodcastEpisodesTable
-import com.chrupipe.database.tables.PodcastShowEpisodesTable
-import com.chrupipe.database.tables.PodcastShowsTable
-import com.chrupipe.models.PodcastDirectoryShow
+import com.chrupipe.features.podcast.PodcastEpisodesTable
+import com.chrupipe.features.podcast.PodcastShowEpisodesTable
+import com.chrupipe.features.podcast.PodcastShowsTable
+import com.chrupipe.features.podcast.PodcastDirectoryShow
 import com.chrupipe.routes.ProxyStreamLimiter
 import com.chrupipe.routes.proxyAddressAllowed
-import com.chrupipe.services.podcast.*
+import com.chrupipe.features.podcast.source.*
+import com.chrupipe.services.youtube.*
 import com.sun.net.httpserver.HttpServer
 import io.ktor.client.request.*
 import io.ktor.client.statement.*
@@ -26,6 +27,10 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import kotlin.random.Random
 import kotlin.test.*
+import com.chrupipe.features.podcast.data.PodcastCatalogRepository
+import com.chrupipe.features.podcast.data.PodcastEpisodeRepository
+import com.chrupipe.features.podcast.data.PodcastFeedShowRepository
+import com.chrupipe.features.podcast.data.PodcastSubscriptionRepository
 
 /** Shows whose episodes come from their feed and from YouTube (#157): pairing, ids, the switch and the audio route */
 class FeedShowTest {

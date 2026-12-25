@@ -17,8 +17,8 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withTimeoutOrNull
-import com.chrupipe.services.podcast.RequestGate
-import com.chrupipe.services.podcast.gateRefusal
+import com.chrupipe.services.youtube.RequestGate
+import com.chrupipe.services.youtube.gateRefusal
 import org.slf4j.LoggerFactory
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
@@ -67,7 +67,7 @@ object FeedRefresher {
     fun start(scope: CoroutineScope) {
         if (job?.isActive == true) return
         // Everything below is background work for the shared YouTube gate: a person searching goes first
-        job = scope.launch(Dispatchers.IO + com.chrupipe.services.podcast.RequestGate.background()) {
+        job = scope.launch(Dispatchers.IO + com.chrupipe.services.youtube.RequestGate.background()) {
             log.info("Feed refresher started (interval ${intervalMs / 60_000} min, concurrency $concurrency)")
             var force = false
             while (isActive) {

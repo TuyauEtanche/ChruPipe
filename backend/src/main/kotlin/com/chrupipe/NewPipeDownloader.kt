@@ -1,7 +1,7 @@
 package com.chrupipe
 
 import com.chrupipe.services.YouTubeHosts
-import com.chrupipe.services.podcast.RequestGate
+import com.chrupipe.services.youtube.RequestGate
 import org.schabi.newpipe.extractor.downloader.Downloader
 import org.schabi.newpipe.extractor.downloader.Request
 import org.schabi.newpipe.extractor.downloader.Response

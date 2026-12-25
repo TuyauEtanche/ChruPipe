@@ -6,7 +6,7 @@ import com.chrupipe.database.tables.FeedChannelStateTable
 import org.jetbrains.exposed.sql.selectAll
 import com.chrupipe.services.ExtractorService
 import com.chrupipe.services.FeedRefresher
-import com.chrupipe.services.podcast.*
+import com.chrupipe.services.youtube.*
 import io.ktor.client.request.*
 import io.ktor.client.statement.*
 import io.ktor.http.*

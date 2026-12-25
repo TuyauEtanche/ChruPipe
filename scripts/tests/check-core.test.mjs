@@ -23,11 +23,11 @@ test('podcast subset only when every change is under backend/src/test/**/podcast
   assert.deepEqual(ids(p), ['be-podcast']);
 });
 test('any backend/src/main change -> full backend, even in a podcast package', () => {
-  assert.deepEqual(ids(planFromChanges(ch('backend/src/main/kotlin/com/chrupipe/services/podcast/RequestGate.kt'))), ['be-full']);
+  assert.deepEqual(ids(planFromChanges(ch('backend/src/main/kotlin/com/chrupipe/services/youtube/RequestGate.kt'))), ['be-full']);
   assert.deepEqual(ids(planFromChanges(ch('backend/src/main/kotlin/com/chrupipe/podcast/X.kt'))), ['be-full']);
 });
 test('podcast test + main change -> full backend', () => {
-  const p = planFromChanges(ch('backend/src/test/kotlin/com/chrupipe/podcast/YTest.kt', 'backend/src/main/kotlin/com/chrupipe/services/podcast/RequestGate.kt'));
+  const p = planFromChanges(ch('backend/src/test/kotlin/com/chrupipe/podcast/YTest.kt', 'backend/src/main/kotlin/com/chrupipe/services/youtube/RequestGate.kt'));
   assert.deepEqual(ids(p), ['be-full']);
 });
 test('non-podcast backend test -> full backend', () => {

@@ -15,6 +15,15 @@ import java.sql.SQLException
 import com.chrupipe.features.archive.ArchiveSyncStateTable
 import com.chrupipe.features.archive.ArchiveVodsTable
 import com.chrupipe.features.archive.ArchiveYoutubeMetaTable
+import com.chrupipe.features.podcast.PodcastEpisodesTable
+import com.chrupipe.features.podcast.PodcastHistoryTable
+import com.chrupipe.features.podcast.PodcastProgressTable
+import com.chrupipe.features.podcast.PodcastResetTombstonesTable
+import com.chrupipe.features.podcast.PodcastSavedTable
+import com.chrupipe.features.podcast.PodcastShowEpisodesTable
+import com.chrupipe.features.podcast.PodcastShowsTable
+import com.chrupipe.features.podcast.PodcastSubscriptionsTable
+import com.chrupipe.features.podcast.PodcastUserStateTable
 
 /**
  * A transaction for work that only reads. It doesn't take SQLite's write lock, so it doesn't wait
