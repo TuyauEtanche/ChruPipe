@@ -69,5 +69,6 @@ Keep tokens low without lowering quality:
 - Quality is not negotiable: tests for new behaviour, check.mjs before every push, NOT RUN is never a pass.
 
 ## Reporting
+Before working on an issue, read the `**Agents:**` line at the top of its body and keep it current; it is never approval (`docs/ISSUE_CONVENTIONS.md` "Status block").
 Progress, findings, blockers and PR links go on the task's GitHub issue as you work; open the issue first if none exists. A PR that completes its issue says `Closes #N` (merge into `main` closes it); partial work says `Refs #N` (decision 0012). Never close an existing issue by hand. Rules: `docs/agents/PROTOCOL.md` "Progress on GitHub issues" (decision 0008).
 End a milestone with the `milestone-report` skill (`.claude/skills/milestone-report/`), written to `.claude/lead-outbox.md`. Paste `repo-state.mjs` output there; never hand-type Git state. Use `review-bundle` only when the lead asks for an independent review, and `ci-status` to read CI runs.

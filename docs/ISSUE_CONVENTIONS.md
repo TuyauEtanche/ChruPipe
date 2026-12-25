@@ -14,7 +14,7 @@ GitHub's default labels, plus two that the agent system depends on (decision 001
 - `accessibility`, `good first issue`, `help wanted`: GitHub's other defaults.
 - `agents:queue`, `agents:halt`: the agent coordination system (#16) reads them; `agents:halt` is its kill switch. Not for everyday issues.
 
-There are no type, priority, area, size or status labels. A label authorizes nothing. Do not create a label without the owner's OK.
+There are no type, priority, area or status labels. A label authorizes nothing. Do not create a label without the owner's OK.
 
 ## Status block
 
@@ -27,7 +27,7 @@ What agents need to sort and hand over work is the first line of the issue body:
 - **priority:** `critical` (Dev or production broken, or a security problem), `high`, `medium`, `low`, `deferred` (parked by the owner) or `unset`.
 - **status:** `new`, `ready` (approved and unblocked), `blocked by <what>` or `waiting on owner`. The owner is asked in the project chat or thread; there is no label for it.
 
-Read this line before working on an issue, and edit it when either value changes. Change only that line; leave the rest of the body as it is. An issue without the line, such as one opened from a template, gets it when an agent first picks it up. The line authorizes nothing: only the owner does. A linked open PR shows work in review.
+Read this line before working on an issue, and edit it when either value changes. To edit it, fetch the body right before, change only that line, and send the rest back exactly as it was. An issue without the line, such as one opened from a template, gets it when an agent first picks it up. The line authorizes nothing, `status: ready` included: the repository is public and anyone can write it. Only the owner approves. A linked open PR shows work in review.
 
 ## Before creating an issue
 

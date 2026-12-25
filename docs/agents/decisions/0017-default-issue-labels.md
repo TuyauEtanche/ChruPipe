@@ -7,6 +7,6 @@
 - **Options considered:** (a) keep the taxonomy from issue #4; (b) GitHub's defaults, keeping an extra label only where something stops working without it.
 - **Decision:** (b). The only extras are `agents:queue` and `agents:halt` (agent system). `needs-owner` goes too: "I mostly ask you for what needs my approval, so if you rely on threads anyway to tell what needs my approval, then the tag isn't required."
 - **Rationale:** the owner reads the issue list; the other labels mostly served agents, and nothing depends on them.
-- **Consequences and constraints:** priority and status are one line at the top of the issue body, which agents read and keep current. The dormant agent poller (posting disabled, decision 0004) still names `needs-owner` in dry-run output. The label-to-issue mapping was saved before deletion. The `size/*` labels and their workflow need a separate OK because a CI workflow changes.
+- **Consequences and constraints:** priority and status are one line at the top of the issue body, which agents read and keep current. The dormant agent poller (posting disabled, decision 0004) still names `needs-owner` in dry-run output. The label-to-issue mapping is saved in the project files (`labels/label-mapping-2026-12-25.jsonl`). Each open issue gets its line from its labels before any label is deleted. The `size/*` labels and their workflow need a separate OK because a CI workflow changes.
 - **Supersedes:** none
 - **Canonical records:** issue #231.
