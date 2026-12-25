@@ -49,7 +49,6 @@ All issues below were returned as **open** by GitHub on 2026-12-18. Issue state 
 | [#13](https://github.com/TuyauEtanche/ChruPipe/issues/13) | Debian IPv4 routing failure | Critical investigation; root cause not confirmed |
 | [#14](https://github.com/TuyauEtanche/ChruPipe/issues/14) | Popular/Home feed pagination | Awaiting approval |
 | [#16](https://github.com/TuyauEtanche/ChruPipe/issues/16) | Multi-agent coordination | Agent M5 implementation merged but milestone only partially met; see `docs/agents/PLAN.md` |
-| [#18](https://github.com/TuyauEtanche/ChruPipe/issues/18) | PR size-label startup failure | Open infrastructure bug |
 | [#19](https://github.com/TuyauEtanche/ChruPipe/issues/19) | Missing Build checks on stable pushes | Resolved: the 2.44.7 release commit on `stable` got its checks and deployed by itself |
 | [#20](https://github.com/TuyauEtanche/ChruPipe/issues/20) | Recover video playback after failed retries | Open playback bug |
 | [#33](https://github.com/TuyauEtanche/ChruPipe/issues/33) | Show publication date on watch page | Awaiting approval |
