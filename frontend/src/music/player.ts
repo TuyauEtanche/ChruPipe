@@ -786,7 +786,7 @@ let settleJump: (() => void) | null = null
  * until then: the start must not overwrite the saved position.
  */
 function jumpToSaved(a: HTMLAudioElement, startAt: number, track: MusicTrack, token: number) {
-  let firstLost = 0
+  let repeats = 0
   let lastJump = 0
   const settle = () => {
     a.removeEventListener('timeupdate', check)
@@ -801,9 +801,9 @@ function jumpToSaved(a: HTMLAudioElement, startAt: number, track: MusicTrack, to
     if (a.currentTime >= target - JUMP_SLACK_S) { settle(); return }
     const now = Date.now()
     const lost = { song: track.id, startAt, at: a.currentTime }
-    if (!firstLost) firstLost = now
-    else if (now - firstLost >= JUMP_GIVE_UP_MS) { musicLog('resume jump failed', lost); settle(); return }
-    else if (now - lastJump < JUMP_RETRY_MS) return
+    if (now - lastJump < JUMP_RETRY_MS) return
+    if (repeats >= JUMP_REPEATS) { musicLog('resume jump failed', lost); settle(); return }
+    repeats++
     lastJump = now
     musicLog('resume jump lost', lost)
     a.currentTime = startAt

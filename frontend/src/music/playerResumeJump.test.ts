@@ -116,12 +116,23 @@ describe('resuming from progress saved by an older version', () => {
     expect(a.currentTime).toBe(700)
   })
 
-  it('gives up after about ten seconds and then saves what is heard', async () => {
+  it('gives up after ten tries and then saves what is heard', async () => {
     const a = await load()
-    for (let i = 1; i <= 6; i++) tick(a, i)
-    expect(a.currentTime).toBe(6)
+    for (let i = 1; i <= 11; i++) tick(a, i)
+    expect(a.currentTime).toBe(11)
     tick(a, 20)
     expect(progress.get('a')?.position).toBe(20)
+  })
+
+  it('does not use tries up while paused', async () => {
+    const a = await load()
+    tick(a, 1)
+    a.pause()
+    vi.advanceTimersByTime(20_000)
+    await a.play()
+    tick(a, 2)
+    expect(a.currentTime).toBe(700)
+    expect(progress.get('a')?.position).toBe(700)
   })
 
   it('counts a jump to the end of a shorter file as done', async () => {
