@@ -1,5 +1,5 @@
 import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from 'react'
-import { animateBox } from '../utils/fullscreenTransition'
+import { animateBox, measureBox } from '../utils/fullscreenTransition'
 
 /**
  * The player's fullscreen flag, with the change animated (#137, prototype). To
@@ -14,10 +14,9 @@ export function useAnimatedFullscreen(shellRef: RefObject<HTMLDivElement>) {
   const change = useCallback((next: boolean) => {
     if (next === current.current) return
     current.current = next
-    const box = shellRef.current?.firstElementChild as HTMLElement | null | undefined
-    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    const reduced = Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
     // Measured before the layout changes (mid-animation: where the box is right now)
-    first.current = box && !reduced ? box.getBoundingClientRect() : null
+    first.current = measureBox(shellRef.current, reduced)
     end.current?.()
     setFullscreen(next)
   }, [shellRef])

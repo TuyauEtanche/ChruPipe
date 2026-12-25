@@ -7,6 +7,16 @@
 const DURATION_MS = 250
 
 /**
+ * Where the player box is before a change to animate. Undefined when the change
+ * isn't ours to animate: real fullscreen (the browser switches on its own) or
+ * reduced motion. Only the window-filling fallback marks the shell with `fill`.
+ */
+export function measureBox(shell: HTMLElement | null, reducedMotion: boolean) {
+  const box = shell?.firstElementChild
+  return shell?.dataset.fill && box && !reducedMotion ? box.getBoundingClientRect() : null
+}
+
+/**
  * Animates [box] from [first], its place before the layout changed, to where it
  * is now. [shell] is its parent. Returns a function that ends it early, or
  * undefined when there is nothing to animate.
@@ -37,5 +47,7 @@ export function animateBox(box: HTMLElement, shell: HTMLElement, first: DOMRect,
     shell.style.removeProperty('height')
   }
   animations[0].onfinish = end
+  // Should the finish event never arrive, the player must not stay stuck over the page
+  setTimeout(end, DURATION_MS + 150)
   return end
 }

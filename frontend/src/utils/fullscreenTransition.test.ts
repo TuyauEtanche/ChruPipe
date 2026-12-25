@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { animateBox } from './fullscreenTransition'
+import { animateBox, measureBox } from './fullscreenTransition'
 
 const rect = (top: number, left: number, width: number, height: number) => ({ top, left, width, height }) as DOMRect
 
@@ -48,9 +48,33 @@ describe('animateBox', () => {
     expect(box.animations[0].cancel).toHaveBeenCalled()
   })
 
+  it('cleans up even if the finish event never arrives', () => {
+    vi.useFakeTimers()
+    const box = element(full)
+    run(box, element(full), inline, true)
+    vi.advanceTimersByTime(399)
+    expect(box.style.position).toBe('fixed')
+    vi.advanceTimersByTime(1)
+    expect(box.style.position).toBeUndefined()
+    vi.useRealTimers()
+  })
+
   it('does nothing when the box did not move (real fullscreen, already switched)', () => {
     const box = element(full)
     expect(run(box, element(full), full, true)).toBeUndefined()
     expect(box.animate).not.toHaveBeenCalled()
+  })
+})
+
+describe('measureBox', () => {
+  const at = {} as DOMRect
+  const shell = (fill?: string) =>
+    ({ dataset: { fill }, firstElementChild: { getBoundingClientRect: () => at } }) as unknown as HTMLElement
+
+  it('measures only for the window-filling fallback, not real fullscreen or reduced motion', () => {
+    expect(measureBox(shell('true'), false)).toBe(at)
+    expect(measureBox(shell(), false)).toBeNull()
+    expect(measureBox(shell('true'), true)).toBeNull()
+    expect(measureBox(null, false)).toBeNull()
   })
 })
