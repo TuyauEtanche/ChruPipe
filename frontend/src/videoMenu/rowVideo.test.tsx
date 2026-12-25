@@ -53,6 +53,23 @@ describe('list pages', () => {
   })
 })
 
+describe('Play all on a playlist page', () => {
+  const html = (videos: ReturnType<typeof row>[]) => {
+    const client = new QueryClient()
+    client.setQueryData(['playlist', 5], { id: 5, name: 'P', description: '', createdAt: '', videos })
+    return renderToStaticMarkup(
+      <QueryClientProvider client={client}><MemoryRouter initialEntries={['/p/5']}><Routes><Route path="/p/:id" element={<PlaylistView />} /></Routes></MemoryRouter></QueryClientProvider>,
+    )
+  }
+
+  it('is offered with Shuffle when something can be played in a row', () => {
+    expect(html([row('dQw4w9WgXcQ')])).toContain('Play all')
+    expect(html([row('dQw4w9WgXcQ')])).toContain('Shuffle')
+    expect(html([row('wubby:x.mp4')])).not.toContain('Play all')
+    expect(html([])).not.toContain('Play all')
+  })
+})
+
 describe('focus when a row leaves', () => {
   it('stays at the same place in the list', () => {
     expect(rowToFocus(2, 5)).toBe(2)
