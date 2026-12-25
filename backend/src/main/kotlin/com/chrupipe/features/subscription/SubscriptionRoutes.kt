@@ -3,7 +3,7 @@ package com.chrupipe.features.subscription
 import com.chrupipe.services.youtube.rethrowGateRefusal
 import com.chrupipe.models.*
 import com.chrupipe.services.youtube.ChannelLookup
-import com.chrupipe.services.HomeRecommender
+import com.chrupipe.features.video.HomeRecommender
 import io.ktor.http.*
 import io.ktor.server.application.*
 import io.ktor.server.request.*

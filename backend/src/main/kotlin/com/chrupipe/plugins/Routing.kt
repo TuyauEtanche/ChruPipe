@@ -23,6 +23,16 @@ import com.chrupipe.features.library.playlistRoutes
 import com.chrupipe.features.library.watchlistRoutes
 import com.chrupipe.features.subscription.feedRoutes
 import com.chrupipe.features.subscription.subscriptionRoutes
+import com.chrupipe.features.search.searchRoutes
+import com.chrupipe.features.video.channelRoutes
+import com.chrupipe.features.video.commentRoutes
+import com.chrupipe.features.video.hiddenVideoRoutes
+import com.chrupipe.features.video.playlistContextRoutes
+import com.chrupipe.features.video.queueRoutes
+import com.chrupipe.features.video.servicesRoutes
+import com.chrupipe.features.video.streamRoutes
+import com.chrupipe.features.video.trendingRoutes
+import com.chrupipe.features.video.youtubePlaylistRoutes
 
 fun Application.configureRouting() {
     routing {

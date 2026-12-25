@@ -1,6 +1,6 @@
 package com.chrupipe
 
-import com.chrupipe.services.VideoSearch
+import com.chrupipe.features.search.VideoSearch
 import io.ktor.client.request.*
 import io.ktor.client.statement.*
 import io.ktor.http.*

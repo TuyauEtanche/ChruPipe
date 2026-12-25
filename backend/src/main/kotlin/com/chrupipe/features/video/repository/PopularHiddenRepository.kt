@@ -1,8 +1,8 @@
-package com.chrupipe.database.repositories
+package com.chrupipe.features.video.repository
 
-import com.chrupipe.database.tables.PopularHiddenChannelsTable
-import com.chrupipe.models.HiddenChannel
-import com.chrupipe.util.Popular
+import com.chrupipe.features.video.HiddenChannel
+import com.chrupipe.features.video.Popular
+import com.chrupipe.features.video.PopularHiddenChannelsTable
 import com.chrupipe.database.readTransaction
 import org.jetbrains.exposed.sql.*
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq

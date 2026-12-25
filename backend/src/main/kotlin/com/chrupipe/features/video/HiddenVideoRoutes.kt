@@ -1,7 +1,7 @@
-package com.chrupipe.routes
+package com.chrupipe.features.video
 
-import com.chrupipe.database.repositories.HiddenVideosRepository
-import com.chrupipe.models.HideVideoRequest
+import com.chrupipe.features.video.repository.HiddenVideosRepository
+import com.chrupipe.routes.userId
 import io.ktor.http.*
 import io.ktor.server.application.*
 import io.ktor.server.request.*
