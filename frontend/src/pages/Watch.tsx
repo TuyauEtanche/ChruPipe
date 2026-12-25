@@ -18,7 +18,7 @@
 
 import { isVisible } from '../utils/visibleVideos'
 import { useParams, useSearchParams } from 'react-router-dom'
-import { useEffect, useRef, useState, useMemo } from 'react'
+import { useRef, useState, useMemo } from 'react'
 import {
   useStream, useComments,
   useSubscribe, useSubscriptions, useUnsubscribe,
@@ -34,6 +34,7 @@ import { SaveVideoButton } from '../offline/SaveButtons'
 import { useAuth } from '../components/auth/AuthGate'
 import { videoUnavailableReason } from '../api/client'
 import { useWatchProgress } from '../hooks/useWatchProgress'
+import { usePictureInPicture } from '../hooks/usePictureInPicture'
 import { useRotateFullscreen } from '../hooks/useRotateFullscreen'
 import { useAnimatedFullscreen } from '../hooks/useAnimatedFullscreen'
 import { startSecondsParam } from '../features/podcast/podcast'
@@ -98,7 +99,6 @@ export default function Watch() {
 
   const [showComments, setShowComments] = useState(false)
   const [showPlaylistModal, setShowPlaylistModal] = useState(false)
-  const [isPiP, setIsPiP] = useState(false)
   const [skippedCount, setSkippedCount] = useState(0) // how many segments skipped this session
 
   // ─── SponsorBlock ─────────────────────────────────────────
@@ -173,33 +173,7 @@ export default function Watch() {
     startAt: startSecondsParam(searchParams.get('t')),
   })
 
-  // ─────────────────────────────────────────────────────────
-  // Picture-in-Picture toggle
-  // ─────────────────────────────────────────────────────────
-  const handlePiP = async () => {
-    if (!videoRef.current) return
-
-    try {
-      if (document.pictureInPictureElement) {
-        // Exit PiP if already active
-        await document.exitPictureInPicture()
-        setIsPiP(false)
-      } else {
-        // Request PiP — browser shows a small floating window
-        await videoRef.current.requestPictureInPicture()
-        setIsPiP(true)
-      }
-    } catch (err) {
-      console.warn('[PiP] Not supported or denied:', err)
-    }
-  }
-
-  // Listen for PiP exit via browser controls (not our button)
-  useEffect(() => {
-    const onPiPLeave = () => setIsPiP(false)
-    document.addEventListener('leavepictureinpicture', onPiPLeave)
-    return () => document.removeEventListener('leavepictureinpicture', onPiPLeave)
-  }, [])
+  const pip = usePictureInPicture(videoRef, videoElementKey ?? '')
 
   // ─────────────────────────────────────────────────────────
   // Watchlist toggle
@@ -377,12 +351,12 @@ export default function Watch() {
         <div className="mt-3 flex items-center gap-2 flex-wrap">
 
           {/* Picture-in-Picture */}
-          {document.pictureInPictureEnabled && (
+          {pip.supported && (
             <button
-              onClick={handlePiP}
+              onClick={() => void pip.toggle()}
               title="Picture in Picture"
               className={`p-2 rounded-lg transition-colors text-sm flex items-center gap-1.5
-                ${isPiP ? 'bg-red-600 text-white' : 'bg-neutral-800 text-neutral-300 hover:bg-neutral-700'}`}
+                ${pip.active ? 'bg-red-600 text-white' : 'bg-neutral-800 text-neutral-300 hover:bg-neutral-700'}`}
             >
               <PictureInPicture2 size={15} />
               <span className="hidden sm:inline">PiP</span>
