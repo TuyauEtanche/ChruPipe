@@ -22,6 +22,8 @@ with open(world["log"], "a") as log:
     log.write("curl " + " ".join(args) + "\n")
 if path == "/version.json":
     print(json.dumps({"version": "9.9.9", "build": world["build"]}))
+elif path == "/api/auth/status":
+    print(world.get("backend", 200), end="")
 elif path == "/manifest.webmanifest":
     print(json.dumps({"name": world.get("name", "StaveCast Dev")}))
 else:
@@ -32,6 +34,8 @@ else:
         body = json.dumps({"isAdmin": world.get("admin", False), "passwordChangeRequired": False})
         jar = args[args.index("-c") + 1]
         open(jar, "w").write("#HttpOnly_dev\tFALSE\t/\tFALSE\t0\tsid\tSECRETCOOKIE\n")
+    if path == "/api/auth/password":
+        status = world.get("change", 204)
     open(args[args.index("-o") + 1], "w").write(body)
     print(status, end="")
 '''
@@ -44,8 +48,12 @@ with open(world["log"], "a") as log:
     log.write("docker " + " ".join(args) + "\n")
 if args[0] == "run":
     out = [a.split(":")[0] for a in args if a.endswith(":/results")][0]
-    if world.get("report") is not None:
+    if world.get("escape"):
+        # A container pointing its report at a file of the server user's
+        os.symlink(world["escape"], os.path.join(out, "report.json"))
+    elif world.get("report") is not None:
         open(os.path.join(out, "report.json"), "w").write(json.dumps(world["report"]))
+    print("request headers: cookie: sid=SECRETCOOKIE")
     if world.get("redeploy"):
         world["build"] = "fffffff"
         json.dump(world, open(os.environ["FAKE_WORLD"], "w"))
@@ -191,6 +199,67 @@ class RunnerTest(unittest.TestCase):
         self.assertNotEqual(done.returncode, 0)
         self.assertNotIn("/api/auth/password", self.calls())
         self.assertIn("SECRETPASS", (self.root / "config/chrupipe-e2e/env").read_text())
+
+    def test_waits_for_the_backend_not_only_the_frontend(self):
+        self.world(build=COMMIT[:7], backend=502)
+        self.run_runner()
+        self.assertEqual(self.results()[0]["tests"][0]["name"], "Dev did not come up")
+        self.assertNotIn("/api/auth/login", self.calls())
+
+    def test_log_holds_no_cookie(self):
+        self.run_runner()
+        log = next(self.state.glob("*/tests.log")).read_text()
+        self.assertIn("[redacted]", log)
+        self.assertNotIn("SECRETCOOKIE", log)
+
+    def test_a_linked_report_is_not_followed(self):
+        other = self.root / "other"
+        other.write_text(json.dumps(report()))
+        self.world(build=COMMIT[:7], escape=str(other))
+        self.run_runner()
+        self.assertEqual(self.statuses(), ["failed"])
+        self.assertEqual(json.loads(other.read_text()), report())
+
+    def test_a_screenshot_outside_the_folder_is_dropped(self):
+        for path in ("/results/../result.json", "/etc/hostname", "/results/link.png"):
+            found = report("unexpected")
+            found["suites"][0]["specs"][0]["tests"][0]["results"][0]["attachments"] = [{"name": "screenshot", "path": path}]
+            self.world(build=COMMIT[:7], report=found, exit=1)
+            self.run_runner("--now")
+            run = sorted(self.state.glob("*/result.json"))[-1]
+            (run.parent / "files/link.png").unlink(missing_ok=True)
+            self.assertIsNone(json.loads(run.read_text())["tests"][0]["screenshot"], path)
+
+    def test_known_failure_is_counted_apart(self):
+        found = report()
+        found["suites"][0]["specs"][0]["tests"][0]["results"][0]["annotations"] = [{"type": "known failure", "description": "#237"}]
+        self.world(build=COMMIT[:7], report=found)
+        done = self.run_runner()
+        self.assertEqual(self.statuses(), ["known failure"])
+        self.assertIn("0 passed, 0 passed on retry, 0 failed, 0 not checked, 1 known failure", done.stdout)
+
+    def test_a_stale_mark_is_reported(self):
+        found = report()
+        found["suites"][0]["specs"][0]["tests"][0]["results"][0]["annotations"] = [{"type": "stale mark", "description": "remove it"}]
+        self.world(build=COMMIT[:7], report=found)
+        done = self.run_runner()
+        self.assertEqual(self.statuses(), ["passed"])
+        self.assertIn("remove it", done.stdout)
+
+    def test_retry_keeps_the_first_reason(self):
+        found = report("flaky")
+        results = found["suites"][0]["specs"][0]["tests"][0]["results"]
+        results.insert(0, {"errors": [{"message": "first try broke"}]})
+        self.world(build=COMMIT[:7], report=found)
+        self.run_runner()
+        self.assertEqual(self.results()[0]["tests"][0]["reason"], "first try broke")
+
+    def test_setup_keeps_the_new_password_when_the_reply_is_lost(self):
+        self.world(build=COMMIT[:7], change="000")
+        done = self.setup_profile()
+        self.assertNotEqual(done.returncode, 0)
+        self.assertIn("env.new", done.stderr)
+        self.assertTrue((self.root / "config/chrupipe-e2e/env.new").exists())
 
     def test_keeps_ten_runs(self):
         for n in range(12):

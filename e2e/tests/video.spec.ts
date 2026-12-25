@@ -5,10 +5,11 @@ import { expectPlaying, media } from '../lib/media'
 test('a video plays, changes quality and keeps its place', async ({ page }) => {
   await page.goto(`/watch/${content.video}`)
   const before = await expectPlaying(page, { video: true })
-  const other = page.getByRole('button', { name: /^(360|480)p$/ }).first()
-  const label = await other.innerText()
-  await other.click()
-  await expect.poll(async () => (await media(page))?.width ?? 0, { message: `${label} never showed` }).toBeGreaterThan(0)
+  // A quality other than the one showing, so the switch can be seen in the picture's height
+  const label = before.height === 360 ? '480p' : '360p'
+  await page.getByRole('button', { name: label, exact: true }).click()
+  await expect.poll(async () => (await media(page))?.height, { message: `${label} never showed`, timeout: 40_000 })
+    .toBe(parseInt(label))
   const after = await expectPlaying(page, { video: true })
   expect(after.time, 'went back after the quality change').toBeGreaterThan(before.time - 5)
   expect(after.time, 'jumped after the quality change').toBeLessThan(before.time + 45)
@@ -19,6 +20,8 @@ test('Audio only on and off keeps playing', async ({ page }) => {
   const before = await expectPlaying(page, { video: true })
   const audioOnly = page.getByRole('button', { name: 'Background audio only' })
   await audioOnly.click()
+  // The same player, now without a picture
+  await expect.poll(async () => (await media(page))?.width, { message: 'still showing a picture', timeout: 40_000 }).toBe(0)
   const sound = await expectPlaying(page)
   expect(sound.time).toBeGreaterThan(before.time - 5)
   await audioOnly.click()

@@ -54,6 +54,8 @@ Type=oneshot
 User=$run_as
 WorkingDirectory=$repo_dir
 Nice=10
+# Longer than the wait, the build and the 20 minute test limit together
+TimeoutStartSec=40min
 ExecStart=/usr/bin/env bash $repo_dir/deploy/run-e2e.sh
 UNIT
 

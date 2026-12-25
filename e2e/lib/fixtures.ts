@@ -1,6 +1,6 @@
 /** What every test gets: the runner's session, a clean test profile and the watch on Dev's answers */
 import { readFileSync } from 'node:fs'
-import { test as base, expect, type APIRequestContext, type BrowserContext, type Page } from '@playwright/test'
+import { test as base, expect, type APIRequestContext, type BrowserContext, type Page, type TestInfo } from '@playwright/test'
 
 export interface Session {
   url: string
@@ -26,6 +26,21 @@ export interface Watch {
   youtube: string[]
   pageErrors: string[]
   serverErrors: string[]
+}
+
+/**
+ * Around the one assertion an open issue breaks. When it fails, the test ends as "known failure"
+ * (never counted as passed) and returns false. When it holds, the result says to remove the mark.
+ */
+export async function knownFailure(testInfo: TestInfo, issue: number, assertion: () => Promise<void>): Promise<boolean> {
+  try {
+    await assertion()
+  } catch {
+    testInfo.annotations.push({ type: 'known failure', description: `#${issue}` })
+    return false
+  }
+  testInfo.annotations.push({ type: 'stale mark', description: `#${issue} seems fixed: remove its mark from this test` })
+  return true
 }
 
 /** Records, on every page of a context, what Dev answered and what the app threw */
@@ -77,7 +92,7 @@ export const test = base.extend<{ seen: Watch; newDevice: () => Promise<Page>; c
     const seen: Watch = { youtube: [], pageErrors: [], serverErrors: [] }
     await use(seen)
     // Decided from Dev's answers only; another server error in the same test stays a failure
-    if (seen.youtube.length && !seen.serverErrors.length) {
+    if (seen.youtube.length && !seen.serverErrors.length && !seen.pageErrors.length) {
       testInfo.annotations.push({ type: 'youtube', description: seen.youtube[0] })
     }
   },

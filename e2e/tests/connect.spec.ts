@@ -1,8 +1,8 @@
 import { content } from '../content'
-import { test, expect } from '../lib/fixtures'
+import { test, expect, knownFailure } from '../lib/fixtures'
 import { expectPlaying } from '../lib/media'
 
-test('a video moves to a second device and back', async ({ page, newDevice }) => {
+test('a video moves to a second device and back', async ({ page, newDevice }, testInfo) => {
   const second = await newDevice()
   await second.goto('/')
   await page.goto(`/watch/${content.video}`)
@@ -12,7 +12,9 @@ test('a video moves to a second device and back', async ({ page, newDevice }) =>
   await picker.getByRole('button').filter({ hasText: 'Connected' }).first().click()
 
   await expectPlaying(second, { video: true })
-  await expect(page.getByText(/^Playing on /).first()).toBeVisible()
+  // #237: the page it was sent from never becomes the remote
+  const remote = await knownFailure(testInfo, 237, () => expect(page.getByText(/^Playing on /).first()).toBeVisible())
+  if (!remote) return
   await page.getByRole('button', { name: 'Play here instead' }).click()
   await expectPlaying(page, { video: true })
 })

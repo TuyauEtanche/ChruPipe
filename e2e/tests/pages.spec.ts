@@ -20,15 +20,16 @@ const pages: [string, string, (page: Page) => ReturnType<Page['locator']>][] = [
   // A new profile follows nobody, so Home says so instead of listing videos
   ['Home', '/', page => page.getByRole('heading', { name: 'New for you' }).or(page.getByRole('button', { name: /popular/i }))],
   ['Popular', '/popular', heading(/Trending/)],
-  ['Search', `/search?q=${encodeURIComponent(content.search)}&service=youtube`, page => page.getByText('Results for')],
+  ['Search', `/search?q=${encodeURIComponent(content.search)}&service=youtube`, page => page.locator('main h3')],
   ['Channel', `/channel?url=${encodeURIComponent(content.channelUrl)}`, page => page.locator('main h1')],
   ['Library', '/library', heading('Library')],
   ['Music Home', '/music', page => page.getByRole('navigation', { name: 'Show on Home' })],
-  ['Music Search', `/music/search?q=${encodeURIComponent(content.musicSearch)}`, page => page.getByRole('tablist', { name: 'Result type' })],
+  ['Music Search', `/music/search?q=${encodeURIComponent(content.musicSearch)}&type=songs`, page => page.getByRole('button', { name: /^More for / })],
   ['Music Library', '/music/library', heading('Your Library')],
   ['Artist', `/music/artist/${content.artist}`, heading('Top songs')],
   ['Album', `/music/collection?url=${encodeURIComponent(content.album)}`, page => page.locator('main').getByRole('button', { name: 'Shuffle' })],
-  ['Podcasts', '/music?show=podcasts', page => page.getByRole('navigation', { name: 'Show on Home' })],
+  // The test profile follows nothing at this point, so the filter offers to find shows
+  ['Podcasts', '/music?show=podcasts', page => page.getByRole('link', { name: 'Find podcasts' })],
   ['Settings', '/settings', heading('Settings')],
 ]
 

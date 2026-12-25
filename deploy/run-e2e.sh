@@ -30,9 +30,12 @@ cleanup() {
 
 # api METHOD PATH: the request body comes from stdin, the reply goes to $work/reply; prints the status
 api() {
-  curl -sS --max-time 20 -o "$work/reply" -w '%{http_code}' -b "$jar" -c "$jar" \
+  local code
+  # On a lost connection curl prints a status of its own and fails: keep just one
+  code="$(curl -sS --max-time 20 -o "$work/reply" -w '%{http_code}' -b "$jar" -c "$jar" \
     -H 'X-Requested-With: ChruPipe' -H 'Content-Type: application/json' \
-    -X "$1" --data-binary @- "$api_url$2" 2>/dev/null || echo 000
+    -X "$1" --data-binary @- "$api_url$2" 2>/dev/null)" || code=000
+  echo "$code"
 }
 
 # json_get FIELD: a field of the last reply, empty when it isn't there
@@ -55,6 +58,13 @@ served() { # served FIELD: a field of /version.json
     python3 -I -c 'import json,sys
 try: print(json.load(sys.stdin).get(sys.argv[1]) or "")
 except Exception: print("")' "$1"
+}
+
+# The frontend serves /version.json before the backend is up (and an update stops the backend
+# for its backup while the old build is still served), so both must answer
+ready() { # ready BUILD
+  [[ "$(served build)" == "$1" ]] &&
+    [[ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$api_url/api/auth/status" 2>/dev/null)" == 200 ]]
 }
 
 sign_in() { # sign_in USERNAME PASSWORD: prints the status
@@ -88,6 +98,9 @@ setup() {
   status="$(E2E_C="$password" E2E_N="$new_password" python3 -I -c 'import json,os
 print(json.dumps({"currentPassword": os.environ["E2E_C"], "newPassword": os.environ["E2E_N"]}))' |
     api POST /api/auth/password)"
+  if [[ "$status" == 000 ]]; then
+    die "no reply to the password change, so it may or may not have happened. The new password is kept in $config_dir/env.new: if the temporary one no longer works, rename that file to env."
+  fi
   [[ "$status" == 204 ]] || { rm -f "$config_dir/env.new"; die "could not change the password (HTTP $status)."; }
   mv "$config_dir/env.new" "$config_dir/env"
   rm -f "$state_dir/sign-in-refused"
@@ -129,9 +142,9 @@ run() {
   run_dir="$state_dir/$(date -u +%Y%m%dT%H%M%SZ)-${commit:0:7}"
   mkdir -p "$run_dir"
 
-  until [[ "$(served build)" == "${commit:0:7}" ]]; do
+  until ready "${commit:0:7}"; do
     if ((waited >= wait_max)); then
-      failed_run "Dev did not come up" "$api_url did not report ${commit:0:7} within $wait_max s"
+      failed_run "Dev did not come up" "$api_url did not serve ${commit:0:7} with its backend up within $wait_max s"
       finish_run
       return 0
     fi
@@ -184,15 +197,21 @@ PY
     return 0
   fi
   container="chrupipe-e2e-$$"
-  timeout 20m docker run --name "$container" --rm --init --ipc=host --memory 2g --cpus 2 \
+  # The container can write to this folder only; nothing the host writes goes in it
+  mkdir -p "$run_dir/files"
+  set +e
+  timeout -k 30 20m docker run --name "$container" --rm --init --shm-size=1g --memory 2g --cpus 2 \
     --cap-drop ALL --security-opt no-new-privileges --user "$(id -u):$(id -g)" -e HOME=/tmp \
-    -v "$work/session.json:/session/session.json:ro" -v "$run_dir:/results" \
-    "$image" >"$run_dir/tests.log" 2>&1 || exit_code=$?
+    -v "$work/session.json:/session/session.json:ro" -v "$run_dir/files:/results" \
+    "$image" 2>&1 |
+    python3 -I "$repo_dir/deploy/e2e-result.py" --redact "$work/session.json" >"$run_dir/tests.log"
+  exit_code=${PIPESTATUS[0]}
+  set -e
   docker rm -f "$container" >/dev/null 2>&1 || true
   container=""
 
   # A deploy during the run: these results belong to neither build
-  if [[ "$(served build)" != "${commit:0:7}" || "$(cat "$dev_dir/.git/chrupipe-deployed-commit")" != "$commit" ]]; then
+  if ! ready "${commit:0:7}" || [[ "$(cat "$dev_dir/.git/chrupipe-deployed-commit")" != "$commit" ]]; then
     echo "Dev changed during the run; thrown away, the next run tests the new build."
     rm -rf "$run_dir"
     return 0

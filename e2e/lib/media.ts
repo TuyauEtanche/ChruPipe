@@ -5,6 +5,7 @@ export interface Media {
   time: number
   duration: number
   width: number
+  height: number
   video: boolean
 }
 
@@ -14,7 +15,7 @@ export function media(page: Page): Promise<Media | null> {
     const all = [...((window as unknown as { __media?: Set<HTMLMediaElement> }).__media ?? []), ...document.querySelectorAll('video')]
     const playing = all.filter(m => !m.paused && m.duration > 30).sort((a, b) => b.duration - a.duration)[0]
     return playing
-      ? { time: playing.currentTime, duration: playing.duration, width: (playing as HTMLVideoElement).videoWidth ?? 0, video: playing instanceof HTMLVideoElement }
+      ? { time: playing.currentTime, duration: playing.duration, width: (playing as HTMLVideoElement).videoWidth ?? 0, height: (playing as HTMLVideoElement).videoHeight ?? 0, video: playing instanceof HTMLVideoElement }
       : null
   })
 }

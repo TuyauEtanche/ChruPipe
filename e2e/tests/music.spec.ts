@@ -5,8 +5,8 @@ import { expectPlaying } from '../lib/media'
 
 const nowPlaying = (page: Page) => page.getByRole('button', { name: /^Now playing: / })
 
-/** Next five times quickly ends on one song that plays and stays (#227) */
-async function fiveNexts(page: Page) {
+/** Next five times quickly ends on one song that plays and stays (#227); returns its label */
+async function fiveNexts(page: Page): Promise<string> {
   await expectPlaying(page)
   // On a phone, Next is only in the full player, not in the mini bar
   await nowPlaying(page).click()
@@ -19,6 +19,7 @@ async function fiveNexts(page: Page) {
   await page.waitForTimeout(10_000)
   expect(await nowPlaying(page).getAttribute('aria-label'), 'the list kept running on').toBe(song)
   await expectPlaying(page)
+  return song!
 }
 
 test('Play all and Shuffle survive five quick Nexts', async ({ page, context }) => {
@@ -27,7 +28,10 @@ test('Play all and Shuffle survive five quick Nexts', async ({ page, context }) 
   await page.goto(`/music/playlist/${id}`)
   const header = page.locator('main')
   await header.getByRole('button', { name: 'Play', exact: true }).click()
-  await fiveNexts(page)
+  // Five Nexts from the first of six songs end on the sixth
+  expect(await fiveNexts(page)).toContain(`Now playing: ${content.songs[5].title} by `)
   await header.getByRole('button', { name: 'Shuffle', exact: true }).first().click()
-  await fiveNexts(page)
+  await expectPlaying(page)
+  const first = await nowPlaying(page).getAttribute('aria-label')
+  expect(await fiveNexts(page), 'Next did not change the song').not.toBe(first)
 })
