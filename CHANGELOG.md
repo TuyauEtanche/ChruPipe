@@ -6,6 +6,12 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.76.2 — 2026-12-25
+
+- Shuffle or Play on a list no longer runs through every song when you were
+  further into the last track than the new songs are long (#227).
+- Songs you skip stop downloading, so they no longer hold back the next one.
+
 ## 2.76.0 — 2026-12-25
 
 - Prototype: on a phone held upright, the fullscreen button turns a wide video
