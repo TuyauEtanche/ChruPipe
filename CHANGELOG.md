@@ -10,8 +10,7 @@ menu. When releasing, bump `version` in `frontend/package.json` and
 
 - Fixed: Audio only could stay silent, or stop after about a minute, while the
   timer kept moving. YouTube refuses some of its plain sound files after the
-  first megabyte, so Audio only now plays the same kind of sound as the video
-  does, which was never refused (#239).
+  first megabyte, so Audio only now plays the same sound as the video does (#239).
 
 ## 2.76.7 — 2026-12-25
 
