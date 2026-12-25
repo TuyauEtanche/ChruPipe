@@ -49,7 +49,7 @@ export function EpisodeCompactRow({
             {isNew && <span data-testid="new-dot" role="img" aria-label="New episode" className="h-2 w-2 shrink-0 rounded-full bg-blue-500" />}
             <span className="truncate">{episode.title}</span>
           </span>
-          <span className="mt-0.5 flex items-center gap-2 text-xs text-neutral-400">
+          <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-neutral-400">
             <span className="flex min-w-0">
               <span className="truncate">{showTitle}</span>
               {meta && <span className="shrink-0 whitespace-pre"> · {meta}</span>}
