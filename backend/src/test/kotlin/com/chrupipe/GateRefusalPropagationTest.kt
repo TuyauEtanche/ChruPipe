@@ -6,9 +6,9 @@ import com.chrupipe.features.subscription.FeedChannelStateTable
 import org.jetbrains.exposed.sql.selectAll
 import com.chrupipe.services.youtube.VideoLookup
 import com.chrupipe.services.youtube.ChannelLookup
-import com.chrupipe.services.VideoSearch
-import com.chrupipe.services.PopularVideos
-import com.chrupipe.services.VideoComments
+import com.chrupipe.features.search.VideoSearch
+import com.chrupipe.features.video.PopularVideos
+import com.chrupipe.features.video.VideoComments
 import com.chrupipe.features.subscription.FeedRefresher
 import com.chrupipe.services.youtube.*
 import io.ktor.client.request.*

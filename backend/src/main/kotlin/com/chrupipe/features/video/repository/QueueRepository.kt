@@ -1,6 +1,6 @@
-package com.chrupipe.database.repositories
+package com.chrupipe.features.video.repository
 
-import com.chrupipe.database.tables.QueueTable
+import com.chrupipe.features.video.QueueTable
 import com.chrupipe.services.ConnectVideo
 import kotlinx.serialization.Serializable
 import com.chrupipe.database.readTransaction

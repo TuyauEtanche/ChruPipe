@@ -1,5 +1,5 @@
 /**
- * YouTubeRoutes.kt (now: ExtractionRoutes.kt in behaviour)
+ * VideoRoutes.kt
  *
  * API routes that call NewPipeExtractor via the services below.
  * All routes now support a `service` query param to target different platforms.
@@ -12,19 +12,16 @@
  *   GET /services                              → list all supported services
  */
 
-package com.chrupipe.routes
+package com.chrupipe.features.video
 
 import com.chrupipe.services.youtube.rethrowGateRefusal
-import com.chrupipe.database.repositories.PopularHiddenRepository
-import com.chrupipe.models.HideChannelRequest
-import com.chrupipe.models.ServiceInfoModel
+import com.chrupipe.features.video.repository.PopularHiddenRepository
+import com.chrupipe.routes.safeForLog
+import com.chrupipe.routes.userId
 import com.chrupipe.services.ChannelBrowse
 import com.chrupipe.services.youtube.VideoLookup
 import com.chrupipe.services.youtube.ChannelLookup
 import com.chrupipe.services.youtube.SupportedServices
-import com.chrupipe.services.VideoSearch
-import com.chrupipe.services.PopularVideos
-import com.chrupipe.services.VideoComments
 import com.chrupipe.services.youtube.YouTubeIds
 import com.chrupipe.services.PageTokenGoneException
 import com.chrupipe.services.StreamExtractionErrorClassifier
@@ -50,32 +47,6 @@ fun Route.servicesRoutes() {
             )
         }
         call.respond(services)
-    }
-}
-
-/**
- * Search — supports all services via ?service= param.
- * GET /search?q=lofi
- * GET /search?q=lofi&service=soundcloud
- */
-fun Route.searchRoutes() {
-    get("/search") {
-        val query = call.parameters["q"]
-            ?: return@get call.respond(HttpStatusCode.BadRequest, "Missing query parameter 'q'")
-        val service = call.parameters["service"] ?: "youtube"
-        val results = VideoSearch.search(query, service)
-        call.respond(results)
-    }
-
-    // Autocomplete for the search box: GET /search/suggestions?q=lo&service=youtube
-    // Returns a JSON array of strings; a failing source answers 502 (the app then just shows no suggestions).
-    get("/search/suggestions") {
-        val query = call.parameters["q"] ?: ""
-        val service = call.parameters["service"] ?: "youtube"
-        runCatching { VideoSearch.suggestions(query, service) }.fold(
-            onSuccess = { call.respond(it) },
-            onFailure = { it.rethrowGateRefusal(); call.respond(HttpStatusCode.BadGateway, mapOf("error" to "Suggestions are unavailable right now.")) },
-        )
     }
 }
 

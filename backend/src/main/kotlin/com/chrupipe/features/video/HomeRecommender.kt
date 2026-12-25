@@ -1,4 +1,4 @@
-package com.chrupipe.services
+package com.chrupipe.features.video
 
 import com.chrupipe.features.subscription.repository.FeedRepository
 import com.chrupipe.features.library.repository.HistoryRepository

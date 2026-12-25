@@ -1,6 +1,7 @@
-package com.chrupipe.routes
+package com.chrupipe.features.video
 
-import com.chrupipe.database.repositories.QueueRepository
+import com.chrupipe.features.video.repository.QueueRepository
+import com.chrupipe.routes.userId
 import com.chrupipe.services.ConnectCommand
 import com.chrupipe.services.ConnectVideo
 import com.chrupipe.services.PlaybackHub

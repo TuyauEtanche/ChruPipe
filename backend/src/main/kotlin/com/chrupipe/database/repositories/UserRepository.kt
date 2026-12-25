@@ -27,6 +27,9 @@ import com.chrupipe.features.library.PlaylistItemsTable
 import com.chrupipe.features.library.PlaylistsTable
 import com.chrupipe.features.library.WatchlistTable
 import com.chrupipe.features.subscription.SubscriptionsTable
+import com.chrupipe.features.video.QueueTable
+import com.chrupipe.features.video.repository.HiddenVideosRepository
+import com.chrupipe.features.video.repository.PopularHiddenRepository
 
 /**
  * Profiles, passwords and login sessions.
@@ -171,7 +174,7 @@ object UserRepository {
         HistoryTable.deleteWhere { HistoryTable.userId eq userId }
         WatchlistTable.deleteWhere { WatchlistTable.userId eq userId }
         QueueTable.deleteWhere { QueueTable.userId eq userId }
-        com.chrupipe.services.PlaylistContextStore.forget(userId) // in-memory Play all order
+        com.chrupipe.features.video.PlaylistContextStore.forget(userId) // in-memory Play all order
         val playlistIds = PlaylistsTable.select(PlaylistsTable.id)
             .where { PlaylistsTable.userId eq userId }
             .map { it[PlaylistsTable.id] }

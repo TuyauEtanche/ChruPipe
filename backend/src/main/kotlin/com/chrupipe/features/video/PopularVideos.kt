@@ -1,11 +1,9 @@
-package com.chrupipe.services
+package com.chrupipe.features.video
 
-import com.chrupipe.models.PopularPage
 import com.chrupipe.models.VideoModel
 import com.chrupipe.services.youtube.SupportedServices.SUPPORTED_SERVICES
 import com.chrupipe.services.youtube.YouTubeIds.extractId
 import com.chrupipe.services.youtube.rethrowGateRefusal
-import com.chrupipe.util.Popular
 import com.chrupipe.util.StorageSettingsRepository
 import com.chrupipe.util.isMembersOnlyVideo
 import com.chrupipe.util.looksLikeShort

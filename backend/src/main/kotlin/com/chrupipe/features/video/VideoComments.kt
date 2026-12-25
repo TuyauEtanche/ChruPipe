@@ -1,7 +1,6 @@
-package com.chrupipe.services
+package com.chrupipe.features.video
 
-import com.chrupipe.models.CommentModel
-import com.chrupipe.models.CommentsModel
+import com.chrupipe.services.ServiceHosts
 import com.chrupipe.services.youtube.YouTubeIds.extractId
 import com.chrupipe.services.youtube.rethrowGateRefusal
 import org.schabi.newpipe.extractor.comments.CommentsInfo

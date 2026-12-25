@@ -1,8 +1,7 @@
-package com.chrupipe.routes
+package com.chrupipe.features.video
 
 import com.chrupipe.services.youtube.YouTubeIds
-import com.chrupipe.services.PlaylistContextDto
-import com.chrupipe.services.PlaylistContextStore
+import com.chrupipe.routes.userId
 import io.ktor.http.*
 import io.ktor.server.application.*
 import io.ktor.server.request.*

@@ -37,6 +37,9 @@ import com.chrupipe.features.library.WatchlistTable
 import com.chrupipe.features.subscription.FeedChannelStateTable
 import com.chrupipe.features.subscription.FeedVideosTable
 import com.chrupipe.features.subscription.SubscriptionsTable
+import com.chrupipe.features.video.HiddenVideosTable
+import com.chrupipe.features.video.PopularHiddenChannelsTable
+import com.chrupipe.features.video.QueueTable
 
 /**
  * A transaction for work that only reads. It doesn't take SQLite's write lock, so it doesn't wait
