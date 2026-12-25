@@ -4,21 +4,21 @@
  * podcast link). Reads ?q= and ?type= from the URL so results
  * survive going back.
  */
-import { chipClass } from '../components/ui/chip'
+import { chipClass } from '../../components/ui/chip'
 import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { Search, X } from 'lucide-react'
-import { apiErrorMessage, musicApi } from '../api/client'
-import type { MusicSearchType } from '../types'
-import { LoadingSpinner, ErrorMessage } from '../components/common'
-import { thumbnailUrl } from '../utils/playback'
-import TrackRow from '../player/TrackRow'
-import PodcastResults from '../features/podcast/PodcastSearch'
-import CollectionGrid from '../music/CollectionGrid'
-import OtherSideSearch from '../components/layout/OtherSideSearch'
-import { artistPath } from '../music/library'
-import { playSong } from '../player/player'
+import { apiErrorMessage, musicApi } from '../../api/client'
+import type { MusicSearchType } from '../../types'
+import { LoadingSpinner, ErrorMessage } from '../../components/common'
+import { thumbnailUrl } from '../../utils/playback'
+import TrackRow from '../../player/TrackRow'
+import PodcastResults from '../podcast/PodcastSearch'
+import CollectionGrid from './CollectionGrid'
+import OtherSideSearch from '../../components/layout/OtherSideSearch'
+import { artistPath } from './library'
+import { playSong } from '../../player/player'
 
 /** Podcasts are searched on their own endpoint, not YouTube Music's */
 type SearchTab = MusicSearchType | 'podcasts'

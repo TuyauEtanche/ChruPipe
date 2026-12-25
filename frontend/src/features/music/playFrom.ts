@@ -2,9 +2,9 @@
  * The play buttons on Home's tiles and cards: fetch the list's songs, then
  * play them from the top. `sourceOf` (tested) reads what a page link is.
  */
-import { musicApi } from '../api/client'
-import type { MusicTrack } from '../types'
-import { playTracks } from '../player/player'
+import { musicApi } from '../../api/client'
+import type { MusicTrack } from '../../types'
+import { playTracks } from '../../player/player'
 
 export type PlaySource =
   | { kind: 'liked' }

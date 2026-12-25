@@ -104,13 +104,13 @@ describe('the list name kept with the queue', () => {
     lists.playlist.mockResolvedValue({ name: 'Mine', entries: tracks.map(track => ({ track })) })
     lists.collection.mockResolvedValue({ title: 'Album', tracks })
     lists.artist.mockResolvedValue({ name: 'Band', topSongs: tracks })
-    const { playFrom } = await import('../music/playFrom')
+    const { playFrom } = await import('../features/music/playFrom')
     for (const [to, title] of [['/music/liked', 'Liked songs'], ['/music/playlist/3', 'Mine'],
       ['/music/collection?url=u', 'Album'], ['/music/artist/c', 'Band']]) {
       expect(await playFrom(to)).toBe(true)
       expect(named()).toEqual({ title, to, ids: ['a', 'b'] })
     }
-    const { playShuffled } = await import('../music/ListHeader')
+    const { playShuffled } = await import('../components/library/ListHeader')
     playShuffled(tracks, from)
     expect(named()).toMatchObject(from)
     expect([...named()!.ids].sort()).toEqual(['a', 'b'])

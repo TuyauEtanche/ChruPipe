@@ -7,7 +7,7 @@ import { Link, useLocation } from 'react-router-dom'
 import clsx from 'clsx'
 import { useModeStore } from '../../mode/appMode'
 import { SIDES, type Tab } from '../../mode/sides'
-import CreateSheet from '../../music/CreateSheet'
+import CreateSheet from '../../features/music/CreateSheet'
 
 const tabClass = (active: boolean) => clsx(
   'flex min-h-11 flex-col items-center gap-1 pt-2 pb-1.5 text-[11px] font-medium transition-colors',

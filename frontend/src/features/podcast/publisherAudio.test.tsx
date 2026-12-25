@@ -13,7 +13,7 @@ vi.mock('../../player/useMusicStore', () => {
 })
 vi.mock('../../player/player', () => Object.fromEntries(['cancelSleepTimer', 'cycleRate', 'forward', 'rewind', 'sleepAtEndOfTrack', 'startSleepTimer', 'toggle',
   'next', 'setNowPlayingOpen', 'playNext', 'addToQueue', 'startRadio'].map(n => [n, vi.fn()])))
-vi.mock('../../music/library', () => ({ useIsLiked: () => false, useToggleLike: () => ({ mutate: () => {} }), addToMusicPlaylist: vi.fn(), artistPath: () => '/a' }))
+vi.mock('../music/library', () => ({ useIsLiked: () => false, useToggleLike: () => ({ mutate: () => {} }), addToMusicPlaylist: vi.fn(), artistPath: () => '/a' }))
 vi.mock('../../player/DevicesButton', () => ({ DevicesButton: () => null }))
 vi.mock('../../mode/appMode', () => ({ useModeStore: () => 'music' }))
 vi.mock('../../connect/bottomBanner', () => ({ useBottomBanner: () => 'music' }))

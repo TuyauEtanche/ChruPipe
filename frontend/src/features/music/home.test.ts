@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { artistsToCheck, fromYourArtists, homeShow, quickTiles, radioSeeds, radioTitle, recentSongs } from './home'
 import { sourceOf } from './playFrom'
-import type { MusicArtistPage, MusicCollection, MusicTrack } from '../types'
-import type { LibraryItem } from './yourLibrary'
+import type { MusicArtistPage, MusicCollection, MusicTrack } from '../../types'
+import type { LibraryItem } from '../../components/library/libraryItems'
 
 const track = (id: string, artist: string): MusicTrack => ({ id, title: `Song ${id}`, artist, duration: 100, thumbnailUrl: '' })
 const item = (key: string, kind: LibraryItem['kind']): LibraryItem =>

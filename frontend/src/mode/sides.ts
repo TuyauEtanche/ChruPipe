@@ -5,7 +5,7 @@
  */
 import { Archive, Home, Library, MonitorPlay, Music, Plus, Search, SquarePlay, Users, type LucideIcon } from 'lucide-react'
 import type { UserModel } from '../types'
-import { MUSIC_TAB_PATHS, musicTabFor } from '../music/tabs'
+import { MUSIC_TAB_PATHS, musicTabFor } from '../features/music/tabs'
 import type { AppMode } from './appMode'
 
 /** One tab of the bar at the bottom of phones */

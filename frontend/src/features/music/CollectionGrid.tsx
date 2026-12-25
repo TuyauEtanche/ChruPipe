@@ -1,7 +1,7 @@
 /** Albums and playlists as a grid of covers */
 import { Link } from 'react-router-dom'
-import type { MusicCollection } from '../types'
-import { thumbnailUrl } from '../utils/playback'
+import type { MusicCollection } from '../../types'
+import { thumbnailUrl } from '../../utils/playback'
 
 export function collectionPath(c: { url: string }): string {
   return `/music/collection?url=${encodeURIComponent(c.url)}`

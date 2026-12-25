@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { filterEntries, listToPlay, sortEntries, viewPlaylist } from './playlistView'
-import type { MusicPlaylistEntry } from '../types'
+import type { MusicPlaylistEntry } from '../../types'
 
 const e = (itemId: number, title: string, artist: string): MusicPlaylistEntry => ({
   itemId,

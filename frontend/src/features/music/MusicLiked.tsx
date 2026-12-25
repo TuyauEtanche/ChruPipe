@@ -1,11 +1,11 @@
 /** Your liked songs, newest first */
 import { Heart } from 'lucide-react'
-import { apiErrorMessage } from '../api/client'
-import { ErrorMessage, LoadingSpinner } from '../components/common'
-import TrackRow from '../player/TrackRow'
-import ListHeader from '../music/ListHeader'
-import { playTracks } from '../player/player'
-import { songCount, useLikes } from '../music/library'
+import { apiErrorMessage } from '../../api/client'
+import { ErrorMessage, LoadingSpinner } from '../../components/common'
+import TrackRow from '../../player/TrackRow'
+import ListHeader from '../../components/library/ListHeader'
+import { playTracks } from '../../player/player'
+import { songCount, useLikes } from './library'
 
 export default function MusicLiked() {
   const { data, isLoading, isError, error, refetch } = useLikes()

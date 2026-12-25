@@ -1,6 +1,6 @@
 /** The pages behind the Videos Library: on phones, Back above them (the computer has its menu) */
 import { Outlet } from 'react-router-dom'
-import { BackButton } from '../../music/BackButton'
+import { BackButton } from './BackButton'
 
 export default function LibrarySubpage() {
   return (

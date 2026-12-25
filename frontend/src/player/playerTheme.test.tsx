@@ -21,7 +21,7 @@ vi.mock('./useMusicStore', () => {
 vi.mock('./player', () => ({
   next: vi.fn(), setNowPlayingOpen: vi.fn(), toggle: vi.fn(), rewind: vi.fn(), forward: vi.fn(), REWIND_S: 15, FORWARD_S: 30,
 }))
-vi.mock('../music/library', () => ({ useIsLiked: () => false, useToggleLike: () => ({ mutate: vi.fn() }) }))
+vi.mock('../features/music/library', () => ({ useIsLiked: () => false, useToggleLike: () => ({ mutate: vi.fn() }) }))
 vi.mock('./DevicesButton', () => ({ DevicesButton: () => null }))
 vi.mock('../connect/bottomBanner', () => ({ useBottomBanner: () => 'music' }))
 

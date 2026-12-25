@@ -2,7 +2,7 @@
 import { useMemo } from 'react'
 import { usePlaylists, useSubscriptions, useWatchlist } from '../../hooks'
 import { useMusicStore } from '../../player/useMusicStore'
-import { searchLibrary, sortLibrary } from '../../music/yourLibrary'
+import { searchLibrary, sortLibrary } from './libraryItems'
 import { useAppStore } from '../../store/useAppStore'
 import { videoLibraryItems } from './videoLibrary'
 

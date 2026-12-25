@@ -4,9 +4,9 @@
  */
 import { useEffect, useState } from 'react'
 import { Check, ListMusic, Loader2, Plus, X } from 'lucide-react'
-import { apiErrorMessage, musicApi } from '../api/client'
-import { thumbnailUrl } from '../utils/playback'
-import BottomSheet from '../components/ui/BottomSheet'
+import { apiErrorMessage, musicApi } from '../../api/client'
+import { thumbnailUrl } from '../../utils/playback'
+import BottomSheet from '../../components/ui/BottomSheet'
 import { closePlaylistPicker, songCount, useMusicPlaylists, usePlaylistPicker, useRefreshPlaylists } from './library'
 
 export default function PlaylistPicker() {

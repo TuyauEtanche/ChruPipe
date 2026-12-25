@@ -1,9 +1,9 @@
 /**
  * ChruPipe Music's Home: the chips, the quick tiles at the top and the
- * shelves under them. Pure helpers (tested); the page is pages/Music.tsx.
+ * shelves under them. Pure helpers (tested); the page is ./Music.tsx.
  */
-import type { MusicArtistPage, MusicCollection, MusicTrack } from '../types'
-import type { LibraryItem } from './yourLibrary'
+import type { MusicArtistPage, MusicCollection, MusicTrack } from '../../types'
+import type { LibraryItem } from '../../components/library/libraryItems'
 
 /**
  * The tiles at the top (two columns on phones): Liked songs, then what you

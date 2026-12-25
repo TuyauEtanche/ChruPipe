@@ -15,7 +15,7 @@ vi.mock('./useMusicStore', () => {
   return { useMusicStore, selectCurrentTrack: (s: { queue: unknown[]; index: number }) => s.queue[s.index] ?? null }
 })
 vi.mock('./player', () => ({ ...player, jumpTo: vi.fn(), playTracks: vi.fn(), removeFromQueue: vi.fn() }))
-vi.mock('../music/library', () => ({
+vi.mock('../features/music/library', () => ({
   useIsLiked: () => false, useToggleLike: () => ({ mutate: () => {} }), useFollowed: () => ({ data: [] }),
   useToggleFollow: () => ({ isPending: false, mutate: () => {} }), artistPath: () => '/a', artistIdOf: () => null, isFollowing: () => false,
 }))

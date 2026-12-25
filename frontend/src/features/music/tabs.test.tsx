@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
 import { legacySearchPath, musicTabFor } from './tabs'
-import { TabBarView } from '../components/layout/TabBar'
-import { SIDES } from '../mode/sides'
+import { TabBarView } from '../../components/layout/TabBar'
+import { SIDES } from '../../mode/sides'
 import { artistSearchPath } from './library'
 
 describe('music tab for a page', () => {

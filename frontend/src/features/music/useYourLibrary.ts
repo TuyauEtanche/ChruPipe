@@ -6,14 +6,14 @@
 import { useEffect, useMemo } from 'react'
 import { useLocation } from 'react-router-dom'
 import { useFollowed, useLikes, useMusicPlaylists, useSaved } from './library'
-import { useMusicStore } from '../player/useMusicStore'
-import { usePodcastSubscriptions } from '../features/podcast/podcastData'
-import { useOfflineStore } from '../offline/useOfflineStore'
-import { batchProgress, listProgress } from '../offline/helpers'
+import { useMusicStore } from '../../player/useMusicStore'
+import { usePodcastSubscriptions } from '../podcast/podcastData'
+import { useOfflineStore } from '../../offline/useOfflineStore'
+import { batchProgress, listProgress } from '../../offline/helpers'
 import {
-  downloadingLine, libraryItems, libraryPageOf, rememberOpened, searchLibrary, sortLibrary,
-  type LibraryFilter, type LibrarySort, type ListDownload,
+  downloadingLine, libraryItems, libraryPageOf, rememberOpened, type LibraryFilter,
 } from './yourLibrary'
+import { searchLibrary, sortLibrary, type LibrarySort, type ListDownload } from '../../components/library/libraryItems'
 
 /** `fixed` ignores the chip and order picked in Your Library (Home uses everything, Recents) */
 export function useYourLibrary(searchText = '', fixed?: { filter: LibraryFilter; sort: LibrarySort }) {

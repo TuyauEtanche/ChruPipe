@@ -6,13 +6,13 @@
 import { useLocation, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { Bookmark, ListPlus } from 'lucide-react'
-import { apiErrorMessage, musicApi } from '../api/client'
-import { ErrorMessage, LoadingSpinner } from '../components/common'
-import { thumbnailUrl } from '../utils/playback'
-import TrackRow from '../player/TrackRow'
-import ListHeader, { HeaderButton } from '../music/ListHeader'
-import { playTracks } from '../player/player'
-import { addToMusicPlaylist, isSaved, songCount, useSaved, useToggleSaved } from '../music/library'
+import { apiErrorMessage, musicApi } from '../../api/client'
+import { ErrorMessage, LoadingSpinner } from '../../components/common'
+import { thumbnailUrl } from '../../utils/playback'
+import TrackRow from '../../player/TrackRow'
+import ListHeader, { HeaderButton } from '../../components/library/ListHeader'
+import { playTracks } from '../../player/player'
+import { addToMusicPlaylist, isSaved, songCount, useSaved, useToggleSaved } from './library'
 
 export default function MusicCollection() {
   const [params] = useSearchParams()

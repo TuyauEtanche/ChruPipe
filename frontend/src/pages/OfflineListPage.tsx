@@ -7,7 +7,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-do
 import { ArrowLeft, Play, Shuffle, Trash2 } from 'lucide-react'
 import TrackRow from '../player/TrackRow'
 import { playTracks } from '../player/player'
-import { playShuffled } from '../music/ListHeader'
+import { playShuffled } from '../components/library/ListHeader'
 import { useOfflineStore } from '../offline/useOfflineStore'
 import { removeList } from '../offline/downloader'
 import { listKey } from '../offline/types'
