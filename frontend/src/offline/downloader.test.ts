@@ -30,6 +30,7 @@ import {
 } from './downloader'
 import { getItem, listLists, putItem, putList, readCover, readFile, resetDatabaseForTests } from './db'
 import { refreshOffline, setSongQuality, useOfflineStore } from './useOfflineStore'
+import { onSavedSongRemoved } from './removed'
 import { listKey, offlineKey, type OfflineItem, type OfflineList } from './types'
 
 const OWNER = 7
@@ -99,7 +100,10 @@ describe('saving songs on the phone', () => {
     expect(saved?.bytes).toBe(other.length)
     expect(new Uint8Array(await (await readFile(saved!)).arrayBuffer()).every(b => b === 7)).toBe(true)
 
+    const removed: string[] = []
+    onSavedSongRemoved(id => removed.push(id))
     await removeSaved(key)
+    expect(removed).toEqual([item.id])
     let size = 3_000_000
     vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) =>
       url.includes('hqdefault') ? new Response('', { status: 404 }) : rangeResponse(url, init, new Uint8Array(size++))))
