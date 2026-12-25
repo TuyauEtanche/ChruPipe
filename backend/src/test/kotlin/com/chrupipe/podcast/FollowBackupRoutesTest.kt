@@ -9,6 +9,7 @@ import com.chrupipe.features.podcast.directory.PodcastDirectory
 import com.chrupipe.features.podcast.repository.PodcastSubscriptionRepository
 import com.chrupipe.features.podcast.source.PodcastRefresh
 import com.chrupipe.features.podcast.source.PodcastRefresher
+import com.chrupipe.features.podcast.source.RefreshRequest
 import com.chrupipe.features.podcast.source.SourceType
 import io.ktor.client.statement.*
 import io.ktor.http.*
@@ -17,8 +18,10 @@ import kotlinx.serialization.json.*
 import org.jetbrains.exposed.sql.deleteAll
 import org.jetbrains.exposed.sql.selectAll
 import org.jetbrains.exposed.sql.transactions.transaction
+import org.jetbrains.exposed.sql.update
 import java.io.File
 import java.sql.DriverManager
+import java.time.LocalDateTime
 import kotlin.io.path.createTempDirectory
 import kotlin.test.*
 
@@ -107,6 +110,28 @@ class FollowBackupRoutesTest {
         )).json()
         assertEquals(1, r.number("followsAdded"))
         assertEquals(3, r.number("followsSkipped"))
+    }
+
+    @Test
+    fun `a large import leaves room for other profiles and does not queue a show that is not due`() = withApi {
+        val (me, kid) = ownerAndKid()
+        kid.postJson("/import", file(follow(SourceType.YT_PLAYLIST, Fixtures.SOLVED, ""","title":" """")))
+        assertEquals("Podcast", exported(kid).single().jsonObject["title"]!!.jsonPrimitive.content)
+        val fresh = transaction {
+            PodcastShowsTable.update { it[nextRefreshAt] = LocalDateTime.now().plusDays(1) }
+            PodcastShowsTable.selectAll().single()[PodcastShowsTable.id]
+        }
+        // an empty queue that is much smaller than the import
+        val refresher = PodcastRefresher(source = { ListSource(1) }, queueCapacity = 5)
+        PodcastRefresh.override = refresher
+
+        val others = (1..20).map { follow(SourceType.YT_PLAYLIST, "PLbackup%04d".format(it)) }
+        assertEquals(21, me.postJson("/import", file(follow(SourceType.YT_PLAYLIST, Fixtures.SOLVED), *others.toTypedArray())).json().number("followsAdded"))
+        assertFalse(refresher.isQueued(fresh))
+        assertEquals(5, refresher.queueSize())
+
+        val asked = refresher.requestRefresh(fresh, 999)
+        assertEquals(RefreshRequest.Queued, asked)
     }
 
     @Test

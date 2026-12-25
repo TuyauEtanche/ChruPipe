@@ -201,7 +201,7 @@ object PodcastSubscriptionRepository {
         }
         val thumbnail = item.thumbnailUrl.takeIf { THUMBNAIL.matches(it) }.orEmpty()
         return PodcastCatalogRepository.upsertManualInTransaction(
-            ParsedShow(ref, item.title.take(500), item.publisher.take(500), "", "", thumbnail.take(2000), null, null), now,
+            ParsedShow(ref, item.title.ifBlank { "Podcast" }.take(500), item.publisher.take(500), "", "", thumbnail.take(2000), null, null), now,
         ).first
     }
 

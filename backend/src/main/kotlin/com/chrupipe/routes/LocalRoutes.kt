@@ -6,6 +6,7 @@ import io.ktor.server.application.*
 import io.ktor.server.request.*
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
+import java.time.LocalDateTime
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -15,6 +16,7 @@ import com.chrupipe.features.podcast.PodcastApiError
 import com.chrupipe.features.podcast.PodcastImportSummary
 import com.chrupipe.features.podcast.PodcastStateExport
 import com.chrupipe.features.podcast.directory.PodcastDirectory
+import com.chrupipe.features.podcast.repository.PodcastEpisodeRepository
 import com.chrupipe.features.podcast.repository.PodcastSubscriptionRepository
 import com.chrupipe.features.podcast.source.PodcastRefresh
 import com.chrupipe.features.podcast.source.SourceType
@@ -108,7 +110,15 @@ fun Route.dataRoutes() {
                 }
                 podcastSummary = when (val r = PodcastUserStateRepository.import(call.userId, section, listed)) {
                     is PodcastUserStateRepository.ImportOutcome.Ok -> {
-                        r.followedShowIds.forEach { PodcastRefresh.current().requestFirstSync(it, call.userId) }
+                        // Scheduled work, not a person's request: an import of many shows must not fill the queue against
+                        // other profiles. What doesn't fit stays due and is found again by the scheduler.
+                        withContext(Dispatchers.IO) {
+                            val now = LocalDateTime.now()
+                            r.followedShowIds.forEach { showId ->
+                                val next = PodcastEpisodeRepository.refreshState(showId)?.nextRefreshAt
+                                if (next == null || !next.isAfter(now)) PodcastRefresh.current().enqueueScheduled(showId)
+                            }
+                        }
                         r.summary
                     }
                     is PodcastUserStateRepository.ImportOutcome.LimitReached -> return@post call.respond(
