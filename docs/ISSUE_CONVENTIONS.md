@@ -14,7 +14,7 @@ GitHub's default labels, plus two that the agent system depends on (decision 001
 - `accessibility`, `good first issue`, `help wanted`: GitHub's other defaults.
 - `agents:queue`, `agents:halt`: the agent coordination system (#16) reads them; `agents:halt` is its kill switch. Not for everyday issues.
 
-There are no type, priority, area or status labels. A label authorizes nothing. Do not create a label without the owner's OK.
+There are no type, priority, area, size or status labels. A label authorizes nothing. Do not create a label without the owner's OK.
 
 ## Status block
 

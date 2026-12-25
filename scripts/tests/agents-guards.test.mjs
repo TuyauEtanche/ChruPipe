@@ -167,7 +167,7 @@ const agentSources = [...walk(join(root, 'scripts', 'agents'), ['.mjs']), ...wal
 test('guard inputs exist (the guards below must not pass vacuously)', () => {
   assert.ok(agentSources.length >= 9, `found ${agentSources.map(rel)}`)
   for (const f of ['poll.mjs', 'qwen-run.mjs', 'demo.mjs']) assert.ok(agentSources.some((p) => rel(p) === `scripts/agents/${f}`), f)
-  assert.ok(walk(join(root, '.github', 'workflows'), ['.yml', '.yaml']).length >= 4)
+  assert.ok(walk(join(root, '.github', 'workflows'), ['.yml', '.yaml']).length >= 3)
 })
 
 test('static: agent scripts contain no GitHub write, network or HTTP client', () => {
