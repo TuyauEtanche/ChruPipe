@@ -74,6 +74,7 @@ beforeEach(async () => {
   p = await import('./player')
   store = (await import('./useMusicStore')).useMusicStore
   progress = (await import('../features/podcast/episodeProgress')).episodeProgress
+  ;(await import('./playbackProgress')).setPlaybackProgress(progress)
   progress.bind(1) // the cache belongs to the signed-in profile (M5.1c); its key carries the profile id
   store.setState({ queue: [], index: -1, rate: 1, sleep: null, resumeAt: 0 })
 })

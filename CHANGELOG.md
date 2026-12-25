@@ -11,6 +11,17 @@ menu. When releasing, bump `version` in `frontend/package.json` and
 - Your own video playlists have Play all and Shuffle, like YouTube playlists
   (#214). Archive videos are left out.
 
+## 2.73.2 — 2026-12-25
+
+- Internal: the server code that reads YouTube is split into one file per job
+  (videos, channels, search, popular videos, comments). Nothing changes in how
+  the app behaves (#108).
+
+## 2.73.1 — 2026-12-25
+
+- Internal: the music player no longer depends on the podcast code. Nothing
+  changes in how the app works.
+
 ## 2.73.0 — 2026-12-25
 
 - Prototype: the video player now grows into fullscreen and shrinks back out

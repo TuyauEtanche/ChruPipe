@@ -1,6 +1,6 @@
 package com.chrupipe.features.archive.sync
 
-import com.chrupipe.services.ExtractorService
+import com.chrupipe.services.youtube.ChannelLookup
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.sync.Mutex
@@ -196,8 +196,8 @@ object ArchiveSyncer {
         ArchiveRepository.insertNewYoutubeMeta(sourceId, items)
 
     /** The newest uploads' lengths, from page one of the uploads playlist. Settable so tests don't need the network. */
-    @Volatile var recentUploads: suspend (channelId: String) -> List<ExtractorService.ListedVideo> = { channelId ->
-        withContext(Dispatchers.IO) { ExtractorService.uploadsPlaylistPage(channelId, null).items }
+    @Volatile var recentUploads: suspend (channelId: String) -> List<ChannelLookup.ListedVideo> = { channelId ->
+        withContext(Dispatchers.IO) { ChannelLookup.uploadsPlaylistPage(channelId, null).items }
     }
 
     /** Uploads from the RSS feed have no length; the playlist's first page gives it (one request, only when one is missing) */

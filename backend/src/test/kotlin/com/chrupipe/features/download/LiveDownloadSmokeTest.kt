@@ -4,7 +4,7 @@ import com.chrupipe.json
 import com.chrupipe.ownerAndKid
 import com.chrupipe.postJson
 import com.chrupipe.withApi
-import com.chrupipe.services.ExtractorService
+import com.chrupipe.services.youtube.VideoLookup
 import io.ktor.client.statement.*
 import io.ktor.http.*
 import kotlinx.coroutines.Dispatchers
@@ -28,7 +28,7 @@ class LiveDownloadSmokeTest {
         org.schabi.newpipe.extractor.NewPipe.init(com.chrupipe.NewPipeDownloader.getInstance())
         withApi {
             val (me, _) = ownerAndKid()
-            val streams = ExtractorService.getStreams("https://www.youtube.com/watch?v=$videoId")
+            val streams = VideoLookup.getStreams("https://www.youtube.com/watch?v=$videoId")
             val video = streams.videoStreams.filter { it.isVideoOnly && it.format == "MPEG-4" }.minByOrNull { it.quality.filter(Char::isDigit).toIntOrNull() ?: 9999 }
                 ?: streams.videoStreams.first { it.isVideoOnly }
             val audio = streams.audioStreams.first { it.format == "m4a" }

@@ -12,6 +12,7 @@ import com.chrupipe.features.music.MusicPlaylistDetails
 import com.chrupipe.features.music.MusicPlaylistEntry
 import com.chrupipe.features.music.MusicPlaylistSummary
 import com.chrupipe.features.music.MusicTrack
+import com.chrupipe.services.youtube.YouTubeIds
 import com.chrupipe.features.music.MusicService
 import com.chrupipe.database.readTransaction
 import org.jetbrains.exposed.sql.*
@@ -39,7 +40,7 @@ object MusicLibraryRepository {
 
     /** A track with its text cut to the column sizes; null if its id isn't a song id */
     fun clean(track: MusicTrack): MusicTrack? {
-        if (!MusicService.isVideoId(track.id)) return null
+        if (!YouTubeIds.isVideoId(track.id)) return null
         return MusicTrack(
             id = track.id,
             title = track.title.trim().take(500).ifBlank { "Unknown" },
@@ -317,7 +318,7 @@ object MusicLibraryRepository {
 
     /** Saves an album or playlist (saving again changes nothing). False for a bad link. */
     fun save(userId: Int, collection: MusicCollection): Boolean {
-        val listId = MusicService.playlistIdOf(collection.url) ?: return false
+        val listId = YouTubeIds.playlistIdOf(collection.url) ?: return false
         val kind = if (MusicService.isAlbumId(listId) || collection.kind == "album") "album" else "playlist"
         transaction {
             val exists = MusicSavedTable.selectAll()
