@@ -773,9 +773,10 @@ async function songSource(id: string): Promise<{ url: string; wait: 'ready' | 'd
 
 /** A jump this close to the saved position worked */
 const JUMP_SLACK_S = 3
-/** A refused jump is tried again this far apart, for this long: the stream may not be ready yet */
+/** A refused jump is tried again, at least this far apart: the stream may not be ready yet */
 const JUMP_RETRY_MS = 1000
-const JUMP_GIVE_UP_MS = 10_000
+/** Counted in tries, not in time, so a pause or a slow seek uses none up */
+const JUMP_REPEATS = 10
 /** Stops waiting for the jump to a saved position: the listener moved by themselves */
 let settleJump: (() => void) | null = null
 
