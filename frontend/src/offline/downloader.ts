@@ -16,7 +16,9 @@
  *
  * Files arrive in pieces (see db.ts). iPhones pause web apps that aren't on
  * screen, so a download only moves while ChruPipe is open; it carries on from
- * the last piece when the app comes back or the connection returns.
+ * the last byte it kept when the app comes back or the connection returns.
+ * A piece that is cut off is kept as far as it got, and a request that goes
+ * silent is stopped and asked again (#210).
  */
 import { publisherAudioUrl, youtubeIdOf } from '../music/playbackKind'
 import { downloadApi, extractorApi } from '../api/client'
@@ -37,6 +39,19 @@ const LINK_MAX_AGE_MS = 10 * 60_000
 const SONG_PIECE_BYTES = 1024 * 1024
 /** Videos come from ChruPipe's own server */
 const VIDEO_PIECE_BYTES = 4 * 1024 * 1024
+/** Pieces start at this size, then follow the speed: never above the sizes before, never below the minimum */
+const FIRST_PIECE_BYTES = 1024 * 1024
+const MIN_PIECE_BYTES = 256 * 1024
+/** A piece that arrived faster than this doubles the next one; slower than SLOW_PIECE_MS halves it */
+const FAST_PIECE_MS = 3000
+const SLOW_PIECE_MS = 15_000
+/** Less than this of a cut-off piece isn't worth keeping */
+const MIN_KEPT_BYTES = 64 * 1024
+/** A request is stopped after this long without an answer, then without a new byte */
+const ANSWER_TIMEOUT_MS = 30_000
+const SILENCE_TIMEOUT_MS = 20_000
+/** The bytes of the piece still arriving are shown this often */
+const SHOW_EVERY_MS = 500
 /** Give up on a download after this many failed tries in a row */
 const MAX_ATTEMPTS = 3
 /** Check on the server's progress making a video this often */
@@ -49,7 +64,15 @@ class GiveUp extends Error {}
 class HttpError extends Error {
   constructor(readonly status: number) { super(`HTTP ${status}`) }
 }
+/** A request that broke off or went silent. A TypeError like fetch's own network error, so it's never a failed try */
+class ConnectionLost extends TypeError {
+  constructor() { super('Connection lost') }
+}
 
+/** Requests under way: each one's "has it been silent too long?" (see watchRequest) */
+const silenceChecks = new Set<() => void>()
+/** Being removed: stopped, but maybe still in the database, so no worker may pick them up again */
+const removing = new Set<string>()
 /** Downloads under way: item key → its stop button */
 const working = new Map<string, AbortController>()
 /**
@@ -104,6 +127,8 @@ function listen() {
   window.addEventListener('online', kick)
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) return
+    // Timers stood still while the app was paused: stop what went silent meanwhile
+    for (const check of silenceChecks) check()
     void refreshEstimate()
     if (workers > 0) void keepScreenOn()
     else kick()
@@ -238,11 +263,16 @@ export async function saveVideo(
 
 /** Removes from the phone (or stops downloading) */
 export async function removeSaved(key: string): Promise<void> {
+  removing.add(key)
   working.get(key)?.abort()
   const item = await getItem(key).catch(() => undefined)
   const removed = item ?? useOfflineStore.getState().items[key]
   if (item?.serverDownloadId) void downloadApi.delete(item.serverDownloadId).catch(() => {})
-  await deleteItem(key)
+  try {
+    await deleteItem(key)
+  } finally {
+    removing.delete(key)
+  }
   refusals.delete(key)
   hideItem(key)
   // Only now: a player that loads it again must no longer find the copy
@@ -303,7 +333,7 @@ async function workLoop() {
     for (;;) {
       const owner = useOfflineStore.getState().owner
       if (owner == null || navigator.onLine === false) break
-      const items = (await readList(owner)).filter(i => (refusals.get(i.key) ?? 0) < MAX_ATTEMPTS)
+      const items = (await readList(owner)).filter(i => !removing.has(i.key) && (refusals.get(i.key) ?? 0) < MAX_ATTEMPTS)
       const next = pickNext(items, working)
       if (!next) break
       // Claimed before anything else can run, so no other worker takes it
@@ -614,11 +644,96 @@ async function fetchVideo(item: OfflineItem, signal: AbortSignal): Promise<Offli
   return fetchPieces(item, downloadApi.getPlayUrl(item.serverDownloadId!), VIDEO_PIECE_BYTES, signal)
 }
 
-/** Copies the file piece by piece, starting after the pieces already saved */
+/**
+ * One request's own stop button, pressed when the download is stopped or the
+ * connection goes silent. The limit is on silence, not on the whole piece: a
+ * slow piece that keeps arriving is left alone.
+ */
+function watchRequest(signal: AbortSignal) {
+  const controller = new AbortController()
+  const stop = () => controller.abort()
+  signal.addEventListener('abort', stop)
+  if (signal.aborted) stop()
+  let limit = ANSWER_TIMEOUT_MS
+  let heardAt = Date.now()
+  let silent = false
+  let timer: ReturnType<typeof setTimeout> | undefined
+  // By the clock, not by the timer, which stands still while iOS has the app paused
+  const check = () => {
+    clearTimeout(timer)
+    const left = heardAt + limit - Date.now()
+    if (left <= 0) {
+      silent = true
+      stop()
+    } else if (left !== Infinity) {
+      timer = setTimeout(check, left)
+    }
+  }
+  check()
+  silenceChecks.add(check)
+  return {
+    signal: controller.signal,
+    get silent() { return silent },
+    /** Something arrived */
+    heard() { heardAt = Date.now() },
+    /** Changes how long silence may last from now on */
+    allow(ms: number) { limit = ms; heardAt = Date.now(); check() },
+    /** The promise's result, unless the request is stopped first: a frozen request may never settle by itself */
+    guard<T>(promise: Promise<T>): Promise<T> {
+      return new Promise<T>((resolve, reject) => {
+        const stopped = () => reject(new DOMException('Stopped', 'AbortError'))
+        controller.signal.addEventListener('abort', stopped, { once: true })
+        Promise.resolve(promise).then(resolve, reject).finally(() => controller.signal.removeEventListener('abort', stopped))
+        if (controller.signal.aborted) stopped()
+      })
+    },
+    end() {
+      clearTimeout(timer)
+      silenceChecks.delete(check)
+      signal.removeEventListener('abort', stop)
+      stop() // lets go of an answer that wasn't read
+    },
+  }
+}
+
+/** The body of an answer, as far as it gets: `broken` is what cut it off */
+async function readPiece(
+  response: Response,
+  watch: ReturnType<typeof watchRequest>,
+  arrived: (bytes: number) => void,
+): Promise<{ data: Blob; broken?: unknown }> {
+  if (!response.body) {
+    // Nothing is heard until the whole piece is here, so silence can't be judged
+    watch.allow(Infinity)
+    return { data: await watch.guard(response.blob()) }
+  }
+  const type = response.headers.get('content-type') ?? ''
+  const reader = response.body.getReader()
+  const parts: BlobPart[] = []
+  let received = 0
+  watch.allow(SILENCE_TIMEOUT_MS)
+  try {
+    for (;;) {
+      const { done, value } = await watch.guard(reader.read())
+      if (done) return { data: new Blob(parts, { type }) }
+      if (value.byteLength === 0) continue
+      parts.push(value as BlobPart)
+      received += value.byteLength
+      watch.heard()
+      arrived(received)
+    }
+  } catch (broken) {
+    void reader.cancel().catch(() => {})
+    return { data: new Blob(parts, { type }), broken }
+  }
+}
+
+/** Copies the file piece by piece, starting after the bytes already saved */
 async function fetchPieces(
   start: OfflineItem,
   firstUrl: string,
-  pieceBytes: number,
+  /** The largest piece asked for */
+  maxPieceBytes: number,
   signal: AbortSignal,
   freshLink?: () => Promise<string>,
   /**
@@ -633,6 +748,7 @@ async function fetchPieces(
   let url = firstUrl
   let refreshed = false
   let restarts = 0
+  let pieceBytes = Math.min(FIRST_PIECE_BYTES, maxPieceBytes)
   const startOver = async () => {
     if (++restarts > MAX_RESTARTS) {
       throw new GiveUp("The publisher keeps changing this file, so it couldn't be saved. You can still play it online.")
@@ -642,42 +758,70 @@ async function fetchPieces(
     showItem(item)
   }
   while (item.total === 0 || item.bytes < item.total) {
-    const response = await fetch(url, { headers: { Range: pieceRange(item.bytes, pieceBytes) }, signal })
-    // Song links expire after a few hours: get a new one once
-    if ((response.status === 403 || response.status === 410) && freshLink && !refreshed) {
-      refreshed = true
-      url = await freshLink()
-      continue
-    }
-    if (response.status === 416 && item.total > 0) {
-      if (mayChange && item.bytes < item.total) { await startOver(); continue } // the new file is shorter
-      break // already whole
-    }
-    if (!response.ok) throw new HttpError(response.status)
-    if (response.status === 200 && item.bytes > 0) {
-      // The server sent the whole file again instead of the next piece
-      throw new Error('Range not supported')
-    }
-    const total = totalSize(response.status, response.headers.get('content-range'), Number(response.headers.get('content-length')) || 0)
-    if (mayChange && item.total > 0 && total > 0 && total !== item.total) { await startOver(); continue }
-    if (item.total === 0 && total > 0) {
-      const estimate = await navigator.storage?.estimate?.().catch(() => null)
-      if (!fitsOnPhone(total - item.bytes, estimate ?? null)) {
-        throw new GiveUp('Not enough space on this device. Remove some downloads and try again.')
+    const askedAt = Date.now()
+    const watch = watchRequest(signal)
+    try {
+      const response = await watch.guard(fetch(url, { headers: { Range: pieceRange(item.bytes, pieceBytes) }, signal: watch.signal }))
+        .catch(e => { throw watch.silent ? new ConnectionLost() : e })
+      // Song links expire after a few hours: get a new one once
+      if ((response.status === 403 || response.status === 410) && freshLink && !refreshed) {
+        refreshed = true
+        url = await freshLink()
+        continue
       }
+      if (response.status === 416 && item.total > 0) {
+        if (mayChange && item.bytes < item.total) { await startOver(); continue } // the new file is shorter
+        break // already whole
+      }
+      if (!response.ok) throw new HttpError(response.status)
+      if (response.status === 200 && item.bytes > 0) {
+        // The server sent the whole file again instead of the next piece
+        throw new Error('Range not supported')
+      }
+      const total = totalSize(response.status, response.headers.get('content-range'), Number(response.headers.get('content-length')) || 0)
+      if (mayChange && item.total > 0 && total > 0 && total !== item.total) { await startOver(); continue }
+      if (item.total === 0 && total > 0) {
+        const estimate = await navigator.storage?.estimate?.().catch(() => null)
+        if (!fitsOnPhone(total - item.bytes, estimate ?? null)) {
+          throw new GiveUp('Not enough space on this device. Remove some downloads and try again.')
+        }
+      }
+      let shownAt = 0
+      // On screen only: what is stored must always add up to the stored pieces
+      const show = (bytes: number) => {
+        if (signal.aborted) return
+        const shown = useOfflineStore.getState().items[item.key] ?? item
+        showItem({ ...shown, status: 'downloading', bytes, total: total || item.total })
+      }
+      const { data, broken } = await readPiece(response, watch, received => {
+        if (Date.now() - shownAt < SHOW_EVERY_MS) return
+        shownAt = Date.now()
+        show(item.bytes + received)
+      })
+      if (signal.aborted) throw new DOMException('Stopped', 'AbortError')
+      // Part of a whole-file answer can't be continued
+      if (broken !== undefined && (response.status !== 206 || data.size < MIN_KEPT_BYTES)) {
+        show(item.bytes)
+        throw new ConnectionLost()
+      }
+      if (data.size === 0) break
+      item = await savePiece({
+        ...item,
+        total: total || item.total,
+        mimeType: item.mimeType || data.type || response.headers.get('content-type') || '',
+      }, data)
+      // It gets further: earlier refusals no longer count. Only a new piece clears them, not any write, so a
+      // download that can't get further always ends up saying so
+      refusals.delete(item.key)
+      if (signal.aborted) throw new DOMException('Stopped', 'AbortError')
+      showItem(item)
+      if (response.status === 200) break // the whole file came at once
+      const took = Date.now() - askedAt
+      if (broken !== undefined || took > SLOW_PIECE_MS) pieceBytes = Math.max(MIN_PIECE_BYTES, pieceBytes / 2)
+      else if (took < FAST_PIECE_MS) pieceBytes = Math.min(maxPieceBytes, pieceBytes * 2)
+    } finally {
+      watch.end()
     }
-    const data = await response.blob()
-    if (data.size === 0) break
-    item = await savePiece({
-      ...item,
-      total: total || item.total,
-      mimeType: item.mimeType || data.type || response.headers.get('content-type') || '',
-    }, data)
-    // It gets further: earlier refusals no longer count. Only a new piece clears them, not any write, so a
-    // download that can't get further always ends up saying so
-    refusals.delete(item.key)
-    showItem(item)
-    if (response.status === 200) break // the whole file came at once
   }
   if (item.bytes < 16_000) throw new Error('Too small to be a real file')
   return item

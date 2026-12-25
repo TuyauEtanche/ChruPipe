@@ -26,7 +26,7 @@ vi.mock('../api/sponsorblock', () => ({
 }))
 
 import {
-  needsSegments, pickNext, removeList, removeSaved, retrySaved, saveList, saveSongs, saveVideo, songsOnlyIn, testing,
+  needsSegments, pickNext, removeList, removeSaved, retrySaved, saveList, saveSongs, saveVideo, setOfflineProfile, songsOnlyIn, testing,
 } from './downloader'
 import { getItem, listLists, putItem, putList, readCover, readFile, resetDatabaseForTests } from './db'
 import { refreshOffline, setSongQuality, useOfflineStore } from './useOfflineStore'
@@ -281,7 +281,7 @@ describe('saving videos on the phone', () => {
     expect(fetchMock.mock.calls[0][0]).toBe('/api/downloads/42/play')
     const saved = await getItem(videoKey)
     expect(saved?.status).toBe('done')
-    expect(saved?.pieces).toBe(1) // 4 MB pieces
+    expect(saved?.pieces).toBe(2) // 1 MiB, then twice that
     expect(api.remove).toHaveBeenCalledWith(42)
   })
 
@@ -786,5 +786,226 @@ describe('waiting for the connection', () => {
     await settle()
     expect(useOfflineStore.getState().waiting).toEqual({})
     expect(useOfflineStore.getState().items[songKey]?.status).toBe('done')
+  })
+})
+
+describe('slow and broken connections (#210)', () => {
+  const KIB = 1024
+  const video = { id: 'vid1', title: 'Video', uploader: 'Channel', duration: 600, thumbnailUrl: '' }
+
+  /** An answer whose body the test sends bit by bit */
+  function manual(init?: RequestInit, file = FILE, status = 206) {
+    const range = new Headers(init?.headers).get('Range') ?? ''
+    const [, from, to] = /bytes=(\d+)-(\d+)/.exec(range) ?? []
+    let at = status === 200 ? 0 : Number(from)
+    const end = status === 200 ? file.length - 1 : Math.min(Number(to), file.length - 1)
+    let body!: ReadableStreamDefaultController<Uint8Array>
+    const response = new Response(new ReadableStream<Uint8Array>({ start(c) { body = c } }), {
+      status,
+      headers: status === 200
+        ? { 'content-length': String(file.length), 'content-type': 'audio/mp4' }
+        : { 'content-range': `bytes ${at}-${end}/${file.length}`, 'content-type': 'audio/mp4' },
+    })
+    return {
+      response,
+      signal: init!.signal!,
+      send(n: number) { body.enqueue(file.slice(at, at + n)); at += n },
+      /** Errors only after what was sent has been read, as a dropped connection does */
+      async drop() { await pause(); body.error(new TypeError('network connection was lost')) },
+    }
+  }
+  const pause = () => new Promise(r => setTimeout(r, 0))
+  const rangeOf = (init?: RequestInit) => new Headers(init?.headers).get('Range')
+
+  /** The first requests are answered by hand, the rest at once */
+  function serve(byHand: number, status = 206) {
+    const answers: ReturnType<typeof manual>[] = []
+    const ranges: (string | null)[] = []
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      ranges.push(rangeOf(init))
+      if (ranges.length > byHand) return rangeResponse(url, init)
+      const answer = manual(init, FILE, status)
+      answers.push(answer)
+      return answer.response
+    }))
+    const next = async (n = 1) => {
+      await vi.waitFor(() => expect(answers.length).toBeGreaterThanOrEqual(n), { interval: 1 })
+      return answers[n - 1]
+    }
+    return { ranges, next }
+  }
+  const clock = () => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+  const shown = () => useOfflineStore.getState().items[songKey]
+  afterEach(() => { vi.useRealTimers() })
+
+  it('keeps what arrived of a piece that breaks off, and asks for the rest from there', async () => {
+    const { ranges, next } = serve(1)
+    await saveSongs([song])
+    const first = await next()
+    first.send(300 * KIB)
+    await first.drop()
+    await settle()
+    const saved = await getItem(songKey)
+    expect(ranges[1]).toBe(`bytes=${300 * KIB}-${(300 + 512) * KIB - 1}`)
+    expect(saved?.status).toBe('done')
+    expect(await isWholeFile(await readFile(saved!))).toBe(true)
+  })
+
+  it('keeps nothing of a few bytes, and waits without counting a failed try', async () => {
+    const { ranges, next } = serve(1)
+    await saveSongs([song])
+    const first = await next()
+    first.send(10 * KIB)
+    await first.drop()
+    await settle()
+    expect(await getItem(songKey)).toMatchObject({ status: 'downloading', bytes: 0, pieces: 0, attempts: 0 })
+    expect(shown().bytes).toBe(0)
+    expect(useOfflineStore.getState().waiting[songKey]).toBe(true)
+    expect(ranges).toHaveLength(1)
+  })
+
+  it('stops a request that is never answered, and asks again', async () => {
+    clock()
+    let calls = 0
+    let first: AbortSignal | undefined
+    vi.stubGlobal('fetch', vi.fn((url: string, init?: RequestInit) => {
+      if (++calls > 1) return Promise.resolve(rangeResponse(url, init))
+      first = init!.signal!
+      return new Promise<Response>(() => {})
+    }))
+    await saveSongs([song])
+    await vi.waitFor(() => expect(calls).toBe(1))
+    await vi.advanceTimersByTimeAsync(31_000)
+    await settle()
+    expect(first?.aborted).toBe(true)
+    expect(await getItem(songKey)).toMatchObject({ attempts: 0 })
+    expect(useOfflineStore.getState().waiting[songKey]).toBe(true)
+
+    await testing.run()
+    await settle()
+    expect((await getItem(songKey))?.status).toBe('done')
+  })
+
+  it('stops a body that goes silent, keeping what it sent', async () => {
+    clock()
+    const { ranges, next } = serve(1)
+    await saveSongs([song])
+    const first = await next()
+    first.send(100 * KIB)
+    await vi.advanceTimersByTimeAsync(21_000)
+    await settle()
+    expect(first.signal.aborted).toBe(true)
+    expect(ranges[1]?.startsWith(`bytes=${100 * KIB}-`)).toBe(true)
+    expect((await getItem(songKey))?.status).toBe('done')
+  })
+
+  it('leaves a slow but steady piece alone, and shows its bytes without storing them', async () => {
+    clock()
+    const { ranges, next } = serve(1)
+    await saveSongs([song])
+    const first = await next()
+    for (let i = 1; i <= 4; i++) {
+      first.send(100 * KIB)
+      await vi.waitFor(() => expect(shown().bytes).toBe(i * 100 * KIB), { interval: 1 })
+      await vi.advanceTimersByTimeAsync(15_000)
+    }
+    expect(first.signal.aborted).toBe(false)
+    expect(ranges).toHaveLength(1)
+    expect(shown().total).toBe(FILE.length)
+    expect((await getItem(songKey))?.bytes).toBe(0)
+  })
+
+  it('back on screen, replaces a silent request at once and leaves a receiving one alone', async () => {
+    clock()
+    let back = () => {}
+    vi.stubGlobal('window', { addEventListener: () => {} })
+    vi.stubGlobal('document', { hidden: false, addEventListener: (_: string, listener: () => void) => { back = listener } })
+    setOfflineProfile({ id: OWNER, canDownload: true })
+    const { ranges, next } = serve(1)
+    await saveSongs([song])
+    const first = await next()
+    first.send(100 * KIB)
+    await vi.waitFor(() => expect(shown().bytes).toBe(100 * KIB), { interval: 1 })
+
+    back()
+    expect(first.signal.aborted).toBe(false)
+    // The clock moves on while the timers stand still, as with a paused app
+    vi.setSystemTime(Date.now() + 60_000)
+    back()
+    expect(first.signal.aborted).toBe(true)
+    await settle()
+    expect(ranges[1]?.startsWith(`bytes=${100 * KIB}-`)).toBe(true)
+    expect((await getItem(songKey))?.status).toBe('done')
+  })
+
+  it('removing during a piece stops the request, and nothing comes back', async () => {
+    const { ranges, next } = serve(1)
+    await saveSongs([song])
+    const first = await next()
+    first.send(200 * KIB)
+    await vi.waitFor(() => expect(shown().bytes).toBe(200 * KIB))
+    await removeSaved(songKey)
+    await settle()
+    expect(first.signal.aborted).toBe(true)
+    expect(await getItem(songKey)).toBeUndefined()
+    expect(shown()).toBeUndefined()
+    expect(ranges).toHaveLength(1)
+  })
+
+  it("doesn't keep part of a whole-file answer", async () => {
+    const { next } = serve(1, 200)
+    await saveSongs([song])
+    const first = await next()
+    first.send(300 * KIB)
+    await first.drop()
+    await settle()
+    expect(await getItem(songKey)).toMatchObject({ bytes: 0, pieces: 0, attempts: 0 })
+  })
+
+  it("starts over when a publisher's file changes size after a kept part", async () => {
+    const other = new Uint8Array(2_600_000).fill(7)
+    const item = { ...song, id: 'rss_ads', kind: 'podcast' as const, youtubeId: null }
+    let first: ReturnType<typeof manual> | undefined
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      if (first) return rangeResponse(url, init, other)
+      first = manual(init)
+      return first.response
+    }))
+    await saveSongs([item])
+    await vi.waitFor(() => expect(first).toBeDefined())
+    first!.send(300 * KIB)
+    await first!.drop()
+    await settle()
+    const saved = await getItem(offlineKey(OWNER, 'song', 'rss_ads'))
+    expect(saved?.bytes).toBe(other.length)
+    expect(new Uint8Array(await (await readFile(saved!)).arrayBuffer()).every(b => b === 7)).toBe(true)
+  })
+
+  /** Sizes asked for (KiB) when request n takes seconds[n] to be answered */
+  async function sizes(start: () => Promise<unknown>, seconds: number[], length: number) {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    const file = new Uint8Array(length)
+    const asked: number[] = []
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      const [, from, to] = /bytes=(\d+)-(\d+)/.exec(rangeOf(init)!)!
+      vi.setSystemTime(Date.now() + (seconds[asked.length] ?? 0) * 1000)
+      asked.push((Number(to) - Number(from) + 1) / KIB)
+      return rangeResponse(url, init, file)
+    }))
+    await start()
+    await settle()
+    return asked
+  }
+
+  it("a video's pieces follow the speed, between 256 KiB and 4 MiB", async () => {
+    api.start.mockResolvedValue({ id: 42 })
+    api.getById.mockResolvedValue({ status: 'COMPLETED', downloadedBytes: 1 })
+    const asked = await sizes(() => saveVideo(video, '720p'), [0, 0, 0, 0, 16, 16, 16, 16, 16, 5, 0], 20 * KIB * KIB)
+    expect(asked.slice(0, 12)).toEqual([1024, 2048, 4096, 4096, 4096, 2048, 1024, 512, 256, 256, 256, 512])
+  })
+
+  it("a song's pieces only shrink from 1 MiB, and recover to it", async () => {
+    const asked = await sizes(() => saveSongs([song]), [0, 0, 16, 16, 16], 6 * KIB * KIB)
+    expect(asked.slice(0, 8)).toEqual([1024, 1024, 1024, 512, 256, 256, 512, 1024])
   })
 })
