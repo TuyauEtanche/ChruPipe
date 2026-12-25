@@ -18,7 +18,7 @@ export function isFlaky(f) {
 }
 
 // Paths that are known to have no test coverage. Anything else unmapped runs everything.
-const NO_TEST = [/^docs\//, /^screenshots\//, /^desktop\//, /^\.claude\//, /\.md$/i, /^LICENSE$/, /^\.gitignore$/, /^\.gitattributes$/];
+const NO_TEST = [/^docs\//, /^screenshots\//, /^e2e\//, /^desktop\//, /^\.claude\//, /\.md$/i, /^LICENSE$/, /^\.gitignore$/, /^\.gitattributes$/];
 const FE_CODE = /\.(ts|tsx|js|jsx|mjs|cjs)$/;
 
 export const ALL_SUITE_IDS = [

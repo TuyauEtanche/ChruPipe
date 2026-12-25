@@ -1,0 +1,29 @@
+import type { Page } from '@playwright/test'
+import { content } from '../content'
+import { test, expect, api } from '../lib/fixtures'
+import { expectPlaying } from '../lib/media'
+
+const nowPlaying = (page: Page) => page.getByRole('button', { name: /^Now playing: / })
+
+/** Next five times quickly ends on one song that plays and stays (#227) */
+async function fiveNexts(page: Page) {
+  await expectPlaying(page)
+  const next = page.getByRole('button', { name: 'Next song' }).first()
+  for (let i = 0; i < 5; i++) await next.click()
+  await expectPlaying(page)
+  const song = await nowPlaying(page).getAttribute('aria-label')
+  await page.waitForTimeout(10_000)
+  expect(await nowPlaying(page).getAttribute('aria-label'), 'the list kept running on').toBe(song)
+  await expectPlaying(page)
+}
+
+test('Play all and Shuffle survive five quick Nexts', async ({ page, context }) => {
+  const tracks = content.songs.map(s => ({ ...s, artistUrl: '', thumbnailUrl: '' }))
+  const { id } = await api<{ id: number }>(context.request, 'POST', '/music/playlists', { name: 'e2e', tracks })
+  await page.goto(`/music/playlist/${id}`)
+  const header = page.locator('main')
+  await header.getByRole('button', { name: 'Play', exact: true }).click()
+  await fiveNexts(page)
+  await header.getByRole('button', { name: 'Shuffle', exact: true }).first().click()
+  await fiveNexts(page)
+})

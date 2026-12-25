@@ -1,0 +1,22 @@
+# Tests against Dev
+
+Phone-sized browser tests that run on the server after each Dev update (issue #234). The server needs Docker only: no Node, no desktop.
+
+## Running
+
+Once, on the server, in the Dev checkout: `./deploy/run-e2e.sh --setup`. It asks for a normal (not admin) profile and its temporary password, then sets a random one. **Every run erases that profile's history, queue, podcast progress and followed shows**, so use a profile made for this.
+
+- `./deploy/run-e2e.sh --now`: run now.
+- `./deploy/run-e2e.sh`: run only if Dev was updated since the last tested commit.
+- `sudo ./deploy/install-e2e.sh`: check every 5 minutes (`--uninstall` removes it).
+- From another checkout: `CHRUPIPE_E2E_DEV_DIR=/path/to/dev/checkout ./deploy/run-e2e.sh --now`.
+
+Results: `~/.local/state/chrupipe-e2e/<time>-<commit>/` (`result.json`, `summary.txt`, screenshots of failures, logs). The newest 10 are kept. A test is `passed`, `passed on retry`, `failed` or `not checked` (Dev answered that YouTube refused or timed out).
+
+## Adding a test
+
+Page checks go in `tests/pages.spec.ts` (WebKit, no playback). Anything that plays goes in another `tests/*.spec.ts` (Chromium). Find things by role and visible name. Prove playing with `expectPlaying`, not with a button's state. Fixed ids live in `content.ts`; keep a run to 4 videos outside the music queue. Check types with `npm ci && npm run typecheck`.
+
+## What these tests can't show
+
+Lock screen, real rotation, iPhone fullscreen, picture in picture, background sound, the installed Home Screen app, offline downloads and autoplay blocking. A pass here is not a pass on iPhone.
