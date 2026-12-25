@@ -1,0 +1,68 @@
+// @vitest-environment jsdom
+// The watch page around its player, as it behaves today (#108, step 9.1)
+import {
+  VIDEO_A, VIDEO_B, click, findButton, goTo, open, page, requests, server, setupWatchHarness, text, videoElement,
+} from './watchHarness'
+import { describe, expect, it } from 'vitest'
+
+setupWatchHarness()
+
+/** The element that goes fullscreen (the sideways mark of #220 is on it too) */
+const shell = () => page().querySelector<HTMLElement>('.z-\\[100\\]')
+
+describe('page', () => {
+  it('keeps the same fullscreen element while the next video loads', async () => {
+    await open()
+    await click('Full screen')
+    const before = shell()
+    expect(before).not.toBeNull()
+
+    server.hold.add(`/stream/${VIDEO_B}`)
+    await goTo(`/watch/${VIDEO_B}`)
+    expect(text()).toContain('Loading video...')
+    expect(videoElement()).toBeNull()
+    expect(shell()).toBe(before)
+
+    await server.release(`/stream/${VIDEO_B}`)
+    expect(videoElement()).not.toBeNull()
+    expect(shell()).toBe(before)
+  })
+
+  it('shows a loading screen until the video arrives', async () => {
+    server.hold.add(`/stream/${VIDEO_A}`)
+    await open()
+    expect(text()).toBe('Loading video...')
+    await server.release(`/stream/${VIDEO_A}`)
+    expect(videoElement()).not.toBeNull()
+  })
+
+  it('offers to try again when the video cannot be loaded', async () => {
+    server.fail[`GET /stream/${VIDEO_A}`] = { status: 500 }
+    await open()
+    expect(text()).toContain('Could not load video.')
+    delete server.fail[`GET /stream/${VIDEO_A}`]
+    await click('Try Again')
+    expect(videoElement()).not.toBeNull()
+  })
+
+  it('gives the reason without a retry when the video is unavailable', async () => {
+    server.fail[`GET /stream/${VIDEO_A}`] = { status: 404, data: { error: 'video_unavailable', message: 'Video is private.' } }
+    await open()
+    expect(text()).toContain('Video is private.')
+    expect(findButton('Try Again')).toBeUndefined()
+  })
+
+  it('says when the address has no video', async () => {
+    await open('/watch')
+    expect(text()).toContain('No video URL provided.')
+  })
+
+  it('saves to Watch later and subscribes', async () => {
+    await open()
+    await click('Save to Watch later')
+    expect(requests('POST', '/watchlist').map(r => r.data)).toEqual([expect.objectContaining({ videoId: VIDEO_A })])
+    await click('Subscribe')
+    expect(requests('POST', '/subscriptions').map(r => r.data))
+      .toEqual([expect.objectContaining({ channelId: 'https://youtube.com/channel/UC1' })])
+  })
+})

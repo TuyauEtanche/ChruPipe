@@ -1,0 +1,121 @@
+// @vitest-environment jsdom
+// What the watch page offers when a video ends today (#108, step 9.1)
+import {
+  VIDEO_A, VIDEO_B, VIDEO_C, click, currentAddress, findButton, fire, goTo, hls, manifestParsed, open, page,
+  playTo, related, requests, server, setupWatchHarness, streamFor, text, tick, video, videoEnds,
+} from './watchHarness'
+import { describe, expect, it } from 'vitest'
+import { useAppStore } from '../store/useAppStore'
+import { saveContext } from '../playlist/playlistContext'
+import type { ConnectVideo } from '../connect/types'
+
+setupWatchHarness()
+
+const VIDEO_D = 'ddddddddddd'
+const connectVideo = (videoId: string): ConnectVideo =>
+  ({ videoId, url: '', title: `Title ${videoId}`, uploader: 'Uploader', thumbnailUrl: '', duration: 100 })
+const queued = (videoId: string) => [{ id: 7, video: connectVideo(videoId) }]
+const playlist = (...ids: string[]) =>
+  saveContext({ id: 'PL1', title: 'My list', uploader: 'Uploader', videos: ids.map(connectVideo) })
+const withRelated = (...ids: string[]) => {
+  server.streams[VIDEO_A] = streamFor(VIDEO_A, { relatedVideos: ids.map(related) })
+}
+const overlay = () => page().querySelector('[role="dialog"][aria-label="Up next"]')
+/** The 5 second countdown, one second at a time as the overlay re-arms its timer */
+async function countDown() {
+  for (let second = 0; second < 5; second++) await tick(1000)
+  await tick(20)
+}
+
+describe('up next', () => {
+  it('plays the queued video first and takes it off the queue', async () => {
+    withRelated(VIDEO_C)
+    playlist(VIDEO_A, VIDEO_D)
+    server.queue = queued(VIDEO_B)
+    await open(`/watch/${VIDEO_A}?list=PL1&index=0`)
+    await videoEnds()
+    expect(overlay()?.textContent).toContain('Next in your queue · in 5s')
+    expect(overlay()?.textContent).toContain(`Title ${VIDEO_B}`)
+    await countDown()
+    expect(currentAddress()).toBe(`/watch/${VIDEO_B}?list=PL1&index=0&resume=1`)
+    expect(requests('DELETE', '/queue/7')).toHaveLength(1)
+  })
+
+  it('then the next video of the playlist, even with autoplay off', async () => {
+    withRelated(VIDEO_C)
+    playlist(VIDEO_A, VIDEO_B)
+    useAppStore.setState({ autoplay: false })
+    await open(`/watch/${VIDEO_A}?list=PL1&index=0`)
+    await videoEnds()
+    expect(overlay()?.textContent).toContain(`Title ${VIDEO_B}`)
+    await countDown()
+    expect(currentAddress()).toBe(`/watch/${VIDEO_B}?list=PL1&index=1`)
+  })
+
+  it('otherwise a related video, skipping hidden ones', async () => {
+    withRelated(VIDEO_B, VIDEO_C)
+    server.hiddenIds = [VIDEO_B]
+    await open()
+    await videoEnds()
+    expect(overlay()?.textContent).toContain(`Title ${VIDEO_C}`)
+    await countDown()
+    expect(currentAddress()).toBe(`/watch/${VIDEO_C}`)
+  })
+
+  it('keeps the place in the playlist when a queued video interrupts its middle', async () => {
+    playlist(VIDEO_C, VIDEO_A, VIDEO_D)
+    server.queue = queued(VIDEO_B)
+    await open(`/watch/${VIDEO_A}?list=PL1&index=1`)
+    await videoEnds()
+    await click('Play now')
+    expect(currentAddress()).toBe(`/watch/${VIDEO_B}?list=PL1&index=1&resume=1`)
+  })
+
+  it('goes away on Cancel and on playing again', async () => {
+    withRelated(VIDEO_B)
+    await open()
+    await videoEnds()
+    await click('Cancel')
+    expect(overlay()).toBeNull()
+
+    await videoEnds()
+    expect(overlay()).not.toBeNull()
+    await fire('play')
+    expect(overlay()).toBeNull()
+    await countDown()
+    expect(currentAddress()).toBe(`/watch/${VIDEO_A}`)
+  })
+
+  // Today's behaviour, not what the code comment in Watch.tsx says ("seeking back or playing again dismisses"):
+  // only playing again is listened for, so seeking back alone leaves the countdown running.
+  it('stays when the person only seeks back', async () => {
+    withRelated(VIDEO_B)
+    await open()
+    await videoEnds()
+    await playTo(10)
+    await fire('seeked')
+    expect(overlay()).not.toBeNull()
+  })
+
+  it('offers nothing with autoplay off and no queue or playlist', async () => {
+    withRelated(VIDEO_B)
+    useAppStore.setState({ autoplay: false })
+    await open()
+    await videoEnds()
+    expect(overlay()).toBeNull()
+    expect(findButton('Play now')).toBeUndefined()
+  })
+
+  it('is still offered on a second HLS video in a row', async () => {
+    withRelated(VIDEO_B)
+    server.streams[VIDEO_B] = streamFor(VIDEO_B, { relatedVideos: [related(VIDEO_C)] })
+    await open()
+    await manifestParsed()
+    await goTo(`/watch/${VIDEO_B}`)
+    await manifestParsed()
+    expect(hls().attachMedia).toHaveBeenCalledWith(video())
+    expect(text()).toContain(`Title ${VIDEO_B}`)
+    await videoEnds()
+    expect(overlay()?.textContent).toContain(`Title ${VIDEO_C}`)
+  })
+})
