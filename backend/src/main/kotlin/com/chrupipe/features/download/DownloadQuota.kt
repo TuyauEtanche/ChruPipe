@@ -1,4 +1,4 @@
-package com.chrupipe.features.downloads
+package com.chrupipe.features.download
 
 import com.chrupipe.database.repositories.UserRepository
 import com.chrupipe.models.UserModel

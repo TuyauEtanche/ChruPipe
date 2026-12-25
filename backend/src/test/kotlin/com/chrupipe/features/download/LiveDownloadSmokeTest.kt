@@ -1,4 +1,4 @@
-package com.chrupipe.features.downloads
+package com.chrupipe.features.download
 
 import com.chrupipe.json
 import com.chrupipe.ownerAndKid

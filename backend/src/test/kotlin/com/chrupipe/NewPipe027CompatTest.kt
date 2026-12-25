@@ -1,6 +1,6 @@
 package com.chrupipe
 
-import com.chrupipe.features.downloads.userAgentForStream
+import com.chrupipe.features.download.userAgentForStream
 import org.schabi.newpipe.extractor.stream.Description
 import kotlin.test.*
 

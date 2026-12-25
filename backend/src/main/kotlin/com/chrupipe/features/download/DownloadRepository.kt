@@ -1,4 +1,4 @@
-package com.chrupipe.features.downloads
+package com.chrupipe.features.download
 
 import com.chrupipe.database.readTransaction
 import org.jetbrains.exposed.sql.*
@@ -159,7 +159,7 @@ object DownloadRepository {
         val audio = this[DownloadsTable.audioStreamUrl]
         val subtitle = this[DownloadsTable.subtitleUrl]
         return toDownloadModel(
-            canRetry = com.chrupipe.features.downloads.DownloadSafety.storedPlan(videoId, stream, audio, subtitle) != null,
+            canRetry = com.chrupipe.features.download.DownloadSafety.storedPlan(videoId, stream, audio, subtitle) != null,
         )
     }
 

@@ -14,8 +14,8 @@ import java.sql.SQLException
 import com.chrupipe.features.archive.ArchiveSyncStateTable
 import com.chrupipe.features.archive.ArchiveVodsTable
 import com.chrupipe.features.archive.ArchiveYoutubeMetaTable
-import com.chrupipe.features.downloads.DownloadRepository
-import com.chrupipe.features.downloads.DownloadsTable
+import com.chrupipe.features.download.DownloadRepository
+import com.chrupipe.features.download.DownloadsTable
 import com.chrupipe.features.podcast.PodcastEpisodesTable
 import com.chrupipe.features.podcast.PodcastHistoryTable
 import com.chrupipe.features.podcast.PodcastProgressTable

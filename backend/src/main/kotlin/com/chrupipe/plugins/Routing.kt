@@ -11,7 +11,7 @@ package com.chrupipe.plugins
 
 import com.chrupipe.features.archive.archiveHlsRoutes
 import com.chrupipe.features.archive.archiveRoutes
-import com.chrupipe.features.downloads.downloadRoutes
+import com.chrupipe.features.download.downloadRoutes
 import com.chrupipe.features.podcast.podcastRoutes
 import com.chrupipe.routes.*
 import com.chrupipe.util.Sides

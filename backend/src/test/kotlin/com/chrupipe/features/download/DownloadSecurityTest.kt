@@ -1,4 +1,4 @@
-package com.chrupipe.features.downloads
+package com.chrupipe.features.download
 
 import com.chrupipe.json
 import com.chrupipe.jsonArray
@@ -11,7 +11,7 @@ import com.chrupipe.database.repositories.UserRepository
 import com.chrupipe.models.StreamModel
 import com.chrupipe.models.StreamUrl
 import com.chrupipe.models.SubtitleTrack
-import com.chrupipe.features.downloads.DownloadSafety.Target
+import com.chrupipe.features.download.DownloadSafety.Target
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import io.ktor.client.HttpClient

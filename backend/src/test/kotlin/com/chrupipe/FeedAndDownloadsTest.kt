@@ -1,14 +1,14 @@
 package com.chrupipe
 
-import com.chrupipe.features.downloads.DownloadRepository
+import com.chrupipe.features.download.DownloadRepository
 import com.chrupipe.database.repositories.FeedRepository
 import com.chrupipe.database.repositories.UserRepository
-import com.chrupipe.features.downloads.DownloadsTable
+import com.chrupipe.features.download.DownloadsTable
 import com.chrupipe.models.VideoModel
-import com.chrupipe.features.downloads.deleteLeftoverPhoneCopies
-import com.chrupipe.features.downloads.muxCommand
-import com.chrupipe.features.downloads.DownloadNotAllowedException
-import com.chrupipe.features.downloads.DownloadQuota
+import com.chrupipe.features.download.deleteLeftoverPhoneCopies
+import com.chrupipe.features.download.muxCommand
+import com.chrupipe.features.download.DownloadNotAllowedException
+import com.chrupipe.features.download.DownloadQuota
 import io.ktor.client.call.body
 import io.ktor.client.request.*
 import io.ktor.client.statement.*
