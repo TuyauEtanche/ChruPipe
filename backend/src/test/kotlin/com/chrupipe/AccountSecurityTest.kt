@@ -1,9 +1,9 @@
 package com.chrupipe
 
-import com.chrupipe.database.repositories.DownloadRepository
+import com.chrupipe.features.download.DownloadRepository
 import com.chrupipe.database.tables.SessionsTable
 import com.chrupipe.database.tables.UsersTable
-import com.chrupipe.services.DownloadQuota
+import com.chrupipe.features.download.DownloadQuota
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.cookies.cookies
 import io.ktor.server.testing.ApplicationTestBuilder
@@ -269,9 +269,9 @@ class AccountSecurityTest {
     fun `download file names can't escape the profile's folder`() = withApi {
         val me = owner()
         val folder = DownloadQuota.userFolder(me.myId())
-        val source = com.chrupipe.routes.downloadStreamSource
+        val source = com.chrupipe.features.download.downloadStreamSource
         // The background job must not reach YouTube from a test
-        com.chrupipe.routes.downloadStreamSource = { throw IllegalStateException("offline test") }
+        com.chrupipe.features.download.downloadStreamSource = { throw IllegalStateException("offline test") }
         try {
             // An id that isn't a YouTube id is refused outright
             val badId = """{"videoId":"../../../../tmp/pwn","title":"T","uploader":"U","thumbnailUrl":"","streamUrl":"https://rr1---sn-x.googlevideo.com/videoplayback?itag=18","quality":"720p"}"""
@@ -283,7 +283,7 @@ class AccountSecurityTest {
             val path = File(DownloadRepository.getById(id)!!.filePath).canonicalFile
             assertEquals(folder.canonicalFile, path.parentFile, "saved in the profile's own folder")
         } finally {
-            com.chrupipe.routes.downloadStreamSource = source
+            com.chrupipe.features.download.downloadStreamSource = source
             folder.deleteRecursively()
         }
     }

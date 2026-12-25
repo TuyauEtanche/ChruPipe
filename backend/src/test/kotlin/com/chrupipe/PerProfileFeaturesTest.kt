@@ -1,9 +1,9 @@
 package com.chrupipe
 
-import com.chrupipe.database.repositories.DownloadRepository
+import com.chrupipe.features.download.DownloadRepository
 import com.chrupipe.database.repositories.FeedRepository
 import com.chrupipe.models.VideoModel
-import com.chrupipe.services.DownloadQuota
+import com.chrupipe.features.download.DownloadQuota
 import io.ktor.client.request.*
 import io.ktor.http.*
 import kotlinx.serialization.json.*
@@ -93,8 +93,8 @@ class PerProfileFeaturesTest {
         val (admin, kid, kidId) = twoPeople()
         val start = """{"videoId":"dQw4w9WgXcQ","title":"T","uploader":"U","thumbnailUrl":"","streamUrl":"https://rr1---sn-x.googlevideo.com/videoplayback?itag=18","quality":"720p"}"""
         // The background job must not reach YouTube from a test
-        val source = com.chrupipe.routes.downloadStreamSource
-        com.chrupipe.routes.downloadStreamSource = { throw IllegalStateException("offline test") }
+        val source = com.chrupipe.features.download.downloadStreamSource
+        com.chrupipe.features.download.downloadStreamSource = { throw IllegalStateException("offline test") }
         try {
 
         val owner = admin.get("/auth/status").json().jsonObject["user"]!!.jsonObject
@@ -133,7 +133,7 @@ class PerProfileFeaturesTest {
         admin.put("/users/$kidId/downloads") { contentType(ContentType.Application.Json); setBody("""{"canDownload":false}""") }
         assertEquals(HttpStatusCode.Forbidden, kid.postJson("/downloads", start).status)
         } finally {
-            com.chrupipe.routes.downloadStreamSource = source
+            com.chrupipe.features.download.downloadStreamSource = source
         }
     }
 
