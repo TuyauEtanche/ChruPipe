@@ -6,6 +6,13 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.73.0 — 2026-12-25
+
+- Prototype: the video player now grows into fullscreen and shrinks back out
+  instead of jumping, on rotation and with the fullscreen button (#137). The
+  rotation itself is still animated by the phone. Off when the system asks for
+  reduced motion.
+
 ## 2.72.3 — 2026-12-25
 
 - Fixed: saving to the phone on a slow or poor connection no longer loses what
