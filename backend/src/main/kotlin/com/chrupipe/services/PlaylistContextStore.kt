@@ -1,7 +1,7 @@
 package com.chrupipe.services
 
 import kotlinx.serialization.Serializable
-import com.chrupipe.features.music.MusicService
+import com.chrupipe.services.youtube.YouTubeIds
 
 /** The play order of a YouTube playlist started with Play all, kept so another of the profile's devices can carry on with it */
 @Serializable
@@ -32,12 +32,12 @@ object PlaylistContextStore {
 
     /** Why [context] is refused, or null when it can be stored */
     fun problem(context: PlaylistContextDto): String? = when {
-        !MusicService.isListId(context.id) -> "Invalid playlist id"
+        !YouTubeIds.isListId(context.id) -> "Invalid playlist id"
         context.videos.isEmpty() || context.videos.size > MAX_VIDEOS -> "A playlist needs 1 to $MAX_VIDEOS videos"
         context.title.length > MAX_TEXT || context.uploader.length > MAX_TEXT -> "Title too long"
         // YouTube videos only: an 11-character id, no link of their own, and a plain https (or no) thumbnail
         context.videos.any {
-            !MusicService.isVideoId(it.videoId) || it.url.isNotEmpty() ||
+            !YouTubeIds.isVideoId(it.videoId) || it.url.isNotEmpty() ||
                 it.title.length > MAX_TEXT || it.uploader.length > MAX_TEXT ||
                 (it.thumbnailUrl.isNotEmpty() && !(it.thumbnailUrl.startsWith("https://") && it.thumbnailUrl.length <= 2000))
         } -> "Invalid video"

@@ -4,7 +4,11 @@ import com.chrupipe.database.DatabaseFactory
 import com.chrupipe.features.subscription.repository.FeedRepository
 import com.chrupipe.features.subscription.FeedChannelStateTable
 import org.jetbrains.exposed.sql.selectAll
-import com.chrupipe.services.ExtractorService
+import com.chrupipe.services.youtube.VideoLookup
+import com.chrupipe.services.youtube.ChannelLookup
+import com.chrupipe.services.VideoSearch
+import com.chrupipe.services.PopularVideos
+import com.chrupipe.services.VideoComments
 import com.chrupipe.features.subscription.FeedRefresher
 import com.chrupipe.services.youtube.*
 import io.ktor.client.request.*
@@ -53,18 +57,18 @@ class GateRefusalPropagationTest {
         RuntimeException("ordinary").rethrowGateRefusal()   // nothing to rethrow
     }
 
-    // ── Every affected ExtractorService site ──────────────────
+    // ── Every affected lookup ──────────────────
 
     @Test
     fun `search, streams, channels and trending hand the refusal on instead of an empty or generic result`() {
         downloader.gate = coolingGate()
-        assertFailsWith<YouTubeCooldownException> { ExtractorService.search("lofi") }
-        assertFailsWith<YouTubeCooldownException> { ExtractorService.getStreams(video) }
-        assertFailsWith<YouTubeCooldownException> { ExtractorService.getChannelFeed(channel, 5) }
-        assertFailsWith<YouTubeCooldownException> { ExtractorService.getChannel(channel) }
-        assertFailsWith<YouTubeCooldownException> { ExtractorService.getTrending() }
-        assertFailsWith<YouTubeCooldownException> { ExtractorService.getComments(video) }
-        assertFailsWith<YouTubeCooldownException> { ExtractorService.getChannelAvatar(channel) }
+        assertFailsWith<YouTubeCooldownException> { VideoSearch.search("lofi") }
+        assertFailsWith<YouTubeCooldownException> { VideoLookup.getStreams(video) }
+        assertFailsWith<YouTubeCooldownException> { ChannelLookup.getChannelFeed(channel, 5) }
+        assertFailsWith<YouTubeCooldownException> { ChannelLookup.getChannel(channel) }
+        assertFailsWith<YouTubeCooldownException> { PopularVideos.getTrending() }
+        assertFailsWith<YouTubeCooldownException> { VideoComments.getComments(video) }
+        assertFailsWith<YouTubeCooldownException> { ChannelLookup.getChannelAvatar(channel) }
     }
 
     @Test
@@ -73,7 +77,7 @@ class GateRefusalPropagationTest {
         val original = downloader.isGated
         downloader.isGated = { false }   // nothing is gated and nothing reaches the network for this URL
         try {
-            val e = assertFailsWith<IllegalArgumentException> { ExtractorService.getStreams("https://example.invalid/not-a-video") }
+            val e = assertFailsWith<IllegalArgumentException> { VideoLookup.getStreams("https://example.invalid/not-a-video") }
             assertNull(e.gateRefusal())
         } finally { downloader.isGated = original }
     }
@@ -149,7 +153,7 @@ class GateRefusalPropagationTest {
         val gate = coolingGate()
         val until = gate.cooldownRemainingMs()
         downloader.gate = gate
-        repeat(3) { assertFailsWith<YouTubeCooldownException> { ExtractorService.search("lofi") } }
+        repeat(3) { assertFailsWith<YouTubeCooldownException> { VideoSearch.search("lofi") } }
         assertTrue(gate.cooldownRemainingMs() <= until, "a refusal must not extend the cooldown")
         // 429 is noted once, by the leaf: a second note would double the base, so the cooldown stayed at one base period
         assertTrue(gate.cooldownRemainingMs() <= 60_000)

@@ -24,7 +24,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 import com.chrupipe.services.ChannelBrowse
-import com.chrupipe.services.ExtractorService
+import com.chrupipe.services.youtube.ChannelLookup
 
 /**
  * Keeps the subscription feed up to date in the background.
@@ -129,7 +129,7 @@ object FeedRefresher {
     }
 
     /** Where a channel's videos come from; tests replace it */
-    internal var fetchChannelFeed: (String, Int) -> List<VideoModel> = ExtractorService::getChannelFeed
+    internal var fetchChannelFeed: (String, Int) -> List<VideoModel> = ChannelLookup::getChannelFeed
 
     /** The gate whose cooldown a refresh waits out (the server's shared one) */
     internal var gate: RequestGate = RequestGate.shared
@@ -162,7 +162,7 @@ object FeedRefresher {
     }
 
     /** The first page of a channel's Videos tab, and of its Live tab; tests replace them */
-    internal var fetchChannelVideos: (String) -> List<VideoModel> = { ExtractorService.getChannel(it).videos }
+    internal var fetchChannelVideos: (String) -> List<VideoModel> = { ChannelLookup.getChannel(it).videos }
     internal var fetchLiveVideos: (String) -> List<VideoModel> = ChannelBrowse::liveVideos
 
     /** A "members first" video becomes public later, so a flagged one is looked at again this often */
@@ -260,7 +260,7 @@ object FeedRefresher {
             if (last != null && now - last < intervalMs) continue
             avatarAttempts[channelUrl] = now
             val avatar = try {
-                ExtractorService.getChannelAvatar(channelUrl)
+                ChannelLookup.getChannelAvatar(channelUrl)
             } catch (e: Exception) {
                 if (e.gateRefusal() != null) {
                     avatarAttempts.remove(channelUrl)   // not tried: try again once the gate allows
