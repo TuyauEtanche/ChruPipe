@@ -1,44 +1,36 @@
 // History.tsx
-import { useEffect, useState } from 'react'
 import { useHistory, useDeleteHistory, useClearHistory } from '../hooks'
 import { LoadingSpinner, EmptyState } from '../components/common'
 import { useNavigate } from 'react-router-dom'
+import VideoMenuButton from '../videoMenu/VideoMenuButton'
+import { rowVideo } from '../videoMenu/rowVideo'
+import { useRowFocus } from '../videoMenu/useRowFocus'
 import { watchPath, thumbnailUrl } from '../utils/playback'
 import { Trash2, Download, Upload } from 'lucide-react'
+import PageMenu from '../components/ui/PageMenu'
+import { showMessage } from '../components/ui/snackbarStore'
+import { downloadJson } from '../utils/download'
 import { useQueryClient } from '@tanstack/react-query'
 import { historyApi } from '../api/client'
-
-const downloadJson = (fileName: string, payload: unknown) => {
-  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
-  const url = URL.createObjectURL(blob)
-  const anchor = document.createElement('a')
-  anchor.href = url
-  anchor.download = fileName
-  anchor.click()
-  URL.revokeObjectURL(url)
-}
+import { useSides } from '../mode/useSides'
+import { confirmClear, visibleHistory } from '../utils/clearHistory'
 
 export function History() {
-  const { data, isLoading } = useHistory()
+  const { data: everything, isLoading } = useHistory()
+  const archiveOn = useSides().some(side => side.id === 'archive')
+  // Archive entries are only hidden while the side is off: export, import and Clear All still cover them
+  const data = visibleHistory(everything, archiveOn)
   const deleteOne = useDeleteHistory()
   const clearAll = useClearHistory()
   const qc = useQueryClient()
   const navigate = useNavigate()
-  const [toast, setToast] = useState<{ message: string; kind: 'success' | 'error' } | null>(null)
-
-  useEffect(() => {
-    if (!toast) return
-    const timer = window.setTimeout(() => setToast(null), 5000)
-    return () => window.clearTimeout(timer)
-  }, [toast])
-
   const handleExport = async () => {
     try {
       const items = await historyApi.export()
       downloadJson('history-export.json', { schemaVersion: 1, type: 'history', data: items })
-      setToast({ message: 'History exported', kind: 'success' })
+      showMessage('History exported')
     } catch {
-      setToast({ message: 'Export failed', kind: 'error' })
+      showMessage('Export failed')
     }
   }
 
@@ -51,13 +43,15 @@ export function History() {
       const payload = JSON.parse(text)
       const summary = await historyApi.import(payload)
       qc.invalidateQueries({ queryKey: ['history'] })
-      setToast({ message: `${summary.added} added · ${summary.updated} updated`, kind: 'success' })
+      showMessage(`${summary.added} added · ${summary.updated} updated`)
     } catch {
-      setToast({ message: 'Import failed', kind: 'error' })
+      showMessage('Import failed')
     } finally {
       event.target.value = ''
     }
   }
+
+  const rows = useRowFocus(data?.length ?? 0)
 
   if (isLoading) return <LoadingSpinner />
 
@@ -65,32 +59,19 @@ export function History() {
     <div className="p-6">
       <div className="flex items-center justify-between mb-6 gap-3">
         <h1 className="text-2xl font-bold">Watch History</h1>
-        <div className="flex items-center gap-2">
-          <button onClick={handleExport} className="btn-secondary text-sm flex items-center gap-1.5">
-            <Download size={14} /> Export
-          </button>
-          <button onClick={() => document.getElementById('history-import-input')?.click()} className="btn-secondary text-sm flex items-center gap-1.5">
-            <Upload size={14} /> Import
-          </button>
-          <button onClick={() => clearAll.mutate()} className="btn-secondary text-sm">
-            <Trash2 size={14} className="inline mr-1" /> Clear All
-          </button>
-        </div>
+        <PageMenu actions={[
+          { label: 'Export', icon: Download, run: handleExport },
+          { label: 'Import', icon: Upload, run: () => document.getElementById('history-import-input')?.click() },
+          { label: 'Clear All', icon: Trash2, danger: true, run: () => { if (confirmClear(everything, archiveOn)) clearAll.mutate() } },
+        ]} />
       </div>
 
       <input id="history-import-input" type="file" accept="application/json" className="hidden" onChange={handleImport} />
 
-      {toast && (
-        <div className={`mb-4 flex items-center justify-between rounded-lg border px-3 py-2 text-sm shadow-sm ${toast.kind === 'success' ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' : 'border-red-500/40 bg-red-500/10 text-red-700 dark:text-red-300'}`}>
-          <span>{toast.message}</span>
-          <button type="button" className="ml-4 font-bold opacity-80 hover:opacity-100" onClick={() => setToast(null)} aria-label="Close notification">×</button>
-        </div>
-      )}
-
       {!data?.length ? (
         <EmptyState icon="🕐" title="No watch history" subtitle="Videos you watch will appear here." />
       ) : (
-        <div className="space-y-2">
+        <div className="space-y-2" {...rows}>
           {data.map((item) => (
             <div key={item.id} className="flex items-center gap-3 p-3 bg-neutral-900 rounded-xl hover:bg-neutral-800 transition-colors">
               <img
@@ -100,11 +81,12 @@ export function History() {
                 onError={(e) => { (e.target as HTMLImageElement).style.display = 'none' }}
               />
               <div className="flex-1 min-w-0 cursor-pointer" onClick={() => navigate(watchPath({ id: item.videoId, url: item.url, service: item.service }))}>
-                <p className="font-medium text-sm line-clamp-2">{item.title}</p>
+                <p className="font-medium text-sm line-clamp-2 [overflow-wrap:anywhere]">{item.title}</p>
                 <p className="text-xs text-neutral-400 mt-1">{item.uploader}</p>
                 <p className="text-xs text-neutral-500 mt-0.5">{new Date(item.watchedAt).toLocaleString()}</p>
               </div>
-              <button onClick={() => deleteOne.mutate(item.id)} className="p-2 hover:bg-neutral-700 rounded-lg text-neutral-400 hover:text-primary transition-colors shrink-0">
+              <VideoMenuButton video={rowVideo(item)} noHide />
+              <button onClick={() => deleteOne.mutate(item.id)} aria-label={`Remove ${item.title} from history`} title="Remove from history" className="p-2 hover:bg-neutral-700 rounded-lg text-neutral-400 hover:text-primary transition-colors shrink-0">
                 <Trash2 size={16} />
               </button>
             </div>

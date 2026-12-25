@@ -65,9 +65,16 @@ export interface OfflineItem {
   serverDownloadId?: number
   /** Videos: how far the server got making the file */
   preparedBytes?: number
+  /** Videos: how much the server has to fetch in all; unset while unknown */
+  preparedTotal?: number
   /** Failed tries in a row */
   attempts: number
-  /** Cover picture, so it shows with no connection */
+  /** Its cover picture is on the phone too (readCover() in db.ts), so it shows with no connection */
+  hasCover?: boolean
+  /**
+   * Before 2.44.2 the cover was kept here. Only db.ts reads it, to move it
+   * out: never put a Blob in an item (see "Covers" in db.ts)
+   */
   cover?: Blob
   /** Songs: saved on its own (from its menu), not only as part of a list */
   alone?: boolean

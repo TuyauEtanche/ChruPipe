@@ -7,24 +7,28 @@
  *
  * Each visit shows a different mix of popular videos ("Show other videos"
  * picks a new one). More of the same mix loads while scrolling, until the
- * popular videos run out. Each card has a "Don't show this channel" button.
+ * popular videos run out. Each card's ⋮ menu has "Don't show this channel".
  * Hidden channels can be shown again in Settings → Content.
  */
 
+import { chipClass } from '../components/ui/chip'
 import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { Shuffle } from 'lucide-react'
 import { extractorApi, servicesApi } from '../api/client'
-import VideoGrid, { useWithoutShorts, VideoGridSkeleton } from '../components/video/VideoGrid'
+import VideoGrid, { VideoGridSkeleton } from '../components/video/VideoGrid'
+import { useSuggestedVideos } from '../videoMenu/hiddenVideos'
 import { ErrorMessage } from '../components/common'
 import { joinPages, useHideChannel, usePopularSeed, useUnhideChannel } from '../popular/hidden'
+import HomeChips from '../components/video/HomeChips'
 import { useLoadMoreOnScroll } from '../hooks/useLoadMoreOnScroll'
 import type { VideoModel } from '../types'
 
 export default function Popular() {
   // Active service tab — defaults to YouTube
   const [activeService, setActiveService] = useState('youtube')
+  const navigate = useNavigate()
   const { seed, reshuffle } = usePopularSeed()
   const hide = useHideChannel()
   const unhide = useUnhideChannel()
@@ -50,7 +54,7 @@ export default function Popular() {
     gcTime: 1000 * 60 * 30, // keep the loaded pages while a video plays
   })
   const videos = useMemo(() => joinPages(data?.pages ?? []), [data])
-  const visible = useWithoutShorts(videos)
+  const { videos: visible, ready } = useSuggestedVideos(videos)
   const canLoadMore = !!hasNextPage && !isFetchNextPageError
   const sentinel = useLoadMoreOnScroll(canLoadMore, isFetching, fetchNextPage, visible.length)
 
@@ -70,6 +74,9 @@ export default function Popular() {
   return (
     <div className="p-6">
 
+      {/* Home's chips, with Popular selected */}
+      <HomeChips selected="popular" onPick={recency => navigate('/', { state: { recency } })} className="-mt-2 mb-4" />
+
       {/* Service tab bar */}
       {trendingServices.length > 1 && (
         <div className="flex items-center gap-2 mb-6 flex-wrap">
@@ -77,11 +84,8 @@ export default function Popular() {
             <button
               key={service.id}
               onClick={() => setActiveService(service.id)}
-              className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors
-                ${activeService === service.id
-                  ? 'bg-red-600 text-white'
-                  : 'bg-neutral-800 text-neutral-400 hover:bg-neutral-700 hover:text-primary'
-                }`}
+              aria-pressed={activeService === service.id}
+              className={chipClass(activeService === service.id)}
             >
               {service.name}
             </button>
@@ -106,7 +110,7 @@ export default function Popular() {
         <div role="status" className="mb-4 flex items-center justify-between gap-3 rounded-xl bg-neutral-900 px-4 py-3 text-sm">
           <span className="min-w-0">
             <span className="font-medium">{lastHidden.name}</span> won't show in Popular.{' '}
-            <Link to="/settings#hidden-channels" className="text-neutral-400 underline">Manage</Link>
+            <Link to="/settings/content#hidden-channels" className="text-neutral-400 underline">Manage</Link>
           </span>
           <button
             type="button"
@@ -119,12 +123,12 @@ export default function Popular() {
       )}
 
       {/* Content */}
-      {isLoading && <VideoGridSkeleton label={`Loading ${activeService} trending`} />}
+      {(isLoading || (!ready && !isError)) && <VideoGridSkeleton label={`Loading ${activeService} trending`} />}
       {isError && !data && <ErrorMessage message="Could not load trending content." onRetry={refetch} />}
       {data && videos.length === 0 && !hasNextPage && (
         <ErrorMessage message="No trending content available for this service." onRetry={refetch} />
       )}
-      {visible.length > 0 && <VideoGrid videos={visible} onHideChannel={hideChannel} />}
+      {ready && visible.length > 0 && <VideoGrid videos={visible} onHideChannel={hideChannel} suggestion />}
 
       {data && (videos.length > 0 || hasNextPage) && (
         <div ref={sentinel} className="flex justify-center pt-8 pb-4">

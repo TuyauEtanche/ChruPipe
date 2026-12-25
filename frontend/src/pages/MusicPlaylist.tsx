@@ -3,7 +3,7 @@
  * mode move songs up and down or take them out.
  */
 import { useEffect, useMemo, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ArrowDown, ArrowUp, Check, Pencil, Search, Trash2, X } from 'lucide-react'
 import clsx from 'clsx'
 import { apiErrorMessage, musicApi } from '../api/client'
@@ -16,6 +16,8 @@ import { listToPlay, PLAYLIST_SORTS, viewPlaylist, type PlaylistSort } from '../
 
 export default function MusicPlaylist() {
   const id = Number(useParams().id)
+  // How the player names this page's list and gets back to it
+  const location = useLocation()
   const { data, isLoading, isError, error, refetch } = useMusicPlaylist(id)
   const refresh = useRefreshPlaylists()
   const navigate = useNavigate()
@@ -139,7 +141,7 @@ export default function MusicPlaylist() {
           <TrackRow
             key={entry.itemId}
             track={entry.track}
-            onPlay={() => playTracks(shown, i)}
+            onPlay={() => playTracks(shown, i, { title: data.name, to: location.pathname + location.search })}
             menuExtra={[{
               label: 'Remove from this playlist', icon: X,
               action: () => void run(() => musicApi.removeFromPlaylist(id, entry.itemId)),

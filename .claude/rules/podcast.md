@@ -4,7 +4,7 @@ paths:
 ---
 # Podcast rules (binding decisions D3 to D9)
 - Podcasts live inside Music and use the app-wide audio engine. Episodes stream; there is no whole-file download (D3, D5).
-- Raw InnerTube stays isolated under `services/podcast/` behind `PodcastSource` and `InnerTubeTransport`. No InnerTube types or calls outside it (D7).
+- Raw InnerTube stays isolated under `features/podcast/source/` behind `PodcastSource` and `InnerTubeTransport`. No InnerTube types or calls outside it (D7).
 - Discovery only from an explicit server-parsed `LOCKUP_CONTENT_TYPE_PODCAST` flag. Manual add is by playlist link with the evidence/override rules. Channels and handles cannot be followed: respond 409 (D6).
 - Refresh rules (D8):
   - A partial refresh never overwrites an authoritative snapshot.

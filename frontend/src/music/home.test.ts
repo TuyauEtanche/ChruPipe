@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { artistsToCheck, fromYourArtists, greeting, quickTiles, radioSeeds, radioTitle, recentSongs } from './home'
+import { artistsToCheck, fromYourArtists, homeShow, quickTiles, radioSeeds, radioTitle, recentSongs } from './home'
 import { sourceOf } from './playFrom'
 import type { MusicArtistPage, MusicCollection, MusicTrack } from '../types'
 import type { LibraryItem } from './yourLibrary'
@@ -12,11 +12,11 @@ const page = (name: string, albums: MusicCollection[]): MusicArtistPage =>
   ({ channelId: name, name, url: '', thumbnailUrl: '', bannerUrl: '', subscriberCount: -1, topSongs: [], albums, videos: [] })
 
 describe('Music Home', () => {
-  it('greets by the time of day', () => {
-    expect(greeting(6)).toBe('Good morning')
-    expect(greeting(13)).toBe('Good afternoon')
-    expect(greeting(20)).toBe('Good evening')
-    expect(greeting(2)).toBe('Good evening')
+  it('takes the picked chip from the address', () => {
+    expect(homeShow('')).toBe('all')
+    expect(homeShow('?show=music')).toBe('music')
+    expect(homeShow('?show=podcasts')).toBe('podcasts')
+    expect(homeShow('?show=nonsense')).toBe('all')
   })
   it('quick tiles: up to 8, without On this device', () => {
     const items = [item('liked', 'liked'), item('device', 'device'), ...Array.from({ length: 10 }, (_, i) => item(`p${i}`, 'playlist'))]

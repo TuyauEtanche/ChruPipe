@@ -7,10 +7,10 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowDownToLine, CircleArrowDown, Loader, Smartphone } from 'lucide-react'
 import type { MusicTrack } from '../types'
-import { offlineKey, isActive, listKey, type OfflineList, type VideoQuality } from './types'
+import { offlineKey, isActive, listKey, type OfflineList, type VideoQuality, type OfflineItem } from './types'
 import { useOfflineStore, useSaved } from './useOfflineStore'
 import { removeList, saveList, saveVideo } from './downloader'
-import { countOf, progressOf } from './helpers'
+import { copyProgress, countOf, serverProgress } from './helpers'
 
 /** How many of these songs are on the phone, and how many on their way */
 export function useSavedCount(tracks: MusicTrack[]) {
@@ -77,6 +77,14 @@ interface VideoInfo {
   thumbnailUrl: string
 }
 
+/** Where a video on its way to this device has got to */
+export function activeLabel(saved: OfflineItem): string {
+  const server = serverProgress(saved)
+  return saved.status === 'preparing'
+    ? server === null ? 'Preparing…' : server >= 1 ? 'Finishing…' : `Preparing ${Math.round(server * 100)}%`
+    : saved.status === 'queued' ? 'Waiting…' : `Saving ${Math.round(copyProgress(saved) * 100)}%`
+}
+
 export function SaveVideoButton({ video }: { video: VideoInfo }) {
   const saved = useSaved('video', video.id)
   const [open, setOpen] = useState(false)
@@ -98,9 +106,7 @@ export function SaveVideoButton({ video }: { video: VideoInfo }) {
     )
   }
   if (saved && isActive(saved.status)) {
-    const label = saved.status === 'preparing'
-      ? 'Preparing…'
-      : saved.status === 'queued' ? 'Waiting…' : `Saving ${Math.round(progressOf(saved) * 100)}%`
+    const label = activeLabel(saved)
     return (
       <Link to="/offline" className="btn-secondary">
         <Loader size={14} className="inline mr-1 animate-spin" />

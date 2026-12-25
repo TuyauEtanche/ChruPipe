@@ -7,7 +7,7 @@ import { useEffect, useMemo } from 'react'
 import { useLocation } from 'react-router-dom'
 import { useFollowed, useLikes, useMusicPlaylists, useSaved } from './library'
 import { useMusicStore } from './useMusicStore'
-import { usePodcastSubscriptions } from './podcastData'
+import { usePodcastSubscriptions } from '../features/podcast/podcastData'
 import { useOfflineStore } from '../offline/useOfflineStore'
 import { batchProgress, listProgress } from '../offline/helpers'
 import {

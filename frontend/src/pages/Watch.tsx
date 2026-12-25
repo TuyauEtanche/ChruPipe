@@ -16,6 +16,7 @@
  * - Related videos sidebar
  */
 
+import { isVisible } from '../utils/visibleVideos'
 import { useParams, useSearchParams, useNavigate } from 'react-router-dom'
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react'
 import Hls from 'hls.js'
@@ -27,6 +28,7 @@ import {
 } from '../hooks'
 import { useSponsorBlock } from '../hooks/useSponsorBlock'
 import VideoCard from '../components/video/VideoCard'
+import { useHiddenIds, withoutHidden } from '../videoMenu/hiddenVideos'
 import SponsorBlockTrack from '../components/video/SponsorBlockTrack'
 import PlayerControls from '../components/video/PlayerControls'
 import { SaveVideoButton } from '../offline/SaveButtons'
@@ -36,7 +38,7 @@ import { usePlayerBridge } from '../connect/usePlayerBridge'
 import { useWatchProgress } from '../hooks/useWatchProgress'
 import { useRotateFullscreen } from '../hooks/useRotateFullscreen'
 import { useAnimatedFullscreen } from '../hooks/useAnimatedFullscreen'
-import { startSecondsParam } from '../music/podcast'
+import { startSecondsParam } from '../features/podcast/podcast'
 import { selectRemoteActive, useConnectStore } from '../connect/useConnectStore'
 import RemotePlayerCard from '../connect/RemotePlayerCard'
 import DevicePicker from '../connect/DevicePicker'
@@ -64,7 +66,7 @@ import {
 import type { StreamUrl, SubtitleTrack } from '../types'
 import {
   getPlayableHlsQualities, pickDefaultStream,
-  pickPreferredHlsLevel, pickProgressiveFallback, pickAudioStream, pickSubtitle,
+  pickPreferredHlsLevel, pickProgressiveFallback, pickAudioStream, pickStartStream, pickSubtitle,
   proxyMediaUrl, isHlsSource, normalizePreferredQuality,
 } from '../utils/playback'
 import type { HlsQualityOption } from '../utils/playback'
@@ -115,6 +117,7 @@ export default function Watch() {
     backgroundAudioMode, setBackgroundAudioMode,
     sponsorBlockEnabled,
     hideShorts,
+    hideMembersOnly,
   } = useAppStore()
 
   // ─── Local UI state ───────────────────────────────────────
@@ -160,12 +163,13 @@ export default function Watch() {
   const isYoutubeHls = stream?.service === 'youtube' && Boolean(hlsSourceUrl) && useHls
   // While this video plays on another device there is no <video> here. The effects that attach to the element
   // (HLS, subtitles, Up next, device reporting) are keyed on videoElementKey, so the key changes when the
-  // element appears ("Play here instead") and they run again.
+  // element appears ("Play here instead") and they run again. The same goes for a video that is still loading:
+  // without '#loading' the second HLS video in a row had the same key before and after its element appeared.
   const remoteActive = useConnectStore(selectRemoteActive)
   const pendingLoadId = useConnectStore(s => s.pendingLoad?.videoId)
   const [remoteFor, setRemoteFor] = useState<string | null>(null)
   const showRemote = Boolean(remoteActive && remoteFor === contentKey && pendingLoadId !== contentKey)
-  const videoElementKey = `${useHls ? `hls-${contentKey}` : effectivePlaybackUrl}#${reloadNonce}${showRemote ? '#remote' : ''}`
+  const videoElementKey = `${useHls ? `hls-${contentKey}` : effectivePlaybackUrl}#${reloadNonce}${showRemote ? '#remote' : ''}${stream ? '' : '#loading'}`
 
   /**
    * Fetches fresh video links and rebuilds the player at [position]. Used
@@ -231,6 +235,8 @@ export default function Watch() {
   const queueActions = useQueueActions()
   const autoplay = useAppStore(s => s.autoplay)
   const [upNext, setUpNext] = useState<UpNext | null>(null)
+  // Videos hidden from suggestions: not in Related, never autoplayed
+  const { ids: hiddenIds, ready: hiddenReady } = useHiddenIds()
   const [playheadSecond, setPlayheadSecond] = useState(0)
   // This browser's copy of the playlist order; on a device the playlist was handed to (started on the phone), the
   // server's copy is fetched once and cached here, so Up next and the panel work the same
@@ -242,17 +248,21 @@ export default function Watch() {
     return () => { current = false }
   }, [listId])
   const playlistPos = playlistPosition(playlistCtx, contentKey, listIndex, listResume)
-  const upNextInputs = useRef({ queue, history, autoplay, hideShorts, stream, contentKey, listId, listIndex, listResume })
-  upNextInputs.current = { queue, history, autoplay, hideShorts, stream, contentKey, listId, listIndex, listResume }
+  const upNextInputs = useRef({ queue, history, autoplay, hideShorts, hideMembersOnly, hiddenIds, stream, contentKey, listId, listIndex, listResume })
+  upNextInputs.current = { queue, history, autoplay, hideShorts, hideMembersOnly, hiddenIds, stream, contentKey, listId, listIndex, listResume }
   useEffect(() => { setUpNext(null) }, [contentKey])
+  // Hidden while it was counting down: don't play it. What was queued or is in a playlist still plays.
+  useEffect(() => {
+    if (upNext && !upNext.fromQueue && upNext.playlistIndex == null && hiddenIds.has(upNext.video.videoId)) setUpNext(null)
+  }, [upNext, hiddenIds])
   useEffect(() => {
     const video = videoRef.current
     if (!video) return
     const onEnded = () => {
-      const { queue, history, autoplay, hideShorts, stream, contentKey, listId, listIndex, listResume } = upNextInputs.current
+      const { queue, history, autoplay, hideShorts, hideMembersOnly, hiddenIds, stream, contentKey, listId, listIndex, listResume } = upNextInputs.current
       if (!stream) return
       setUpNext(pickUpNext(queue, stream.relatedVideos, {
-        currentId: contentKey, autoplay, hideShorts,
+        currentId: contentKey, autoplay, hideShorts, hideMembersOnly, hidden: hiddenIds,
         playlistNext: listId ? playlistNext(loadContext(listId), contentKey, listIndex, listResume) : null,
         isWatched: (id, duration) => isWatched(history?.find(h => h.videoId === id), duration),
       }))
@@ -330,7 +340,12 @@ export default function Watch() {
   useEffect(() => {
     if (!stream) return
 
-    const picked = pickDefaultStream(stream, preferredQuality)
+    // Read, not subscribed to: the Audio only button switches the stream itself and keeps the position
+    const picked = pickStartStream(stream, {
+      preferredQuality,
+      backgroundAudio: useAppStore.getState().backgroundAudioMode,
+      audioLanguages: useAppStore.getState().audioLanguages,
+    })
     setSelectedStream(picked.stream)
     setUseHls(picked.useHls)
     setHlsSourceUrl(picked.hlsUrl)
@@ -730,6 +745,7 @@ export default function Watch() {
                 ? { on: subtitlesEnabled, toggle: () => setSubtitlesEnabled(!subtitlesEnabled) }
                 : undefined}
               chapters={stream.chapters}
+              live={stream.isLive}
             />
           )}
 
@@ -998,8 +1014,8 @@ export default function Watch() {
           {queue.length > 0 ? 'Related' : 'Up Next'}
         </h3>
         <div className="space-y-3">
-          {stream.relatedVideos.filter(video => !(hideShorts && video.isShort)).map(video => (
-            <VideoCard key={video.id} video={video} />
+          {hiddenReady && withoutHidden(stream.relatedVideos.filter(video => isVisible(video, { hideShorts, hideMembersOnly })), hiddenIds).map(video => (
+            <VideoCard key={video.id} video={video} suggestion />
           ))}
         </div>
       </div>

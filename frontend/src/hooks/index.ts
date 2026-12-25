@@ -1,5 +1,5 @@
-import { useQuery, useQueries, useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { storageSettingsApi, extractorApi, youtubeApi, historyApi, watchlistApi, playlistApi, subscriptionApi, feedApi, downloadApi, archiveApi } from '../api/client';
+import { useQuery, useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { storageSettingsApi, extractorApi, youtubeApi, historyApi, watchlistApi, playlistApi, subscriptionApi, feedApi, downloadApi } from '../api/client';
 
 /** Server-wide settings; only admins can read or change them */
 export function useStorageSettings(enabled = true) {
@@ -165,22 +165,13 @@ export function usePlaylists() {
   })
 }
 
-export function usePlaylistMembership(playlistIds: number[], videoId: string) {
-  const results = useQueries({
-    queries: playlistIds.map(playlistId => ({
-      queryKey: ['playlist', playlistId],
-      queryFn: () => playlistApi.getById(playlistId),
-      enabled: !!videoId,
-    })),
+/** Which playlists hold the video. Under ['playlists'], so whatever changes a playlist refreshes it too. */
+export function usePlaylistsContaining(videoId: string) {
+  return useQuery({
+    queryKey: ['playlists', 'containing', videoId],
+    queryFn: () => playlistApi.containing(videoId),
+    enabled: !!videoId,
   })
-
-  return new Set(
-    results.flatMap((result, index) =>
-      result.data?.videos.some(video => video.videoId === videoId)
-        ? [playlistIds[index]]
-        : []
-    )
-  )
 }
 
 export function usePlaylist(id: number) {
@@ -204,18 +195,6 @@ export function useDeletePlaylist() {
   return useMutation({
     mutationFn: (id: number) => playlistApi.delete(id),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['playlists'] }),
-  })
-}
-
-export function useAddVideoToPlaylist() {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: ({ playlistId, data }: {
-      playlistId: number
-      data: { videoId: string; title: string; uploader: string; thumbnailUrl: string; duration: number; url?: string }
-    }) => playlistApi.addVideo(playlistId, data),
-    onSuccess: (_data, variables) =>
-      qc.invalidateQueries({ queryKey: ['playlist', variables.playlistId] }),
   })
 }
 
@@ -288,14 +267,20 @@ export const HOME_PAGE_SIZE = 40
 export function useHomeFeed() {
   const { data: status } = useFeedStatus()
   return useInfiniteQuery({
-    // Re-rank whenever the background feed refresh finishes
-    queryKey: ['home-feed', status?.lastRefreshAt ?? 0],
+    // One cache entry whatever the background refresh does, so the loaded pages
+    // are never thrown away (useHomeRefresh decides when to re-rank them)
+    queryKey: ['home-feed'],
+    // Kept while a video plays, so coming back finds the same pages
+    gcTime: 1000 * 60 * 30,
+    // A network blip must not re-rank the list under the reader
+    refetchOnReconnect: false,
     queryFn: ({ pageParam }) => feedApi.getHome(pageParam, HOME_PAGE_SIZE),
     initialPageParam: 0,
     getNextPageParam: (lastPage, allPages) =>
       lastPage.length < HOME_PAGE_SIZE ? undefined : allPages.length * HOME_PAGE_SIZE,
-    placeholderData: (previous) => previous,
-    refetchInterval: status?.refreshing ? 5000 : false,
+    // While new subscriptions are being fetched, fill a first page that is still short
+    refetchInterval: (query) =>
+      status?.refreshing && (query.state.data?.pages.flat().length ?? 0) < HOME_PAGE_SIZE ? 5000 : false,
   })
 }
 
@@ -383,26 +368,5 @@ export function useResumeDownload() {
   return useMutation({
     mutationFn: (id: number) => downloadApi.resume(id),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['downloads'] }),
-  })
-}
-
-// ─────────────────────────────────────────────
-// Streamer VOD archives
-// ─────────────────────────────────────────────
-
-export function useArchiveSources() {
-  return useQuery({
-    queryKey: ['archive', 'sources'],
-    queryFn: archiveApi.sources,
-    staleTime: 1000 * 60 * 5,
-  })
-}
-
-/** All of a streamer's VODs (filtering by year and text happens on the page: one request) */
-export function useArchiveVods(source: string) {
-  return useQuery({
-    queryKey: ['archive', 'vods', source],
-    queryFn: () => archiveApi.vods(source),
-    staleTime: 1000 * 60 * 5,
   })
 }

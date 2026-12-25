@@ -11,7 +11,9 @@
 #
 # Restoring the backup undoes everything saved since that update (watch
 # history, new subscriptions...), but is the safe choice when the bad
-# release changed the database. --keep-data keeps it.
+# release changed the database. --keep-data keeps it. The archive video cache
+# (data/archive-hls) and the podcast show list (data/podcast-directory) aren't
+# in the backups and are always left as they are.
 #
 # Afterwards the copy is pinned to the older commit and auto-update pauses,
 # so the bad release isn't redeployed. Resume with: git switch <branch>
@@ -80,9 +82,13 @@ main() {
   if [[ "$keep_data" == false ]]; then
     echo "Restoring backups/$backup"
     "${compose[@]}" stop backend
+    # Everything but the cache goes, also a newpipe.db-wal or -journal: SQLite
+    # would apply a leftover one to the restored database. Backups made before
+    # the cache was left out still hold a copy of it; that copy is skipped.
     "${compose[@]}" run --rm --no-deps -T -v "$repo_dir/backups:/backups:ro" \
       --entrypoint sh backend -c \
-      'find /app/data -mindepth 1 -delete && tar xzf "/backups/$1" -C /app/data' _ "$backup"
+      'find /app/data -mindepth 1 -maxdepth 1 ! -name archive-hls ! -name podcast-directory -exec rm -rf {} + &&
+        tar xzf "/backups/$1" --anchored --exclude=./archive-hls --exclude=./podcast-directory -C /app/data' _ "$backup"
   fi
   "${compose[@]}" up -d --remove-orphans
   echo "$prev" > "$repo_dir/.git/chrupipe-deployed-commit"

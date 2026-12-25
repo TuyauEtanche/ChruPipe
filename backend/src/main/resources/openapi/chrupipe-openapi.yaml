@@ -1,6 +1,6 @@
 openapi: 3.0.3
 info:
-  title: ChruPipe API
+  title: StaveCast API
   version: 1.0.0
   description: API for media search, playback metadata, local user data, exports/imports, downloads, and settings management.
 servers:
@@ -795,6 +795,36 @@ paths:
         '200':
           description: Settings saved.
 
+  /profile/sides/{id}:
+    put:
+      tags: [Settings]
+      summary: Turn an optional side of the app on or off for the signed-in profile
+      description: >
+        The only optional side is `archive`, off by default. While it is off,
+        every `/archive` route answers 403 with code `SIDE_DISABLED`.
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            enum: [archive]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled]
+              properties:
+                enabled:
+                  type: boolean
+      responses:
+        '200':
+          description: The updated profile, with `enabledSides`.
+        '404':
+          description: No such side.
+
   /export:
     get:
       tags: [Local Data]
@@ -962,6 +992,8 @@ components:
           type: string
         thumbnailUrl:
           type: string
+        isLive:
+          type: boolean
 
     ChannelModel:
       type: object

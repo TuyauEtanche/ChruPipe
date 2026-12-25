@@ -26,12 +26,13 @@ package com.chrupipe.services
 
 import com.chrupipe.NewPipeDownloader
 
-import com.chrupipe.services.podcast.rethrowGateRefusal
+import com.chrupipe.services.youtube.rethrowGateRefusal
 import com.chrupipe.util.Popular
 import com.chrupipe.util.chaptersOf
 
 import com.chrupipe.models.*
 import com.chrupipe.util.StorageSettingsRepository
+import com.chrupipe.util.isMembersOnlyVideo
 import com.chrupipe.util.looksLikeShort
 import com.chrupipe.util.playableSubtitles
 import org.schabi.newpipe.extractor.NewPipe
@@ -186,6 +187,7 @@ object ExtractorService {
                         thumbnailUrl = item.thumbnails.lastOrNull()?.url ?: "",
                         isLive       = item.streamType == StreamType.LIVE_STREAM || item.streamType == StreamType.AUDIO_LIVE_STREAM,
                         isShort      = item.looksLikeShort(),
+                        isMembersOnly = item.isMembersOnlyVideo(),
                         url          = item.url ?: "",
                         service      = serviceName
                     )
@@ -265,9 +267,9 @@ object ExtractorService {
         val service   = serviceFromUrl(url)
         val began = System.nanoTime()
         // Measurement for the music start time (P1): where the time of one lookup goes
-        var tally: com.chrupipe.services.podcast.RequestGate.Tally? = null
+        var tally: com.chrupipe.services.youtube.RequestGate.Tally? = null
         val streamInfo = try {
-            com.chrupipe.services.podcast.RequestGate.tallied { t -> tally = t; StreamInfo.getInfo(service, url) }
+            com.chrupipe.services.youtube.RequestGate.tallied { t -> tally = t; StreamInfo.getInfo(service, url) }
         } catch (e: Exception) {
             e.rethrowGateRefusal()
             throw videoUnavailable(e) ?: IllegalArgumentException("Extraction failed for $url: ${e.message}", e)
@@ -335,6 +337,7 @@ object ExtractorService {
                         thumbnailUrl = item.thumbnails.lastOrNull()?.url ?: "",
                         isLive       = item.streamType == StreamType.LIVE_STREAM || item.streamType == StreamType.AUDIO_LIVE_STREAM,
                         isShort      = item.looksLikeShort(),
+                        isMembersOnly = item.isMembersOnlyVideo(),
                         url          = item.url ?: "",
                         service      = serviceKeyFromExtractorId(service.serviceId)
                     )
@@ -360,7 +363,8 @@ object ExtractorService {
             relatedVideos = related,
             service       = serviceKeyFromExtractorId(service.serviceId),
             thumbnailUrl  = streamInfo.thumbnails.lastOrNull()?.url ?: "",
-            chapters      = chaptersOf(streamInfo.streamSegments.map { it.title to it.startTimeSeconds }, streamInfo.duration)
+            chapters      = chaptersOf(streamInfo.streamSegments.map { it.title to it.startTimeSeconds }, streamInfo.duration),
+            isLive        = streamInfo.streamType == StreamType.LIVE_STREAM || streamInfo.streamType == StreamType.AUDIO_LIVE_STREAM
         )
     }
 
@@ -646,6 +650,7 @@ object ExtractorService {
                         thumbnailUrl = item.thumbnails.lastOrNull()?.url ?: "",
                         isLive       = item.streamType == StreamType.LIVE_STREAM || item.streamType == StreamType.AUDIO_LIVE_STREAM,
                         isShort      = item.looksLikeShort(),
+                        isMembersOnly = item.isMembersOnlyVideo(),
                         url          = item.url ?: "",
                         service      = serviceName
                     )

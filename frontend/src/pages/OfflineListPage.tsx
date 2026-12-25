@@ -3,7 +3,7 @@
  * Works with no connection.
  */
 import { useMemo } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, Play, Shuffle, Trash2 } from 'lucide-react'
 import TrackRow from '../music/TrackRow'
 import { playTracks } from '../music/player'
@@ -23,6 +23,10 @@ export default function OfflineListPage() {
   const loaded = useOfflineStore(s => s.loaded)
   const songs = useMemo(() => (list ? savedSongsOf(list, items) : []), [list, items])
   const tracks = useMemo(() => songs.map(trackOf), [songs])
+
+  // How the player names this list and gets back to it
+  const location = useLocation()
+  const from = list && { title: list.title, to: location.pathname + location.search }
 
   return (
     <div className="mx-auto max-w-3xl p-4 md:p-6">
@@ -46,11 +50,11 @@ export default function OfflineListPage() {
                   : `${songs.length} of ${list.trackIds.length} songs saved`}
               </p>
               <div className="mt-4 flex flex-wrap items-center justify-center gap-3 sm:justify-start">
-                <button type="button" onClick={() => playTracks(tracks, 0)} disabled={tracks.length === 0}
+                <button type="button" onClick={() => playTracks(tracks, 0, from)} disabled={tracks.length === 0}
                   className="flex items-center gap-2 rounded-full bg-red-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-red-500 disabled:opacity-50">
                   <Play size={18} fill="currentColor" /> Play
                 </button>
-                <button type="button" onClick={() => playShuffled(tracks)} disabled={tracks.length === 0}
+                <button type="button" onClick={() => playShuffled(tracks, from)} disabled={tracks.length === 0}
                   className="flex items-center gap-2 rounded-full bg-neutral-800 px-6 py-2.5 text-sm font-semibold hover:bg-neutral-700 disabled:opacity-50">
                   <Shuffle size={18} /> Shuffle
                 </button>
@@ -66,7 +70,7 @@ export default function OfflineListPage() {
             </div>
           </div>
           <div className="-mx-2 mt-6">
-            {songs.map((item, i) => <Row key={item.key} item={item} onPlay={() => playTracks(tracks, i)} />)}
+            {songs.map((item, i) => <Row key={item.key} item={item} onPlay={() => playTracks(tracks, i, from)} />)}
           </div>
         </>
       )}

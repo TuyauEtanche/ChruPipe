@@ -1,8 +1,8 @@
 package com.chrupipe.services
 
-import com.chrupipe.database.repositories.FeedRepository
-import com.chrupipe.database.repositories.HistoryRepository
-import com.chrupipe.database.repositories.SubscriptionRepository
+import com.chrupipe.features.subscription.repository.FeedRepository
+import com.chrupipe.features.library.repository.HistoryRepository
+import com.chrupipe.features.subscription.repository.SubscriptionRepository
 import com.chrupipe.models.HistoryModel
 import com.chrupipe.models.VideoModel
 import com.chrupipe.util.Watched

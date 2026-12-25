@@ -12,6 +12,8 @@
  *   const toggleTheme = useAppStore(s => s.toggleTheme)
  */
 
+import type { VideoLibraryFilter, VideoLibrarySort } from '../components/library/videoLibrary'
+import type { LibraryView } from '../music/yourLibrary'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
@@ -19,6 +21,11 @@ interface AppState {
   // ─── Theme ──────────────────────────────────────
   theme: 'dark' | 'light'
   toggleTheme: () => void
+
+  // ─── Videos Library (Music keeps its own) ───────
+  videoLibraryFilter: VideoLibraryFilter
+  videoLibrarySort: VideoLibrarySort
+  videoLibraryView: LibraryView
 
   // ─── Player preferences ─────────────────────────
   volume: number
@@ -67,6 +74,8 @@ interface AppState {
   // ─── Content ────────────────────────────────────
   // When true, YouTube Shorts are hidden from every video list in the app
   hideShorts: boolean
+  hideMembersOnly: boolean
+  setHideMembersOnly: (hide: boolean) => void
   /** Play a related video when one ends and the queue is empty */
   autoplay: boolean
   setAutoplay: (on: boolean) => void
@@ -140,6 +149,10 @@ export const useAppStore = create<AppState>()(
       toggleTheme: () =>
         set((state) => ({ theme: state.theme === 'dark' ? 'light' : 'dark' })),
 
+      videoLibraryFilter: 'all',
+      videoLibrarySort: 'recents',
+      videoLibraryView: 'list',
+
       // ─── Player preferences ─────────────────────
       volume: 1,
       setVolume: (volume) => set({ volume }),
@@ -184,6 +197,8 @@ export const useAppStore = create<AppState>()(
       // ─── Content ────────────────────────────────
       hideShorts: true,
       setHideShorts: (hide) => set({ hideShorts: hide }),
+      hideMembersOnly: true,
+      setHideMembersOnly: (hide) => set({ hideMembersOnly: hide }),
 
       // ─── Autoplay ───────────────────────────────
       autoplay: true,
@@ -221,6 +236,9 @@ export const useAppStore = create<AppState>()(
       // Only persist user preferences, not transient UI state
       partialize: (state) => ({
         theme:                   state.theme,
+        videoLibraryFilter:      state.videoLibraryFilter,
+        videoLibrarySort:        state.videoLibrarySort,
+        videoLibraryView:        state.videoLibraryView,
         volume:                  state.volume,
         playbackRate:            state.playbackRate,
         preferredQuality:        state.preferredQuality,
@@ -231,6 +249,7 @@ export const useAppStore = create<AppState>()(
         sponsorBlockCategories:  state.sponsorBlockCategories,
         backgroundAudioMode:     state.backgroundAudioMode,
         hideShorts:              state.hideShorts,
+        hideMembersOnly:         state.hideMembersOnly,
         autoplay:                state.autoplay,
         musicSkipNonMusic:       state.musicSkipNonMusic,
         recentSearches:          state.recentSearches,

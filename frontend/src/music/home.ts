@@ -1,15 +1,9 @@
 /**
- * ChruPipe Music's Home: the greeting, the quick tiles at the top and the
+ * ChruPipe Music's Home: the chips, the quick tiles at the top and the
  * shelves under them. Pure helpers (tested); the page is pages/Music.tsx.
  */
 import type { MusicArtistPage, MusicCollection, MusicTrack } from '../types'
 import type { LibraryItem } from './yourLibrary'
-
-export function greeting(hour: number): string {
-  if (hour >= 5 && hour < 12) return 'Good morning'
-  if (hour >= 12 && hour < 18) return 'Good afternoon'
-  return 'Good evening'
-}
 
 /**
  * The tiles at the top (two columns on phones): Liked songs, then what you
@@ -67,4 +61,18 @@ export function fromYourArtists(pages: MusicArtistPage[], perArtist = 2, max = 1
 /** Whose new music to look up: the artists you followed most recently */
 export function artistsToCheck<T extends { followedAt: number }>(followed: T[], max = 6): T[] {
   return [...followed].sort((a, b) => b.followedAt - a.followedAt).slice(0, max)
+}
+
+/** What Home shows: everything, or one kind. The choice is in the address (/music?show=…). */
+export type HomeShow = 'all' | 'music' | 'podcasts'
+
+export const HOME_CHIPS: { id: HomeShow; label: string; to: string }[] = [
+  { id: 'all', label: 'All', to: '/music' },
+  { id: 'music', label: 'Music', to: '/music?show=music' },
+  { id: 'podcasts', label: 'Podcasts', to: '/music?show=podcasts' },
+]
+
+export function homeShow(search: string): HomeShow {
+  const show = new URLSearchParams(search).get('show')
+  return show === 'music' || show === 'podcasts' ? show : 'all'
 }

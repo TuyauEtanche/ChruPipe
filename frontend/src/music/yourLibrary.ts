@@ -3,10 +3,11 @@
  * the filter chips, the sort order and the downloaded badges. Pure helpers
  * (tested); the screens are pages/MusicLibrary.tsx and desktop/LibraryPanel.tsx.
  */
-import type { FollowedArtist, MusicCollection, MusicPlaylistSummary, PodcastSubscription } from '../types'
+import type { FollowedArtist, MusicCollection, MusicPlaylistSummary } from '../types'
+import type { PodcastSubscription } from '../features/podcast/types'
 import { artistPath, musicPlaylistPath, songCount } from './library'
 import { collectionPath } from './CollectionGrid'
-import { podcastShowPath } from './podcast'
+import { podcastShowPath } from '../features/podcast/podcast'
 
 export type LibraryFilter = 'all' | 'playlists' | 'podcasts' | 'artists' | 'albums' | 'downloaded'
 export type LibrarySort = 'recents' | 'added' | 'az'
@@ -32,6 +33,8 @@ export interface ListDownload { saved: number; coming: number }
 export interface LibraryItem {
   key: string
   kind: 'liked' | 'device' | 'playlist' | 'artist' | 'album' | 'podcast'
+    // Videos Library only
+    | 'watchlater' | 'history' | 'channel'
   title: string
   subtitle: string
   covers: string[]
@@ -137,6 +140,9 @@ export function searchLibrary(items: LibraryItem[], text: string): LibraryItem[]
 export function libraryPageOf(pathname: string, search: string): string | null {
   if (/^\/music\/(playlist|artist|podcast)\/[^/]+$/.test(pathname) || pathname === '/music/liked' || pathname === '/offline') return pathname
   if (pathname === '/music/collection' && search) return pathname + search
+  // The Videos Library's playlists and channels
+  if (/^\/playlist\/[^/]+$/.test(pathname)) return pathname
+  if (pathname === '/channel' && search.startsWith('?url=')) return pathname + search
   return null
 }
 

@@ -95,6 +95,15 @@ suspend fun ApplicationTestBuilder.ownerAndKid(): Pair<HttpClient, HttpClient> {
     return owner to firstSignIn("Kid")
 }
 
+/** Turns the Archive side on for this profile (off by default) */
+suspend fun HttpClient.enableArchive(on: Boolean = true) {
+    val response = put("/profile/sides/archive") {
+        contentType(ContentType.Application.Json)
+        setBody("""{"enabled":$on}""")
+    }
+    check(response.status == HttpStatusCode.OK) { "switching Archive failed: ${response.status}" }
+}
+
 /** The signed-in profile's id */
 suspend fun HttpClient.myId(): Int =
     get("/auth/status").json().jsonObject["user"]!!.jsonObject["id"]!!.jsonPrimitive.int

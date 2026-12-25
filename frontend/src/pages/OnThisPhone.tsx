@@ -2,38 +2,49 @@
  * "On this device": songs and videos saved to play with no connection, what's
  * still downloading, and the space they take.
  */
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import {
-  AlertCircle, ChevronDown, ChevronRight, Info, Loader, Play, PlayCircle, RotateCw, Shuffle, MonitorSmartphone, Trash2, X,
+  AlertCircle, ChevronRight, Info, Loader, Play, PlayCircle, RotateCw, Shuffle, MonitorSmartphone, Trash2, X,
 } from 'lucide-react'
+import CoverImage from '../components/common/CoverImage'
+import FoldableSection from '../components/common/FoldableSection'
 import TrackRow from '../music/TrackRow'
 import { playTracks } from '../music/player'
 import { playShuffled } from '../music/ListHeader'
 import type { MusicTrack } from '../types'
 import { setSongQuality, useOfflineStore } from '../offline/useOfflineStore'
+import { readCover } from '../offline/db'
 import { removeSaved, retrySaved } from '../offline/downloader'
 import {
-  batchProgress, bytesUsed, formatBytes, isAppleMobile, isHomeScreenApp, listProgress, progressOf, savedSongsOf, sections,
+  batchProgress, bytesUsed, copyProgress, formatBytes, isAppleMobile, isHomeScreenApp, listProgress, savedSongsOf, sections, serverProgress,
   qualitySavings, SONG_QUALITY_INFO, spaceSummary,
 } from '../offline/helpers'
 import type { OfflineItem, OfflineList, SongQuality } from '../offline/types'
 import { formatTrackTime } from '../music/queue'
-import { podcastShowPath } from '../music/podcast'
+import { podcastShowPath } from '../features/podcast/podcast'
 import { useAuth } from '../components/auth/AuthGate'
 import { useDownloads } from '../hooks'
 
-/** A blob: link for a saved cover, freed when no longer shown */
-export function useCoverUrl(item: Pick<OfflineItem, 'cover' | 'thumbnailUrl'>): string {
-  const [url, setUrl] = useState('')
-  useEffect(() => {
-    if (!item.cover) { setUrl(''); return }
-    const link = URL.createObjectURL(item.cover)
-    setUrl(link)
-    return () => URL.revokeObjectURL(link)
-  }, [item.cover])
+/** The saved songs, as the player names them */
+const FROM = { title: 'On this device', to: '/offline' }
+
+/** A blob: link for a saved cover, freed when no longer shown; '' while it's being read */
+export function useCoverUrl({ key, hasCover, thumbnailUrl }: Pick<OfflineItem, 'key' | 'hasCover' | 'thumbnailUrl'>): string {
   // The online picture while the saved one is missing (only shows with a connection)
-  return url || item.thumbnailUrl
+  const [url, setUrl] = useState(hasCover ? '' : thumbnailUrl)
+  useEffect(() => {
+    if (!hasCover) { setUrl(thumbnailUrl); return }
+    let gone = false
+    let link = ''
+    readCover(key).catch(() => undefined).then(cover => {
+      if (gone) return
+      if (cover) link = URL.createObjectURL(cover)
+      setUrl(link || thumbnailUrl)
+    })
+    return () => { gone = true; if (link) URL.revokeObjectURL(link) }
+  }, [key, hasCover, thumbnailUrl])
+  return url
 }
 
 export function trackOf(item: OfflineItem): MusicTrack {
@@ -75,45 +86,58 @@ export default function OnThisPhone() {
       {inProgress.length > 0 && <DownloadingCard items={inProgress} all={items} />}
 
       {savedLists.length > 0 && (
-        <section className="mb-6" aria-label="Albums and playlists">
-          <h2 className="mb-2 text-lg font-semibold text-neutral-200">Albums and playlists</h2>
+        <CategorySection id="lists" label="Albums and playlists" count={savedLists.length}>
           <div className="grid gap-2 sm:grid-cols-2">
             {savedLists.map(list => <ListCard key={list.key} list={list} />)}
           </div>
-        </section>
+        </CategorySection>
       )}
 
       {songs.length > 0 && (
-        <section className="mb-6" aria-label="Songs">
-          <div className="mb-2 flex flex-wrap items-center gap-3">
-            <h2 className="flex-1 text-lg font-semibold text-neutral-200">Songs · {songs.length}</h2>
-            <button type="button" onClick={() => playTracks(tracks, 0)}
+        <CategorySection id="songs" label="Songs" count={songs.length} actions={
+          <>
+            <button type="button" onClick={() => playTracks(tracks, 0, FROM)}
               className="flex items-center gap-2 rounded-full bg-red-600 px-5 py-2 text-sm font-semibold text-white hover:bg-red-500">
               <Play size={16} fill="currentColor" /> Play
             </button>
-            <button type="button" onClick={() => playShuffled(tracks)}
+            <button type="button" onClick={() => playShuffled(tracks, FROM)}
               className="flex items-center gap-2 rounded-full bg-neutral-800 px-5 py-2 text-sm font-semibold hover:bg-neutral-700">
               <Shuffle size={16} /> Shuffle
             </button>
-          </div>
+          </>
+        }>
           <div className="-mx-2">
-            {songs.map((item, i) => <SongRow key={item.key} item={item} onPlay={() => playTracks(tracks, i)} />)}
+            {songs.map((item, i) => <SongRow key={item.key} item={item} onPlay={() => playTracks(tracks, i, FROM)} />)}
           </div>
-        </section>
+        </CategorySection>
       )}
 
       {podcasts.length > 0 && <PodcastsSection items={podcasts} />}
 
       {videos.length > 0 && (
-        <section aria-label="Videos">
-          <h2 className="mb-2 text-lg font-semibold text-neutral-200">Videos · {videos.length}</h2>
+        <CategorySection id="videos" label="Videos" count={videos.length}>
           <div className="space-y-2">
             {videos.map(item => <VideoRow key={item.key} item={item} />)}
           </div>
-        </section>
+        </CategorySection>
       )}
       <ServerDownloadsLink />
     </div>
+  )
+}
+
+/** One kind of saved thing, folded under its name and how many there are */
+function CategorySection({ id, label, count, actions, children }: {
+  id: string
+  label: string
+  count: number
+  actions?: ReactNode
+  children: ReactNode
+}) {
+  return (
+    <FoldableSection id={id} label={label} actions={actions} isHeading heading={`${label} · ${count}`}>
+      {children}
+    </FoldableSection>
   )
 }
 
@@ -128,8 +152,7 @@ function PodcastsSection({ items }: { items: OfflineItem[] }) {
     return [...byShow.values()]
   }, [items])
   return (
-    <section className="mb-6" aria-label="Podcasts">
-      <h2 className="mb-2 text-lg font-semibold text-neutral-200">Podcasts · {items.length}</h2>
+    <CategorySection id="podcasts" label="Podcasts" count={items.length}>
       {groups.map(group => {
         const tracks = group.map(trackOf)
         const showId = group[0].track?.showId
@@ -144,7 +167,7 @@ function PodcastsSection({ items }: { items: OfflineItem[] }) {
           </div>
         )
       })}
-    </section>
+    </CategorySection>
   )
 }
 
@@ -161,7 +184,7 @@ function ServerDownloadsLink() {
       className="mt-6 flex items-center gap-3 rounded-xl bg-neutral-900 p-3 text-sm text-neutral-300 hover:bg-neutral-800">
       <span className="min-w-0 flex-1">
         <span className="block font-medium">Older downloads on the server · {data.length}</span>
-        <span className="block text-xs text-neutral-400">Saved on the ChruPipe server before this page existed. They only play with a connection.</span>
+        <span className="block text-xs text-neutral-400">Saved on the StaveCast server before this page existed. They only play with a connection.</span>
       </span>
       <ChevronRight size={18} className="text-neutral-500" />
     </Link>
@@ -209,7 +232,7 @@ export function SavedCovers({ items, className }: { items: OfflineItem[]; classN
 
 function Cover({ item }: { item: OfflineItem }) {
   const url = useCoverUrl(item)
-  return <img src={url} alt="" className="h-full w-full object-cover" />
+  return <CoverImage src={url} className="h-full w-full object-cover" />
 }
 
 function SongRow({ item, onPlay }: { item: OfflineItem; onPlay: () => void }) {
@@ -222,7 +245,7 @@ function VideoRow({ item }: { item: OfflineItem }) {
   return (
     <div className="flex items-center gap-3 rounded-xl bg-neutral-900 p-2 pr-3" data-testid="saved-video">
       <Link to={`/offline/video/${encodeURIComponent(item.id)}`} className="relative shrink-0" aria-label={`Play ${item.title}`}>
-        <img src={cover} alt="" className="aspect-video w-28 rounded-lg bg-neutral-800 object-cover" />
+        <CoverImage src={cover} className="aspect-video w-28 rounded-lg bg-neutral-800 object-cover" />
         <PlayCircle size={28} className="absolute inset-0 m-auto text-white opacity-90 drop-shadow" />
       </Link>
       <Link to={`/offline/video/${encodeURIComponent(item.id)}`} className="min-w-0 flex-1">
@@ -244,18 +267,28 @@ function VideoRow({ item }: { item: OfflineItem }) {
 function ProgressRow({ item }: { item: OfflineItem }) {
   const cover = useCoverUrl(item)
   const failed = item.status === 'failed'
+  const preparing = item.status === 'preparing'
+  const server = serverProgress(item)
+  // null: the server is working but hasn't said how big the video is
+  const bar = preparing ? server : copyProgress(item)
+  const sizes = (done: number, total: number) => `${formatBytes(done)} of ${formatBytes(total)}`
+  const toDevice = item.total > 0 ? sizes(item.bytes, item.total) : formatBytes(item.bytes)
+  const waiting = useOfflineStore(s => !!s.waiting[item.key])
   const status = failed
     ? item.error ?? "Couldn't download"
+    : waiting ? "Can't reach StaveCast. Trying again…"
     : item.status === 'queued'
       ? 'Waiting'
-      : item.status === 'preparing'
-        ? `The server is preparing the video${item.preparedBytes ? ` · ${formatBytes(item.preparedBytes)}` : ''}`
-        : item.total > 0
-          ? `${formatBytes(item.bytes)} of ${formatBytes(item.total)}`
-          : formatBytes(item.bytes)
+      : preparing
+        ? server === null
+          ? `Server: getting the video${item.preparedBytes ? ` · ${formatBytes(item.preparedBytes)}` : ''}`
+          : server >= 1
+            ? 'Server: finishing the video'
+            : `Server: ${sizes(item.preparedBytes ?? 0, item.preparedTotal ?? 0)}`
+        : item.kind === 'video' ? `To this device: ${toDevice}` : toDevice
   return (
     <div className="flex items-center gap-3 rounded-xl bg-neutral-900 p-2 pr-3" data-testid="saving">
-      <img src={cover} alt="" className={`${item.kind === 'video' ? 'aspect-video w-20' : 'h-11 w-11'} shrink-0 rounded bg-neutral-800 object-cover`} />
+      <CoverImage src={cover} className={`${item.kind === 'video' ? 'aspect-video w-20' : 'h-11 w-11'} shrink-0 rounded bg-neutral-800 object-cover`} />
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm">{item.title}</p>
         <p className={`mt-0.5 flex items-start gap-1 text-xs ${failed ? 'text-red-400' : 'text-neutral-400'}`}>
@@ -264,7 +297,8 @@ function ProgressRow({ item }: { item: OfflineItem }) {
         </p>
         {!failed && (
           <div className="mt-1.5 h-1 rounded-full bg-neutral-700">
-            <div className="h-1 rounded-full bg-red-600 transition-all" style={{ width: `${progressOf(item) * 100}%` }} />
+            <div className={`h-1 rounded-full bg-red-600 transition-all ${bar === null ? 'animate-pulse opacity-40' : ''}`}
+              style={{ width: `${(bar ?? 1) * 100}%` }} />
           </div>
         )}
       </div>
@@ -306,43 +340,41 @@ export function ProgressRing({ progress, label, size = 36 }: { progress: number;
  * (so it doesn't push the saved songs down); tap to see each one
  */
 function DownloadingCard({ items, all }: { items: OfflineItem[]; all: Record<string, OfflineItem> }) {
-  const [open, setOpen] = useState(false)
   const { active, finished, progress } = useMemo(() => batchProgress(Object.values(all)), [all])
   const failed = items.filter(i => i.status === 'failed').length
   const songs = items.filter(i => i.kind === 'song' && i.status !== 'failed').length
   const videos = active - songs
   const what = [songs > 0 && songCount(songs), videos > 0 && `${videos} video${videos === 1 ? '' : 's'}`].filter(Boolean).join(' and ')
   return (
-    <section className="mb-6" aria-label="Downloading">
-      <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} data-testid="downloading-card"
-        className="flex w-full items-center gap-3 rounded-xl bg-neutral-900 p-3 text-left hover:bg-neutral-800">
-        {active > 0
-          ? <ProgressRing progress={progress} label={`Downloads ${Math.round(progress * 100)}% done`} size={44} />
-          : <AlertCircle size={28} className="mx-2 text-red-400" />}
-        <span className="min-w-0 flex-1">
-          <span className="block text-base font-semibold">
-            {active > 0 ? `Downloading ${what}` : `Couldn't download ${failed}`}
-          </span>
-          <span className="block text-xs text-neutral-400">
-            {active > 0 ? (finished > 0 ? `${finished} done so far` : 'Starting') : 'Tap to see why and try again'}
-            {active > 0 && failed > 0 && <span className="text-red-400"> · {failed} couldn't download</span>}
-          </span>
-          {active > 0 && (
-            <span className="mt-0.5 block text-xs text-neutral-500">
-              {isAppleMobile()
-                ? 'Keep ChruPipe open: iPhones pause downloads when the app is closed or the screen locks.'
-                : 'Keep ChruPipe open in a tab until downloads finish.'}
+    <FoldableSection id="downloading" label="Downloading" testId="downloading-card" className="mb-6"
+      buttonClassName="rounded-xl bg-neutral-900 p-3 hover:bg-neutral-800"
+      heading={
+        <span className="flex items-center gap-3">
+          {active > 0
+            ? <ProgressRing progress={progress} label={`Downloads ${Math.round(progress * 100)}% done`} size={44} />
+            : <AlertCircle size={28} className="mx-2 text-red-400" />}
+          <span className="min-w-0 flex-1">
+            <span className="block text-base font-semibold">
+              {active > 0 ? `Downloading ${what}` : `Couldn't download ${failed}`}
             </span>
-          )}
+            <span className="block text-xs text-neutral-400">
+              {active > 0 ? (finished > 0 ? `${finished} done so far` : 'Starting') : 'Tap to see why and try again'}
+              {active > 0 && failed > 0 && <span className="text-red-400"> · {failed} couldn't download</span>}
+            </span>
+            {active > 0 && (
+              <span className="mt-0.5 block text-xs text-neutral-500">
+                {isAppleMobile()
+                  ? 'Keep StaveCast open: iPhones pause downloads when the app is closed or the screen locks.'
+                  : 'Keep StaveCast open in a tab until downloads finish.'}
+              </span>
+            )}
+          </span>
         </span>
-        <ChevronDown size={18} className={`shrink-0 text-neutral-500 transition-transform ${open ? 'rotate-180' : ''}`} />
-      </button>
-      {open && (
-        <div className="mt-2 space-y-2">
-          {items.map(item => <ProgressRow key={item.key} item={item} />)}
-        </div>
-      )}
-    </section>
+      }>
+      <div className="space-y-2">
+        {items.map(item => <ProgressRow key={item.key} item={item} />)}
+      </div>
+    </FoldableSection>
   )
 }
 
@@ -418,7 +450,7 @@ function SpaceLine({ used }: { used: number }) {
           className="mt-2 max-w-md space-y-2 rounded-xl bg-neutral-800 p-3 text-xs leading-relaxed text-neutral-200">
           {why && <p className="font-medium text-amber-300">{why}</p>}
           <p>
-            Your device, not ChruPipe, sets this limit: browsers let a web app use a share of the device's
+            Your device, not StaveCast, sets this limit: browsers let a web app use a share of the device's
             free space, and the limit shrinks as the device fills up with other things. On iPhone it's up to
             about 60% of the phone's storage.
           </p>
@@ -435,7 +467,7 @@ function SpaceLine({ used }: { used: number }) {
 function Tips() {
   const tips: string[] = []
   if (isAppleMobile() && !isHomeScreenApp()) {
-    tips.push('Tip: open ChruPipe from your Home Screen and download there. Safari and the Home Screen app keep separate downloads, and Safari may clear its own after a few weeks without use.')
+    tips.push('Tip: open StaveCast from your Home Screen and download there. Safari and the Home Screen app keep separate downloads, and Safari may clear its own after a few weeks without use.')
   }
   if (!window.isSecureContext) {
     tips.push('This address isn\'t secure (https), so the app can\'t open with no connection here. Downloads still play while the app is open.')

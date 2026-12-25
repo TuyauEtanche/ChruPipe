@@ -5,14 +5,17 @@
  * page (top bar and panels too); only the player bar stays, at the bottom. The browser
  * also goes full screen when it allows it; Escape or the button leaves.
  */
+import { youtubeIdOf } from '../playbackKind'
 import { useEffect } from 'react'
 import { Minimize2 } from 'lucide-react'
 import { thumbnailUrl } from '../../utils/playback'
 import { setNowPlayingOpen } from '../player'
 import { selectCurrentTrack, useMusicStore } from '../useMusicStore'
 import { ArtistCard, NextInQueueCard } from './SidePanel'
-import EpisodeVideo from '../EpisodeVideo'
-import { WatchButton } from '../PodcastParts'
+import EpisodeVideo from '../../features/podcast/EpisodeVideo'
+import { WatchButton } from '../../features/podcast/PodcastParts'
+import { sheetOpen } from '../../components/ui/BottomSheet'
+import { menuOpen } from '../menuOpen'
 
 /** Opens the view, and the browser's full screen when allowed (call from a click) */
 export function enterFullScreen() {
@@ -34,7 +37,7 @@ export default function FullScreenPlayer() {
   useEffect(() => {
     if (!open) return
     const onChange = () => { if (!document.fullscreenElement) setNowPlayingOpen(false) }
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') leaveFullScreen() }
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !sheetOpen() && !menuOpen()) leaveFullScreen() }
     document.addEventListener('fullscreenchange', onChange)
     window.addEventListener('keydown', onKey)
     return () => {
@@ -57,14 +60,14 @@ export default function FullScreenPlayer() {
         </button>
       </div>
       <div className="flex justify-center px-6 py-4">
-        {track.kind === 'podcast' && videoOn
-          ? <EpisodeVideo key={track.id} videoId={track.id} className="max-w-[min(48rem,70vh)]" />
+        {track.kind === 'podcast' && videoOn && youtubeIdOf(track)
+          ? <EpisodeVideo key={track.id} videoId={youtubeIdOf(track)!} className="max-w-[min(48rem,70vh)]" />
           : <img src={thumbnailUrl(track.thumbnailUrl)} alt=""
               className="aspect-square w-full max-w-[min(36rem,60vh)] rounded-xl object-cover bg-neutral-800 shadow-2xl" />}
       </div>
       <div className="mx-auto grid max-w-5xl gap-4 px-6 pb-6 pt-4 md:grid-cols-2">
-        <ArtistCard className="bg-neutral-900" />
-        <NextInQueueCard className="bg-neutral-900" onOpenQueue={() => { leaveFullScreen(); useMusicStore.setState({ panel: 'queue' }) }} />
+        {track.kind !== 'podcast' && <ArtistCard className="rounded-lg bg-neutral-900" />}
+        <NextInQueueCard className="rounded-lg bg-neutral-900" onOpenQueue={() => { leaveFullScreen(); useMusicStore.setState({ panel: 'queue' }) }} />
       </div>
     </div>
   )

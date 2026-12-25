@@ -1,7 +1,7 @@
 /**
  * The player above the bottom of the app while music is loaded: cover, song,
- * devices, like and play/pause (and next on computers). Tap it for the full Now
- * Playing screen. On phones in ChruPipe Music it floats as a rounded card
+ * devices, like (back 15 s for a podcast episode) and play/pause (and next on
+ * computers). Tap it for the full Now Playing screen. On phones in ChruPipe Music it floats as a rounded card
  * just above the tab bar, with a thin progress line along its bottom edge.
  */
 import { Heart, Loader2, Pause, Play, SkipForward } from 'lucide-react'
@@ -9,9 +9,12 @@ import clsx from 'clsx'
 import { thumbnailUrl } from '../utils/playback'
 import { next, setNowPlayingOpen, toggle } from './player'
 import { DevicesButton } from './DevicesButton'
+import { PublisherBadge, SkipButton } from '../features/podcast/PodcastParts'
+import { isPublisherAudio } from './playbackKind'
 import { selectCurrentTrack, useMusicStore } from './useMusicStore'
 import { useIsLiked, useToggleLike } from './library'
 import { useModeStore } from '../mode/appMode'
+import { hasTabs } from '../mode/sides'
 import { useBottomBanner } from '../connect/bottomBanner'
 
 /** How far through the song, 0–100 */
@@ -29,19 +32,22 @@ export default function MiniPlayer() {
   const error = useMusicStore(s => s.error)
   const needsTap = useMusicStore(s => s.needsTap)
   const open = useMusicStore(s => s.nowPlayingOpen)
-  const floating = useModeStore(s => s.mode) === 'music'
+  const mode = useModeStore(s => s.mode)
+  // Phones with a tab bar: a card floating above it. Computers in Music use the full player bar instead.
+  const floating = hasTabs(mode)
   const liked = useIsLiked(track?.id)
   const toggleLike = useToggleLike()
   const banner = useBottomBanner()
 
   if (!track || open || banner !== 'music') return null
   const progress = progressPercent(position, duration)
+  // An episode is not a song: it can't be liked
+  const episode = track.kind === 'podcast'
 
   return (
     <div
       data-testid="mini-player"
-      // Computers in ChruPipe Music use the full player bar instead
-      className={clsx('shrink-0 md:p-0', floating ? 'px-2 pb-1 md:hidden' : 'pb-[env(safe-area-inset-bottom)] md:pb-0')}
+      className={clsx('shrink-0 md:p-0', floating ? 'px-2 pb-1' : 'pb-[env(safe-area-inset-bottom)] md:pb-0', mode === 'music' && 'md:hidden')}
     >
       <div className={clsx(
         'relative overflow-hidden md:rounded-none md:border-t md:border-neutral-800 md:bg-neutral-900 md:shadow-none',
@@ -63,21 +69,26 @@ export default function MiniPlayer() {
             <img src={thumbnailUrl(track.thumbnailUrl)} alt="" className="h-10 w-10 shrink-0 rounded object-cover bg-neutral-700" />
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm font-medium text-primary">{track.title}</span>
-              <span className={`block truncate text-xs ${error ? 'text-amber-400' : 'text-neutral-400'}`}>
-                {error ?? (needsTap ? 'Tap play to start' : track.artist)}
+              <span className="flex items-center gap-1.5">
+                {isPublisherAudio(track) && <PublisherBadge />}
+                <span className={`truncate text-xs ${error ? 'text-amber-400' : 'text-neutral-400'}`}>
+                  {error ?? (needsTap ? 'Tap play to start' : track.artist)}
+                </span>
               </span>
             </span>
           </button>
           <DevicesButton className="rounded-full p-2 hover:bg-neutral-700/60" size={20} />
-          <button
-            type="button"
-            onClick={() => toggleLike.mutate({ track, liked: !liked })}
-            aria-label={liked ? 'Remove from liked songs' : 'Like'}
-            aria-pressed={liked}
-            className={clsx('rounded-full p-2 hover:bg-neutral-700/60', liked ? 'text-red-500' : 'text-neutral-300')}
-          >
-            <Heart size={20} fill={liked ? 'currentColor' : 'none'} />
-          </button>
+          {episode ? <SkipButton direction="back" size={20} /> : (
+            <button
+              type="button"
+              onClick={() => toggleLike.mutate({ track, liked: !liked })}
+              aria-label={liked ? 'Remove from liked songs' : 'Like'}
+              aria-pressed={liked}
+              className={clsx('rounded-full p-2 hover:bg-neutral-700/60', liked ? 'text-red-500' : 'text-neutral-300')}
+            >
+              <Heart size={20} fill={liked ? 'currentColor' : 'none'} />
+            </button>
+          )}
           <button
             type="button"
             onClick={() => { void toggle() }}
@@ -90,8 +101,8 @@ export default function MiniPlayer() {
           <button
             type="button"
             onClick={() => { void next(false) }}
-            aria-label="Next song"
-            className={clsx('rounded-full p-2 text-primary hover:bg-neutral-700/60', floating && 'hidden')}
+            aria-label={episode ? 'Next episode' : 'Next song'}
+            className={clsx('rounded-full p-2 text-primary hover:bg-neutral-700/60', floating && 'hidden md:block')}
           >
             <SkipForward size={20} fill="currentColor" />
           </button>

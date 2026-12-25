@@ -8,17 +8,18 @@ import { Play, Shuffle } from 'lucide-react'
 import type { MusicTrack } from '../types'
 import { thumbnailUrl } from '../utils/playback'
 import { playTracks } from './player'
+import type { PlayFrom } from './playingFrom'
 import { shuffleUpcoming } from './queue'
 import { useMusicStore } from './useMusicStore'
 import { SaveAllButton } from '../offline/SaveButtons'
 
 /** Plays the whole list in a random order, without turning shuffle on for later */
-export function playShuffled(tracks: MusicTrack[]) {
+export function playShuffled(tracks: MusicTrack[], from?: PlayFrom) {
   if (tracks.length === 0) return
   const start = Math.floor(Math.random() * tracks.length)
   const reordered = [tracks[start], ...tracks.filter((_, i) => i !== start)]
   const wasOn = useMusicStore.getState().shuffle
-  playTracks(wasOn ? reordered : shuffleUpcoming(reordered, 0), 0)
+  playTracks(wasOn ? reordered : shuffleUpcoming(reordered, 0), 0, from)
 }
 
 /** Up to 4 covers in a square (a playlist made of several albums) */
@@ -60,11 +61,11 @@ export default function ListHeader({ label, title, subtitle, cover, tracks, play
         <h1 className="mt-1 break-words text-2xl font-bold md:text-3xl">{title}</h1>
         {subtitle && <p className="mt-1 text-sm text-neutral-400">{subtitle}</p>}
         <div className="mt-4 flex flex-wrap items-center justify-center gap-3 sm:justify-start">
-          <button type="button" onClick={() => playTracks(toPlay, 0)} disabled={toPlay.length === 0}
+          <button type="button" onClick={() => playTracks(toPlay, 0, { title, to: listId })} disabled={toPlay.length === 0}
             className="flex items-center gap-2 rounded-full bg-red-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-red-500 disabled:opacity-50">
             <Play size={18} fill="currentColor" /> Play
           </button>
-          <button type="button" onClick={() => playShuffled(toPlay)} disabled={toPlay.length === 0}
+          <button type="button" onClick={() => playShuffled(toPlay, { title, to: listId })} disabled={toPlay.length === 0}
             className="flex items-center gap-2 rounded-full bg-neutral-800 px-6 py-2.5 text-sm font-semibold hover:bg-neutral-700 disabled:opacity-50">
             <Shuffle size={18} /> Shuffle
           </button>

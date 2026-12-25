@@ -8,7 +8,8 @@ paths:
 - Keep the Videos/Music mode switch, the Music tab bar and the desktop three-panel Music layout. Do not add a generic bottom nav (D2).
 - Podcasts belong inside Music (D3). Podcasts stream; music keeps whole-song blob download and prefetch (D5).
 - Never store stream URLs (D11).
-- Reuse existing modules (`music/*`, `CollectionGrid`, `ListHeader`) before adding new ones. No new dependency, no file moves, no speculative abstraction.
+- Reuse existing modules (`music/*`, `CollectionGrid`, `ListHeader`) before adding new ones. No new dependency, no speculative abstraction. No file moves, except a vertical-slice step the owner has approved on #108: move only that slice's files, change no behaviour in the same PR, and update the code map.
+- Code under `features/<name>/` belongs to that feature. Other features use it only through what it deliberately exposes; shared code stays outside `features/`.
 - New behaviour has a test that fails without it. Run focused tests after each change and the full suite plus `tsc` at milestone end.
 - Deferred, do not implement without a new decision: queue reorder/clear, hover video previews, related artists, singles/EP classification, offline podcasts, native iOS, playlist drag-and-drop, Home topic chips.
 - Real iPhone/Safari/PWA behaviour is unverified. Claim device or live-YouTube results only with a recorded run.

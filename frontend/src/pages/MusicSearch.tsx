@@ -4,18 +4,19 @@
  * podcast link). Reads ?q= and ?type= from the URL so results
  * survive going back.
  */
+import { chipClass } from '../components/ui/chip'
 import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { Search, X } from 'lucide-react'
-import clsx from 'clsx'
 import { apiErrorMessage, musicApi } from '../api/client'
 import type { MusicSearchType } from '../types'
 import { LoadingSpinner, ErrorMessage } from '../components/common'
 import { thumbnailUrl } from '../utils/playback'
 import TrackRow from '../music/TrackRow'
-import PodcastResults from '../music/PodcastSearch'
+import PodcastResults from '../features/podcast/PodcastSearch'
 import CollectionGrid from '../music/CollectionGrid'
+import OtherSideSearch from '../components/layout/OtherSideSearch'
 import { artistPath } from '../music/library'
 import { playSong } from '../music/player'
 
@@ -74,6 +75,8 @@ export default function MusicSearch() {
         )}
       </form>
 
+      <OtherSideSearch current="music" query={query} className="-mt-1 mb-2" />
+
       {query && (
         <div className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:px-0" role="tablist" aria-label="Result type">
           {TYPES.map(t => (
@@ -83,10 +86,7 @@ export default function MusicSearch() {
               role="tab"
               aria-selected={t.id === type}
               onClick={() => search(query, t.id)}
-              className={clsx(
-                'shrink-0 rounded-full px-4 py-1.5 text-sm font-medium transition-colors',
-                t.id === type ? 'bg-white text-black' : 'bg-neutral-800 text-neutral-300 hover:bg-neutral-700',
-              )}
+              className={chipClass(t.id === type)}
             >
               {t.label}
             </button>

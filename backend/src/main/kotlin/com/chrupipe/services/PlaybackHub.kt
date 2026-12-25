@@ -7,6 +7,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import com.chrupipe.features.music.MusicService
 
 /**
  * Spotify-style device playback ("Connect"), per profile.

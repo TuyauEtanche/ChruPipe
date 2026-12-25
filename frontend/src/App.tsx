@@ -30,10 +30,14 @@ import Feed          from './pages/Feed'
 import Downloads     from './pages/Downloads'
 import LocalPlayer   from './pages/LocalPlayer'
 import Settings      from './pages/Settings'
-import ArchivePicker from './pages/ArchivePicker'
-import ArchiveList   from './pages/ArchiveList'
-import ArchivePlayer from './pages/ArchivePlayer'
-import PodcastAutoDownload from './music/PodcastAutoDownload'
+import Admin         from './pages/Admin'
+import ArchivePicker from './features/archive/ArchivePicker'
+import ArchiveHome from './features/archive/ArchiveHome'
+import ArchiveSearch from './features/archive/ArchiveSearch'
+import ArchiveLibrary from './features/archive/ArchiveLibrary'
+import ArchiveList   from './features/archive/ArchiveList'
+import ArchivePlayer from './features/archive/ArchivePlayer'
+import PodcastAutoDownload from './features/podcast/PodcastAutoDownload'
 import AuthGate      from './components/auth/AuthGate'
 import UpdateBanner  from './components/updates/UpdateBanner'
 import ConnectProvider from './connect/ConnectProvider'
@@ -45,12 +49,13 @@ import MusicLibrary  from './pages/MusicLibrary'
 import MusicLiked    from './pages/MusicLiked'
 import MusicPlaylist from './pages/MusicPlaylist'
 import MusicArtist   from './pages/MusicArtist'
-import MusicPodcastShow from './pages/MusicPodcastShow'
+import MusicPodcastShow from './features/podcast/MusicPodcastShow'
 import PlaylistPicker from './music/PlaylistPicker'
 import MusicSubpage  from './music/BackButton'
 import MiniPlayer    from './music/MiniPlayer'
 import { BannerTracker } from './connect/bottomBanner'
-import MusicTabBar   from './music/MusicTabBar'
+import TabBar        from './components/layout/TabBar'
+import LibrarySubpage from './components/layout/LibrarySubpage'
 import PlayerBar     from './music/desktop/PlayerBar'
 import SidePanel     from './music/desktop/SidePanel'
 import FullScreenPlayer from './music/desktop/FullScreenPlayer'
@@ -64,11 +69,15 @@ import OfflineVideo  from './pages/OfflineVideo'
 import OfflineListPage from './pages/OfflineListPage'
 import OfflineBanner from './offline/OfflineBanner'
 import { ModeSync } from './mode/ModeSwitch'
+import SideRoute     from './mode/SideRoute'
+import VideoMenu     from './videoMenu/VideoMenu'
+import Snackbar      from './components/ui/Snackbar'
 
 export default function App() {
   const theme = useAppStore(s => s.theme)
   const [sidebarOpen, setSidebarOpen] = useState(false)
-  const musicMode = useModeStore(s => s.mode) === 'music'
+  const mode = useModeStore(s => s.mode)
+  const musicMode = mode === 'music'
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark')
@@ -90,18 +99,20 @@ export default function App() {
       <div className="flex flex-col h-app bg-surface text-primary overflow-hidden pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
 
           {/* Top navigation bar */}
-          <Navbar onToggleSidebar={() => setSidebarOpen(open => !open)} />
+          <Navbar menuOpen={sidebarOpen} onToggleSidebar={() => setSidebarOpen(open => !open)} />
 
           {/* "You're offline": what still works */}
           <OfflineBanner />
 
-          {/* ChruPipe Music on computers: rounded panels with gaps (Library | page | Now playing) */}
-          <div className={clsx('relative flex flex-1 overflow-hidden', musicMode && 'md:gap-2 md:bg-neutral-950 md:p-2 md:pb-0')}>
+          {/* Computers: rounded panels with gaps (Library | page, and Now playing in Music) */}
+          <div className="relative flex flex-1 overflow-hidden md:gap-2 md:bg-neutral-950 md:p-2 md:pb-0">
             {/* Left sidebar */}
             <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
             {/* Main scrollable content area */}
-            <main className={clsx('flex-1 overflow-y-auto overscroll-y-contain pb-20 md:pb-0', musicMode && 'md:rounded-lg md:bg-neutral-900')}>
+            <main className={clsx('flex-1 overflow-y-auto overscroll-y-contain md:rounded-lg md:pb-0',
+              // Elsewhere the tab bar ends the screen; Music keeps some room at the bottom
+              musicMode && 'pb-20 md:bg-neutral-900', !musicMode && 'md:bg-surface')}>
               <Routes>
                 <Route path="/"               element={<Home />}          />
                 <Route path="/popular"        element={<Popular />}       />
@@ -115,27 +126,35 @@ export default function App() {
                   <Route path="/music/artist/:id"   element={<MusicArtist />}   />
                   <Route path="/music/podcast/:id"  element={<MusicPodcastShow />} />
                 </Route>
-                <Route path="/archive"        element={<ArchivePicker />} />
-                <Route path="/archive/:source" element={<ArchiveList />}  />
-                <Route path="/archive/:source/*" element={<ArchivePlayer />} />
+                <Route element={<SideRoute side="archive" />}>
+                  <Route path="/archive"        element={<ArchiveHome />}   />
+                  <Route path="/archive/search"    element={<ArchiveSearch />}  />
+                  <Route path="/archive/library"   element={<ArchiveLibrary />} />
+                  <Route path="/archive/streamers" element={<ArchivePicker />}  />
+                  <Route path="/archive/:source" element={<ArchiveList />}  />
+                  <Route path="/archive/:source/*" element={<ArchivePlayer />} />
+                </Route>
                 <Route path="/watch"          element={<Watch />}         />
                 <Route path="/watch/:id"      element={<Watch />}         />
                 <Route path="/search"         element={<Search />}        />
                 <Route path="/channel"         element={<Channel />}       />
                 <Route path="/channel/:id"      element={<Channel />}       />
-                <Route path="/history"        element={<History />}       />
-                <Route path="/watchlist"      element={<Watchlist />}     />
-                <Route path="/library"        element={<Library />}       />
-                <Route path="/playlist/:id"   element={<PlaylistView />}  />
+                <Route path="/library"          element={<Library />}       />
+                <Route element={<LibrarySubpage />}>
+                  <Route path="/playlist/:id"   element={<PlaylistView />}  />
+                  <Route path="/watchlist"      element={<Watchlist />}     />
+                  <Route path="/history"        element={<History />}       />
+                  <Route path="/subscriptions"  element={<Subscriptions />} />
+                </Route>
                 <Route path="/youtube-playlist/:id" element={<YoutubePlaylist />} />
-                <Route path="/subscriptions"  element={<Subscriptions />} />
                 <Route path="/feed"           element={<Feed />}          />
                 <Route path="/downloads"      element={<Downloads />}     />
                 <Route path="/downloads/:id/play" element={<LocalPlayer />} />
                 <Route path="/offline"        element={<OnThisPhone />}   />
                 <Route path="/offline/video/:id" element={<OfflineVideo />} />
                 <Route path="/offline/list"   element={<OfflineListPage />} />
-                <Route path="/settings"       element={<Settings />}      />
+                <Route path="/settings/*"     element={<Settings />}      />
+                <Route path="/admin/*"        element={<Admin />}         />
               </Routes>
             </main>
 
@@ -146,6 +165,9 @@ export default function App() {
             {musicMode && <FullScreenPlayer />}
           </div>
 
+          {/* "Added to queue", with Undo where there is one: just above the banners below */}
+          <Snackbar />
+
           {/* Music keeps playing while you browse: its mini player */}
           <MiniPlayer />
           {musicMode && <div className="relative z-[70] hidden bg-neutral-950 md:block"><PlayerBar /></div>}
@@ -153,12 +175,13 @@ export default function App() {
           {/* "Playing on …" bar while another of your devices plays */}
           <ConnectBar />
 
-          {/* ChruPipe Music on phones: Home, Search, Your Library, Create */}
-          <MusicTabBar />
+          {/* Phones: the current side's tabs */}
+          <TabBar />
       </div>
       <NowPlaying />
       <ConnectSheet />
       <PlaylistPicker />
+      <VideoMenu />
     </BrowserRouter>
     </AuthGate>
     </>

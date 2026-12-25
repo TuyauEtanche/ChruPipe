@@ -10,7 +10,10 @@ import { thumbnailUrl } from '../../utils/playback'
 import { jumpTo, playTracks, removeFromQueue, showPanel } from '../player'
 import { selectCurrentTrack, useMusicStore } from '../useMusicStore'
 import { artistIdOf, artistPath, isFollowing, useFollowed, useIsLiked, useToggleFollow, useToggleLike } from '../library'
+import { ownerPath } from '../../features/podcast/podcast'
 import TrackRow from '../TrackRow'
+import { PublisherBadge } from '../../features/podcast/PodcastParts'
+import { isPublisherAudio } from '../playbackKind'
 
 export default function SidePanel() {
   const track = useMusicStore(selectCurrentTrack)
@@ -49,16 +52,17 @@ function PlayingView() {
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <p className="truncate text-xl font-bold">{track.title}</p>
-            <Link to={artistPath(track)} className="block truncate text-sm text-neutral-400 hover:text-primary hover:underline">{track.artist}</Link>
+            <Link to={ownerPath(track)} className="block truncate text-sm text-neutral-400 hover:text-primary hover:underline">{track.artist}</Link>
+            {isPublisherAudio(track) && <PublisherBadge className="mt-1" />}
           </div>
-          <button type="button" onClick={() => toggleLike.mutate({ track, liked: !liked })}
+          {track.kind !== 'podcast' && <button type="button" onClick={() => toggleLike.mutate({ track, liked: !liked })}
             aria-label={liked ? 'Remove from liked songs' : 'Like'} aria-pressed={liked}
             className={clsx('shrink-0 rounded-full p-2 hover:bg-neutral-800', liked ? 'text-red-500' : 'text-neutral-400')}>
             <Heart size={20} fill={liked ? 'currentColor' : 'none'} />
-          </button>
+          </button>}
         </div>
 
-        <ArtistCard />
+        {track.kind !== 'podcast' && <ArtistCard />}
         <NextInQueueCard onOpenQueue={() => showPanel('queue')} />
       </div>
     </>
@@ -92,7 +96,7 @@ function QueueView() {
         {recent.length > 0 && (
           <>
             <p className="px-2 pb-1 pt-4 text-sm font-bold">Recently played</p>
-            {recent.map((t, i) => <TrackRow key={`r${t.id}`} track={t} onPlay={() => playTracks(recent, i)} />)}
+            {recent.map((t, i) => <TrackRow key={`r${t.id}`} track={t} onPlay={() => playTracks(recent, i, { title: 'Recently played' })} />)}
           </>
         )}
       </div>
@@ -101,7 +105,11 @@ function QueueView() {
 }
 
 /** The artist of the playing song, with Follow (when their page is known) */
-export function ArtistCard({ className = 'bg-neutral-800' }: { className?: string }) {
+export function ArtistCard({ className = 'rounded-lg bg-neutral-800', onNavigate }: {
+  className?: string
+  /** The card sits on the phone's player: closes it when the name is followed, and gives its targets a finger's height */
+  onNavigate?: () => void
+}) {
   const track = useMusicStore(selectCurrentTrack)
   const { data: followed } = useFollowed()
   const toggleFollow = useToggleFollow()
@@ -109,16 +117,16 @@ export function ArtistCard({ className = 'bg-neutral-800' }: { className?: strin
   const channelId = artistIdOf(track.artistUrl)
   const following = !!channelId && isFollowing(followed ?? [], channelId, track.artist)
   return (
-    <section className={`rounded-lg p-4 ${className}`}>
+    <section className={`p-4 ${className}`}>
       <h3 className="mb-3 font-bold">About the artist</h3>
       <div className="flex items-center justify-between gap-2">
-        <Link to={artistPath(track)} className="min-w-0 truncate hover:underline">{track.artist}</Link>
+        <Link to={artistPath(track)} onClick={onNavigate} className={clsx('min-w-0 truncate hover:underline', onNavigate && 'py-3')}>{track.artist}</Link>
         {channelId && (
           <button type="button" disabled={toggleFollow.isPending}
             onClick={() => toggleFollow.mutate({
               artist: { name: track.artist, url: track.artistUrl ?? '', thumbnailUrl: '' }, channelId, follow: !following,
             })}
-            className="shrink-0 rounded-full border border-neutral-500 px-4 py-1 text-sm font-semibold hover:border-white disabled:opacity-50">
+            className={clsx('shrink-0 rounded-full border border-neutral-500 px-4 py-1 text-sm font-semibold hover:border-white disabled:opacity-50', onNavigate && 'min-h-11')}>
             {following ? 'Following' : 'Follow'}
           </button>
         )}
@@ -128,21 +136,22 @@ export function ArtistCard({ className = 'bg-neutral-800' }: { className?: strin
 }
 
 /** The next song in the queue, and a way to the whole queue */
-export function NextInQueueCard({ onOpenQueue, className = 'bg-neutral-800' }: { onOpenQueue: () => void; className?: string }) {
+export function NextInQueueCard({ onOpenQueue, className = 'rounded-lg bg-neutral-800', touch = false }: { onOpenQueue: () => void; className?: string; touch?: boolean }) {
   const queue = useMusicStore(s => s.queue)
   const index = useMusicStore(s => s.index)
   const upNext = queue[index + 1]
+  const episode = queue[index]?.kind === 'podcast'
   return (
-    <section className={`rounded-lg p-4 ${className}`}>
+    <section className={`p-4 ${className}`}>
       <div className="mb-2 flex items-center justify-between">
         <h3 className="font-bold">Next in queue</h3>
-        <button type="button" onClick={onOpenQueue} className="text-xs font-semibold text-neutral-400 hover:text-primary hover:underline">
+        <button type="button" onClick={onOpenQueue} className={clsx('text-xs font-semibold text-neutral-400 hover:text-primary hover:underline', touch && 'min-h-11 px-2')}>
           Open queue
         </button>
       </div>
       {upNext
         ? <div className="-mx-2"><TrackRow track={upNext} onPlay={() => jumpTo(index + 1)} /></div>
-        : <p className="text-sm text-neutral-400">Nothing queued after this song.</p>}
+        : <p className="text-sm text-neutral-400">Nothing queued after this {episode ? 'episode' : 'song'}.</p>}
     </section>
   )
 }

@@ -31,13 +31,13 @@ export default function PairDevice() {
 
   return (
     <form onSubmit={submit} className="space-y-2">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2 lg:gap-4">
         <div>
           <label htmlFor="pair-code" className="text-sm font-medium flex items-center gap-1.5">
             <Tv size={15} /> Pair a TV
           </label>
           <p className="text-xs text-neutral-400 mt-0.5">
-            Enter the code shown by ChruPipe on your Nintendo Switch. Only enter codes from your own screen.
+            Enter the code shown by StaveCast on your Nintendo Switch. Only enter codes from your own screen.
           </p>
         </div>
         <div className="flex gap-2">

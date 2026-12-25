@@ -13,16 +13,14 @@
 import axios from 'axios'
 import type {
   SearchModel, PopularPage, VideoModel, StreamModel, ChannelModel, ChannelVideosPage, ChannelPlaylistsPage, YoutubePlaylistPage,
-  CommentsModel, HistoryModel, WatchlistModel, PlaylistModel,
+  CommentsModel, HistoryModel, WatchlistModel, PlaylistModel, PlaylistMembership, HiddenVideo,
   PlaylistWithVideos, SubscriptionModel, DownloadModel, ServiceInfo,
   UserModel, AuthStatus, DownloadUsage,
   MusicSearchResult, MusicSearchType, MusicCollectionDetails, MusicTrack,
-  ArchiveSourceModel, ArchiveVodModel, ArchivePlayModel,
   MusicArtistPage, MusicPlaylistSummary, MusicPlaylistDetails, FollowedArtist, MusicCollection, MusicArtist,
-  PodcastShow, PodcastResolved, PodcastSubscription, PodcastEpisodePage,
 } from '../types'
 
-const api = axios.create({
+export const api = axios.create({
   baseURL: '/api',
   timeout: 30000,
   // Required by the backend on every request that changes something; other
@@ -45,7 +43,7 @@ api.interceptors.response.use(
 )
 
 /** Said when ChruPipe can't be reached (no network, or the proxy in front of it answers 502/503/504) */
-export const CANT_REACH_MESSAGE = "Can't reach ChruPipe right now."
+export const CANT_REACH_MESSAGE = "Can't reach StaveCast right now."
 
 /** A message longer than this is a page or a dump, not something to show a person */
 const MAX_ERROR_MESSAGE = 200
@@ -78,6 +76,12 @@ export function apiErrorMessage(error: unknown, fallback = 'Something went wrong
 // ─────────────────────────────────────────────
 // Profiles and sign-in
 // ─────────────────────────────────────────────
+
+export const profileApi = {
+  /** Turns one of the optional sides on or off for the signed-in profile */
+  setSide: (id: string, enabled: boolean) =>
+    api.put<UserModel>(`/profile/sides/${encodeURIComponent(id)}`, { enabled }).then(r => r.data),
+}
 
 export const authApi = {
   status: () => api.get<AuthStatus>('/auth/status').then(r => r.data),
@@ -207,6 +211,14 @@ export const popularApi = {
     api.delete('/popular/hidden', { params: { url: channelUrl } }).then(() => undefined),
 }
 
+/** Videos hidden from suggestions */
+export const hiddenVideoApi = {
+  list: () => api.get<HiddenVideo[]>('/videos/hidden').then(r => r.data),
+  ids: () => api.get<string[]>('/videos/hidden/ids').then(r => r.data),
+  hide: (video: Omit<HiddenVideo, 'hiddenAt'>) => api.post('/videos/hidden', video).then(() => undefined),
+  unhide: (videoId: string) => api.delete('/videos/hidden', { params: { id: videoId } }).then(() => undefined),
+}
+
 export const youtubeApi = {
   /** Get metadata for a YouTube video by ID */
   getVideo: (id: string) =>
@@ -292,6 +304,10 @@ export const playlistApi = {
   getById: (id: number) =>
     api.get<PlaylistWithVideos>(`/playlists/${id}`).then(r => r.data),
 
+  /** The playlists that hold this video */
+  containing: (videoId: string) =>
+    api.get<PlaylistMembership[]>('/playlists/containing', { params: { videoId } }).then(r => r.data),
+
   create: (data: { name: string; description?: string }) =>
     api.post<{ id: number }>('/playlists', data).then(r => r.data),
 
@@ -344,12 +360,18 @@ export const subscriptionApi = {
     api.delete<{ deleted: number }>('/subscriptions', { data: { ids } }).then(r => r.data),
 }
 
+export interface ImportSummary {
+  subscriptions: { added: number }
+  playlists: { added: number }
+  podcasts?: { followsAdded?: number; followsSkipped?: number; skippedUnknownEpisode?: number } | null
+}
+
 export const appDataApi = {
   exportAll: async () =>
     api.get<{ schemaVersion: number; subscriptions: SubscriptionModel[]; playlists: PlaylistWithVideos[]; history: HistoryModel[]; watchlist: WatchlistModel[] }>('/export').then(r => r.data),
 
   importAll: (payload: Record<string, unknown>) =>
-    api.post('/import', payload, { headers: { 'Content-Type': 'application/json' } }).then(r => r.data),
+    api.post<ImportSummary>('/import', payload, { headers: { 'Content-Type': 'application/json' } }).then(r => r.data),
 }
 
 // ─────────────────────────────────────────────
@@ -517,88 +539,6 @@ export const musicApi = {
   saved: () => api.get<MusicCollection[]>('/music/saved').then(r => r.data),
   save: (collection: MusicCollection) => api.post('/music/saved', collection),
   unsave: (listId: string) => api.delete(`/music/saved/${encodeURIComponent(listId)}`),
-}
-
-// ─────────────────────────────────────────────
-// Streamer VOD archives
-// ─────────────────────────────────────────────
-
-/** Path of a VOD key below /archive/<source>/play/: keeps the slashes, encodes each part */
-export const archiveKeyPath = (key: string) => key.split('/').map(encodeURIComponent).join('/')
-
-export const archiveApi = {
-  sources: () =>
-    api.get<ArchiveSourceModel[]>('/archive/sources').then(r => r.data),
-
-  vods: (source: string) =>
-    api.get<ArchiveVodModel[]>(`/archive/${encodeURIComponent(source)}/vods`).then(r => r.data),
-
-  /** The video link for a VOD (24 h); refresh = ask for a new one after it expired */
-  play: (source: string, key: string, refresh = false) =>
-    api.get<ArchivePlayModel>(`/archive/${encodeURIComponent(source)}/play/${archiveKeyPath(key)}`, {
-      params: refresh ? { refresh: 1 } : undefined,
-    }).then(r => r.data),
-}
-
-// ─────────────────────────────────────────────
-// Podcast user state (M5.1c): progress sync. Gates and error codes: docs/PODCAST_USER_STATE.md
-// ─────────────────────────────────────────────
-
-export interface PodcastProgressItem {
-  videoId: string
-  position: number
-  duration: number
-  done: boolean
-  at: number
-  resetToken?: string | null
-}
-export interface PodcastItemResult {
-  videoId: string
-  status: string
-  resetToken?: string | null
-  current?: PodcastProgressItem | null
-}
-
-export const podcastStateApi = {
-  getProgress: (cursor: string | null) =>
-    api.get<{ epoch: string; items: PodcastProgressItem[]; nextCursor?: string | null }>('/podcasts/progress', {
-      params: { limit: 500, ...(cursor ? { cursor } : {}) },
-    }).then(r => ({ epoch: r.data.epoch, items: r.data.items, nextCursor: r.data.nextCursor ?? null })),
-  putProgress: (epoch: string, items: PodcastProgressItem[]) =>
-    api.put<{ epoch: string; results: PodcastItemResult[] }>('/podcasts/progress', { epoch, items }).then(r => r.data),
-  resetProgress: (epoch: string, videoIds: string[]) =>
-    api.post<{ epoch: string; results: PodcastItemResult[] }>('/podcasts/progress/reset', { epoch, videoIds }).then(r => r.data),
-  clearProgress: (epoch: string | null) =>
-    api.post<{ epoch: string }>('/podcasts/progress/clear', epoch ? { epoch } : {}).then(r => r.data),
-}
-
-// ─────────────────────────────────────────────
-// Podcasts (M5.2a): find, follow and list episodes. Episodes are listed only
-// for shows you follow (owner decision O4); the server enforces it.
-// ─────────────────────────────────────────────
-
-export const podcastApi = {
-  search: (q: string, cursor?: string | null) =>
-    api.get<{ query: string; results: PodcastShow[]; nextCursor?: string | null }>('/podcasts/search', {
-      params: cursor ? { q, cursor } : { q },
-    }).then(r => r.data),
-  resolve: (url: string) =>
-    api.get<PodcastResolved>('/podcasts/resolve', { params: { url } }).then(r => r.data),
-  show: (id: number) => api.get<PodcastShow>(`/podcasts/shows/${id}`).then(r => r.data),
-  /** Newest first unless `order` says otherwise (the server sorts, so paging stays right) */
-  episodes: (id: number, cursor?: string | null, order: 'newest' | 'oldest' = 'newest') =>
-    api.get<PodcastEpisodePage>(`/podcasts/shows/${id}/episodes`, {
-      params: cursor ? { limit: 50, order, cursor } : { limit: 50, order },
-    }).then(r => r.data),
-  subscriptions: () =>
-    api.get<{ subscriptions: PodcastSubscription[] }>('/podcasts/subscriptions').then(r => r.data.subscriptions),
-  subscription: (showId: number) =>
-    api.get<PodcastSubscription>(`/podcasts/subscriptions/${showId}`).then(r => r.data),
-  follow: (body: { showId: number } | { url: string; override?: boolean }) =>
-    api.post<PodcastSubscription>('/podcasts/subscriptions', body).then(r => r.data),
-  unfollow: (showId: number) => api.delete(`/podcasts/subscriptions/${showId}`).then(() => undefined),
-  refresh: (showId: number) =>
-    api.post<{ status: string; notBefore?: string | null }>(`/podcasts/subscriptions/${showId}/refresh`).then(r => r.data),
 }
 
 /** Why YouTube won't give out a video (members-only, private...), in the server's words; null for any other failure */

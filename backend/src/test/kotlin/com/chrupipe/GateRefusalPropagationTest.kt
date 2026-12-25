@@ -1,12 +1,12 @@
 package com.chrupipe
 
 import com.chrupipe.database.DatabaseFactory
-import com.chrupipe.database.repositories.FeedRepository
-import com.chrupipe.database.tables.FeedChannelStateTable
+import com.chrupipe.features.subscription.repository.FeedRepository
+import com.chrupipe.features.subscription.FeedChannelStateTable
 import org.jetbrains.exposed.sql.selectAll
 import com.chrupipe.services.ExtractorService
-import com.chrupipe.services.FeedRefresher
-import com.chrupipe.services.podcast.*
+import com.chrupipe.features.subscription.FeedRefresher
+import com.chrupipe.services.youtube.*
 import io.ktor.client.request.*
 import io.ktor.client.statement.*
 import io.ktor.http.*

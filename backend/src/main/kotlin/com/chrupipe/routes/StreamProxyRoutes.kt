@@ -12,8 +12,10 @@ import io.ktor.server.response.*
 import io.ktor.server.routing.*
 import io.ktor.utils.io.*
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.job
 import okhttp3.Dns
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
@@ -194,6 +196,47 @@ private const val MAX_SUBTITLE_BYTES = 5L * 1024 * 1024
 private const val MAX_PLAYLIST_BYTES = 4L * 1024 * 1024
 private const val MAX_REDIRECTS = 5
 
+/**
+ * YouTube was seen sending long ranges of an audio file at a trickle (about 34 KB/s, where ranges up to 8 MB ran
+ * at several MB/s), and an iPhone asks for everything up to the end of the file. So a long range of such a file is asked for in pieces of this size, one after the other, and the
+ * browser gets them as the one answer it asked for. Tests lower it.
+ */
+@Volatile internal var proxyPieceBytes: Long = 1024L * 1024
+
+/** Which links are fetched in pieces: YouTube's audio files. Tests swap it to reach a local upstream. */
+internal var proxyInPieces: (String) -> Boolean = ::isYouTubeAudioLink
+
+internal fun isYouTubeAudioLink(url: String): Boolean {
+    val uri = runCatching { URI(url) }.getOrNull() ?: return false
+    if (uri.host?.lowercase()?.endsWith(".googlevideo.com") != true) return false
+    return uri.rawQuery.orEmpty().split('&').any { it.startsWith("mime=audio%2F", ignoreCase = true) || it.startsWith("mime=audio/") }
+}
+
+/** "bytes=N-" or "bytes=N-M" (one range from a known start); null for anything else. [last] is null when open-ended. */
+internal class AskedRange(val first: Long, val last: Long?) {
+    companion object {
+        private val FORM = Regex("^bytes=(\\d{1,18})-(\\d{1,18})?$")
+        fun parse(header: String?): AskedRange? {
+            val m = FORM.matchEntire(header?.trim() ?: return null) ?: return null
+            val first = m.groupValues[1].toLong()
+            val last = m.groupValues[2].takeIf { it.isNotEmpty() }?.toLong()
+            return if (last != null && last < first) null else AskedRange(first, last)
+        }
+    }
+}
+
+/** "bytes N-M/total", with a known total */
+internal class SentRange(val first: Long, val last: Long, val total: Long) {
+    companion object {
+        private val FORM = Regex("^bytes (\\d{1,18})-(\\d{1,18})/(\\d{1,18})$")
+        fun parse(header: String?): SentRange? {
+            val m = FORM.matchEntire(header?.trim() ?: return null) ?: return null
+            val (first, last, total) = m.destructured
+            return SentRange(first.toLong(), last.toLong(), total.toLong()).takeIf { it.first <= it.last && it.last < it.total }
+        }
+    }
+}
+
 private const val PROXY_USER_AGENT =
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
         "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
@@ -201,7 +244,7 @@ private const val PROXY_USER_AGENT =
 /** Log and error text carry the host only, never the path or query (signed links) */
 private fun hostOf(url: String): String? = runCatching { URI(url).host }.getOrNull()
 
-private fun Throwable.isBlockedAddress(): Boolean =
+internal fun Throwable.isBlockedAddress(): Boolean =
     generateSequence(this) { it.cause }.take(8).any { it is BlockedAddressException }
 
 private fun HeadersBuilder.baseProxyHeaders() {
@@ -265,6 +308,59 @@ fun Route.streamProxyRoutes() {
         }
     }
 
+    /**
+     * GET /audio.m3u8?url=https://…
+     * One of YouTube's audio files as an HLS playlist whose segments are byte
+     * ranges of that file, fetched through /proxy (see AudioPlaylist). For Safari.
+     */
+    get("/audio.m3u8") {
+        val rawUrl = call.parameters["url"]?.trim()?.takeIf { it.isNotBlank() }
+            ?: return@get call.respond(HttpStatusCode.BadRequest, "Missing 'url' parameter")
+        if (!proxyUrlGuard(rawUrl) || !proxyInPieces(rawUrl)) return@get call.respond(HttpStatusCode.Forbidden, "URL not allowed")
+        try {
+            val headHeaders: HeadersBuilder.() -> Unit = {
+                baseProxyHeaders()
+                append(HttpHeaders.Range, "bytes=0-${com.chrupipe.util.AudioPlaylist.HEAD_BYTES - 1}")
+            }
+            var status = HttpStatusCode.OK
+            val head = fetchChecked(rawUrl, headHeaders, headHeaders) { upstream ->
+                status = upstream.status
+                if (!status.isSuccess()) {
+                    // A refused link must not be handed out again from the lookup cache
+                    if (status.value == 403 || status.value == 410) ExtractorService.streamCache.dropByStreamUrl(rawUrl)
+                    ByteArray(0)
+                } else {
+                    // Never more than asked for, also from a host that ignores the range
+                    val body = upstream.bodyAsChannel()
+                    val buffer = ByteArray(com.chrupipe.util.AudioPlaylist.HEAD_BYTES)
+                    var filled = 0
+                    while (filled < buffer.size) {
+                        val read = body.readAvailable(buffer, filled, buffer.size - filled)
+                        if (read < 0) break
+                        filled += read
+                    }
+                    buffer.copyOf(filled)
+                }
+            } ?: return@get call.respond(HttpStatusCode.Forbidden, "URL not allowed")
+            if (!status.isSuccess()) {
+                proxyLog.warn("audio playlist refused host={} status={}", hostOf(rawUrl), status.value)
+                return@get call.respond(HttpStatusCode.BadGateway, "Audio unavailable (${status.value})")
+            }
+            val index = com.chrupipe.util.AudioPlaylist.readIndex(head)
+            proxyLog.info("audio playlist host={} segments={} seconds={}", hostOf(rawUrl),
+                index?.segments?.size ?: "none", index?.segments?.sumOf { it.seconds }?.toLong() ?: "?")
+            if (index == null) return@get call.respond(HttpStatusCode.UnprocessableEntity, "Not an indexed audio file")
+            call.response.headers.append("X-Content-Type-Options", "nosniff")
+            call.response.headers.append(HttpHeaders.CacheControl, "private, no-store")
+            call.respondText(com.chrupipe.util.AudioPlaylist.write(index, rawUrl), ContentType.parse("application/vnd.apple.mpegurl"))
+        } catch (e: Exception) {
+            if (e is CancellationException) currentCoroutineContext().ensureActive()
+            proxyLog.warn("audio playlist failed host={}: {}", hostOf(rawUrl), e.javaClass.simpleName)
+            call.respond(if (e.isBlockedAddress()) HttpStatusCode.Forbidden else HttpStatusCode.BadGateway,
+                if (e.isBlockedAddress()) "URL not allowed" else "Failed to fetch audio")
+        }
+    }
+
     get("/subtitles") {
         val rawUrl = call.parameters["url"]?.trim()?.takeIf { it.isNotBlank() }
             ?: return@get call.respond(HttpStatusCode.BadRequest, "Missing 'url' parameter")
@@ -309,6 +405,11 @@ fun Route.streamProxyRoutes() {
         }
 
         val rangeHeader = call.request.headers[HttpHeaders.Range]
+        // A long range of a YouTube audio file: only its first piece is asked for here, the rest follows in writeTo
+        val pieceBytes = proxyPieceBytes
+        val asked = AskedRange.parse(rangeHeader)
+            ?.takeIf { (it.last == null || it.last - it.first >= pieceBytes) && proxyInPieces(rawUrl) }
+        val firstRange = if (asked == null) rangeHeader else "bytes=${asked.first}-${asked.first + pieceBytes - 1}"
         val began = System.nanoTime()
         val host = hostOf(rawUrl)
         var committed = false
@@ -319,7 +420,7 @@ fun Route.streamProxyRoutes() {
                 rawUrl,
                 firstHeaders = {
                     baseProxyHeaders()
-                    rangeHeader?.let { append(HttpHeaders.Range, it) }
+                    firstRange?.let { append(HttpHeaders.Range, it) }
                     call.request.headers[HttpHeaders.Accept]?.let { append(HttpHeaders.Accept, it) }
                     // Never forward the browser's cookies (they include the
                     // ChruPipe session) or its Origin/Referer to the upstream site.
@@ -328,7 +429,7 @@ fun Route.streamProxyRoutes() {
                 },
                 hopHeaders = {
                     baseProxyHeaders()
-                    rangeHeader?.let { append(HttpHeaders.Range, it) }
+                    firstRange?.let { append(HttpHeaders.Range, it) }
                 },
             ) { upstream ->
                 // Runs INSIDE the engine's execute { } block: headers go out as soon as they
@@ -354,7 +455,14 @@ fun Route.streamProxyRoutes() {
                 // from the start. With no Range asked and nothing said, keep "bytes".
                 val upstreamAcceptRanges = upstream.headers[HttpHeaders.AcceptRanges]
                     ?: if (rangeHeader != null && upstream.status != HttpStatusCode.PartialContent) "none" else null
-                val upstreamContentRange = upstream.headers[HttpHeaders.ContentRange]
+                // With more pieces to come, the browser is told about the whole range it asked for
+                val piece = if (asked != null && upstream.status == HttpStatusCode.PartialContent)
+                    SentRange.parse(upstream.headers[HttpHeaders.ContentRange])?.takeIf { it.first == asked.first } else null
+                val whole = piece?.let { SentRange(it.first, minOf(asked?.last ?: Long.MAX_VALUE, it.total - 1), it.total) }
+                    ?.takeIf { it.last > piece.last }
+                val answerLength = whole?.let { it.last - it.first + 1 } ?: upstream.contentLength()
+                val upstreamContentRange = whole?.let { "bytes ${it.first}-${it.last}/${it.total}" }
+                    ?: upstream.headers[HttpHeaders.ContentRange]
                 val titleParam = call.parameters["title"]
 
                 // An answer with no body (a 410, a 204...) may be finished by the engine without ever reaching writeTo, so its
@@ -365,7 +473,7 @@ fun Route.streamProxyRoutes() {
                 call.respond(object : OutgoingContent.WriteChannelContent() {
                     override val status: HttpStatusCode? = upstream.status
                     override val contentType: ContentType = contentType
-                    override val contentLength: Long? = upstream.contentLength()
+                    override val contentLength: Long? = answerLength
 
                     override val headers: Headers = Headers.build {
                         // Defence in depth: no sniffing, no scripts, no framing
@@ -385,26 +493,60 @@ fun Route.streamProxyRoutes() {
                     override suspend fun writeTo(channel: ByteWriteChannel) {
                         var sent = 0L
                         var firstByteAt = 0L
-                        val declared = upstream.contentLength()
+                        val declared = answerLength
                         // A browser that leaves while the upstream is silent produces no failed write, so
                         // the closing of its connection is what must cancel the upstream read. (Netty is the
                         // production engine; other hosts, such as the in-process test host, only notice on a write.)
                         val nettyChannel = ((call as? io.ktor.server.routing.RoutingApplicationCall)?.engineCall ?: call)
                             .let { it as? io.ktor.server.netty.NettyApplicationCall }?.context?.channel()
-                        val onBrowserGone = io.netty.channel.ChannelFutureListener { runCatching { body.cancel(null) } }
+                        val gone = java.util.concurrent.atomic.AtomicBoolean(false)
+                        val morePieces = java.util.concurrent.atomic.AtomicReference<kotlinx.coroutines.Job?>(null)
+                        val onBrowserGone = io.netty.channel.ChannelFutureListener {
+                            gone.set(true)
+                            runCatching { body.cancel(null) }
+                            morePieces.get()?.cancel()
+                        }
                         if (nettyChannel != null) proxyCloseWatch.attach(nettyChannel, onBrowserGone)
                         try {
                             val buffer = ByteArray(8192)
-                            while (!body.isClosedForRead) {
-                                val read = body.readAvailable(buffer, 0, buffer.size)
-                                if (read <= 0) break
-                                if (firstByteAt == 0L) firstByteAt = System.nanoTime()
-                                sent += read
-                                // With a declared length the engine ends the response when the last byte is written, which can be
-                                // before this function returns: give the slot back before that last write, not after it
-                                if (declared != null && sent >= declared) slot.release()
-                                channel.writeFully(buffer, 0, read)
-                                channel.flush()
+                            suspend fun forward(from: ByteReadChannel) {
+                                while (!from.isClosedForRead) {
+                                    val read = from.readAvailable(buffer, 0, buffer.size)
+                                    if (read <= 0) break
+                                    if (firstByteAt == 0L) firstByteAt = System.nanoTime()
+                                    sent += read
+                                    // With a declared length the engine ends the response when the last byte is written, which can be
+                                    // before this function returns: give the slot back before that last write, not after it
+                                    if (declared != null && sent >= declared) slot.release()
+                                    channel.writeFully(buffer, 0, read)
+                                    channel.flush()
+                                }
+                            }
+                            forward(body)
+                            if (whole != null) coroutineScope {
+                                // Cancelled as a whole when the browser leaves, also while a piece's answer is still awaited
+                                morePieces.set(coroutineContext.job)
+                                while (!gone.get() && whole.first + sent <= whole.last) {
+                                    val from = whole.first + sent
+                                    val to = minOf(from + pieceBytes - 1, whole.last)
+                                    val before = sent
+                                    val pieceHeaders: HeadersBuilder.() -> Unit = {
+                                        baseProxyHeaders()
+                                        append(HttpHeaders.Range, "bytes=$from-$to")
+                                    }
+                                    fetchChecked(rawUrl, pieceHeaders, pieceHeaders) { next ->
+                                        val got = SentRange.parse(next.headers[HttpHeaders.ContentRange])
+                                        // Anything but exactly the next bytes of the same file must not be glued on
+                                        if (next.status != HttpStatusCode.PartialContent || got == null ||
+                                            got.first != from || got.last > to || got.total != whole.total
+                                        ) {
+                                            if (next.status.value == 403 || next.status.value == 410) ExtractorService.streamCache.dropByStreamUrl(rawUrl)
+                                            throw IOException("next piece refused (${next.status.value})")
+                                        }
+                                        forward(next.bodyAsChannel())
+                                    }
+                                    if (sent == before) throw IOException("empty piece")
+                                }
                             }
                         } catch (e: Exception) {
                             // Our own cancellation passes through; a cancellation that came from the upstream call is a failure like any other
@@ -412,7 +554,7 @@ fun Route.streamProxyRoutes() {
                             // The browser can cancel a range request or switch quality
                             // while this coroutine is writing. A closed response channel
                             // is an expected client disconnect, not an upstream failure.
-                            if (channel.isClosedForWrite) return
+                            if (channel.isClosedForWrite || (morePieces.get() != null && gone.get())) return
                             proxyLog.warn("proxy stream interrupted host={}: {}", host, e.javaClass.simpleName)
                             // Not `e`: Ktor's own exception text can carry the full signed request URL
                             channel.close(IOException("upstream interrupted"))
@@ -461,7 +603,7 @@ fun Route.streamProxyRoutes() {
 }
 
 /**
- * Fetches [url], following up to [MAX_REDIRECTS] redirects by hand. Every hop passes [proxyUrlGuard] and then
+ * Fetches [url], following up to [MAX_REDIRECTS] redirects by hand. Every redirect passes [guard] ([proxyUrlGuard]) and then
  * the same client, so [ProxyDns] and [PeerGuard] apply to each of them. The final response is handed to
  * [block] INSIDE the engine's execute { } block, so its body streams. Intermediate 3xx answers are never
  * read. The upstream body is cancelled on every exit path (normal, exception, cancellation).
@@ -471,6 +613,9 @@ internal suspend fun <T> fetchChecked(
     url: String,
     firstHeaders: HeadersBuilder.() -> Unit,
     hopHeaders: HeadersBuilder.() -> Unit,
+    guard: (String) -> Boolean = { proxyUrlGuard(it) },
+    method: HttpMethod = HttpMethod.Get,
+    maxRedirects: Int = MAX_REDIRECTS,
     block: suspend (HttpResponse) -> T,
 ): T? {
     var current = url
@@ -479,7 +624,8 @@ internal suspend fun <T> fetchChecked(
         val hopNumber = hops
         val callId = java.util.UUID.randomUUID().toString()
         val step: Hop<T> = try {
-            proxyClient.prepareGet(current) {
+            proxyClient.prepareRequest(current) {
+                this.method = method
                 headers {
                     if (hopNumber == 0) firstHeaders() else hopHeaders()
                     append(CALL_ID_HEADER, callId)
@@ -489,7 +635,7 @@ internal suspend fun <T> fetchChecked(
                 val location = response.headers[HttpHeaders.Location]
                 if (response.status.value in 300..399 && location != null) {
                     // The limit is reached: fail, never hand a 3xx (or its Location) to the browser
-                    if (hopNumber >= MAX_REDIRECTS) throw TooManyRedirectsException()
+                    if (hopNumber >= maxRedirects) throw TooManyRedirectsException()
                     Hop.Redirect(URI(response.request.url.toString()).resolve(location).toString())
                 } else {
                     Hop.Done(block(response))
@@ -506,7 +652,7 @@ internal suspend fun <T> fetchChecked(
         when (step) {
             is Hop.Done -> return step.value
             is Hop.Redirect -> {
-                if (!proxyUrlGuard(step.url)) return null
+                if (!guard(step.url)) return null
                 hops++
                 current = step.url
             }

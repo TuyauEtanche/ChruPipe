@@ -14,13 +14,13 @@
 
 package com.chrupipe.routes
 
-import com.chrupipe.services.podcast.rethrowGateRefusal
+import com.chrupipe.services.youtube.rethrowGateRefusal
 import com.chrupipe.database.repositories.PopularHiddenRepository
 import com.chrupipe.models.HideChannelRequest
 import com.chrupipe.models.ServiceInfoModel
 import com.chrupipe.services.ChannelBrowse
 import com.chrupipe.services.ExtractorService
-import com.chrupipe.services.MusicService
+import com.chrupipe.features.music.MusicService
 import com.chrupipe.services.PageTokenGoneException
 import com.chrupipe.services.StreamExtractionErrorClassifier
 import com.chrupipe.services.VideoUnavailableException

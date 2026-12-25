@@ -1,16 +1,16 @@
-# ChruPipe
+# StaveCast
 
-> **ChruPipe** is pronounced **"CHROO-pipe"**: "Chru" rhymes with *true* and *blue*, and "pipe" is just *pipe*. 🔊 /tʃruː paɪp/
+> StaveCast was called ChruPipe until December 2026. The repository, folders, containers and stored data keep the old name.
 
 A full-featured, self-hosted frontend for YouTube, SoundCloud, PeerTube and more, built on top of [NewPipeExtractor](https://github.com/TeamNewPipe/NewPipeExtractor).
 
 Licensed under [GPL-3.0](LICENSE) - the same license as NewPipeExtractor.
 No Google account required. No ads. No tracking.
 
-> **Note:** ChruPipe is an independent project and is not affiliated with or endorsed by TeamNewPipe or NewPipe e.V.
+> **Note:** StaveCast is an independent project and is not affiliated with or endorsed by TeamNewPipe or NewPipe e.V.
 > It uses [NewPipeExtractor](https://github.com/TeamNewPipe/NewPipeExtractor) where applicable, and credits the upstream developers and contributors for their work.
 >
-> ChruPipe exists to make the same private, ad-free viewing experience accessible from
+> StaveCast exists to make the same private, ad-free viewing experience accessible from
 > any device with a browser, desktop, mobile, or otherwise, rather than being tied to a
 > single platform. This matters more as Google increasingly locks down what can be
 > sideloaded and run on Android, a web-based, self-hosted frontend isn't subject to
@@ -139,7 +139,7 @@ Switch services using the dropdown in the search bar. The service selector only 
 **Extraction & Parsing:**
 | Library | Version | Purpose |
 |---|---|---|
-| NewPipeExtractor | 0.26.4 (JitPack) | YouTube/SoundCloud/PeerTube extractor |
+| NewPipeExtractor | 0.27.1 (JitPack) | YouTube/SoundCloud/PeerTube extractor |
 | Kotlinx Serialization | 1.6.3 | JSON serialization |
 
 **Database:**
@@ -398,7 +398,7 @@ APP_ENV=dev
 
 **Releasing to production:** open a pull request from `main` to `stable` after the Dev build has been verified and the owner approves the release. The `Protect stable` ruleset requires a pull request, resolved review threads, and the `scripts`, `backend`, and `frontend` checks; merge commits are the only allowed merge method. Do not promote production with a direct branch push.
 
-After the promotion PR merges, verify that its exact merge commit has the required check runs before expecting the server updater to deploy it. The stable push-trigger gap is tracked in [issue #19](https://github.com/TuyauEtanche/ChruPipe/issues/19); the deployment gate fails closed when required checks are missing. Keep the application version and changelog consistent as described above, and tag the release commit using the project's release version.
+After the promotion PR merges, verify that its exact merge commit has the required check runs before expecting the server updater to deploy it. Pushes to `stable` start these checks automatically; the deployment gate fails closed when required checks are missing. Keep the application version and changelog consistent as described above, and tag the release commit using the project's release version.
 
 **Instant updates (optional):** the timers check every few minutes. To update
 as soon as GitHub has news (checks finished on `main`, or `stable` moved), add
@@ -416,7 +416,9 @@ Logs: `journalctl -u chrupipe-webhook -f`. Undo: `sudo tailscale funnel
 --set-path /hooks/github off` and `sudo deploy/install-webhook.sh --uninstall`.
 
 **Backups and rollback:** before switching to a new commit, the update script
-saves `data/` to `backups/` (newest 10 kept). If a release goes wrong:
+saves `data/` to `backups/` (newest 10 kept), without the archive video cache
+(`data/archive-hls`) or the podcast show list (`data/podcast-directory`), which
+the app rebuilds. If a release goes wrong:
 ```bash
 ./deploy/chrupipe-rollback.sh              # previous version + its data backup
 ./deploy/chrupipe-rollback.sh --keep-data  # previous version, keep current data
@@ -691,6 +693,10 @@ See [SponsorBlock categories](https://wiki.sponsor.ajay.app/w/Segment_Categories
 | Clear history | Deletes all watch history from the database |
 | Clear recent searches | Clears the local search history shown in the search bar |
 
+**Podcast episode texts:** for shows a profile follows, the server reads the show's own podcast feed. It asks
+Apple's public directory (`itunes.apple.com`) for the feed's address, using the show's Apple Podcasts id, and then
+the feed's host. No account, profile or listening data is sent, and your browser never contacts them.
+
 ### Export / Import All
 
 | Action | Description |
@@ -705,7 +711,7 @@ See [SponsorBlock categories](https://wiki.sponsor.ajay.app/w/Segment_Categories
 SponsorBlock is a community-driven project that crowdsources timestamps for
 skippable segments in YouTube videos.
 
-### How it works in ChruPipe
+### How it works in StaveCast
 
 1. Go to **Settings** and enable **SponsorBlock**.
 2. Choose which segment categories you want to skip.

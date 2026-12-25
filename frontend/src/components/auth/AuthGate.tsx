@@ -16,7 +16,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { authApi, apiErrorMessage, SIGNED_OUT_EVENT } from '../../api/client'
-import { bindEpisodeProgress, startEpisodeProgressSync } from '../../music/episodeProgressSync'
+import { bindEpisodeProgress, startEpisodeProgressSync } from '../../features/podcast/episodeProgressSync'
 import { useAppStore } from '../../store/useAppStore'
 import type { UserModel } from '../../types'
 import PasswordChecklist from './PasswordChecklist'
@@ -165,7 +165,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   if (isError || !status) {
     return (
       <Splash>
-        <p className="text-sm text-neutral-400">Can't reach the ChruPipe server.</p>
+        <p className="text-sm text-neutral-400">Can't reach the StaveCast server.</p>
         <button onClick={() => void refetch()} className="btn-primary mt-4">Try again</button>
       </Splash>
     )
@@ -224,11 +224,11 @@ function AuthForm({ mode, onDone }: { mode: 'setup' | 'login'; onDone: () => Pro
       <form onSubmit={submit} className="w-full max-w-sm space-y-4" noValidate>
         <div className="flex flex-col items-center gap-3 pb-2 text-center">
           <img src="/icon.svg" alt="" className="h-14 w-14" />
-          <h1 className="text-2xl font-bold">{setup ? 'Welcome to ChruPipe' : 'Sign in to ChruPipe'}</h1>
+          <h1 className="text-2xl font-bold">{setup ? 'Welcome to StaveCast' : 'Sign in to StaveCast'}</h1>
           {setup && (
             <p className="text-sm text-neutral-400">
               Create the first profile. It can add profiles for other people, and everything
-              already saved in ChruPipe (subscriptions, history, playlists…) moves into it.
+              already saved in StaveCast (subscriptions, history, playlists…) moves into it.
             </p>
           )}
         </div>
@@ -277,7 +277,7 @@ function AuthForm({ mode, onDone }: { mode: 'setup' | 'login'; onDone: () => Pro
         </button>
         {!setup && (
           <p className="text-center text-xs text-neutral-500">
-            Forgot your password? Ask whoever runs this ChruPipe server to reset it.
+            Forgot your password? Ask whoever runs this StaveCast server to reset it.
           </p>
         )}
       </form>

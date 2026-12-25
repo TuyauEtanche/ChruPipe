@@ -1,6 +1,6 @@
 package com.chrupipe.podcast
 
-import com.chrupipe.services.podcast.*
+import com.chrupipe.features.podcast.source.*
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.*
 import kotlin.test.*

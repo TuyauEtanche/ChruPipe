@@ -11,8 +11,8 @@
  */
 import { useCallback, useEffect, useRef, type MutableRefObject, type RefObject } from 'react'
 import { useAddToHistory, useHistory } from './index'
-import { isFinished } from '../music/episodeProgress'
-import { markPodcastEpisodeWatched } from '../music/autoCleanup'
+import { isFinished } from '../features/podcast/episodeProgress'
+import { markPodcastEpisodeWatched } from '../features/podcast/autoCleanup'
 import { hasPendingPosition } from '../connect/usePlayerBridge'
 import type { HistoryModel } from '../types'
 

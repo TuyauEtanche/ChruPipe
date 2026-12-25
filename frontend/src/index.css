@@ -18,7 +18,9 @@
   --color-neutral-100: 15 23 42;
 }
 
-:root.dark {
+/* .player-dark: the phone's Now Playing screen is dark in both themes */
+:root.dark,
+.player-dark {
   --color-surface: 10 10 10;
   --color-text-primary: 255 255 255;
   --color-neutral-950: 10 10 10;
@@ -103,7 +105,8 @@
   }
 }
 
-/* Music player seek bar: thin track, filled up to --progress, round thumb */
+/* Music player seek bar: thin track, filled up to --progress, round thumb.
+   It takes the text colour, so it shows in both themes. */
 .music-seek {
   -webkit-appearance: none;
   appearance: none;
@@ -114,12 +117,14 @@
 .music-seek::-webkit-slider-runnable-track {
   height: 4px;
   border-radius: 9999px;
-  background: linear-gradient(to right, #fff var(--progress, 0%), rgb(255 255 255 / 0.2) var(--progress, 0%));
+  /* --marks: the parts that will be skipped (music/skipRules.ts), over the bar */
+  background: var(--marks, none), linear-gradient(to right, rgb(var(--color-text-primary)) var(--progress, 0%), rgb(var(--color-text-primary) / 0.2) var(--progress, 0%));
 }
 .music-seek::-moz-range-track {
   height: 4px;
   border-radius: 9999px;
-  background: linear-gradient(to right, #fff var(--progress, 0%), rgb(255 255 255 / 0.2) var(--progress, 0%));
+  /* --marks: the parts that will be skipped (music/skipRules.ts), over the bar */
+  background: var(--marks, none), linear-gradient(to right, rgb(var(--color-text-primary)) var(--progress, 0%), rgb(var(--color-text-primary) / 0.2) var(--progress, 0%));
 }
 .music-seek::-webkit-slider-thumb {
   -webkit-appearance: none;
@@ -127,14 +132,14 @@
   height: 14px;
   margin-top: -5px;
   border-radius: 9999px;
-  background: #fff;
+  background: rgb(var(--color-text-primary));
 }
 .music-seek::-moz-range-thumb {
   width: 14px;
   height: 14px;
   border: 0;
   border-radius: 9999px;
-  background: #fff;
+  background: rgb(var(--color-text-primary));
 }
 
 /* Screen heights that match what's visible on iPhone. 100vh there is the
@@ -154,4 +159,20 @@
     max-height: 80vh;
     max-height: 80dvh;
   }
+}
+
+/* Bottom sheets (components/ui/BottomSheet.tsx): up from the bottom on a phone, a soft pop on a computer */
+.sheet-panel { animation: sheet-up 260ms cubic-bezier(0.32, 0.72, 0, 1); }
+.sheet-backdrop { animation: sheet-fade 200ms ease-out; transition: opacity 200ms ease-in; }
+.sheet-backdrop-out { opacity: 0; }
+.sheet-closing { transform: translateY(100%); transition: transform 200ms ease-in; }
+@keyframes sheet-up { from { transform: translateY(100%); } }
+@keyframes sheet-pop { from { transform: scale(0.96); opacity: 0; } }
+@keyframes sheet-fade { from { opacity: 0; } }
+@media (min-width: 640px) {
+  .sheet-panel { animation: sheet-pop 160ms ease-out; }
+  .sheet-closing { transform: scale(0.96); opacity: 0; transition: transform 160ms ease-in, opacity 160ms ease-in; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sheet-panel, .sheet-backdrop { animation: none; transition: none; }
 }

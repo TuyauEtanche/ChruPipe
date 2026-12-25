@@ -11,6 +11,8 @@
 package com.chrupipe.models
 
 import kotlinx.serialization.Serializable
+import com.chrupipe.features.podcast.PodcastImportSummary
+import com.chrupipe.features.podcast.PodcastStateExport
 
 // ─────────────────────────────────────────────
 // Video & Search models
@@ -34,6 +36,7 @@ data class VideoModel(
     val description: String = "",
     val isLive: Boolean = false,
     val isShort: Boolean = false,   // YouTube Short; the frontend can hide these
+    val isMembersOnly: Boolean? = null, // null = not known; the frontend can hide true ones
     val url: String,
     val service: String = "youtube" // which platform this item is from
 )
@@ -76,7 +79,9 @@ data class StreamModel(
     val service: String = "youtube",
     val thumbnailUrl: String = "",
     /** Named sections of the video (YouTube chapters), in order */
-    val chapters: List<Chapter> = emptyList()
+    val chapters: List<Chapter> = emptyList(),
+    /** A live stream right now, so the player says "Live" instead of showing a length */
+    val isLive: Boolean = false
 )
 
 @Serializable
@@ -234,6 +239,13 @@ data class PlaylistModel(
     val thumbnailUrl: String? = null
 )
 
+/** One playlist that holds a video, and the ids of its entries there */
+@Serializable
+data class PlaylistMembership(
+    val playlistId: Int,
+    val itemIds: List<Int>
+)
+
 @Serializable
 data class PlaylistWithVideos(
     val id: Int,
@@ -325,40 +337,6 @@ data class CombinedImportSummary(
 )
 
 // ─────────────────────────────────────────────
-// Download model
-// ─────────────────────────────────────────────
-
-@Serializable
-data class DownloadModel(
-    val id: Int,
-    val videoId: String,
-    val title: String,
-    val uploader: String,
-    val thumbnailUrl: String,
-    /** Server-side only: never sent to clients */
-    @kotlinx.serialization.Transient val filePath: String = "",
-    val fileSize: Long,
-    val downloadedBytes: Long,
-    val status: String,            // PENDING | DOWNLOADING | PAUSED | COMPLETED | FAILED
-    val quality: String,
-    val isAudioOnly: Boolean,
-    val createdAt: String,
-    val service: String = "youtube",
-    // Server-side only: the stored choice of format/captions (selectors; signed links on old
-    // records). Never sent to clients, which get [canRetry] and [hasSubtitles] instead.
-    @kotlinx.serialization.Transient val streamUrl: String? = null,
-    @kotlinx.serialization.Transient val audioStreamUrl: String? = null,
-    @kotlinx.serialization.Transient val subtitleUrl: String? = null,
-    val subtitleLanguage: String? = null,
-    // Prepared only so a phone can save it (see DownloadRoutes); not listed on the Downloads page
-    val forPhone: Boolean = false,
-    /** It can be restarted (retried or resumed) from what is stored */
-    val canRetry: Boolean = false,
-    /** It was made with captions */
-    val hasSubtitles: Boolean = false
-)
-
-// ─────────────────────────────────────────────
 // Service info model (returned by GET /services)
 // ─────────────────────────────────────────────
 
@@ -423,23 +401,6 @@ data class SubscribeRequest(
 )
 
 @Serializable
-data class StartDownloadRequest(
-    val videoId: String,
-    val title: String,
-    val uploader: String,
-    val thumbnailUrl: String,
-    val streamUrl: String,
-    val quality: String,
-    val isAudioOnly: Boolean = false,
-    val audioStreamUrl: String? = null,
-    val subtitleUrl: String? = null,
-    val subtitleLanguage: String? = null,
-    val service: String = "youtube",
-    // Make an MP4 (H.264 + AAC) for a phone to save, then delete it (see DownloadRoutes)
-    val forPhone: Boolean = false
-)
-
-@Serializable
 data class FeedStatusResponse(
     val refreshing: Boolean,
     val pendingChannels: Int,
@@ -459,16 +420,17 @@ data class UserModel(
     val createdAt: String,
     val canDownload: Boolean = false,
     val downloadQuotaMb: Long? = null,  // null = no limit
-    val passwordChangeRequired: Boolean = false
+    val passwordChangeRequired: Boolean = false,
+    val enabledSides: List<String> = emptyList()  // optional sides this profile turned on
 )
+
+/** PUT /profile/sides/{id} */
+@Serializable
+data class SideToggleRequest(val enabled: Boolean)
 
 /** PUT /users/{id}/downloads (admins) */
 @Serializable
 data class DownloadAccessRequest(val canDownload: Boolean, val downloadQuotaMb: Long? = null)
-
-/** GET /downloads/usage */
-@Serializable
-data class DownloadUsage(val canDownload: Boolean, val usedBytes: Long, val quotaBytes: Long? = null)
 
 /** GET /auth/status: whether the app still needs its first account, and who's signed in */
 @Serializable
@@ -495,126 +457,6 @@ data class ChangePasswordRequest(val currentPassword: String, val newPassword: S
 @Serializable
 data class SetPasswordRequest(val password: String)
 
-// ─────────────────────────────────────────────
-// Music tab (YouTube Music)
-// ─────────────────────────────────────────────
-
-/** A song: plays as audio only through /stream/{id} */
-@Serializable
-data class MusicTrack(
-    val id: String,
-    val title: String,
-    val artist: String,
-    val artistUrl: String = "",
-    val duration: Long,
-    val thumbnailUrl: String = "",
-)
-
-/** An album or playlist in search results */
-@Serializable
-data class MusicCollection(
-    val kind: String,          // "album" or "playlist"
-    val title: String,
-    val subtitle: String,      // the artist, or who made the playlist
-    val url: String,
-    val thumbnailUrl: String = "",
-    val trackCount: Long = -1,
-    val savedAt: Long? = null, // your saved albums and playlists only: when (ms)
-)
-
-@Serializable
-data class MusicArtist(
-    val name: String,
-    val url: String,
-    val thumbnailUrl: String = "",
-)
-
-/** GET /music/search: only the list matching `type` is filled */
-@Serializable
-data class MusicSearchModel(
-    val query: String,
-    val type: String,
-    val tracks: List<MusicTrack> = emptyList(),
-    val collections: List<MusicCollection> = emptyList(),
-    val artists: List<MusicArtist> = emptyList(),
-)
-
-/** GET /music/collection: an album or playlist with its songs */
-@Serializable
-data class MusicCollectionModel(
-    val title: String,
-    val author: String,
-    val thumbnailUrl: String,
-    val url: String,
-    val tracks: List<MusicTrack>,
-)
-
-/** GET /music/radio/{id}: similar songs */
-@Serializable
-data class MusicRadioModel(
-    val seedId: String,
-    val tracks: List<MusicTrack>,
-)
-
-/** GET /music/artist/{channelId}: an artist's page */
-@Serializable
-data class MusicArtistPageModel(
-    val channelId: String,
-    val name: String,
-    val url: String,
-    val thumbnailUrl: String = "",
-    val bannerUrl: String = "",
-    val subscriberCount: Long = -1,
-    val topSongs: List<MusicTrack> = emptyList(),
-    val albums: List<MusicCollection> = emptyList(),   // albums and singles
-    val videos: List<MusicTrack> = emptyList(),
-)
-
-// ── Music library (each profile's own) ───────────────────
-
-/** A playlist made in the Music tab, in the list of playlists */
-@Serializable
-data class MusicPlaylistSummary(
-    val id: Int,
-    val name: String,
-    val trackCount: Int,
-    val covers: List<String> = emptyList(),   // up to 4 song covers
-    val updatedAt: Long,
-)
-
-/** A song in a playlist; [itemId] removes or moves it */
-@Serializable
-data class MusicPlaylistEntry(val itemId: Int, val track: MusicTrack)
-
-@Serializable
-data class MusicPlaylistDetails(
-    val id: Int,
-    val name: String,
-    val updatedAt: Long,
-    val entries: List<MusicPlaylistEntry>,
-)
-
-@Serializable
-data class FollowedArtist(
-    val channelId: String,
-    val name: String,
-    val url: String,
-    val thumbnailUrl: String = "",
-    val followedAt: Long,
-)
-
-@Serializable
-data class MusicCreatePlaylistRequest(val name: String, val tracks: List<MusicTrack> = emptyList())
-
-@Serializable
-data class MusicRenamePlaylistRequest(val name: String)
-
-@Serializable
-data class MusicAddTracksRequest(val tracks: List<MusicTrack>)
-
-@Serializable
-data class MusicMoveRequest(val to: Int)
-
 /** A channel hidden from the Popular tab */
 @Serializable
 data class HiddenChannel(
@@ -626,49 +468,22 @@ data class HiddenChannel(
 @Serializable
 data class HideChannelRequest(val channelUrl: String, val channelName: String = "")
 
-// ─────────────────────────────────────────────
-// Streamer VOD archives
-// ─────────────────────────────────────────────
-
+/** A video hidden from this profile's suggestions */
 @Serializable
-data class ArchiveSourceModel(
-    val id: String,
-    val displayName: String,
-    val avatarUrl: String,
-    val vodCount: Int,
-    val latestDate: String? = null,
-    /** Uploads dated but without an archive file (shown with a "Not on archive" tag); non-zero = catalogue or matching needs attention */
-    val notOnArchive: Int = 0
+data class HiddenVideo(
+    val videoId: String,
+    val title: String,
+    val uploader: String = "",
+    val thumbnailUrl: String = "",
+    val hiddenAt: Long = 0,
 )
 
-/** A VOD as a normal video card plus the archive-only details */
 @Serializable
-data class ArchiveVodModel(
-    val video: VideoModel,
-    val key: String = "",
-    val originalTitle: String? = null,
-    val platform: String? = null,
-    val sizeBytes: Long = 0,
-    val youtubeUrl: String? = null,
-    /** True only for a YouTube upload with no archive file: the card opens YouTube. Everything else opens the archive file. */
-    val notOnArchive: Boolean = false,
-    /** Files stitched into this entry (1 = a normal file) */
-    val parts: Int = 1
-)
-
-/** One file of a stitched entry: where it starts on the combined timeline and its permanent link */
-@Serializable
-data class ArchiveChainPartModel(val key: String, val offsetSec: Double, val durationSec: Double, val publicUrl: String? = null)
-
-@Serializable
-data class ArchivePlayModel(
-    val url: String,
-    val expiresAt: Long,
-    val vod: ArchiveVodModel,
-    val hlsUrl: String? = null,
-    val publicUrl: String? = null,
-    /** Set for a stitched entry: plays only as HLS; [url] is the first file's MP4 */
-    val chain: List<ArchiveChainPartModel>? = null
+data class HideVideoRequest(
+    val videoId: String,
+    val title: String = "",
+    val uploader: String = "",
+    val thumbnailUrl: String = "",
 )
 
 /** One page of the Popular tab; [nextCursor] is null when there are no more videos */

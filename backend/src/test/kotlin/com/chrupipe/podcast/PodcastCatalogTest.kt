@@ -1,15 +1,19 @@
 package com.chrupipe.podcast
 
 import com.chrupipe.database.DatabaseFactory
-import com.chrupipe.database.repositories.PodcastCatalogRepository
+import com.chrupipe.features.podcast.repository.PodcastCatalogRepository
 import com.chrupipe.database.repositories.UserRepository
 import com.chrupipe.database.tables.*
-import com.chrupipe.services.podcast.*
+import com.chrupipe.features.podcast.source.*
 import com.chrupipe.tempDatabase
 import org.jetbrains.exposed.sql.*
 import org.jetbrains.exposed.sql.transactions.transaction
 import java.time.LocalDateTime
 import kotlin.test.*
+import com.chrupipe.features.podcast.PodcastEpisodesTable
+import com.chrupipe.features.podcast.PodcastShowEpisodesTable
+import com.chrupipe.features.podcast.PodcastShowsTable
+import com.chrupipe.features.library.HistoryTable
 
 /** The shared catalog: identity, uniqueness, upsert rules, and safe schema setup */
 class PodcastCatalogTest {

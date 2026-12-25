@@ -32,13 +32,13 @@ ChruPipe is one self-hosted application with two distinct, integrated media expe
 ### Current, binding
 | # | Decision | Source |
 |---|---|---|
-| D1 | **YouTube-only:** YouTube, YouTube Music and YouTube podcasts remain; SoundCloud, PeerTube, Bandcamp, media.ccc.de, Odysee are discontinued. Legacy records are preserved, not deleted. | Owner, 2026-12-10 |
-| D2 | Keep the Videos/Music mode switch, the Music tab bar and the desktop three-panel Music layout. No generic bottom nav. | Owner, post-M0 |
+| D1 | **YouTube-only:** YouTube, YouTube Music and YouTube podcasts remain; SoundCloud, PeerTube, Bandcamp, media.ccc.de, Odysee are discontinued. Legacy records are preserved, not deleted. Podcasts only: an episode that isn't on YouTube may play the publisher's audio, clearly marked (`docs/agents/decisions/0014-podcast-publisher-audio.md`). | Owner, 2026-12-10; 2026-12-24 |
+| D2 | Keep the Videos/Music mode switch, the Music tab bar and the desktop three-panel Music layout. No generic bottom nav. Matching tab bars on Videos and Archive are allowed (`docs/agents/decisions/0015-shared-navigation.md`). | Owner, post-M0; 2026-12-24 |
 | D3 | Podcasts belong inside Music, using the app-wide audio engine. | Owner, post-M0 |
 | D4 | One audio engine (`music/player.ts`), independent of page lifecycles; video keeps its own player (`Watch.tsx`). No merge. | M0, M2 |
 | D5 | Podcasts stream (no whole-file download); music keeps whole-song blob download + prefetch. | M2(b) |
 | D6 | Podcast discovery only from an explicit server-parsed `LOCKUP_CONTENT_TYPE_PODCAST` flag; manual add by playlist link with evidence/override rules; channels/handles cannot be followed (409). | M5.1a/b |
-| D7 | Raw InnerTube stays isolated under `services/podcast/` behind `PodcastSource`/`InnerTubeTransport`. | M5.0/M5.1a |
+| D7 | Raw InnerTube stays isolated under `features/podcast/source/` behind `PodcastSource`/`InnerTubeTransport`. | M5.0/M5.1a |
 | D8 | Refresh rules: partial refreshes never overwrite an authoritative snapshot; only COMPLETE snapshots count misses; episodes are never deleted for disappearing; hidden episodes can reappear; stale-cursor protection; bounded queue and rate limits. | M5.1b |
 | D9 | M5.1c reset model (v4): reset-aware LWW; independent progress and history gates/epochs; random reset tokens (not timestamps alone); per-episode tombstones keyed by `(user_id, video_id)`, max 50,000 per user, never silently evicted; a rejected stale event is not retried; clear-all rotates the progress epoch and deletes per-episode tombstones atomically; import respects the reset model; existing data survives. | M5.1 design review |
 | D10 | Each milestone ends at an owner review gate. Per root `CLAUDE.md`, staging, committing and non-force pushing are allowed within an owner-approved scope; force-push, branch create/delete/rename, merge, rebase, reset, stash, CI workflow changes, server/deployment changes and deletion remain reserved for explicit authorization in the current conversation. Production changes always require owner approval. | Root `CLAUDE.md`, Authorization |

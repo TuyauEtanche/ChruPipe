@@ -10,8 +10,8 @@ import clsx from 'clsx'
 import CreateSheet from '../music/CreateSheet'
 import { DownloadingBar, FilterChips, LibraryRow, LibraryTile, SortButton, ViewToggle } from '../music/LibraryParts'
 import { useMusicStore } from '../music/useMusicStore'
-import { useYourLibrary } from '../music/useYourLibrary'
-import { emptyLibraryHint } from '../music/yourLibrary'
+import { setLibraryFilter, setLibrarySort, setLibraryView, useYourLibrary } from '../music/useYourLibrary'
+import { emptyLibraryHint, LIBRARY_FILTERS } from '../music/yourLibrary'
 
 export default function MusicLibrary() {
   const [searching, setSearching] = useState(false)
@@ -19,6 +19,7 @@ export default function MusicLibrary() {
   const [creating, setCreating] = useState(false)
   const filter = useMusicStore(s => s.libraryFilter)
   const view = useMusicStore(s => s.libraryView)
+  const sort = useMusicStore(s => s.librarySort)
   const query = searching ? text.trim() : ''
   const { items, loading, downloading, downloadProgress } = useYourLibrary(query)
   // Liked songs and On this device are always there
@@ -48,11 +49,12 @@ export default function MusicLibrary() {
         </div>
       )}
 
-      <FilterChips className="-mx-4 mt-3 overflow-x-auto px-4 pb-1 md:mx-0 md:px-0" />
+      <FilterChips options={LIBRARY_FILTERS} value={filter} onChange={setLibraryFilter}
+        className="-mx-4 mt-3 overflow-x-auto px-4 pb-1 md:mx-0 md:px-0" />
 
       <div className="mt-3 flex items-center justify-between">
-        <SortButton />
-        <ViewToggle />
+        <SortButton value={sort} onChange={setLibrarySort} />
+        <ViewToggle value={view} onChange={setLibraryView} />
       </div>
 
       {downloading && <div className="mt-3"><DownloadingBar line={downloading} progress={downloadProgress} /></div>}

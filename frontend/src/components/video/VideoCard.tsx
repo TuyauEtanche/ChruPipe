@@ -10,13 +10,12 @@
  */
 
 import { Link, useNavigate } from 'react-router-dom'
-import { Ban } from 'lucide-react'
 import { ServiceBadge } from '../common'
 import { watchPath, thumbnailUrl } from '../../utils/playback'
 import { formatRelativeTime, formatFullDate } from '../../utils/time'
 import type { VideoModel } from '../../types'
-import WatchedButton, { WatchProgressBar } from './WatchedButton'
-import QueueButton from './QueueButton'
+import { WatchProgressBar } from './WatchedButton'
+import VideoMenuButton from '../../videoMenu/VideoMenuButton'
 
 /** Format seconds as M:SS or H:MM:SS */
 function formatDuration(seconds: number): string {
@@ -61,11 +60,13 @@ interface VideoCardProps {
   notOnArchive?: boolean
   /** Archive: files stitched into this card (restarts and parts); shown as "N parts" when above 1 */
   parts?: number
-  /** When set, the card gets a "Don't show this channel" button (Popular tab) */
+  /** When set, the card's menu offers "Don't show this channel" (Popular tab) */
   onHideChannel?: (video: VideoModel) => void
+  /** On a screen that suggests videos (the menu words "Hide" accordingly) */
+  suggestion?: boolean
 }
 
-export default function VideoCard({ video, originalTitle, avatarUrl, notOnArchive, parts, onHideChannel }: VideoCardProps) {
+export default function VideoCard({ video, originalTitle, avatarUrl, notOnArchive, parts, onHideChannel, suggestion }: VideoCardProps) {
   const navigate = useNavigate()
 
   /**
@@ -175,31 +176,15 @@ export default function VideoCard({ video, originalTitle, avatarUrl, notOnArchiv
           <p className="text-xs text-neutral-400 truncate">{video.uploader}</p>
         )}
 
-        {/* Stats + eye button, pinned to the bottom of the card */}
+        {/* Stats + the ⋮ menu, pinned to the bottom of the card */}
         <div className="mt-auto flex items-center gap-2 pt-1">
           <p className="flex-1 min-w-0 truncate text-xs text-neutral-500">
             {video.viewCount > 0 && formatViews(video.viewCount)}
             {video.viewCount > 0 && video.uploadDate && <span className="mx-1.5">·</span>}
             {video.uploadDate && <span title={uploaded.title}>{uploaded.label}</span>}
           </p>
-          <span className="flex shrink-0 -my-1 -mr-1.5">
-            {!isArchive && <QueueButton video={video} />}
-            <WatchedButton video={video} />
-            {onHideChannel && video.uploaderUrl && (
-              <button
-                type="button"
-                title="Don't show this channel"
-                aria-label={`Don't show ${video.uploader} in Popular`}
-                onClick={e => {
-                  e.preventDefault()
-                  e.stopPropagation()
-                  onHideChannel(video)
-                }}
-                className="p-1.5 rounded-lg transition-colors hover:bg-neutral-700 text-neutral-500 hover:text-primary"
-              >
-                <Ban size={15} />
-              </button>
-            )}
+          <span className="flex shrink-0 -my-1.5 -mr-2">
+            <VideoMenuButton video={video} onHideChannel={onHideChannel} suggestion={suggestion} />
           </span>
         </div>
       </div>
