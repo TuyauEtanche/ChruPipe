@@ -1,7 +1,10 @@
 /*
  * Dev only: can an iPhone start or keep sound at the moment the screen locks
  * while a video plays (#245)? A made-up clip with high beeps plays, and a
- * separate sound file with low beeps takes over when the page is hidden.
+ * separate sound with low beeps takes over when the page is hidden. The sound
+ * is HLS with short segments, as the real one would be; the plain file is for
+ * browsers without it. Each test has its own element, so that one test's tap
+ * can't unlock the other's.
  * Nothing here is the real feature, and no video screen uses it.
  */
 
@@ -27,7 +30,9 @@ function appKind(): Run['app'] {
 
 export default function LockSoundTest() {
   const videoRef = useRef<HTMLVideoElement>(null)
-  const soundRef = useRef<HTMLAudioElement>(null)
+  const soundARef = useRef<HTMLAudioElement>(null)
+  const soundBRef = useRef<HTMLAudioElement>(null)
+  const soundRefs = { A: soundARef, B: soundBRef }
   const runRef = useRef<Run | null>(null)
   const startedAt = useRef(0)
   const check = useRef<ReturnType<typeof setTimeout>>()
@@ -52,8 +57,11 @@ export default function LockSoundTest() {
     save(run)
   }
 
-  function playSound() {
-    soundRef.current!.play()?.catch((e: Error) => {
+  /** The sound element of the running test */
+  const soundOf = (method: Method) => soundRefs[method].current!
+
+  function playSound(method: Method) {
+    soundOf(method).play()?.catch((e: Error) => {
       if (runRef.current) runRef.current.refused = e.name
       note(`sound: refused ${e.name}`)
     })
@@ -62,7 +70,8 @@ export default function LockSoundTest() {
   function stop() {
     clearTimeout(check.current)
     videoRef.current?.pause()
-    soundRef.current?.pause()
+    soundARef.current?.pause()
+    soundBRef.current?.pause()
     runRef.current = null
     setRunning(null)
   }
@@ -71,7 +80,7 @@ export default function LockSoundTest() {
   function start(method: Method) {
     stop()
     const video = videoRef.current!
-    const sound = soundRef.current!
+    const sound = soundOf(method)
     startedAt.current = Date.now()
     runRef.current = { method, date: new Date().toLocaleString(), app: appKind(), version: versionLabel, device: navigator.userAgent, log: [] }
     setRunning(method)
@@ -83,7 +92,7 @@ export default function LockSoundTest() {
     } else {
       sound.muted = true
       sound.currentTime = 0
-      playSound()
+      playSound(method)
     }
     note('start')
   }
@@ -91,20 +100,22 @@ export default function LockSoundTest() {
   function onHidden() {
     const run = runRef.current!
     const video = videoRef.current!
-    const sound = soundRef.current!
+    const sound = soundOf(run.method)
     if (run.hidden) return
     run.hidden = { ms: elapsed(), videoAt: video.currentTime, videoWasPaused: video.paused }
-    note('page hidden')
+    // B only counts as "already running" if the phone had left the muted sound alone
+    if (run.method === 'B' && sound.paused) run.mutedSoundStopped = true
+    note(`page hidden, sound ${sound.paused ? 'paused' : 'playing'}: ${sound.currentSrc}`)
     if (run.method === 'B') sound.muted = false
     if (run.method === 'A' || Math.abs(sound.currentTime - video.currentTime) > 0.5) sound.currentTime = video.currentTime
-    if (run.method === 'A' || sound.paused) playSound()
+    if (run.method === 'A' || sound.paused) playSound(run.method)
     video.pause()
   }
 
   function onShown() {
     const run = runRef.current!
     const video = videoRef.current!
-    const sound = soundRef.current!
+    const sound = soundOf(run.method)
     if (!run.hidden || run.back) return
     const hiddenMs = run.hidden.ms
     // How far the sound got says more than any event: a frozen page hears nothing until it wakes
@@ -143,10 +154,11 @@ export default function LockSoundTest() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  function onSoundPlaying() {
+  function onSoundEvent(method: Method, event: 'play' | 'pause' | 'playing') {
     const run = runRef.current
-    if (run?.hidden && run.startedAfterMs === undefined) run.startedAfterMs = elapsed() - run.hidden.ms
-    note('sound: playing')
+    if (run?.method !== method) return
+    if (event === 'playing' && run.hidden && run.startedAfterMs === undefined) run.startedAfterMs = elapsed() - run.hidden.ms
+    note(`sound: ${event}`)
   }
 
   function answer(method: Method, heard: boolean) {
@@ -170,8 +182,14 @@ export default function LockSoundTest() {
       <video ref={videoRef} src="/dev-tests/lock-video.mp4" playsInline preload="auto" className="w-full rounded-lg bg-black"
         data-testid="video"
         onPlay={() => note('video: play')} onPause={() => note('video: pause')} onPlaying={() => note('video: playing')} />
-      <audio ref={soundRef} src="/dev-tests/lock-sound.m4a" preload="auto" data-testid="sound"
-        onPlay={() => note('sound: play')} onPause={() => note('sound: pause')} onPlaying={onSoundPlaying} />
+      {(['A', 'B'] as const).map(method => (
+        <audio key={method} ref={soundRefs[method]} preload="auto" data-testid={`sound-${method}`}
+          onPlay={() => onSoundEvent(method, 'play')} onPause={() => onSoundEvent(method, 'pause')}
+          onPlaying={() => onSoundEvent(method, 'playing')}>
+          <source src="/dev-tests/hls/sound.m3u8" type="application/vnd.apple.mpegurl" />
+          <source src="/dev-tests/lock-sound.m4a" type="audio/mp4" />
+        </audio>
+      ))}
 
       {(['A', 'B'] as const).map(method => {
         const run = results[method]

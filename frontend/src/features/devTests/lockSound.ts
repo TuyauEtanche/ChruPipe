@@ -20,6 +20,8 @@ export interface Run {
   /** Set once the page was shown again */
   back?: { awaySeconds: number; soundSeconds: number; soundStillPlaying: boolean; videoResumedByItself: boolean }
   startedAfterMs?: number
+  /** Test B: the muted sound was already paused when the page was hidden */
+  mutedSoundStopped?: boolean
   refused?: string
   pictureOk?: boolean
   heard?: boolean
@@ -34,7 +36,7 @@ const seconds = (n: number) => `${Math.round(n)} second${Math.round(n) === 1 ? '
 
 export function describe(run: Run): string[] {
   const { hidden, back } = run
-  if (!hidden) return ['The phone has not been locked yet.']
+  if (!hidden) return ['The phone has not been locked yet, or it never told the page.']
   const lines: string[] = []
 
   const videoPause = run.log.find(l => l.what === 'video: pause')
@@ -47,6 +49,7 @@ export function describe(run: Run): string[] {
   }
   if (back.awaySeconds < 20) lines.push(`You were away for only ${seconds(back.awaySeconds)}. Run it again and wait about a minute.`)
 
+  if (run.mutedSoundStopped) lines.push('The phone had already stopped the muted sound, so the page started it again at the lock, as in test A.')
   if (run.refused) lines.push(`The phone refused to start the sound (${run.refused}).`)
   if (run.method === 'A' && run.startedAfterMs !== undefined) {
     lines.push(`The sound reported that it started ${(run.startedAfterMs / 1000).toFixed(1)} s after the page was hidden.`)

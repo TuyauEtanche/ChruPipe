@@ -47,19 +47,19 @@ afterEach(() => {
 
 test('test A starts the sound at the video position when the page is hidden, then brings the picture back', () => {
   tap('Test A: the sound starts at the lock')
-  expect(media('sound').load).toHaveBeenCalled()
-  expect(media('sound').paused).toBe(true)
+  expect(media('sound-A').load).toHaveBeenCalled()
+  expect(media('sound-A').paused).toBe(true)
 
   media('video').currentTime = 5
   show('hidden')
-  expect(media('sound').paused).toBe(false)
-  expect(media('sound').currentTime).toBe(5)
+  expect(media('sound-A').paused).toBe(false)
+  expect(media('sound-A').currentTime).toBe(5)
   expect(media('video').paused).toBe(true)
 
   vi.advanceTimersByTime(60_000)
-  media('sound').currentTime = 64
+  media('sound-A').currentTime = 64
   show('visible')
-  expect(media('sound').paused).toBe(true)
+  expect(media('sound-A').paused).toBe(true)
   expect(media('video').currentTime).toBe(64)
 
   media('video').currentTime = 67
@@ -74,10 +74,25 @@ test('test A starts the sound at the video position when the page is hidden, the
 
 test('test B runs the sound muted beside the video and unmutes it when hidden', () => {
   tap('Test B: the sound already runs, muted')
-  expect(media('sound').paused).toBe(false)
-  expect(media('sound').muted).toBe(true)
+  expect(media('sound-B').paused).toBe(false)
+  expect(media('sound-B').muted).toBe(true)
   show('hidden')
-  expect(media('sound').muted).toBe(false)
+  expect(media('sound-B').muted).toBe(false)
+  expect(host.textContent).not.toContain('already stopped the muted sound')
+  // Test A's element is left alone, so B's tap can't have unlocked it
+  expect(media('sound-A')).not.toBe(media('sound-B'))
+  expect(media('sound-A').load).not.toHaveBeenCalled()
+  expect(media('sound-A').paused).toBe(true)
+})
+
+test('test B says so when the phone had stopped the muted sound before the lock', () => {
+  tap('Test B: the sound already runs, muted')
+  act(() => { media('sound-B').pause() })
+  show('hidden')
+  expect(media('sound-B').paused).toBe(false)
+  vi.advanceTimersByTime(60_000)
+  show('visible')
+  expect(host.textContent).toContain('The phone had already stopped the muted sound')
 })
 
 test('a sound the phone did not play is reported', () => {
