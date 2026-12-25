@@ -7,10 +7,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Loader2, X } from 'lucide-react'
-import { extractorApi, apiErrorMessage } from '../api/client'
-import { proxyMediaUrl } from '../utils/playback'
-import { audioTime } from './player'
-import { useMusicStore } from './useMusicStore'
+import { extractorApi, apiErrorMessage } from '../../api/client'
+import { proxyMediaUrl } from '../../utils/playback'
+import { audioTime } from '../../music/player'
+import { useMusicStore } from '../../music/useMusicStore'
 import { SYNC_EVERY_MS, pickEpisodeVideo, syncPlan } from './episodeVideo'
 
 export default function EpisodeVideo({ videoId, className }: { videoId: string; className?: string }) {

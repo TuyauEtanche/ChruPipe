@@ -5,28 +5,28 @@ import { MemoryRouter } from 'react-router-dom'
 import type { ReactElement } from 'react'
 
 const state = vi.hoisted(() => ({ value: {} as Record<string, unknown> }))
-vi.mock('./useMusicStore', () => {
+vi.mock('../../music/useMusicStore', () => {
   const useMusicStore = (pick: (s: unknown) => unknown) => pick(state.value)
   useMusicStore.getState = () => state.value
   useMusicStore.setState = () => {}
   return { useMusicStore, selectCurrentTrack: (s: { queue: unknown[]; index: number }) => s.queue[s.index] ?? null }
 })
-vi.mock('./player', () => Object.fromEntries(['cancelSleepTimer', 'cycleRate', 'forward', 'rewind', 'sleepAtEndOfTrack', 'startSleepTimer', 'toggle',
+vi.mock('../../music/player', () => Object.fromEntries(['cancelSleepTimer', 'cycleRate', 'forward', 'rewind', 'sleepAtEndOfTrack', 'startSleepTimer', 'toggle',
   'next', 'setNowPlayingOpen', 'playNext', 'addToQueue', 'startRadio'].map(n => [n, vi.fn()])))
-vi.mock('./library', () => ({ useIsLiked: () => false, useToggleLike: () => ({ mutate: () => {} }), addToMusicPlaylist: vi.fn(), artistPath: () => '/a' }))
-vi.mock('./DevicesButton', () => ({ DevicesButton: () => null }))
-vi.mock('../mode/appMode', () => ({ useModeStore: () => 'music' }))
-vi.mock('../connect/bottomBanner', () => ({ useBottomBanner: () => 'music' }))
-vi.mock('../offline/useOfflineStore', () => ({ useSaved: () => undefined }))
+vi.mock('../../music/library', () => ({ useIsLiked: () => false, useToggleLike: () => ({ mutate: () => {} }), addToMusicPlaylist: vi.fn(), artistPath: () => '/a' }))
+vi.mock('../../music/DevicesButton', () => ({ DevicesButton: () => null }))
+vi.mock('../../mode/appMode', () => ({ useModeStore: () => 'music' }))
+vi.mock('../../connect/bottomBanner', () => ({ useBottomBanner: () => 'music' }))
+vi.mock('../../offline/useOfflineStore', () => ({ useSaved: () => undefined }))
 
-import MiniPlayer from './MiniPlayer'
-import TrackRow from './TrackRow'
+import MiniPlayer from '../../music/MiniPlayer'
+import TrackRow from '../../music/TrackRow'
 import { EpisodeRow, WatchButton } from './PodcastParts'
 import { DirectoryResultsView, followedShowId } from './PodcastSearch'
 import { episodeTrack } from './podcast'
-import { youtubeIdOf } from './playbackKind'
-import { playerMenuEntries } from './playerMenuEntries'
-import type { PodcastEpisode, PodcastSubscription } from '../types'
+import { youtubeIdOf } from '../../music/playbackKind'
+import { playerMenuEntries } from '../../music/playerMenuEntries'
+import type { PodcastEpisode, PodcastSubscription } from './types'
 
 const html = (el: ReactElement) => renderToStaticMarkup(<MemoryRouter>{el}</MemoryRouter>)
 const noop = () => {}

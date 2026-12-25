@@ -4,17 +4,17 @@
  * every 10 minutes while the app is open, at most one pass per show per 10 minutes. Nothing runs in the background
  * of a closed app (a web app can't).
  */
-import { podcastApi } from '../api/client'
-import type { PodcastEpisode, PodcastSubscription } from '../types'
-import { removeSaved, saveSongs } from '../offline/downloader'
-import { useOfflineStore } from '../offline/useOfflineStore'
-import { offlineKey } from '../offline/types'
+import { podcastApi } from './api'
+import type { PodcastEpisode, PodcastSubscription } from './types'
+import { removeSaved, saveSongs } from '../../offline/downloader'
+import { useOfflineStore } from '../../offline/useOfflineStore'
+import { offlineKey } from '../../offline/types'
 import { episodeProgress } from './episodeProgress'
 import { episodeTrack } from './podcast'
 import { autoDownloadPlan } from './podcastEpisodes'
 import { autoDownloadShows } from './podcastPrefs'
 import { mayRemoveAuto } from './autoRemoveRule'
-import { selectCurrentTrack, useMusicStore } from './useMusicStore'
+import { selectCurrentTrack, useMusicStore } from '../../music/useMusicStore'
 
 export const PASS_EVERY_MS = 10 * 60_000
 const lastPass = new Map<string, number>()

@@ -3,15 +3,15 @@
  * and the show's next unplayed episode is fetched to keep the newest 5. Hand-saved episodes are never removed.
  * A sweep runs whenever progress, the saved list or the player changes; it is cheap (only saved auto episodes).
  */
-import type { PodcastSubscription } from '../types'
-import { removeSaved } from '../offline/downloader'
-import { offlineKey, type OfflineItem } from '../offline/types'
-import { useOfflineStore } from '../offline/useOfflineStore'
+import type { PodcastSubscription } from './types'
+import { removeSaved } from '../../offline/downloader'
+import { offlineKey, type OfflineItem } from '../../offline/types'
+import { useOfflineStore } from '../../offline/useOfflineStore'
 import { episodeProgress } from './episodeProgress'
 import { runAutoDownloadPass } from './autoDownload'
 import { isAutoDownload } from './podcastPrefs'
 import { mayRemoveAuto, type PlayerNow } from './autoRemoveRule'
-import { selectCurrentTrack, useMusicStore } from './useMusicStore'
+import { selectCurrentTrack, useMusicStore } from '../../music/useMusicStore'
 
 /** The sweep's rule: a complete auto-downloaded copy that mayRemoveAuto lets go */
 export function shouldRemoveNow(

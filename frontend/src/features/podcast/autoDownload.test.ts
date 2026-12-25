@@ -4,14 +4,14 @@ const removeSaved = vi.fn(async (_key: string) => {})
 const music = { queue: [] as { id: string }[], index: -1, playing: false, resumeAt: 0 }
 const offline = { owner: 1, loaded: true, items: {} as Record<string, unknown> }
 
-vi.mock('../api/client', () => ({ podcastApi: {} }))
-vi.mock('../offline/downloader', () => ({ removeSaved: (k: string) => removeSaved(k), saveSongs: async () => {} }))
-vi.mock('../offline/useOfflineStore', () => ({
+vi.mock('./api', () => ({ podcastApi: {} }))
+vi.mock('../../offline/downloader', () => ({ removeSaved: (k: string) => removeSaved(k), saveSongs: async () => {} }))
+vi.mock('../../offline/useOfflineStore', () => ({
   useOfflineStore: Object.assign(() => null, { getState: () => offline, subscribe: () => () => {} }),
 }))
 vi.mock('./episodeProgress', () => ({ DONE_REMAINING_S: 20, episodeProgress: { get: () => ({ done: true }) } }))
 vi.mock('./podcastPrefs', () => ({ autoDownloadShows: () => [] }))
-vi.mock('./useMusicStore', () => ({
+vi.mock('../../music/useMusicStore', () => ({
   useMusicStore: { getState: () => music },
   selectCurrentTrack: (s: typeof music) => (s.index >= 0 ? s.queue[s.index] : null),
 }))

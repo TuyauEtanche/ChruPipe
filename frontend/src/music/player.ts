@@ -35,7 +35,7 @@ import {
   idleInterruption, interruptionEnded, interruptionStarted, intentChanged, pausedBySystem, type InterruptionState,
 } from './interruption'
 import { createSleepController } from './sleepTimer'
-import { episodeProgress } from './episodeProgress'
+import { episodeProgress } from '../features/podcast/episodeProgress'
 import {
   freshRecovery, recordFailure, recovered, retryDelayMs, STALL_MS, type RecoveryState,
 } from './streamRecovery'

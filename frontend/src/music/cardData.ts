@@ -1,5 +1,6 @@
 /** What the cards under the phone's player show, and when their data may be asked for */
-import { extractorApi, podcastApi } from '../api/client'
+import { extractorApi } from '../api/client'
+import { podcastApi } from '../features/podcast/api'
 import type { Chapter, MusicTrack } from '../types'
 import { youtubeIdOf } from './playbackKind'
 

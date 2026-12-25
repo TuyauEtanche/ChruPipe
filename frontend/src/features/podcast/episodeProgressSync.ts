@@ -19,7 +19,7 @@
  * leaves the work queued and is retried after RETRY_AFTER_FAILURE_MS.
  */
 import type { ClearAck, PendingWork, ProgressStore, ServerItemResult, ServerProgress } from './episodeProgress'
-import { podcastStateApi } from '../api/client'
+import { podcastStateApi } from './api'
 import { episodeProgress } from './episodeProgress'
 
 export interface ProgressApi {

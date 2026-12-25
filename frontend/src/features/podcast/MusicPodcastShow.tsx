@@ -5,37 +5,38 @@
  * Tapping an episode plays it in the Music player; "Watch video" opens it in
  * the video player instead.
  */
-import { isPublisherAudio } from '../music/playbackKind'
+import { isPublisherAudio } from '../../music/playbackKind'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { useParams } from 'react-router-dom'
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Loader2, WifiOff } from 'lucide-react'
 import clsx from 'clsx'
-import { CANT_REACH_MESSAGE, apiErrorCode, apiErrorMessage, isUnreachable, podcastApi } from '../api/client'
-import type { PodcastEpisode, PodcastShow, PodcastSubscription } from '../types'
-import { ErrorMessage, LoadingSpinner } from '../components/common'
-import { thumbnailUrl } from '../utils/playback'
-import { playTracks, toggle } from '../music/player'
-import { selectCurrentTrack, useMusicStore } from '../music/useMusicStore'
-import { episodeTrack } from '../music/podcast'
-import { EpisodeRow, savedEpisodeState, useWatchEpisode, type EpisodeRowProps } from '../music/PodcastParts'
+import { CANT_REACH_MESSAGE, apiErrorCode, apiErrorMessage, isUnreachable } from '../../api/client'
+import { podcastApi } from './api'
+import type { PodcastEpisode, PodcastShow, PodcastSubscription } from './types'
+import { ErrorMessage, LoadingSpinner } from '../../components/common'
+import { thumbnailUrl } from '../../utils/playback'
+import { playTracks, toggle } from '../../music/player'
+import { selectCurrentTrack, useMusicStore } from '../../music/useMusicStore'
+import { episodeTrack } from './podcast'
+import { EpisodeRow, savedEpisodeState, useWatchEpisode, type EpisodeRowProps } from './PodcastParts'
 import {
   REFRESH_POLL_MS, episodesComing, episodesJustArrived, findSubscription, stillGettingEpisodes, useFollowPodcast,
   usePodcastSubscriptions, useUnfollowPodcast,
-} from '../music/podcastData'
+} from './podcastData'
 import {
   EPISODE_FILTERS, EPISODE_SORTS, episodeDownloadState, isNewEpisode, publishedLabel, shouldLoadMore, viewEpisodes,
   type EpisodeDownload, type EpisodeView,
-} from '../music/podcastEpisodes'
-import { setAutoDownload, useAutoDownload, useEpisodeView } from '../music/podcastPrefs'
-import { runAutoDownloadPass } from '../music/autoDownload'
-import { markEpisodesPlayed } from '../music/autoCleanup'
-import { episodeProgress } from '../music/episodeProgress'
-import { ShowSettingsButton, ShowSettingsSheet } from '../music/ShowSettingsSheet'
-import { removeSaved, saveSongs } from '../offline/downloader'
-import { isAppleMobile, isHomeScreenApp } from '../offline/helpers'
-import { offlineKey, type OfflineItem } from '../offline/types'
-import { useOfflineStore } from '../offline/useOfflineStore'
+} from './podcastEpisodes'
+import { setAutoDownload, useAutoDownload, useEpisodeView } from './podcastPrefs'
+import { runAutoDownloadPass } from './autoDownload'
+import { markEpisodesPlayed } from './autoCleanup'
+import { episodeProgress } from './episodeProgress'
+import { ShowSettingsButton, ShowSettingsSheet } from './ShowSettingsSheet'
+import { removeSaved, saveSongs } from '../../offline/downloader'
+import { isAppleMobile, isHomeScreenApp } from '../../offline/helpers'
+import { offlineKey, type OfflineItem } from '../../offline/types'
+import { useOfflineStore } from '../../offline/useOfflineStore'
 
 export default function MusicPodcastShow() {
   const id = Number(useParams().id)

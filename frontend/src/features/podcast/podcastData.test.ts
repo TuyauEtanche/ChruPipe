@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { episodesComing, episodesJustArrived, stillGettingEpisodes } from './podcastData'
-import type { PodcastSubscription } from '../types'
+import type { PodcastSubscription } from './types'
 
 const sub = (refresh: Partial<PodcastSubscription['refresh']>): PodcastSubscription => ({
   showId: 1, addedVia: 'manual', subscribedAt: '2026-12-21T10:00:00',

@@ -3,10 +3,11 @@
  * the filter chips, the sort order and the downloaded badges. Pure helpers
  * (tested); the screens are pages/MusicLibrary.tsx and desktop/LibraryPanel.tsx.
  */
-import type { FollowedArtist, MusicCollection, MusicPlaylistSummary, PodcastSubscription } from '../types'
+import type { FollowedArtist, MusicCollection, MusicPlaylistSummary } from '../types'
+import type { PodcastSubscription } from '../features/podcast/types'
 import { artistPath, musicPlaylistPath, songCount } from './library'
 import { collectionPath } from './CollectionGrid'
-import { podcastShowPath } from './podcast'
+import { podcastShowPath } from '../features/podcast/podcast'
 
 export type LibraryFilter = 'all' | 'playlists' | 'podcasts' | 'artists' | 'albums' | 'downloaded'
 export type LibrarySort = 'recents' | 'added' | 'az'
