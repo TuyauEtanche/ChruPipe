@@ -13,7 +13,7 @@ import io.ktor.client.call.body
 import io.ktor.http.*
 import com.chrupipe.models.StreamModel
 import com.chrupipe.models.StreamUrl
-import com.chrupipe.services.ExtractorService
+import com.chrupipe.services.youtube.VideoLookup
 import io.ktor.server.testing.ApplicationTestBuilder
 import java.net.InetSocketAddress
 import kotlin.test.Test
@@ -112,11 +112,11 @@ class StreamProxyRangeTest {
             id = "v1", title = "t", uploader = "u", duration = 10, subtitles = emptyList(), relatedVideos = emptyList(),
             videoStreams = emptyList(), audioStreams = listOf(StreamUrl(url = link, quality = "128kbps", format = "M4A", isVideoOnly = false)),
         )
-        ExtractorService.streamCache.clear()
-        ExtractorService.streamCache.put("https://www.youtube.com/watch?v=v1", model)
-        assertEquals(model, ExtractorService.streamCache.get("https://www.youtube.com/watch?v=v1"))
+        VideoLookup.streamCache.clear()
+        VideoLookup.streamCache.put("https://www.youtube.com/watch?v=v1", model)
+        assertEquals(model, VideoLookup.streamCache.get("https://www.youtube.com/watch?v=v1"))
         assertEquals(HttpStatusCode.Forbidden, me.get("/proxy?url=${link.encodeURLParameter()}").status)
-        assertEquals(null, ExtractorService.streamCache.get("https://www.youtube.com/watch?v=v1"))
+        assertEquals(null, VideoLookup.streamCache.get("https://www.youtube.com/watch?v=v1"))
     }
 
     @Test

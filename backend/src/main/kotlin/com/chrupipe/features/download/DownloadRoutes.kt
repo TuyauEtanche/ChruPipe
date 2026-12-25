@@ -3,7 +3,7 @@ package com.chrupipe.features.download
 import com.chrupipe.models.StreamModel
 import com.chrupipe.routes.user
 import com.chrupipe.routes.userId
-import com.chrupipe.services.ExtractorService
+import com.chrupipe.services.youtube.VideoLookup
 import io.ktor.client.plugins.HttpTimeout
 import com.chrupipe.util.resolveDataDir
 import com.chrupipe.util.resolveDownloadsDir
@@ -63,7 +63,7 @@ internal var downloadHttpClient: HttpClient = newDownloadHttpClient()
 
 /** Where a download's streams come from: a fresh server-side extraction of its YouTube id. Tests replace it. */
 internal var downloadStreamSource: (videoId: String) -> StreamModel = { id ->
-    ExtractorService.getStreams("https://www.youtube.com/watch?v=$id")
+    VideoLookup.getStreams("https://www.youtube.com/watch?v=$id")
 }
 
 /** The check every fetched link (and every redirect hop) must pass. Tests swap it to reach a local upstream. */
@@ -218,7 +218,7 @@ private fun Application.launchDownload(
                 break
             } catch (e: LinkRefused) {
                 if (attempt++ >= 2) throw e
-                ExtractorService.streamCache.dropByStreamUrl(e.url)
+                VideoLookup.streamCache.dropByStreamUrl(e.url)
                 println("Download $downloadId: YouTube refused a link, trying once more with a fresh lookup")
             }
         }
