@@ -11,6 +11,12 @@ menu. When releasing, bump `version` in `frontend/package.json` and
 - Internal: the server's downloads code now lives in one folder. Nothing changes
   in how the app behaves (#108).
 
+## 2.71.3 — 2026-12-24
+
+- Removing the download of the song or episode that is playing no longer
+  leaves the player running silently: it carries on from the stream, or says
+  why when you're offline (#182).
+
 ## 2.71.2 — 2026-12-24
 
 - Internal: the server's podcast code now lives in one folder. Nothing changes

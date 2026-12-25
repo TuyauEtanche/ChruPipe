@@ -28,6 +28,7 @@ import { selectCurrentTrack, useMusicStore, type SidePanel } from './useMusicSto
 import { clampVolume, nextPanel } from './desktop'
 import { musicLog } from './diagnostics'
 import { savedSegments, savedSongFile } from '../offline/files'
+import { onSavedSongRemoved } from '../offline/removed'
 import {
   clampRate, effectiveRate, FORWARD_S, kindOf, nextRate, REWIND_S, skipTarget, type PlaybackKind, publisherAudioUrl, youtubeIdOf } from './playbackKind'
 import {
@@ -99,6 +100,10 @@ const MUSIC_STALL_MS = 2500
 const lengths = new Map<string, number>()
 /** Memory copies made from a publisher's file, see fromPublisher() */
 const publisherCopies = new Set<string>()
+/** Links made from a file saved on this device: they stop working when it is removed */
+const deviceCopies = new Set<string>()
+/** Times each saved file was removed, so a read that was under way isn't used */
+const removals = new Map<string, number>()
 /**
  * The source is a publisher's own file. The feed's length often leaves out the ads put into it, so only the file's
  * length counts.
@@ -631,14 +636,59 @@ async function lookUpLink(id: string): Promise<string> {
 async function localCopy(id: string): Promise<string | null> {
   const ready = downloaded.get(id)
   if (ready) return ready
+  return fromDevice(id)
+}
+
+/** Reads the song saved on this phone and keeps its link; null when there is none */
+async function fromDevice(id: string): Promise<string | null> {
+  const before = removals.get(id)
   const saved = await savedSongFile(id).catch(() => null)
   if (!saved) return null
+  if (removals.get(id) !== before) { URL.revokeObjectURL(saved.url); return null } // removed while being read
   if (saved.publisher) publisherCopies.add(saved.url)
   else if (saved.duration > 0) lengths.set(id, saved.duration)
+  deviceCopies.add(saved.url)
   musicLog('from phone', { song: id })
   downloaded.set(id, saved.url)
   freeOldSongs()
   return saved.url
+}
+
+/**
+ * The saved copy was removed: forget its link. When the player holds it, stop using it at once (it would play
+ * silence), and carry on from the stream at the same spot, or say why not.
+ */
+function onCopyRemoved(id: string) {
+  removals.set(id, (removals.get(id) ?? 0) + 1)
+  badSaved.delete(id)
+  const url = downloaded.get(id)
+  if (!url || !deviceCopies.has(url)) return
+  downloaded.delete(id)
+  const a = audio
+  const track = selectCurrentTrack(get())
+  if (a && a.src === url && loadedId === id && track?.id === id) {
+    const playing = wantPlay && !a.paused
+    const at = attached?.id === id ? a.currentTime : get().resumeAt
+    const offline = navigator.onLine === false
+    musicLog('saved copy removed', { song: id, at, playing, offline })
+    // Paused, the position is already saved; at the end of the queue it reads 0:00 and would undo "played"
+    if (!a.paused) saveProgress(true)
+    pauseDeliberately()
+    clearStall()
+    a.removeAttribute('src')
+    a.load()
+    loadToken++
+    loadedId = null
+    attached = null
+    set({
+      playing: false, loading: false, position: at, resumeAt: at,
+      error: offline ? 'Removed from this device. Connect to the internet to play it.' : null,
+    })
+    if (playing && !offline) void load(track, true, at)
+  }
+  URL.revokeObjectURL(url)
+  publisherCopies.delete(url)
+  deviceCopies.delete(url)
 }
 
 /** Downloads the whole song into memory; resolves to a blob: link */
@@ -650,15 +700,8 @@ function download(id: string, ahead = false): Promise<string> {
   const controller = new AbortController()
   if (ahead) prefetching.set(id, controller)
   const job = (async () => {
-    const saved = await savedSongFile(id).catch(() => null)
-    if (saved) {
-      if (saved.publisher) publisherCopies.add(saved.url)
-      else if (saved.duration > 0) lengths.set(id, saved.duration)
-      musicLog('from phone', { song: id })
-      downloaded.set(id, saved.url)
-      freeOldSongs()
-      return saved.url
-    }
+    const saved = await fromDevice(id)
+    if (saved) return saved
     let lastError: unknown
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
@@ -1052,6 +1095,7 @@ let initialized = false
 export function initMusicPlayer() {
   if (initialized) return
   initialized = true
+  onSavedSongRemoved(onCopyRemoved)
   musicLog('start', { ua: navigator.userAgent.slice(0, 120) })
   document.addEventListener('visibilitychange', () => {
     musicLog(document.hidden ? 'screen hidden' : 'screen visible', audio ? state(audio) : undefined)
