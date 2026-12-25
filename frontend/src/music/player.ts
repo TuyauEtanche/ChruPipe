@@ -671,7 +671,8 @@ function onCopyRemoved(id: string) {
     const at = attached?.id === id ? a.currentTime : get().resumeAt
     const offline = navigator.onLine === false
     musicLog('saved copy removed', { song: id, at, playing, offline })
-    saveProgress(true)
+    // Paused, the position is already saved; at the end of the queue it reads 0:00 and would undo "played"
+    if (!a.paused) saveProgress(true)
     pauseDeliberately()
     clearStall()
     a.removeAttribute('src')

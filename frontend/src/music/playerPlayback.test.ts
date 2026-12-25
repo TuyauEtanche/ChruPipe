@@ -1462,6 +1462,31 @@ describe('removing the download of what is playing (#182)', () => {
     expect(a.currentTime).toBe(100)
   })
 
+  it('leaves a finished episode marked as played', async () => {
+    const a = await playSaved('podcast')
+    a.currentTime = 3600
+    void p.next(true) // the end of the queue: paused at 0:00
+    await flush()
+    expect(progress.get('a')?.done).toBe(true)
+    await remove('a')
+    expect(progress.get('a')?.done).toBe(true)
+  })
+
+  it('discards a saved file that is removed while it is being read', async () => {
+    init()
+    const { savedSongFile } = await import('../offline/files')
+    let finishRead!: () => void
+    vi.mocked(savedSongFile).mockImplementationOnce(() =>
+      new Promise(resolve => { finishRead = () => resolve({ url: 'blob:saved', duration: 3600 }) }))
+    p.playTracks([ep('a', 'music')])
+    await flush()
+    await remove('a')
+    finishRead()
+    await flush()
+    expect(FakeAudio.last.src).toBeTruthy()
+    expect(FakeAudio.last.src).not.toBe('blob:saved')
+  })
+
   it('does not reuse the copy of a removed item that was not playing', async () => {
     init()
     const a = await startPlaying([ep('a', 'music'), ep('b', 'music')])
