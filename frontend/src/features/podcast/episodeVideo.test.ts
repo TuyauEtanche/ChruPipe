@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { StreamUrl } from '../types'
+import type { StreamUrl } from '../../types'
 import { MAX_DRIFT_S, pickEpisodeVideo, syncPlan, type SyncInput } from './episodeVideo'
 
 const v = (quality: string, over: Partial<StreamUrl> = {}): StreamUrl => ({

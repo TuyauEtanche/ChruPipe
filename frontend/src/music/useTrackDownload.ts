@@ -2,7 +2,7 @@
 import type { MusicTrack } from '../types'
 import { removeSaved, saveSongs } from '../offline/downloader'
 import { useOfflineStore, useSaved } from '../offline/useOfflineStore'
-import { episodeDownloadState } from './podcastEpisodes'
+import { episodeDownloadState } from '../features/podcast/podcastEpisodes'
 
 export function useTrackDownload(track: MusicTrack) {
   const canDownload = useOfflineStore(s => s.owner != null)

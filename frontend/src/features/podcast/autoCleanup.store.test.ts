@@ -5,14 +5,14 @@ const removeSaved = vi.fn(async (_key: string) => {})
 const item = (id: string) => ({ key: `1:song:${id}`, id, owner: 1, source: 'podcast', auto: true, status: 'done', duration: 600, track: { showId: 7 } })
 const offline = { owner: 1, loaded: true, items: {} as Record<string, unknown> }
 
-vi.mock('../offline/downloader', () => ({ removeSaved: (k: string) => removeSaved(k) }))
+vi.mock('../../offline/downloader', () => ({ removeSaved: (k: string) => removeSaved(k) }))
 vi.mock('./autoDownload', () => ({ runAutoDownloadPass: async () => true }))
 vi.mock('./podcastPrefs', () => ({ isAutoDownload: () => false }))
-vi.mock('./useMusicStore', () => ({
+vi.mock('../../music/useMusicStore', () => ({
   useMusicStore: { getState: () => ({ playing: false, resumeAt: 0 }), subscribe: () => () => {} },
   selectCurrentTrack: () => null,
 }))
-vi.mock('../offline/useOfflineStore', () => ({
+vi.mock('../../offline/useOfflineStore', () => ({
   useOfflineStore: { getState: () => offline, subscribe: () => () => {} },
 }))
 

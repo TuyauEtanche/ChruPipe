@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { useOfflineStore } from '../offline/useOfflineStore'
+import { useOfflineStore } from '../../offline/useOfflineStore'
 import { usePodcastSubscriptions } from './podcastData'
 import { startAutoCleanup } from './autoCleanup'
 import { PASS_EVERY_MS, runAutoDownloadPasses } from './autoDownload'

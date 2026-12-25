@@ -2,11 +2,11 @@
  * Spotify-style episode helpers (pure, tested in podcastEpisodes.test.ts): the blue "new" dot, release-date text,
  * the filter and sort of a show's list, and which episodes the "download new episodes" rule keeps on the phone.
  */
-import type { PodcastEpisode } from '../types'
+import type { PodcastEpisode } from './types'
 import type { EpisodeProgress } from './episodeProgress'
-import type { OfflineItem } from '../offline/types'
-import { isActive } from '../offline/types'
-import { progressOf } from '../offline/helpers'
+import type { OfflineItem } from '../../offline/types'
+import { isActive } from '../../offline/types'
+import { progressOf } from '../../offline/helpers'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 

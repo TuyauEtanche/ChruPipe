@@ -4,9 +4,10 @@
  * They stream by their YouTube video id like songs (decision D1); an episode of
  * a feed that isn't on YouTube plays the publisher's audio (decision 0014).
  */
-import type { MusicTrack, PodcastEpisode, PodcastShow } from '../types'
+import type { MusicTrack } from '../../types'
+import type { PodcastEpisode, PodcastShow } from './types'
 import type { EpisodeProgress } from './episodeProgress'
-import { artistPath } from './library'
+import { artistPath } from '../../music/library'
 
 export function podcastShowPath(id: number): string {
   return `/music/podcast/${id}`

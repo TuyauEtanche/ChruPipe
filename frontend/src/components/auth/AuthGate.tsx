@@ -16,7 +16,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { authApi, apiErrorMessage, SIGNED_OUT_EVENT } from '../../api/client'
-import { bindEpisodeProgress, startEpisodeProgressSync } from '../../music/episodeProgressSync'
+import { bindEpisodeProgress, startEpisodeProgressSync } from '../../features/podcast/episodeProgressSync'
 import { useAppStore } from '../../store/useAppStore'
 import type { UserModel } from '../../types'
 import PasswordChecklist from './PasswordChecklist'

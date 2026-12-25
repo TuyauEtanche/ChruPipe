@@ -22,6 +22,8 @@ vi.mock('./library', () => ({
 vi.mock('./TrackRow', () => ({ default: ({ track }: { track: MusicTrack }) => <p>row:{track.title}</p> }))
 vi.mock('../api/client', () => ({
   extractorApi: { getStreamById: vi.fn(async () => ({ chapters: [{ title: 'Intro', start: 0 }], audioStreams: [{ url: 'https://secret' }] })) },
+}))
+vi.mock('../features/podcast/api', () => ({
   podcastApi: { episode: vi.fn() },
 }))
 

@@ -58,7 +58,7 @@ const fakeStorage = {
 
 let p: typeof import('./player')
 let store: typeof import('./useMusicStore')['useMusicStore']
-let progress: typeof import('./episodeProgress')['episodeProgress']
+let progress: typeof import('../features/podcast/episodeProgress')['episodeProgress']
 
 beforeEach(async () => {
   vi.resetModules()
@@ -71,7 +71,7 @@ beforeEach(async () => {
   vi.stubGlobal('location', { href: 'http://localhost/' })
   p = await import('./player')
   store = (await import('./useMusicStore')).useMusicStore
-  progress = (await import('./episodeProgress')).episodeProgress
+  progress = (await import('../features/podcast/episodeProgress')).episodeProgress
   progress.bind(1) // the cache belongs to the signed-in profile (M5.1c); its key carries the profile id
   store.setState({ queue: [], index: -1, rate: 1, sleep: null, resumeAt: 0 })
 })

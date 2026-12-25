@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest'
 import {
   episodeState, episodeTrack, formatMinutes, ownerPath, podcastQueryKind, startSecondsParam, watchEpisodePath,
 } from './podcast'
-import { artistPath } from './library'
-import type { MusicTrack, PodcastEpisode } from '../types'
+import { artistPath } from '../../music/library'
+import type { MusicTrack } from '../../types'
+import type { PodcastEpisode } from './types'
 
 const show = { id: 7, title: 'Deep Talks', thumbnailUrl: 'show.jpg' }
 const ep: PodcastEpisode = { videoId: 'abc123', title: 'Episode 1', durationSeconds: 1800, thumbnailUrl: 'ep.jpg' }

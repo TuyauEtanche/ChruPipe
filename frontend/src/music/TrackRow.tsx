@@ -3,7 +3,7 @@
  * Like, Add to playlist, Download to device and Go to artist.
  */
 import { isPublisherAudio } from './playbackKind'
-import { PublisherBadge } from './PodcastParts'
+import { PublisherBadge } from '../features/podcast/PodcastParts'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowDownToLine, CircleArrowDown, Heart, HeartOff, ListEnd, ListPlus, ListStart, Loader, MoreVertical, Radio, Trash2, User } from 'lucide-react'
@@ -13,7 +13,7 @@ import type { MusicTrack } from '../types'
 import { thumbnailUrl } from '../utils/playback'
 import { addToQueue, playNext, setNowPlayingOpen, startRadio } from './player'
 import { addToMusicPlaylist, useIsLiked, useToggleLike } from './library'
-import { ownerPath } from './podcast'
+import { ownerPath } from '../features/podcast/podcast'
 import { trackMenuRules } from './trackMenuRules'
 import { formatTrackTime } from './queue'
 import { menuOpensUp, visibleBox } from './menuDirection'

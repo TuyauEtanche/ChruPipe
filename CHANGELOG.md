@@ -11,6 +11,11 @@ menu. When releasing, bump `version` in `frontend/package.json` and
 - Internal: a folder of the server's podcast code is renamed so search tools no
   longer skip it. Nothing changes in how the app behaves (#108).
 
+## 2.71.5 — 2026-12-25
+
+- Internal: the app's podcast screens and code now live in one folder. Nothing
+  changes in how the app behaves (#108).
+
 ## 2.71.4 — 2026-12-25
 
 - Internal: the server's downloads code now lives in one folder. Nothing changes
