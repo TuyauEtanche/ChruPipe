@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { connectApi } from '../api/client'
 import { useMusicStore } from '../music/useMusicStore'
-import { PING_EVERY_MS, watchDeviceActivity } from './useDeviceActivity'
+import { PING_EVERY_MS, RETRY_AFTER_MS, watchDeviceActivity } from './useDeviceActivity'
 
 describe('watchDeviceActivity', () => {
   let page: EventTarget
@@ -45,6 +45,17 @@ describe('watchDeviceActivity', () => {
     useMusicStore.setState({ playing: false })
     video.paused = false
     vi.advanceTimersByTime(PING_EVERY_MS)
+    expect(active()).toHaveBeenCalledTimes(2)
+  })
+
+  it('after a failure, waits 30 s before trying again', async () => {
+    active().mockRejectedValueOnce(new Error('offline'))
+    tap()
+    await vi.advanceTimersByTimeAsync(RETRY_AFTER_MS - 1)
+    tap()
+    expect(active()).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(1)
+    tap()
     expect(active()).toHaveBeenCalledTimes(2)
   })
 

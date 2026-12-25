@@ -301,4 +301,21 @@ class PlaybackHubTest {
         assertEquals("Living room", me.get("/connect").json().jsonObject["devices"]!!.jsonArray[0].jsonObject["name"]!!.jsonPrimitive.content)
         assertEquals(HttpStatusCode.BadRequest, me.get("/connect/events?deviceId=bad id").status)
     }
+
+    @Test
+    fun `only the signed-in owner of a device can say it is in use`() = withApi {
+        val (me, kid) = ownerAndKid()
+        val myId = me.myId()
+        PlaybackHub.connect(myId, "laptop-0001", "Laptop", "computer")!!
+        now += PlaybackHub.IDLE_AFTER_MS
+        val body = """{"deviceId":"laptop-0001"}"""
+
+        assertEquals(HttpStatusCode.Unauthorized, person().postJson("/connect/active", body).status)
+        assertEquals(HttpStatusCode.BadRequest, me.postJson("/connect/active", """{"deviceId":"bad id"}""").status)
+        assertEquals(HttpStatusCode.NoContent, kid.postJson("/connect/active", body).status)
+        assertTrue(PlaybackHub.snapshot(myId).devices.isEmpty())
+
+        assertEquals(HttpStatusCode.NoContent, me.postJson("/connect/active", body).status)
+        assertEquals(listOf("laptop-0001"), PlaybackHub.snapshot(myId).devices.map { it.id })
+    }
 }

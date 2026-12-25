@@ -8,6 +8,7 @@ import { connectApi } from '../api/client'
 import { useMusicStore } from '../music/useMusicStore'
 
 export const PING_EVERY_MS = 5 * 60_000
+export const RETRY_AFTER_MS = 30_000
 const ACTIONS = ['pointerdown', 'keydown', 'wheel', 'touchstart'] as const
 
 /** Music and podcasts play in an <audio> that isn't on the page, videos in one that is */
@@ -23,7 +24,10 @@ export function watchDeviceActivity(deviceId: string): () => void {
   const ping = () => {
     if (Date.now() - last < PING_EVERY_MS) return
     last = Date.now()
-    connectApi.active(deviceId).catch(() => { last = -Infinity /* offline: try at the next action */ })
+    connectApi.active(deviceId).catch(() => {
+      // Offline: try again at an action 30 s from now, not at every one
+      last = Date.now() - PING_EVERY_MS + RETRY_AFTER_MS
+    })
   }
   const onVisible = () => { if (document.visibilityState === 'visible') ping() }
   const options = { capture: true, passive: true }
