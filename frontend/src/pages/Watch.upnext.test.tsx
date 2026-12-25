@@ -2,12 +2,15 @@
 // What the watch page offers when a video ends today (#108, step 9.1)
 import {
   VIDEO_A, VIDEO_B, VIDEO_C, click, currentAddress, findButton, fire, goTo, hls, manifestParsed, open, page,
-  playTo, related, requests, server, setupWatchHarness, streamFor, text, tick, video, videoEnds,
+  playTo, queryClient, related, requests, server, setupWatchHarness, streamFor, text, tick, video, videoEnds,
 } from './watchHarness'
 import { describe, expect, it } from 'vitest'
 import { useAppStore } from '../store/useAppStore'
+import { hideVideo } from '../videoMenu/hiddenVideos'
+import { act } from 'react'
 import { saveContext } from '../playlist/playlistContext'
 import type { ConnectVideo } from '../connect/types'
+import type { HistoryModel } from '../types'
 
 setupWatchHarness()
 
@@ -61,6 +64,57 @@ describe('up next', () => {
     await countDown()
     expect(currentAddress()).toBe(`/watch/${VIDEO_C}`)
   })
+
+  it('skips a related video that was already watched', async () => {
+    withRelated(VIDEO_B, VIDEO_C)
+    server.history = [{ id: 1, videoId: VIDEO_B, watchedSeconds: 99, duration: 100 } as HistoryModel]
+    await open()
+    await videoEnds()
+    expect(overlay()?.textContent).toContain(`Title ${VIDEO_C}`)
+  })
+
+  it('carries on with the playlist after a queued video that interrupted it', async () => {
+    playlist(VIDEO_A, VIDEO_C)
+    await open(`/watch/${VIDEO_B}?list=PL1&index=0&resume=1`)
+    await videoEnds()
+    await click('Play now')
+    expect(currentAddress()).toBe(`/watch/${VIDEO_C}?list=PL1&index=1`)
+  })
+
+  it('removes the offer when another video is opened', async () => {
+    withRelated(VIDEO_B)
+    await open()
+    await videoEnds()
+    expect(overlay()).not.toBeNull()
+    await goTo(`/watch/${VIDEO_C}`)
+    expect(overlay()).toBeNull()
+  })
+
+  /** The video is hidden from somewhere else in the app (a card's menu) */
+  async function hide(videoId: string) {
+    server.hiddenIds = [videoId]
+    await act(async () => { await hideVideo(queryClient, related(videoId)) })
+    await tick(20)
+  }
+
+  it('drops a related video that gets hidden during the countdown', async () => {
+    withRelated(VIDEO_B)
+    await open()
+    await videoEnds()
+    await hide(VIDEO_B)
+    expect(overlay()).toBeNull()
+  })
+
+  for (const from of ['queue', 'playlist'] as const) {
+    it(`keeps a video from the ${from} even when it gets hidden`, async () => {
+      if (from === 'queue') server.queue = queued(VIDEO_B)
+      else playlist(VIDEO_A, VIDEO_B)
+      await open(from === 'queue' ? `/watch/${VIDEO_A}` : `/watch/${VIDEO_A}?list=PL1&index=0`)
+      await videoEnds()
+      await hide(VIDEO_B)
+      expect(overlay()?.textContent).toContain(`Title ${VIDEO_B}`)
+    })
+  }
 
   it('keeps the place in the playlist when a queued video interrupts its middle', async () => {
     playlist(VIDEO_C, VIDEO_A, VIDEO_D)

@@ -170,6 +170,8 @@ let box: HTMLDivElement
 let root: Root | null = null
 let navigateTo: NavigateFunction
 let address = ''
+/** The page's query cache, for changes that come from elsewhere in the app */
+export let queryClient: QueryClient
 
 function Address() {
   const location = useLocation()
@@ -228,7 +230,7 @@ export async function settle() {
 }
 
 export async function open(path = `/watch/${VIDEO_A}`) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+  const client = queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
   root = createRoot(box)
   await act(async () => {
     root!.render(
