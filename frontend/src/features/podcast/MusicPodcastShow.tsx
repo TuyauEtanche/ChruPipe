@@ -5,7 +5,7 @@
  * Tapping an episode plays it in the Music player; "Watch video" opens it in
  * the video player instead.
  */
-import { isPublisherAudio } from '../../music/playbackKind'
+import { isPublisherAudio } from '../../player/playbackKind'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useParams } from 'react-router-dom'
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -16,8 +16,8 @@ import { podcastApi } from './api'
 import type { PodcastEpisode, PodcastShow, PodcastSubscription } from './types'
 import { ErrorMessage, LoadingSpinner } from '../../components/common'
 import { thumbnailUrl } from '../../utils/playback'
-import { playTracks, toggle } from '../../music/player'
-import { selectCurrentTrack, useMusicStore } from '../../music/useMusicStore'
+import { playTracks, toggle } from '../../player/player'
+import { selectCurrentTrack, useMusicStore } from '../../player/useMusicStore'
 import { EpisodeRow, savedEpisodeState, type EpisodeRowProps } from './PodcastParts'
 import {
   REFRESH_POLL_MS, episodesComing, episodesJustArrived, findSubscription, stillGettingEpisodes, useFollowPodcast,

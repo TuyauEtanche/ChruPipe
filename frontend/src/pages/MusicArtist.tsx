@@ -10,10 +10,10 @@ import { apiErrorMessage, musicApi } from '../api/client'
 import { ErrorMessage, LoadingSpinner } from '../components/common'
 import { thumbnailUrl } from '../utils/playback'
 import { formatSubscribers } from '../utils/format'
-import TrackRow from '../music/TrackRow'
+import TrackRow from '../player/TrackRow'
 import CollectionGrid from '../music/CollectionGrid'
 import ListHeader from '../music/ListHeader'
-import { playTracks, startRadio } from '../music/player'
+import { playTracks, startRadio } from '../player/player'
 import { isChannelId, isFollowing, useFollowed, useToggleFollow } from '../music/library'
 
 

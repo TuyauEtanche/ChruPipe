@@ -4,7 +4,7 @@
  */
 import { musicApi } from '../api/client'
 import type { MusicTrack } from '../types'
-import { playTracks } from './player'
+import { playTracks } from '../player/player'
 
 export type PlaySource =
   | { kind: 'liked' }

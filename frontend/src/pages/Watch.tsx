@@ -56,7 +56,7 @@ import { LoadingSpinner, ErrorMessage } from '../components/common'
 import AddToPlaylistModal from '../components/playlist/AddToPlaylistModal'
 import { useAppStore } from '../store/useAppStore'
 import { hlsAudioTrackKind, pickHlsAudioTrack } from '../utils/languages'
-import { musicLog } from '../music/diagnostics'
+import { musicLog } from '../player/diagnostics'
 import ChannelHeader from '../components/video/ChannelHeader'
 import {
   ThumbsUp, BookmarkPlus, BookmarkCheck,

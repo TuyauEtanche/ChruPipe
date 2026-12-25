@@ -4,7 +4,8 @@
  */
 import clsx from 'clsx'
 import { thumbnailUrl } from '../../utils/playback'
-import { EpisodeMenu, PublisherBadge } from './PodcastParts'
+import { EpisodeMenu } from './PodcastParts'
+import { PublisherBadge } from '../../player/PlayerButtons'
 import type { EpisodeState } from './podcast'
 import { spotifyDuration, type EpisodeDownload } from './podcastEpisodes'
 import type { PodcastEpisode } from './types'

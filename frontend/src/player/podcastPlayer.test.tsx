@@ -23,7 +23,7 @@ vi.mock('./player', () => ({
   removeFromQueue: vi.fn(), startSleepTimer: vi.fn(), cancelSleepTimer: vi.fn(), sleepAtEndOfTrack: vi.fn(),
   finishEpisode: vi.fn(), setRate: vi.fn(), REWIND_S: 15, FORWARD_S: 30,
 }))
-vi.mock('./library', async importOriginal => ({
+vi.mock('../music/library', async importOriginal => ({
   ...await importOriginal<object>(),
   addToMusicPlaylist: vi.fn(), artistPath: () => '/music/artist/x',
   useIsLiked: () => state.liked, useToggleLike: () => ({ mutate: vi.fn() }),
@@ -32,7 +32,7 @@ vi.mock('./library', async importOriginal => ({
 vi.mock('./useTrackDownload', () => ({
   useTrackDownload: () => ({ canDownload: true, download: { state: 'none' }, start: vi.fn(), remove: vi.fn() }),
 }))
-vi.mock('../features/podcast/EpisodeVideo', () => ({ default: () => <p>video</p> }))
+vi.mock('./EpisodeVideo', () => ({ default: () => <p>video</p> }))
 vi.mock('../offline/useOfflineStore', () => ({ useSaved: () => undefined, useOfflineStore: () => null }))
 vi.mock('../components/ui/BottomSheet', () => ({
   sheetOpen: () => false,
