@@ -772,6 +772,42 @@ async function songSource(id: string): Promise<{ url: string; wait: 'ready' | 'd
 }
 
 /** Loads the song into the audio element, and starts it when `play` */
+/** A jump this close to the saved position worked */
+const JUMP_SLACK_S = 3
+const JUMP_REPEATS = 3
+/** Stops waiting for the jump to a saved position: the listener moved by themselves */
+let settleJump: (() => void) | null = null
+
+/**
+ * Jumps to where the track was left. Safari can drop a jump made this early and
+ * play from the start, so the time is checked once it plays, and nothing is saved
+ * until then: the start must not overwrite the saved position.
+ */
+function jumpToSaved(a: HTMLAudioElement, startAt: number, track: MusicTrack, token: number) {
+  let repeats = 0
+  const settle = () => {
+    a.removeEventListener('timeupdate', check)
+    if (settleJump === settle) settleJump = null
+    if (token === loadToken) attached = { id: track.id, kind: kindOf(track) }
+  }
+  const check = () => {
+    if (token !== loadToken) { settle(); return }
+    if (a.paused || a.seeking || a.readyState < 1) return
+    if (a.currentTime >= startAt - JUMP_SLACK_S) { settle(); return }
+    const lost = { song: track.id, startAt, at: a.currentTime }
+    if (repeats >= JUMP_REPEATS) { musicLog('resume jump failed', lost); settle(); return }
+    repeats++
+    musicLog('resume jump lost', lost)
+    a.currentTime = startAt
+  }
+  a.addEventListener('loadedmetadata', () => {
+    if (token !== loadToken) return
+    a.currentTime = startAt
+    settleJump = settle
+    a.addEventListener('timeupdate', check)
+  }, { once: true })
+}
+
 async function load(track: MusicTrack, play: boolean, startAt = 0, isRetry = false) {
   // The same song is already loading for play and nothing was heard yet: a second request changes nothing
   if (play && startAt === 0 && !retried && firstPlay && firstPlay.song === track.id && firstPlay.token === loadToken
@@ -849,11 +885,7 @@ async function load(track: MusicTrack, play: boolean, startAt = 0, isRetry = fal
       registerLockScreenButtons()
     } else if (streaming) void probeStream(url, track.id, token)
     if (startAt > 0) {
-      a.addEventListener('loadedmetadata', () => { a.currentTime = startAt }, { once: true })
-      // Only after the jump to startAt: until then the time reads 0
-      a.addEventListener('loadedmetadata', () => {
-        if (token === loadToken) attached = { id: track.id, kind: kindOf(track) }
-      }, { once: true })
+      jumpToSaved(a, startAt, track, token)
     } else {
       attached = { id: track.id, kind: kindOf(track) }
     }
@@ -1259,6 +1291,7 @@ export async function next(auto = false) {
     // End of the queue: stop at the start of the last song
     const a = el()
     pauseDeliberately()
+    settleJump?.()
     a.currentTime = 0
     set({ playing: false, resumeAt: 0, position: 0 })
     return
@@ -1269,6 +1302,7 @@ export async function next(auto = false) {
   if (n === index && loadedId === track.id) {
     // Repeat one
     endedAtRealEnd = null
+    settleJump?.()
     el().currentTime = 0
     if (!auto) wantPlay = true
     if (wantPlay) await tryPlay()
@@ -1374,6 +1408,7 @@ export function seek(seconds: number) {
   finished = null
   if (document.hidden) seekedWhileHidden = true
   musicLog('seek', { to: seconds, hidden: document.hidden })
+  settleJump?.()
   a.currentTime = Math.min(Math.max(0, seconds), Math.max(0, duration - 0.25))
   streamPos = a.currentTime
   set({ position: a.currentTime })
