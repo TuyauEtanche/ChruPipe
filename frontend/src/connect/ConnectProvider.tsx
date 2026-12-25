@@ -8,6 +8,7 @@ import { useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { QUEUE_KEY } from './queue'
 import { useConnectStore } from './useConnectStore'
+import { useDeviceActivity } from './useDeviceActivity'
 import type { ConnectCommand, ConnectSnapshot } from './types'
 import { forgetContext, playlistWatchPath } from '../playlist/playlistContext'
 import { watchPath } from '../utils/playback'
@@ -26,6 +27,7 @@ export default function ConnectProvider() {
   navigateRef.current = navigate
   // Bumped to open a new connection after the browser gave up on one
   const [attempt, setAttempt] = useState(0)
+  useDeviceActivity(enabled, deviceId)
 
   useEffect(() => {
     if (!enabled || typeof EventSource === 'undefined') return

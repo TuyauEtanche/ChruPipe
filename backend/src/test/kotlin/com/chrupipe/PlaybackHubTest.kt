@@ -64,6 +64,65 @@ class PlaybackHubTest {
         assertEquals("v1", PlaybackHub.snapshot(1).state!!.video!!.videoId)
     }
 
+    private val twoHours = PlaybackHub.IDLE_AFTER_MS
+
+    private fun PlaybackHub.Connection.lastSnapshot() = drain().last { it.first == "snapshot" }.second
+
+    private fun JsonObject.deviceIds() = getValue("devices").jsonArray.map { it.jsonObject.getValue("id").jsonPrimitive.content }
+
+    @Test
+    fun `a device unused for two hours is left out until it is used again`() {
+        val laptop = PlaybackHub.connect(1, "laptop-0001", "Laptop", "computer")!!
+        PlaybackHub.report(1, "laptop-0001", PlaybackState(video, 10.0, playing = true), takeOver = true)
+        now += twoHours
+        val phone = PlaybackHub.connect(1, "phone-00001", "Phone", "phone")!!
+
+        val seen = phone.lastSnapshot()
+        assertEquals(listOf("phone-00001"), seen.deviceIds())
+        assertEquals(JsonNull, seen["activeDeviceId"])
+        assertEquals(false, seen.getValue("state").jsonObject.getValue("playing").jsonPrimitive.boolean)
+        // It still sees itself, as the active one
+        val own = laptop.lastSnapshot()
+        assertEquals(listOf("laptop-0001", "phone-00001"), own.deviceIds())
+        assertEquals("laptop-0001", own.getValue("activeDeviceId").jsonPrimitive.content)
+
+        PlaybackHub.active(1, "laptop-0001")
+        assertEquals(listOf("laptop-0001", "phone-00001"), phone.lastSnapshot().deviceIds())
+        assertEquals("laptop-0001", PlaybackHub.snapshot(1).activeDeviceId)
+    }
+
+    @Test
+    fun `the others are told when a device becomes idle`() {
+        PlaybackHub.connect(1, "laptop-0001", "Laptop", "computer")!!
+        now += twoHours - 1
+        val phone = PlaybackHub.connect(1, "phone-00001", "Phone", "phone")!!
+        phone.drain()
+        PlaybackHub.refresh(1)
+        assertEquals(emptyList(), phone.drain())
+        now += 1
+        PlaybackHub.refresh(1)
+        assertEquals(listOf("phone-00001"), phone.lastSnapshot().deviceIds())
+    }
+
+    @Test
+    fun `reconnecting by itself doesn't count as use`() {
+        val first = PlaybackHub.connect(1, "laptop-0001", "Laptop", "computer")!!
+        PlaybackHub.disconnect(first)
+        now += twoHours
+        PlaybackHub.connect(1, "laptop-0001", "Laptop", "computer")!!
+        assertEquals(emptyList(), PlaybackHub.snapshot(1).devices)
+    }
+
+    @Test
+    fun `a playing device and a TV stay listed`() {
+        PlaybackHub.connect(1, "laptop-0001", "Laptop", "computer")!!
+        PlaybackHub.connect(1, "switch-0001", "Switch", "tv")!!
+        PlaybackHub.report(1, "laptop-0001", PlaybackState(video, 0.0, playing = true), takeOver = true)
+        now += twoHours
+        PlaybackHub.report(1, "laptop-0001", PlaybackState(video, 500.0, playing = true), takeOver = false)
+        assertEquals(listOf("laptop-0001", "switch-0001"), PlaybackHub.snapshot(1).devices.map { it.id })
+    }
+
     @Test
     fun `commands go to the active device unless another is named`() {
         val laptop = PlaybackHub.connect(1, "laptop-0001", "Laptop", "computer")!!
