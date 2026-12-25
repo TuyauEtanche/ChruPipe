@@ -6,6 +6,13 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.76.8 — 2026-12-25
+
+- Fixed: Audio only could stay silent, or stop after about a minute, while the
+  timer kept moving. YouTube refuses some of its plain sound files after the
+  first megabyte, so Audio only now plays the same kind of sound as the video
+  does, which was never refused (#239).
+
 ## 2.76.6 — 2026-12-25
 
 - Internal: the music screens now live in their own folder. Nothing changes in
