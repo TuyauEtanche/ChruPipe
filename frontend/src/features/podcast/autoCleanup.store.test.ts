@@ -8,7 +8,7 @@ const offline = { owner: 1, loaded: true, items: {} as Record<string, unknown> }
 vi.mock('../../offline/downloader', () => ({ removeSaved: (k: string) => removeSaved(k) }))
 vi.mock('./autoDownload', () => ({ runAutoDownloadPass: async () => true }))
 vi.mock('./podcastPrefs', () => ({ isAutoDownload: () => false }))
-vi.mock('../../music/useMusicStore', () => ({
+vi.mock('../../player/useMusicStore', () => ({
   useMusicStore: { getState: () => ({ playing: false, resumeAt: 0 }), subscribe: () => () => {} },
   selectCurrentTrack: () => null,
 }))

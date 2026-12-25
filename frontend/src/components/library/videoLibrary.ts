@@ -1,5 +1,5 @@
 /** What is in the Videos Library. Pure (tested); the screen is pages/Library.tsx. */
-import type { LibraryItem, LibrarySort } from '../../music/yourLibrary'
+import type { LibraryItem, LibrarySort } from './libraryItems'
 import type { PlaylistModel, SubscriptionModel } from '../../types'
 
 export type VideoLibraryFilter = 'all' | 'playlists' | 'channels'

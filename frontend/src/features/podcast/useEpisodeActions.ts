@@ -2,14 +2,14 @@
  * What a row's buttons do with an episode: play or pause, watch, download,
  * remove, mark played or unplayed. The show page and Music Home share it.
  */
-import { playTracks, toggle } from '../../music/player'
-import { selectCurrentTrack, useMusicStore } from '../../music/useMusicStore'
+import { playTracks, toggle } from '../../player/player'
+import { selectCurrentTrack, useMusicStore } from '../../player/useMusicStore'
 import { removeSaved, saveSongs } from '../../offline/downloader'
 import { offlineKey } from '../../offline/types'
 import { useOfflineStore } from '../../offline/useOfflineStore'
 import { markEpisodesPlayed } from './autoCleanup'
 import { episodeProgress } from './episodeProgress'
-import { useWatchEpisode } from './PodcastParts'
+import { useWatchEpisode } from '../../player/PlayerButtons'
 import { episodeTrack } from './podcast'
 import { episodeDownloadState, type EpisodeDownload } from './podcastEpisodes'
 import type { PodcastEpisode, PodcastShow } from './types'

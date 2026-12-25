@@ -173,3 +173,41 @@ describe('up next', () => {
     expect(overlay()?.textContent).toContain(`Title ${VIDEO_C}`)
   })
 })
+
+describe('playlist, chapters and what is offered', () => {
+  it('takes the playlist order from the server when this browser has no copy', async () => {
+    server.playlists.PL1 = { id: 'PL1', title: 'My list', uploader: 'Uploader', videos: [VIDEO_A, VIDEO_B].map(connectVideo) }
+    await open(`/watch/${VIDEO_A}?list=PL1&index=0`)
+    expect(text()).toContain('My list · Uploader · 1/2')
+  })
+
+  it('leaves hidden videos and Shorts out of Related, and offers no Short next', async () => {
+    server.streams[VIDEO_A] = streamFor(VIDEO_A, {
+      relatedVideos: [{ ...related(VIDEO_B), isShort: true }, related(VIDEO_C), related(VIDEO_D)],
+    })
+    server.hiddenIds = [VIDEO_C]
+    useAppStore.setState({ hideShorts: true })
+    await open()
+    expect(text()).not.toContain(`Title ${VIDEO_B}`)
+    expect(text()).not.toContain(`Title ${VIDEO_C}`)
+    expect(text()).toContain(`Title ${VIDEO_D}`)
+    await videoEnds()
+    expect(overlay()?.textContent).toContain(`Title ${VIDEO_D}`)
+  })
+
+  it('jumps to a chapter and marks where playback is', async () => {
+    server.streams[VIDEO_A] = streamFor(VIDEO_A, {
+      chapters: [{ title: 'Intro', start: 0 }, { title: 'Second', start: 50 }],
+    })
+    await open()
+    const header = () => page().querySelector<HTMLButtonElement>('button[aria-expanded]')!
+    expect(header().textContent).toContain('· Intro')
+    await playTo(60)
+    expect(header().textContent).toContain('· Second')
+    await playTo(5)
+    await act(async () => header().click())
+    await click('0:50Second')
+    expect(video().currentTime).toBe(50)
+    expect(video().paused).toBe(false)
+  })
+})

@@ -6,6 +6,20 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.76.6 — 2026-12-25
+
+- Internal: the music screens now live in their own folder. Nothing changes in
+  how the app works.
+
+## 2.76.5 — 2026-12-25
+
+- Internal: the watch page is split into smaller parts. No visible change.
+
+## 2.76.4 — 2026-12-25
+
+- Internal: the player code now lives in its own folder. Nothing changes in
+  how the app works.
+
 ## 2.76.3 — 2026-12-25
 
 - Fixed: an episode that starts from the beginning although you had listened to

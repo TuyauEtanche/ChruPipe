@@ -1,7 +1,7 @@
 /** Computers, Videos: your library on the left, the same rows as /library */
 import { useState } from 'react'
 import { Plus } from 'lucide-react'
-import { FilterChips, LibraryRow, SortButton } from '../../music/LibraryParts'
+import { FilterChips, LibraryRow, SortButton } from './LibraryParts'
 import { useAppStore } from '../../store/useAppStore'
 import { NewPlaylistSheet } from '../../pages/Library'
 import LibraryShell, { PANEL_WIDTH } from './LibraryShell'

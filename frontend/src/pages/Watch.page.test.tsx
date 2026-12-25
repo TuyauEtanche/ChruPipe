@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 // The watch page around its player, as it behaves today (#108, step 9.1)
 import {
-  VIDEO_A, VIDEO_B, click, findButton, goTo, open, page, requests, server, setupWatchHarness, text, videoElement,
+  VIDEO_A, VIDEO_B, click, findButton, goTo, open, page, playTo, requests, server, setupWatchHarness, text, videoElement,
 } from './watchHarness'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { useAppStore } from '../store/useAppStore'
 
 setupWatchHarness()
 
@@ -64,5 +65,26 @@ describe('page', () => {
     await click('Subscribe')
     expect(requests('POST', '/subscriptions').map(r => r.data))
       .toEqual([expect.objectContaining({ channelId: 'https://youtube.com/channel/UC1' })])
+  })
+})
+
+describe('page actions', () => {
+  it('removes from Watch later and unsubscribes', async () => {
+    server.watchlist = [{ id: 3, videoId: VIDEO_A }]
+    server.subscriptions = [{ id: 5, channelId: 'https://youtube.com/channel/UC1' }]
+    await open()
+    await click('Remove from Watch later')
+    expect(requests('DELETE', '/watchlist/3')).toHaveLength(1)
+    await click('Subscribed')
+    expect(requests('DELETE', '/subscriptions/5')).toHaveLength(1)
+  })
+
+  it('counts the segments SponsorBlock skipped', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(
+      [{ segment: [10, 20], category: 'sponsor', actionType: 'skip', UUID: 'u1' }]))))
+    useAppStore.setState({ sponsorBlockEnabled: true })
+    await open()
+    await playTo(12)
+    expect(text()).toContain('SponsorBlock (1)')
   })
 })

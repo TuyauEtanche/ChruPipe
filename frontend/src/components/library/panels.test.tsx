@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
 import VideoPanel from './VideoPanel'
 import ArchivePanel from '../../features/archive/ArchivePanel'
-import { SideSearchBox } from '../../music/desktop/TopBarParts'
+import { SideSearchBox } from '../layout/TopBarParts'
 import HomeChips from '../video/HomeChips'
 
 const data = vi.hoisted(() => ({ history: [] as unknown[] }))

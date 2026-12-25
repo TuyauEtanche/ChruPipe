@@ -20,7 +20,7 @@ import SearchEntries from './SearchEntries'
 import ServiceSelector from '../common/ServiceSelector'
 import { MODE_HOME, MODE_NAMES, useModeStore } from '../../mode/appMode'
 import ModeSwitch from '../../mode/ModeSwitch'
-import { HistoryArrows, HomeButton, SEARCH_INPUT, SEARCH_ROW, SideSearchBox } from '../../music/desktop/TopBarParts'
+import { HistoryArrows, HomeButton, SEARCH_INPUT, SEARCH_ROW, SideSearchBox } from './TopBarParts'
 import ProfileMenu from './ProfileMenu'
 
 /** The phone menu button, which gets the focus back when the menu closes */

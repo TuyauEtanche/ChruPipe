@@ -1,8 +1,8 @@
 /** The Videos Library's data, shared by the page and the computer panel so the two can't differ */
 import { useMemo } from 'react'
 import { usePlaylists, useSubscriptions, useWatchlist } from '../../hooks'
-import { useMusicStore } from '../../music/useMusicStore'
-import { searchLibrary, sortLibrary } from '../../music/yourLibrary'
+import { useMusicStore } from '../../player/useMusicStore'
+import { searchLibrary, sortLibrary } from './libraryItems'
 import { useAppStore } from '../../store/useAppStore'
 import { videoLibraryItems } from './videoLibrary'
 

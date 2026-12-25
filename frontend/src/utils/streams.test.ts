@@ -5,7 +5,7 @@ import {
   pickDownloadStreams, pickPreferredHlsLevel, pickStartStream, pickProgressiveFallback, proxyMediaUrl, watchPath,
 } from './playback'
 import type { StreamModel, StreamUrl } from '../types'
-import watchPage from '../pages/Watch.tsx?raw'
+import watchSource from '../features/video/watch/useWatchSource.ts?raw'
 
 const v = (quality: string, over: Partial<StreamUrl> = {}): StreamUrl => ({
   url: `https://v/${quality}${over.isVideoOnly ? '-vo' : ''}`, quality, format: 'MPEG_4', isVideoOnly: false, ...over,
@@ -154,7 +154,7 @@ describe('what a newly opened video starts with', () => {
     expect(pickStartStream(silent, prefs)).toEqual(pickDefaultStream(silent, '720p'))
   })
   it('is what the Watch page uses on load', () => {
-    expect(watchPage).toContain('pickStartStream(stream, {')
-    expect(watchPage).toContain('backgroundAudio: useAppStore.getState().backgroundAudioMode')
+    expect(watchSource).toContain('pickStartStream(stream, {')
+    expect(watchSource).toContain('backgroundAudio: useAppStore.getState().backgroundAudioMode')
   })
 })

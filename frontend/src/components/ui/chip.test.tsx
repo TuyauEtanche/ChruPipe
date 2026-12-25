@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
 import { chipClass } from './chip'
 import HomeChips from '../video/HomeChips'
-import { FilterChips } from '../../music/LibraryParts'
+import { FilterChips } from '../library/LibraryParts'
 
 describe('filter chips', () => {
   const picked = 'bg-primary text-surface'
