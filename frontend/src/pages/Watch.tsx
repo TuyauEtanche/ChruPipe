@@ -17,12 +17,12 @@
  */
 
 import { isVisible } from '../utils/visibleVideos'
-import { useParams, useSearchParams, useNavigate } from 'react-router-dom'
-import { useEffect, useRef, useState, useCallback, useMemo } from 'react'
+import { useParams, useSearchParams } from 'react-router-dom'
+import { useEffect, useRef, useState, useMemo } from 'react'
 import {
   useStream, useComments,
   useSubscribe, useSubscriptions, useUnsubscribe,
-  useHistory, useAddToWatchlist, useWatchlist,
+  useAddToWatchlist, useWatchlist,
   useRemoveFromWatchlist,
 } from '../hooks'
 import { useSponsorBlock } from '../hooks/useSponsorBlock'
@@ -43,11 +43,7 @@ import TapForSound from '../connect/TapForSound'
 import UpNextOverlay from '../connect/UpNextOverlay'
 import QueuePanel from '../connect/QueuePanel'
 import ChapterList from '../components/video/ChapterList'
-import { fetchContext, loadContext, playlistNext, playlistPosition, playlistWatchPath } from '../playlist/playlistContext'
 import PlaylistPanel from '../playlist/PlaylistPanel'
-import { pickUpNext, useQueue, useQueueActions, type UpNext } from '../connect/queue'
-import { isWatched } from '../utils/watched'
-import { watchPath } from '../utils/playback'
 import type { ConnectVideo } from '../connect/types'
 import { LoadingSpinner, ErrorMessage } from '../components/common'
 import AddToPlaylistModal from '../components/playlist/AddToPlaylistModal'
@@ -61,6 +57,7 @@ import {
 import { useWatchSource } from '../features/video/watch/useWatchSource'
 import { useSubtitles } from '../features/video/watch/useSubtitles'
 import { useRemotePlayback, useRemoteTarget } from '../features/video/watch/useRemotePlayback'
+import { useUpNext } from '../features/video/watch/useUpNext'
 
 export default function Watch() {
   const { id } = useParams<{ id: string }>()
@@ -75,7 +72,6 @@ export default function Watch() {
   // ─── Data fetching ────────────────────────────────────────
   const { data: stream, isLoading, isError, error: streamError, refetch, dataUpdatedAt } = useStream(contentUrl)
   const { data: comments } = useComments(contentUrl)
-  const { data: history } = useHistory()
   const { data: watchlist } = useWatchlist()
   const { data: subscriptions } = useSubscriptions()
 
@@ -154,67 +150,14 @@ export default function Watch() {
     target: remoteTarget,
   })
   const [showDevicePicker, setShowDevicePicker] = useState(false)
+
   // ─── Up next (queue, then autoplay) and chapters ──────────
-  const navigate = useNavigate()
-  const { data: queue = [] } = useQueue()
-  const queueActions = useQueueActions()
-  const autoplay = useAppStore(s => s.autoplay)
-  const [upNext, setUpNext] = useState<UpNext | null>(null)
   // Videos hidden from suggestions: not in Related, never autoplayed
   const { ids: hiddenIds, ready: hiddenReady } = useHiddenIds()
-  const [playheadSecond, setPlayheadSecond] = useState(0)
-  // This browser's copy of the playlist order; on a device the playlist was handed to (started on the phone), the
-  // server's copy is fetched once and cached here, so Up next and the panel work the same
-  const [playlistCtx, setPlaylistCtx] = useState(() => (listId ? loadContext(listId) : null))
-  useEffect(() => {
-    if (!listId) { setPlaylistCtx(null); return }
-    let current = true
-    void fetchContext(listId).then(ctx => { if (current) setPlaylistCtx(ctx) })
-    return () => { current = false }
-  }, [listId])
-  const playlistPos = playlistPosition(playlistCtx, contentKey, listIndex, listResume)
-  const upNextInputs = useRef({ queue, history, autoplay, hideShorts, hideMembersOnly, hiddenIds, stream, contentKey, listId, listIndex, listResume })
-  upNextInputs.current = { queue, history, autoplay, hideShorts, hideMembersOnly, hiddenIds, stream, contentKey, listId, listIndex, listResume }
-  useEffect(() => { setUpNext(null) }, [contentKey])
-  // Hidden while it was counting down: don't play it. What was queued or is in a playlist still plays.
-  useEffect(() => {
-    if (upNext && !upNext.fromQueue && upNext.playlistIndex == null && hiddenIds.has(upNext.video.videoId)) setUpNext(null)
-  }, [upNext, hiddenIds])
-  useEffect(() => {
-    const video = videoRef.current
-    if (!video) return
-    const onEnded = () => {
-      const { queue, history, autoplay, hideShorts, hideMembersOnly, hiddenIds, stream, contentKey, listId, listIndex, listResume } = upNextInputs.current
-      if (!stream) return
-      setUpNext(pickUpNext(queue, stream.relatedVideos, {
-        currentId: contentKey, autoplay, hideShorts, hideMembersOnly, hidden: hiddenIds,
-        playlistNext: listId ? playlistNext(loadContext(listId), contentKey, listIndex, listResume) : null,
-        isWatched: (id, duration) => isWatched(history?.find(h => h.videoId === id), duration),
-      }))
-    }
-    const onTime = () => setPlayheadSecond(Math.floor(video.currentTime))
-    // Seeking back or playing again dismisses "Up next"
-    const onPlay = () => setUpNext(null)
-    video.addEventListener('ended', onEnded)
-    video.addEventListener('timeupdate', onTime)
-    video.addEventListener('play', onPlay)
-    return () => {
-      video.removeEventListener('ended', onEnded)
-      video.removeEventListener('timeupdate', onTime)
-      video.removeEventListener('play', onPlay)
-    }
-  }, [videoElementKey])
-  const playUpNext = useCallback(() => {
-    if (!upNext) return
-    setUpNext(null)
-    if (upNext.itemId != null) queueActions.remove.mutate(upNext.itemId)
-    navigate(upNext.playlistIndex != null && listId
-      ? playlistWatchPath(upNext.video, listId, upNext.playlistIndex)
-      // A queued video in the middle of a playlist: remember where the playlist was, so it carries on afterwards
-      : listId && upNext.fromQueue
-        ? playlistWatchPath(upNext.video, listId, playlistPosition(loadContext(listId), contentKey, listIndex, listResume), true)
-        : watchPath({ id: upNext.video.videoId, url: upNext.video.url || undefined }))
-  }, [upNext, navigate, queueActions.remove, listId, contentKey, listIndex, listResume])
+  const { upNext, playUpNext, cancelUpNext, queue, playlistCtx, playlistPos, playheadSecond } = useUpNext({
+    videoRef, videoElementKey, stream, contentKey, listId, listIndex, listResume, hiddenIds,
+  })
+
   // Resume position, saving progress and adding to History: see hooks/useWatchProgress
   const progressInfo = stream && contentKey
     ? {
@@ -388,7 +331,7 @@ export default function Watch() {
 
           {effectivePlaybackUrl && !showRemote && <TapForSound videoRef={videoRef} />}
           {upNext && !showRemote && (
-            <UpNextOverlay next={upNext} onPlay={playUpNext} onCancel={() => setUpNext(null)} />
+            <UpNextOverlay next={upNext} onPlay={playUpNext} onCancel={cancelUpNext} />
           )}
           {effectivePlaybackUrl && !showRemote && (
             <PlayerControls
