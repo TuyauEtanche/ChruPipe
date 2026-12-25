@@ -10,7 +10,7 @@ import type { MusicTrack } from '../types'
 import type { RepeatMode } from './queue'
 import type { SleepTimer } from './sleepTimer'
 import type { SkipRange } from './skipRules'
-import type { LibraryFilter, LibrarySort, LibraryView } from './yourLibrary'
+import type { LibraryFilter, LibrarySort, LibraryView } from '../music/yourLibrary'
 import type { PlayingFrom } from './playingFrom'
 
 export type SidePanel = 'playing' | 'queue' | 'hidden'

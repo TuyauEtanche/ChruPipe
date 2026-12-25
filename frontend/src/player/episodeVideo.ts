@@ -5,8 +5,8 @@
  * unlock the video catches up. Pure decisions here (tested); the element and
  * timers are in EpisodeVideo.tsx.
  */
-import type { StreamModel, StreamUrl } from '../../types'
-import { isHlsSource } from '../../utils/playback'
+import type { StreamModel, StreamUrl } from '../types'
+import { isHlsSource } from '../utils/playback'
 
 /** The picture is small (a phone screen); a higher height only costs data */
 export const VIDEO_MAX_HEIGHT = 480

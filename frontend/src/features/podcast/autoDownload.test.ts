@@ -11,7 +11,7 @@ vi.mock('../../offline/useOfflineStore', () => ({
 }))
 vi.mock('./episodeProgress', () => ({ DONE_REMAINING_S: 20, episodeProgress: { get: () => ({ done: true }) } }))
 vi.mock('./podcastPrefs', () => ({ autoDownloadShows: () => [] }))
-vi.mock('../../music/useMusicStore', () => ({
+vi.mock('../../player/useMusicStore', () => ({
   useMusicStore: { getState: () => music },
   selectCurrentTrack: (s: typeof music) => (s.index >= 0 ? s.queue[s.index] : null),
 }))

@@ -9,9 +9,9 @@ import { Bookmark, ListPlus } from 'lucide-react'
 import { apiErrorMessage, musicApi } from '../api/client'
 import { ErrorMessage, LoadingSpinner } from '../components/common'
 import { thumbnailUrl } from '../utils/playback'
-import TrackRow from '../music/TrackRow'
+import TrackRow from '../player/TrackRow'
 import ListHeader, { HeaderButton } from '../music/ListHeader'
-import { playTracks } from '../music/player'
+import { playTracks } from '../player/player'
 import { addToMusicPlaylist, isSaved, songCount, useSaved, useToggleSaved } from '../music/library'
 
 export default function MusicCollection() {

@@ -1,11 +1,11 @@
 /** The episode's main buttons: speed, 15 s back, play, 30 s forward, sleep timer */
 import { Loader2, Moon, Pause, Play } from 'lucide-react'
 import clsx from 'clsx'
-import { toggle } from '../../music/player'
-import { formatRate } from '../../music/playbackKind'
-import { SkipButton } from './PodcastParts'
-import { useSleepLabel } from '../../music/useSleepLabel'
-import { useMusicStore } from '../../music/useMusicStore'
+import { toggle } from './player'
+import { formatRate } from './playbackKind'
+import { SkipButton } from './PlayerButtons'
+import { useSleepLabel } from './useSleepLabel'
+import { useMusicStore } from './useMusicStore'
 
 const side = 'flex h-12 min-w-12 flex-col items-center justify-center rounded-full text-sm font-semibold tabular-nums hover:bg-white/10'
 

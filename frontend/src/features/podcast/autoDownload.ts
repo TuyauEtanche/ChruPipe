@@ -14,7 +14,7 @@ import { episodeTrack } from './podcast'
 import { autoDownloadPlan } from './podcastEpisodes'
 import { autoDownloadShows } from './podcastPrefs'
 import { mayRemoveAuto } from './autoRemoveRule'
-import { selectCurrentTrack, useMusicStore } from '../../music/useMusicStore'
+import { selectCurrentTrack, useMusicStore } from '../../player/useMusicStore'
 
 export const PASS_EVERY_MS = 10 * 60_000
 const lastPass = new Map<string, number>()

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
 import MiniPlayer from './MiniPlayer'
-import { SkipButton } from '../features/podcast/PodcastParts'
+import { SkipButton } from './PlayerButtons'
 import { rewind } from './player'
 import css from '../index.css?raw'
 import nowPlaying from './NowPlaying.tsx?raw'
@@ -21,7 +21,7 @@ vi.mock('./useMusicStore', () => {
 vi.mock('./player', () => ({
   next: vi.fn(), setNowPlayingOpen: vi.fn(), toggle: vi.fn(), rewind: vi.fn(), forward: vi.fn(), REWIND_S: 15, FORWARD_S: 30,
 }))
-vi.mock('./library', () => ({ useIsLiked: () => false, useToggleLike: () => ({ mutate: vi.fn() }) }))
+vi.mock('../music/library', () => ({ useIsLiked: () => false, useToggleLike: () => ({ mutate: vi.fn() }) }))
 vi.mock('./DevicesButton', () => ({ DevicesButton: () => null }))
 vi.mock('../connect/bottomBanner', () => ({ useBottomBanner: () => 'music' }))
 
