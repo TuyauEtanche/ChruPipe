@@ -32,13 +32,11 @@ import SponsorBlockTrack from '../components/video/SponsorBlockTrack'
 import PlayerControls from '../components/video/PlayerControls'
 import { SaveVideoButton } from '../offline/SaveButtons'
 import { useAuth } from '../components/auth/AuthGate'
-import { connectApi, videoUnavailableReason } from '../api/client'
-import { usePlayerBridge } from '../connect/usePlayerBridge'
+import { videoUnavailableReason } from '../api/client'
 import { useWatchProgress } from '../hooks/useWatchProgress'
 import { useRotateFullscreen } from '../hooks/useRotateFullscreen'
 import { useAnimatedFullscreen } from '../hooks/useAnimatedFullscreen'
 import { startSecondsParam } from '../features/podcast/podcast'
-import { selectRemoteActive, useConnectStore } from '../connect/useConnectStore'
 import RemotePlayerCard from '../connect/RemotePlayerCard'
 import DevicePicker from '../connect/DevicePicker'
 import TapForSound from '../connect/TapForSound'
@@ -62,6 +60,7 @@ import {
 } from 'lucide-react'
 import { useWatchSource } from '../features/video/watch/useWatchSource'
 import { useSubtitles } from '../features/video/watch/useSubtitles'
+import { useRemotePlayback, useRemoteTarget } from '../features/video/watch/useRemotePlayback'
 
 export default function Watch() {
   const { id } = useParams<{ id: string }>()
@@ -75,8 +74,6 @@ export default function Watch() {
 
   // ─── Data fetching ────────────────────────────────────────
   const { data: stream, isLoading, isError, error: streamError, refetch, dataUpdatedAt } = useStream(contentUrl)
-  // Bumped to rebuild the player from freshly fetched links (see reloadStream)
-  const [reloadNonce, setReloadNonce] = useState(0)
   const { data: comments } = useComments(contentUrl)
   const { data: history } = useHistory()
   const { data: watchlist } = useWatchlist()
@@ -115,22 +112,16 @@ export default function Watch() {
   )
 
   const contentKey = stream?.id ?? id ?? contentUrl
+  // Play all on a YouTube playlist: /watch/:id?list=&index= (Watch page only; the shared queue is not used)
+  const listId = searchParams.get('list')
+  const listIndex = Number(searchParams.get('index') ?? 0) || 0
+  // A queued video played in the middle of the playlist: the playlist carries on after it
+  const listResume = searchParams.get('resume') === '1'
 
-  const remoteActive = useConnectStore(selectRemoteActive)
-  const pendingLoadId = useConnectStore(s => s.pendingLoad?.videoId)
-  const [remoteFor, setRemoteFor] = useState<string | null>(null)
-  const showRemote = Boolean(remoteActive && remoteFor === contentKey && pendingLoadId !== contentKey)
-  /**
-   * Fetches fresh video links and rebuilds the player at [position]. Used
-   * when playback handed over from another device can't get going, usually
-   * because this page has been open long enough for its links to expire or
-   * its connection to go stale.
-   */
-  const reloadStream = useCallback(async (position: number, play: boolean) => {
-    useConnectStore.getState().setPendingLoad({ videoId: contentKey, position, play })
-    await refetch()
-    setReloadNonce(n => n + 1)
-  }, [contentKey, refetch])
+  // ─── Playing on other devices: which one ──────────────────
+  const remoteTarget = useRemoteTarget({ contentKey, refetch })
+  const { remoteActive, showRemote, reloadNonce } = remoteTarget
+
   const dataUpdatedAtRef = useRef(dataUpdatedAt)
   dataUpdatedAtRef.current = dataUpdatedAt
 
@@ -153,41 +144,16 @@ export default function Watch() {
     thumbnailUrl: stream.thumbnailUrl,
     duration: stream.duration,
   } : null, [stream, contentKey, contentUrl])
-  const { applyPendingLoad } = usePlayerBridge({
+  const { applyPendingLoad, connectEnabled } = useRemotePlayback({
     videoRef,
     videoElementKey,
-    reload: reloadStream,
-    streamAgeMs: () => Date.now() - dataUpdatedAtRef.current,
     video: connectVideo,
     captions: stream && stream.subtitles.length > 0 ? { on: subtitlesEnabled, set: setSubtitlesEnabled } : null,
+    streamAgeMs: () => Date.now() - dataUpdatedAtRef.current,
+    contentKey, listId, listIndex, listResume,
+    target: remoteTarget,
   })
-  const connectEnabled = useConnectStore(s => s.enabled)
   const [showDevicePicker, setShowDevicePicker] = useState(false)
-  // Play all on a YouTube playlist: /watch/:id?list=&index= (Watch page only; the shared queue is not used)
-  const listId = searchParams.get('list')
-  const listIndex = Number(searchParams.get('index') ?? 0) || 0
-  // A queued video played in the middle of the playlist: the playlist carries on after it
-  const listResume = searchParams.get('resume') === '1'
-  const connectDecidedRef = useRef<string | null>(null)
-  // Like Spotify: while another of your devices is playing, opening a video
-  // plays it there, and this page becomes its remote
-  useEffect(() => {
-    if (!connectVideo || connectDecidedRef.current === contentKey) return
-    connectDecidedRef.current = contentKey
-    const connect = useConnectStore.getState()
-    const remote = selectRemoteActive(connect)
-    if (!remote || connect.pendingLoad?.videoId === contentKey) return
-    setRemoteFor(contentKey)
-    if (connect.playback?.video?.videoId !== contentKey) {
-      connectApi.command({
-        type: 'load', video: connectVideo, play: true,
-        // Play all handed to the other device: it carries on with the playlist
-        ...(listId ? { playlist: { id: listId, index: listIndex, resume: listResume } } : {}),
-      }, remote.id).catch(() => setRemoteFor(null))
-    }
-  }, [connectVideo, contentKey, listId, listIndex, listResume])
-  useEffect(() => () => useConnectStore.getState().setNeedsTapForSound(false), [contentKey])
-
   // ─── Up next (queue, then autoplay) and chapters ──────────
   const navigate = useNavigate()
   const { data: queue = [] } = useQueue()
