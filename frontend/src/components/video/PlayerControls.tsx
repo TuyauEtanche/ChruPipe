@@ -33,7 +33,7 @@ import type { SponsorSegment } from '../../api/sponsorblock'
 import type { Chapter } from '../../types'
 import { chapterAt } from '../../utils/chapters'
 import { SPONSOR_COLORS } from './SponsorBlockTrack'
-import { enterFullscreen, exitFullscreen } from '../../utils/rotateFullscreen'
+import { enterFullscreen, exitFullscreen, fractionAcross, isTurned, wantsSideways } from '../../utils/rotateFullscreen'
 
 type WebKitVideo = HTMLVideoElement & {
   webkitShowPlaybackTargetPicker?: () => void
@@ -203,8 +203,19 @@ export default function PlayerControls({
     const shell = shellRef.current
     if (!shell) return
     if (document.fullscreenElement || fullscreen) exitFullscreen(onFullscreenChange)
-    else enterFullscreen(shell, onFullscreenChange)
-  }, [shellRef, fullscreen, onFullscreenChange])
+    else enterFullscreen(shell, onFullscreenChange, wantsSideways(videoRef.current))
+  }, [shellRef, videoRef, fullscreen, onFullscreenChange])
+
+  // An upright video (the next one, or one still loading when the button was pressed) stays upright
+  useEffect(() => {
+    const video = videoRef.current
+    const check = () => {
+      if (video && video.videoHeight > video.videoWidth) delete shellRef.current?.dataset.sideways
+    }
+    check()
+    video?.addEventListener('loadedmetadata', check)
+    return () => video?.removeEventListener('loadedmetadata', check)
+  }, [videoRef, shellRef, videoKey])
 
   // Track real fullscreen (Esc, browser UI)
   useEffect(() => {
@@ -284,7 +295,7 @@ export default function PlayerControls({
   // ── Tapping / clicking the video area ───────────────────────────────────
   const onSurfacePointerUp = (e: ReactPointerEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect()
-    const x = (e.clientX - rect.left) / rect.width
+    const x = fractionAcross(e, rect, isTurned(shellRef.current, fullscreen))
     const now = Date.now()
     const previous = lastTap.current
     lastTap.current = { time: now, x }
@@ -324,26 +335,26 @@ export default function PlayerControls({
   }
 
   // ── Progress bar scrubbing ──────────────────────────────────────────────
-  const timeAt = (clientX: number) => {
+  const timeAt = (point: { clientX: number; clientY: number }) => {
     const bar = barRef.current
     if (!bar || !duration) return 0
     const rect = bar.getBoundingClientRect()
-    return Math.min(1, Math.max(0, (clientX - rect.left) / rect.width)) * duration
+    return Math.min(1, Math.max(0, fractionAcross(point, rect, isTurned(shellRef.current, fullscreen)))) * duration
   }
   const onBarDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (!duration) return
     e.currentTarget.setPointerCapture(e.pointerId)
-    setScrubTime(timeAt(e.clientX))
+    setScrubTime(timeAt(e))
     poke()
   }
   const onBarMove = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (scrubTime === null) return
-    setScrubTime(timeAt(e.clientX))
+    setScrubTime(timeAt(e))
     poke()
   }
   const onBarUp = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (scrubTime === null) return
-    const target = timeAt(e.clientX)
+    const target = timeAt(e)
     setScrubTime(null)
     if (videoRef.current) videoRef.current.currentTime = target
     setTime(target)
@@ -395,7 +406,7 @@ export default function PlayerControls({
       {/* Bottom control bar */}
       <div
         className={clsx(
-          'absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent',
+          'player-bar absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent',
           'pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] pt-8 pb-[max(0.25rem,env(safe-area-inset-bottom))] transition-opacity duration-200',
           visible ? 'opacity-100' : 'pointer-events-none opacity-0',
         )}

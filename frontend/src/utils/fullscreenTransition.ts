@@ -13,7 +13,8 @@ const DURATION_MS = 250
  */
 export function measureBox(shell: HTMLElement | null, reducedMotion: boolean) {
   const box = shell?.firstElementChild
-  return shell?.dataset.fill && box && !reducedMotion ? box.getBoundingClientRect() : null
+  // A turned player isn't animated: its place on screen isn't its own width and height
+  return shell?.dataset.fill && !shell.dataset.sideways && box && !reducedMotion ? box.getBoundingClientRect() : null
 }
 
 /**
