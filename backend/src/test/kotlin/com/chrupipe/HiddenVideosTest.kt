@@ -1,7 +1,7 @@
 package com.chrupipe
 
-import com.chrupipe.database.repositories.HiddenVideosRepository
-import com.chrupipe.models.HideVideoRequest
+import com.chrupipe.features.video.HideVideoRequest
+import com.chrupipe.features.video.repository.HiddenVideosRepository
 import io.ktor.client.request.*
 import io.ktor.http.*
 import kotlinx.serialization.json.*

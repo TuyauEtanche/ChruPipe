@@ -6,6 +6,46 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.76.3 — 2026-12-25
+
+- Fixed: an episode that starts from the beginning although you had listened to
+  part of it is moved to your place again, and your saved place is no longer
+  overwritten while it isn't there yet (#223).
+
+## 2.76.2 — 2026-12-25
+
+- Shuffle or Play on a list no longer runs through every song when you were
+  further into the last track than the new songs are long (#227).
+- Songs you skip stop downloading, so they no longer hold back the next one.
+
+## 2.76.0 — 2026-12-25
+
+- Prototype: on a phone held upright, the fullscreen button turns a wide video
+  sideways so it fills the screen, also with the rotation lock on (#220). It
+  always turns the same way: the top of the phone goes to your left.
+
+## 2.75.1 — 2026-12-25
+
+- No visible change: the server code for videos and search moved into its own
+  folders (#108).
+
+## 2.75.0 — 2026-12-25
+
+- A device nobody has used for 2 hours, with nothing playing, no longer shows
+  in the other devices' list of players. It comes back as soon as it is used
+  again. The Switch app is always listed (#217).
+
+## 2.74.0 — 2026-12-25
+
+- Your own video playlists have Play all and Shuffle, like YouTube playlists
+  (#214). Archive videos are left out.
+
+## 2.73.2 — 2026-12-25
+
+- Internal: the server code that reads YouTube is split into one file per job
+  (videos, channels, search, popular videos, comments). Nothing changes in how
+  the app behaves (#108).
+
 ## 2.73.1 — 2026-12-25
 
 - Internal: the music player no longer depends on the podcast code. Nothing

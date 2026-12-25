@@ -1,13 +1,13 @@
 package com.chrupipe.services
 
-import com.chrupipe.database.repositories.QueueItem
-import com.chrupipe.database.repositories.QueueRepository
+import com.chrupipe.features.video.repository.QueueItem
+import com.chrupipe.features.video.repository.QueueRepository
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import com.chrupipe.features.music.MusicService
+import com.chrupipe.services.youtube.YouTubeIds
 
 /**
  * Spotify-style device playback ("Connect"), per profile.
@@ -19,6 +19,11 @@ import com.chrupipe.features.music.MusicService
  * commands or move playback to another device (pausing it on the first and
  * resuming at the same spot on the second).
  *
+ * A device nobody has used for [IDLE_AFTER_MS], with nothing playing, is left
+ * out of the other devices' lists until it is used again. It stays connected
+ * and always sees itself. TVs (the Switch app) are always listed: they wait
+ * to be picked and don't report when they are used.
+ *
  * Kept in memory only: nothing about devices is stored, and everything
  * disappears when the server restarts (devices simply reconnect).
  * Profiles never see each other's devices.
@@ -26,6 +31,8 @@ import com.chrupipe.features.music.MusicService
 object PlaybackHub {
 
     const val MAX_DEVICES_PER_PROFILE = 20
+    const val IDLE_AFTER_MS = 2 * 60 * 60 * 1000L
+    private const val REMEMBERED_DEVICES = 100
     private val json = Json { encodeDefaults = true; ignoreUnknownKeys = true }
 
     class Connection internal constructor(val userId: Int, val deviceId: String) {
@@ -39,10 +46,14 @@ object PlaybackHub {
         val devices = LinkedHashMap<String, Device>()
         var activeDeviceId: String? = null
         var state: PlaybackState? = null
+        /** The devices left out as idle in the last broadcast */
+        var hidden: Set<String> = emptySet()
     }
 
     private val profiles = HashMap<Int, Profile>()
     private val lock = Any()
+    /** When each device was last used, per profile. Outlives its connection: reconnecting by itself isn't use. */
+    private val lastUsed = HashMap<Int, LinkedHashMap<String, Long>>()
     private var clock: () -> Long = System::currentTimeMillis
 
     /** For tests: start empty, optionally with a fake clock */
@@ -50,6 +61,7 @@ object PlaybackHub {
         synchronized(lock) {
             profiles.values.flatMap { it.devices.values }.forEach { it.connection.events.close() }
             profiles.clear()
+            lastUsed.clear()
             clock = now ?: System::currentTimeMillis
         }
     }
@@ -68,6 +80,7 @@ object PlaybackHub {
         existing?.connection?.events?.close()
         val connection = Connection(userId, deviceId)
         profile.devices[deviceId] = Device(cleanName(name), cleanKind(kind), connection)
+        if (lastUsed[userId]?.containsKey(deviceId) != true) markUsed(userId, deviceId)
         broadcast(profile)
         connection
     }
@@ -91,12 +104,30 @@ object PlaybackHub {
         val profile = profiles[userId] ?: return false
         val device = profile.devices[deviceId] ?: return false
         device.name = cleanName(name)
+        markUsed(userId, deviceId)
         broadcast(profile)
         true
     }
 
+    /** Someone is using this device (a tap, a key, or something playing on it) */
+    fun active(userId: Int, deviceId: String) {
+        synchronized(lock) {
+            markUsed(userId, deviceId)
+            refresh(userId)
+        }
+    }
+
+    /** Tells the profile's devices when one has become idle, or is back */
+    fun refresh(userId: Int) {
+        synchronized(lock) {
+            val profile = profiles[userId] ?: return
+            if (idleDevices(profile) != profile.hidden) broadcast(profile)
+        }
+    }
+
     fun snapshot(userId: Int): ConnectSnapshot = synchronized(lock) {
-        profiles[userId]?.let(::snapshotOf) ?: ConnectSnapshot(emptyList(), null, null, queue = queueOf(userId))
+        profiles[userId]?.let { snapshotFor(snapshotOf(it), idleDevices(it), viewer = null) }
+            ?: ConnectSnapshot(emptyList(), null, null, queue = queueOf(userId))
     }
 
     /** The queue changed: show it on all of the profile's devices */
@@ -115,6 +146,7 @@ object PlaybackHub {
     fun report(userId: Int, deviceId: String, state: PlaybackState, takeOver: Boolean): Result = synchronized(lock) {
         val profile = profiles[userId] ?: return Result.UNKNOWN_DEVICE
         if (deviceId !in profile.devices) return Result.UNKNOWN_DEVICE
+        if (takeOver || state.playing) markUsed(userId, deviceId)
         val previous = profile.activeDeviceId
         if (previous != deviceId) {
             if (!takeOver) return Result.OK
@@ -134,18 +166,20 @@ object PlaybackHub {
         val target = targetId ?: profile.activeDeviceId ?: return Result.NO_ACTIVE_DEVICE
         if (target !in profile.devices) return Result.UNKNOWN_DEVICE
         if (command.type !in COMMANDS) return Result.BAD_COMMAND
-        if (command.playlist != null && !MusicService.isListId(command.playlist.id)) return Result.BAD_COMMAND
+        if (command.playlist != null && !YouTubeIds.isListId(command.playlist.id)) return Result.BAD_COMMAND
+        if (command.type == "load" && command.video == null) return Result.BAD_COMMAND
+        markUsed(userId, target)
         if (command.type == "load") {
             // Playing a video on a device makes it the active one
-            if (command.video == null) return Result.BAD_COMMAND
+            val video = command.video!!
             val previous = profile.activeDeviceId
             if (previous != null && previous != target) send(profile, previous, ConnectCommand(type = "pause"))
             profile.activeDeviceId = target
             profile.state = PlaybackState(
-                video = command.video, position = command.position ?: 0.0,
+                video = video, position = command.position ?: 0.0,
                 playing = command.play ?: true, updatedAt = clock()
             )
-            dequeue(userId, command.video.videoId)
+            dequeue(userId, video.videoId)
             broadcast(profile)
         }
         send(profile, target, command)
@@ -162,6 +196,7 @@ object PlaybackHub {
     fun transfer(userId: Int, targetId: String, play: Boolean?): Result = synchronized(lock) {
         val profile = profiles[userId] ?: return Result.UNKNOWN_DEVICE
         if (targetId !in profile.devices) return Result.UNKNOWN_DEVICE
+        markUsed(userId, targetId)
         val previous = profile.activeDeviceId
         if (previous == targetId) {
             play?.let { send(profile, targetId, ConnectCommand(type = if (it) "play" else "pause")) }
@@ -212,9 +247,38 @@ object PlaybackHub {
     private fun queueOf(userId: Int): List<QueueItem> = runCatching { QueueRepository.list(userId) }.getOrDefault(emptyList())
     private fun dequeue(userId: Int, videoId: String) { runCatching { QueueRepository.removeVideo(userId, videoId) } }
 
+    private fun markUsed(userId: Int, deviceId: String) {
+        val devices = lastUsed.getOrPut(userId) { LinkedHashMap() }
+        devices.remove(deviceId) // re-added at the end: the first is the longest unused
+        devices[deviceId] = clock()
+        if (devices.size > REMEMBERED_DEVICES) devices.remove(devices.keys.first())
+    }
+
+    private fun idleDevices(profile: Profile): Set<String> {
+        val used = lastUsed[profile.userId].orEmpty()
+        val limit = clock() - IDLE_AFTER_MS
+        return profile.devices.filter { (id, d) -> d.kind != "tv" && (used[id] ?: 0) <= limit }.keys.toSet()
+    }
+
+    /** What [viewer] is shown: idle devices are left out, except itself */
+    private fun snapshotFor(all: ConnectSnapshot, idle: Set<String>, viewer: String?): ConnectSnapshot {
+        val left = idle - setOfNotNull(viewer)
+        if (left.isEmpty()) return all
+        val activeLeft = all.activeDeviceId in left
+        return all.copy(
+            devices = all.devices.filterNot { it.id in left },
+            activeDeviceId = all.activeDeviceId.takeUnless { activeLeft },
+            state = if (activeLeft) all.state?.copy(playing = false) else all.state,
+        )
+    }
+
     private fun broadcast(profile: Profile) {
-        val event = sse("snapshot", json.encodeToString(snapshotOf(profile)))
-        profile.devices.values.forEach { it.connection.events.trySend(event) }
+        val all = snapshotOf(profile)
+        val idle = idleDevices(profile)
+        profile.hidden = idle
+        profile.devices.forEach { (id, device) ->
+            device.connection.events.trySend(sse("snapshot", json.encodeToString(snapshotFor(all, idle, id))))
+        }
     }
 
     private fun send(profile: Profile, deviceId: String, command: ConnectCommand) {

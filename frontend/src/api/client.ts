@@ -466,6 +466,8 @@ export const connectApi = {
     api.get<import('../connect/types').ConnectSnapshot>('/connect').then(r => r.data),
   report: (deviceId: string, state: Omit<import('../connect/types').PlaybackState, 'updatedAt'>, takeOver: boolean) =>
     api.post('/connect/state', { deviceId, state, takeOver }),
+  /** This device is being used: keep it in the other devices' lists */
+  active: (deviceId: string) => api.post('/connect/active', { deviceId }),
   command: (command: import('../connect/types').ConnectCommand, deviceId?: string) =>
     api.post('/connect/command', { deviceId, command }),
   transfer: (deviceId: string, play?: boolean) =>

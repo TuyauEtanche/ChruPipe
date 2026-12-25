@@ -2,8 +2,8 @@ package com.chrupipe.features.subscription
 
 import com.chrupipe.services.youtube.rethrowGateRefusal
 import com.chrupipe.models.*
-import com.chrupipe.services.ExtractorService
-import com.chrupipe.services.HomeRecommender
+import com.chrupipe.services.youtube.ChannelLookup
+import com.chrupipe.features.video.HomeRecommender
 import io.ktor.http.*
 import io.ktor.server.application.*
 import io.ktor.server.request.*
@@ -61,7 +61,7 @@ fun Route.subscriptionRoutes() {
                         .mapNotNull { request ->
                             val url = request.channelUrl.trim()
                             try {
-                                val channel = ExtractorService.getChannel(url)
+                                val channel = ChannelLookup.getChannel(url)
                                 SubscribeRequest(
                                     channelId = channel.id,
                                     channelName = channel.name,

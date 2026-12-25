@@ -858,7 +858,7 @@ ChruPipe/
 │       ├── plugins/                 Ktor plugin configs (CORS, routing, etc.)
 │       ├── routes/                  API route handlers
 │       ├── services/
-│       │   └── YouTubeService.kt    All NewPipeExtractor calls
+│       │   └── youtube/             Shared YouTube reading (videos, channels, ids)
 │       ├── database/
 │       │   ├── tables/              SQLite table definitions
 │       │   └── repositories/       Database CRUD operations

@@ -1,8 +1,7 @@
-package com.chrupipe.routes
+package com.chrupipe.features.video
 
-import com.chrupipe.features.music.MusicService
-import com.chrupipe.services.PlaylistContextDto
-import com.chrupipe.services.PlaylistContextStore
+import com.chrupipe.services.youtube.YouTubeIds
+import com.chrupipe.routes.userId
 import io.ktor.http.*
 import io.ktor.server.application.*
 import io.ktor.server.request.*
@@ -19,7 +18,7 @@ fun Route.playlistContextRoutes() {
     route("/playlist-context/{id}") {
         put {
             val id = call.parameters["id"].orEmpty()
-            if (!MusicService.isListId(id)) return@put call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Invalid playlist id"))
+            if (!YouTubeIds.isListId(id)) return@put call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Invalid playlist id"))
             val context = call.receive<PlaylistContextDto>()
             val problem = PlaylistContextStore.problem(context) ?: if (context.id != id) "The id does not match" else null
             if (problem != null) return@put call.respond(HttpStatusCode.BadRequest, mapOf("error" to problem))
@@ -28,7 +27,7 @@ fun Route.playlistContextRoutes() {
         }
         get {
             val id = call.parameters["id"].orEmpty()
-            if (!MusicService.isListId(id)) return@get call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Invalid playlist id"))
+            if (!YouTubeIds.isListId(id)) return@get call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Invalid playlist id"))
             val context = PlaylistContextStore.get(call.userId, id)
                 ?: return@get call.respond(HttpStatusCode.NotFound, mapOf("error" to "No playlist is playing"))
             call.respond(context)

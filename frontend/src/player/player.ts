@@ -82,8 +82,8 @@ const links = new Map<string, { url: string; at: number }>()
 /** Songs downloaded into memory: song id → blob: link */
 const downloaded = new Map<string, string>()
 const downloading = new Map<string, Promise<string>>()
-/** Songs being fetched ahead of time (not tapped), with the way to stop them */
-const prefetching = new Map<string, AbortController>()
+/** The way to stop each song download that is under way */
+const downloadStops = new Map<string, AbortController>()
 /**
  * A tapped song playing from the stream while its memory copy downloads. It
  * moves to the memory copy (same spot) only when needed: the stream stalls,
@@ -265,6 +265,9 @@ function onTimeUpdate() {
   if (swapping) return
   const now = Date.now()
   sleep.check()
+  // A new track is still being looked up: the element plays the last one, whose time says nothing about the new one.
+  // Judged by the new one's length it would look finished, and the queue would run through to its end.
+  if (!attached) return
   // Jump over sponsor parts and the like (SponsorBlock)
   let t = a.currentTime
   const real = realDuration()
@@ -311,6 +314,7 @@ function onTimeUpdate() {
 function onError() {
   const a = el()
   if (!a.src || a.src === SILENT || !loadedId) return
+  if (loadingToken === loadToken) return // the last track broke while the new one is being looked up
   const track = selectCurrentTrack(get())
   if (!track || track.id !== loadedId) return
   if (kindOf(track) === 'podcast') { void recoverStream(track); return }
@@ -534,6 +538,7 @@ function cancelRecovery(resumeAt: number) {
  * instead of moving on; the second time at the same spot it's accepted.
  */
 async function onEnded() {
+  if (!attached) return // the last track ran out while the new one is being looked up
   const track = selectCurrentTrack(get())
   if (track && kindOf(track) === 'podcast' && track.id === loadedId && audio) {
     const file = fromPublisher(audio.src) && Number.isFinite(audio.duration) ? audio.duration : 0
@@ -692,16 +697,17 @@ function onCopyRemoved(id: string) {
 }
 
 /** Downloads the whole song into memory; resolves to a blob: link */
-function download(id: string, ahead = false): Promise<string> {
+function download(id: string): Promise<string> {
   const ready = downloaded.get(id)
   if (ready) return Promise.resolve(ready)
   const pending = downloading.get(id)
   if (pending) return pending
   const controller = new AbortController()
-  if (ahead) prefetching.set(id, controller)
+  downloadStops.set(id, controller)
   const job = (async () => {
     const saved = await fromDevice(id)
     if (saved) return saved
+    if (controller.signal.aborted) throw new Error('Stopped') // skipped already: don't even look it up
     let lastError: unknown
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
@@ -725,21 +731,23 @@ function download(id: string, ahead = false): Promise<string> {
     throw lastError
   })()
   downloading.set(id, job)
-  const finished = () => { downloading.delete(id); if (prefetching.get(id) === controller) prefetching.delete(id) }
+  const finished = () => { if (downloading.get(id) === job) downloading.delete(id); if (downloadStops.get(id) === controller) downloadStops.delete(id) }
   job.then(finished, finished)
   return job
 }
 
 /**
- * A song the user just started gets the whole connection: any song being
- * fetched ahead is stopped (the right one is fetched again afterwards).
+ * A song that was just started gets the whole connection: the download of any
+ * other song is stopped, both one fetched ahead (the right one is fetched
+ * again afterwards) and one that was started and then skipped.
  */
-function cancelPrefetchesExcept(id: string) {
-  for (const [other, controller] of prefetching) {
+function cancelDownloadsExcept(id: string) {
+  for (const [other, controller] of downloadStops) {
     if (other === id) continue
-    musicLog('prefetch cancelled', { song: other, for: id })
+    musicLog('download stopped', { song: other, for: id })
     controller.abort()
-    prefetching.delete(other)
+    downloadStops.delete(other)
+    downloading.delete(other) // coming back to it starts afresh
   }
 }
 
@@ -769,6 +777,51 @@ async function songSource(id: string): Promise<{ url: string; wait: 'ready' | 'd
   if (result === 'timeout') return { url: await songLink(id), wait: 'timeout' }
   if (result === null) return { url: await songLink(id), wait: 'failed' }
   return { url: result, wait: 'downloaded' }
+}
+
+/** A jump this close to the saved position worked */
+const JUMP_SLACK_S = 3
+/** A refused jump is tried again, at least this far apart: the stream may not be ready yet */
+const JUMP_RETRY_MS = 1000
+/** Counted in tries, not in time, so a pause or a slow seek uses none up */
+const JUMP_REPEATS = 10
+/** Stops waiting for the jump to a saved position: the listener moved by themselves */
+let settleJump: (() => void) | null = null
+
+/**
+ * Jumps to where the track was left. Safari can drop a jump made this early and
+ * play from the start, so the time is checked once it plays, and nothing is saved
+ * until then: the start must not overwrite the saved position.
+ */
+function jumpToSaved(a: HTMLAudioElement, startAt: number, track: MusicTrack, token: number) {
+  let repeats = 0
+  let lastJump = 0
+  const settle = () => {
+    a.removeEventListener('timeupdate', check)
+    if (settleJump === settle) settleJump = null
+    if (token === loadToken) attached = { id: track.id, kind: kindOf(track) }
+  }
+  const check = () => {
+    if (token !== loadToken) { settle(); return }
+    if ((a.paused && !a.ended) || a.seeking || a.readyState < 1) return
+    // A file shorter than the saved position: the jump lands at its end
+    const target = a.duration > 0 ? Math.min(startAt, a.duration) : startAt
+    if (a.currentTime >= target - JUMP_SLACK_S) { settle(); return }
+    const now = Date.now()
+    const lost = { song: track.id, startAt, at: a.currentTime }
+    if (now - lastJump < JUMP_RETRY_MS) return
+    if (repeats >= JUMP_REPEATS) { musicLog('resume jump failed', lost); settle(); return }
+    repeats++
+    lastJump = now
+    musicLog('resume jump lost', lost)
+    a.currentTime = startAt
+  }
+  a.addEventListener('loadedmetadata', () => {
+    if (token !== loadToken) return
+    a.currentTime = startAt
+    settleJump = settle
+    a.addEventListener('timeupdate', check)
+  }, { once: true })
 }
 
 /** Loads the song into the audio element, and starts it when `play` */
@@ -821,18 +874,20 @@ async function load(track: MusicTrack, play: boolean, startAt = 0, isRetry = fal
     else if (retried) { url = await songLink(track.id); wait = 'retry' }
     else if (play) {
       // Playing now: the memory copy when there is one, otherwise the stream right away while the copy downloads
-      cancelPrefetchesExcept(track.id)
+      cancelDownloadsExcept(track.id)
       const local = await localCopy(track.id)
+      if (token !== loadToken) return // skipped already: don't even look it up
       if (local) { url = local; wait = 'ready' }
       else {
         const copy = download(track.id)
         url = await songLink(track.id)
+        if (token !== loadToken) return
         wait = 'stream'
         streamMusic = { id: track.id, token, want: null }
         copy.then(() => { if (streamMusic?.token === token && streamMusic.want) swapToMemory(streamMusic.want) }, () => {})
       }
     }
-    else { cancelPrefetchesExcept(track.id); const source = await songSource(track.id); url = source.url; wait = source.wait }
+    else { cancelDownloadsExcept(track.id); const source = await songSource(track.id); url = source.url; wait = source.wait }
     const from = url.startsWith('blob:') ? 'memory' : 'stream'
     // wait: ready (already downloaded), downloaded (waited for it), timeout (the DOWNLOAD_WAIT_MS wait ran out), failed
     musicLog('source', { song: track.id, from, wait, timeoutFired: wait === 'timeout', ms: Date.now() - started })
@@ -849,11 +904,7 @@ async function load(track: MusicTrack, play: boolean, startAt = 0, isRetry = fal
       registerLockScreenButtons()
     } else if (streaming) void probeStream(url, track.id, token)
     if (startAt > 0) {
-      a.addEventListener('loadedmetadata', () => { a.currentTime = startAt }, { once: true })
-      // Only after the jump to startAt: until then the time reads 0
-      a.addEventListener('loadedmetadata', () => {
-        if (token === loadToken) attached = { id: track.id, kind: kindOf(track) }
-      }, { once: true })
+      jumpToSaved(a, startAt, track, token)
     } else {
       attached = { id: track.id, kind: kindOf(track) }
     }
@@ -936,7 +987,7 @@ async function prefetchNext() {
     const episode = queue[n]
     void savedEpisode(episode.id).then(saved => saved ?? streamSource(episode)).catch(() => {})
   }
-  else if (n >= 0 && n !== index) await download(queue[n].id, true).catch(() => {})
+  else if (n >= 0 && n !== index) await download(queue[n].id).catch(() => {})
   freeOldSongs()
 }
 
@@ -1259,6 +1310,7 @@ export async function next(auto = false) {
     // End of the queue: stop at the start of the last song
     const a = el()
     pauseDeliberately()
+    settleJump?.()
     a.currentTime = 0
     set({ playing: false, resumeAt: 0, position: 0 })
     return
@@ -1269,6 +1321,7 @@ export async function next(auto = false) {
   if (n === index && loadedId === track.id) {
     // Repeat one
     endedAtRealEnd = null
+    settleJump?.()
     el().currentTime = 0
     if (!auto) wantPlay = true
     if (wantPlay) await tryPlay()
@@ -1374,6 +1427,7 @@ export function seek(seconds: number) {
   finished = null
   if (document.hidden) seekedWhileHidden = true
   musicLog('seek', { to: seconds, hidden: document.hidden })
+  settleJump?.()
   a.currentTime = Math.min(Math.max(0, seconds), Math.max(0, duration - 0.25))
   streamPos = a.currentTime
   set({ position: a.currentTime })

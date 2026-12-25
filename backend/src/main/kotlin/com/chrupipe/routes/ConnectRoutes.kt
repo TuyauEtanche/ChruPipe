@@ -25,6 +25,9 @@ data class TransferRequest(val deviceId: String, val play: Boolean? = null)
 @Serializable
 data class RenameDeviceRequest(val deviceId: String, val name: String)
 
+@Serializable
+data class ActiveDeviceRequest(val deviceId: String)
+
 private val deviceIdPattern = Regex("^[A-Za-z0-9_-]{8,64}$")
 private const val HEARTBEAT_MS = 20_000L
 
@@ -37,6 +40,7 @@ private const val HEARTBEAT_MS = 20_000L
  *   POST /connect/command   { deviceId?, command }       (no deviceId: the active device)
  *   POST /connect/transfer  { deviceId, play? }
  *   POST /connect/rename    { deviceId, name }
+ *   POST /connect/active    { deviceId }                  (the device is being used)
  */
 fun Route.connectRoutes() {
     route("/connect") {
@@ -60,7 +64,8 @@ fun Route.connectRoutes() {
                     flush()
                     while (true) {
                         // A comment every 20 s keeps proxies (nginx, Funnel) from closing an idle stream
-                        val event = withTimeoutOrNull(HEARTBEAT_MS) { connection.events.receive() } ?: ": ping\n\n"
+                        val event = withTimeoutOrNull(HEARTBEAT_MS) { connection.events.receive() }
+                            ?: ": ping\n\n".also { PlaybackHub.refresh(connection.userId) }
                         writeStringUtf8(event)
                         flush()
                     }
@@ -70,6 +75,13 @@ fun Route.connectRoutes() {
             } finally {
                 PlaybackHub.disconnect(connection)
             }
+        }
+
+        post("/active") {
+            val request = call.receive<ActiveDeviceRequest>()
+            if (!deviceIdPattern.matches(request.deviceId)) return@post call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Invalid device id"))
+            PlaybackHub.active(call.userId, request.deviceId)
+            call.respond(HttpStatusCode.NoContent)
         }
 
         post("/state") {

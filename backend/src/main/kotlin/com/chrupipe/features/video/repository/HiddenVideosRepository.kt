@@ -1,8 +1,8 @@
-package com.chrupipe.database.repositories
+package com.chrupipe.features.video.repository
 
-import com.chrupipe.database.tables.HiddenVideosTable
-import com.chrupipe.models.HiddenVideo
-import com.chrupipe.models.HideVideoRequest
+import com.chrupipe.features.video.HiddenVideo
+import com.chrupipe.features.video.HiddenVideosTable
+import com.chrupipe.features.video.HideVideoRequest
 import org.jetbrains.exposed.sql.*
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.inList

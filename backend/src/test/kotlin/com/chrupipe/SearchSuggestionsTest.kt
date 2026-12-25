@@ -1,6 +1,6 @@
 package com.chrupipe
 
-import com.chrupipe.services.ExtractorService
+import com.chrupipe.features.search.VideoSearch
 import io.ktor.client.request.*
 import io.ktor.client.statement.*
 import io.ktor.http.*
@@ -10,28 +10,28 @@ import kotlin.test.*
 class SearchSuggestionsTest {
 
     private val calls = mutableListOf<Pair<String, String>>()
-    private val original = ExtractorService.suggestionSource
+    private val original = VideoSearch.suggestionSource
 
-    @AfterTest fun restore() { ExtractorService.suggestionSource = original; calls.clear() }
+    @AfterTest fun restore() { VideoSearch.suggestionSource = original; calls.clear() }
 
     private fun fake(result: (String) -> List<String>) {
-        ExtractorService.suggestionSource = { service, q -> calls += service to q; result(q) }
+        VideoSearch.suggestionSource = { service, q -> calls += service to q; result(q) }
     }
 
     @Test
     fun `short or blank queries make no request`() {
         fake { listOf("x") }
-        assertEquals(emptyList(), ExtractorService.suggestions(""))
-        assertEquals(emptyList(), ExtractorService.suggestions("  a "))
+        assertEquals(emptyList(), VideoSearch.suggestions(""))
+        assertEquals(emptyList(), VideoSearch.suggestions("  a "))
         assertTrue(calls.isEmpty())
     }
 
     @Test
     fun `results are trimmed, deduplicated and capped`() {
         fake { q -> listOf(" $q one ", "$q one", "", "  ") + (2..20).map { "$q $it" } }
-        val out = ExtractorService.suggestions("lofi", "youtube")
+        val out = VideoSearch.suggestions("lofi", "youtube")
         assertEquals("lofi one", out.first())
-        assertEquals(ExtractorService.SUGGESTION_LIMIT, out.size)
+        assertEquals(VideoSearch.SUGGESTION_LIMIT, out.size)
         assertEquals(out.distinct(), out)
         assertEquals(listOf("youtube" to "lofi"), calls)
     }
@@ -39,8 +39,8 @@ class SearchSuggestionsTest {
     @Test
     fun `very long queries are cut before they reach the source`() {
         fake { emptyList() }
-        ExtractorService.suggestions("a".repeat(500))
-        assertEquals(ExtractorService.SUGGESTION_MAX_CHARS, calls.single().second.length)
+        VideoSearch.suggestions("a".repeat(500))
+        assertEquals(VideoSearch.SUGGESTION_MAX_CHARS, calls.single().second.length)
     }
 
     @Test

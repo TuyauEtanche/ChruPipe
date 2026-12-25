@@ -1,6 +1,5 @@
-package com.chrupipe.util
+package com.chrupipe.features.video
 
-import com.chrupipe.models.PopularPage
 import com.chrupipe.models.VideoModel
 import java.security.MessageDigest
 

@@ -91,7 +91,7 @@ Every milestone: owner authorization before starting, review gate at the end, do
 - Baseline as of 2026-12-09 for this exact tree: frontend 53 files / 427 pass, `tsc` clean; backend 390 tests, 1 known failure (`FeedAndDownloadsTest` path); `LibraryApiTest` intermittent.
 
 ### 15.2 General acceptance rules
-Focused tests after each change, full suites at each milestone end; new behaviour has a test that fails without it; no new dependency without a stated need; record exact results and known failures in the handoff; device/live claims only with a recorded run; CI (`build_check.yml`, Linux) green before any release.
+Focused tests after each change, full suites at each milestone end; new behaviour has a test that fails without it; new packages follow decision 0016; record exact results and known failures in the handoff; device/live claims only with a recorded run; CI (`build_check.yml`, Linux) green before any release.
 
 ### 15.3 Safe Git checkpoint plan [R] (a proposal; the agreed integration path for M5.1a/M5.1b is the isolated `feature/m5-1b` worktree described in "Current status and branch scope"; this plan was not executed as written)
 State [V]: HEAD `1cb5e80`; staged: two renames (`connectSheet.ts` → `connectSheetState.ts`, `connectSheet.test.ts` → `connectSheetState.test.ts`; the test also has unstaged edits); 23 modified tracked files (+740/−83); untracked: podcast backend (8 main files + `services/podcast/`), backend tests (`SearchSuggestionsTest`, `StreamProxyRangeTest`, `podcast/`, `src/test/resources/`), frontend new modules/tests (M2, M3, M4a), `frontend/smoke/`, `docs/`.

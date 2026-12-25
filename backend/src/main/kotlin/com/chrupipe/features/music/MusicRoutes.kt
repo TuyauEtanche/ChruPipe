@@ -11,6 +11,7 @@ import io.ktor.server.routing.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.chrupipe.routes.userId
+import com.chrupipe.services.youtube.YouTubeIds
 
 /**
  * The Music tab (YouTube Music):
@@ -43,7 +44,7 @@ fun Route.musicRoutes() {
 
         get("/collection") {
             val url = call.parameters["url"].orEmpty()
-            if (MusicService.playlistIdOf(url) == null) {
+            if (YouTubeIds.playlistIdOf(url) == null) {
                 return@get call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Not a YouTube album or playlist link"))
             }
             val result = withContext(Dispatchers.IO) { runCatching { MusicService.collection(url) } }
@@ -55,7 +56,7 @@ fun Route.musicRoutes() {
 
         get("/radio/{id}") {
             val id = call.parameters["id"].orEmpty()
-            if (!MusicService.isVideoId(id)) {
+            if (!YouTubeIds.isVideoId(id)) {
                 return@get call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Invalid song id"))
             }
             val result = withContext(Dispatchers.IO) { runCatching { MusicService.radio(id) } }
@@ -218,7 +219,7 @@ fun Route.musicLibraryRoutes() {
                 if (!MusicLibraryRepository.save(call.userId, collection)) {
                     call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Not a YouTube album or playlist link"))
                 } else {
-                    call.respond(HttpStatusCode.Created, mapOf("saved" to MusicService.playlistIdOf(collection.url)))
+                    call.respond(HttpStatusCode.Created, mapOf("saved" to YouTubeIds.playlistIdOf(collection.url)))
                 }
             }
         }
