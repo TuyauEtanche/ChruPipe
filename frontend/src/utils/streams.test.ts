@@ -1,11 +1,9 @@
-/// <reference types="vite/client" />
 import { describe, expect, it } from 'vitest'
 import {
   getPlayableHlsQualities, isHlsSource, normalizePreferredQuality, pickDefaultStream,
-  pickDownloadStreams, pickPreferredHlsLevel, pickStartStream, pickProgressiveFallback, proxyMediaUrl, watchPath,
+  pickDownloadStreams, pickPreferredHlsLevel, pickProgressiveFallback, proxyMediaUrl, watchPath,
 } from './playback'
 import type { StreamModel, StreamUrl } from '../types'
-import watchSource from '../features/video/watch/useWatchSource.ts?raw'
 
 const v = (quality: string, over: Partial<StreamUrl> = {}): StreamUrl => ({
   url: `https://v/${quality}${over.isVideoOnly ? '-vo' : ''}`, quality, format: 'MPEG_4', isVideoOnly: false, ...over,
@@ -133,28 +131,5 @@ describe('default stream', () => {
     expect(pickDefaultStream(stream({ service: 'peertube', hlsUrl: 'https://p/m.m3u8' }), '720p'))
       .toEqual({ stream: null, useHls: true, hlsUrl: 'https://p/m.m3u8' })
     expect(pickDefaultStream(stream({ service: 'peertube' }), '720p').stream).toBeNull()
-  })
-})
-
-describe('what a newly opened video starts with', () => {
-  const english = a({ url: 'https://a/en', audioLanguage: 'en' })
-  const french = a({ url: 'https://a/fr', audioLanguage: 'fr', audioTrackType: 'DUBBED' })
-  const hls = stream({ hlsUrl: 'https://h/master.m3u8', videoStreams: [v('720p')], audioStreams: [english, french] })
-  const mp4 = stream({ videoStreams: [v('720p')], audioStreams: [english, french] })
-  const prefs = { preferredQuality: '720p', backgroundAudio: true, audioLanguages: ['fr'] }
-
-  it('background audio: the sound only, in the preferred language, for HLS and MP4 videos', () => {
-    for (const s of [hls, mp4]) {
-      expect(pickStartStream(s, prefs)).toEqual({ stream: french, useHls: false, hlsUrl: null })
-    }
-  })
-  it('off, or with no separate sound, the usual pick', () => {
-    expect(pickStartStream(hls, { ...prefs, backgroundAudio: false })).toEqual(pickDefaultStream(hls, '720p'))
-    const silent = stream({ videoStreams: [v('720p')] })
-    expect(pickStartStream(silent, prefs)).toEqual(pickDefaultStream(silent, '720p'))
-  })
-  it('is what the Watch page uses on load', () => {
-    expect(watchSource).toContain('pickStartStream(stream, {')
-    expect(watchSource).toContain('backgroundAudio: useAppStore.getState().backgroundAudioMode')
   })
 })

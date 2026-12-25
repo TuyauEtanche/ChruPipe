@@ -125,7 +125,7 @@ export default function Watch() {
   const {
     selectedStream, useHls, isYoutubeHls, playbackUrl, effectivePlaybackUrl, videoElementKey,
     hlsQualities, selectedHlsQuality, chooseHlsQuality, chooseStream,
-    hlsFallbackNotice, mediaError, backgroundAudioMode, pendingPlaybackPositionRef,
+    hlsFallbackNotice, mediaError, findingSound, backgroundAudioMode, pendingPlaybackPositionRef,
     handleError, handleVolumeChange, handleRateChange, handleBackgroundAudio,
   } = useWatchSource({ videoRef, stream, contentKey, reloadNonce, showRemote })
 
@@ -323,6 +323,8 @@ export default function Watch() {
                 />
               )}
             </video>
+          ) : findingSound ? (
+            <LoadingSpinner text="Loading audio..." />
           ) : (
             <div className="flex items-center justify-center h-full text-neutral-400">
               No playable stream found
