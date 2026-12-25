@@ -79,6 +79,12 @@ export interface PodcastDirectoryShow {
   youtubePlaylistId?: string | null
 }
 
+/** An episode of a followed show, as Music Home lists it */
+export interface PodcastFollowedEpisode {
+  showId: number
+  episode: PodcastEpisode
+}
+
 export interface PodcastEpisodePage {
   showId: number
   generation: number

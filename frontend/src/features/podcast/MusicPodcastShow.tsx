@@ -6,7 +6,7 @@
  * the video player instead.
  */
 import { isPublisherAudio } from '../../music/playbackKind'
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useParams } from 'react-router-dom'
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Loader2, WifiOff } from 'lucide-react'
@@ -18,24 +18,24 @@ import { ErrorMessage, LoadingSpinner } from '../../components/common'
 import { thumbnailUrl } from '../../utils/playback'
 import { playTracks, toggle } from '../../music/player'
 import { selectCurrentTrack, useMusicStore } from '../../music/useMusicStore'
-import { episodeTrack } from './podcast'
-import { EpisodeRow, savedEpisodeState, useWatchEpisode, type EpisodeRowProps } from './PodcastParts'
+import { EpisodeRow, savedEpisodeState, type EpisodeRowProps } from './PodcastParts'
 import {
   REFRESH_POLL_MS, episodesComing, episodesJustArrived, findSubscription, stillGettingEpisodes, useFollowPodcast,
   usePodcastSubscriptions, useUnfollowPodcast,
 } from './podcastData'
 import {
-  EPISODE_FILTERS, EPISODE_SORTS, episodeDownloadState, isNewEpisode, publishedLabel, shouldLoadMore, viewEpisodes,
-  type EpisodeDownload, type EpisodeView,
+  EPISODE_FILTERS, EPISODE_SORTS, isNewEpisode, publishedLabel, shouldLoadMore, viewEpisodes,
+  type EpisodeView,
 } from './podcastEpisodes'
 import { setAutoDownload, useAutoDownload, useEpisodeView } from './podcastPrefs'
 import { runAutoDownloadPass } from './autoDownload'
 import { markEpisodesPlayed } from './autoCleanup'
 import { episodeProgress } from './episodeProgress'
 import { ShowSettingsButton, ShowSettingsSheet } from './ShowSettingsSheet'
-import { removeSaved, saveSongs } from '../../offline/downloader'
+import { useEpisodeActions } from './useEpisodeActions'
+import { useProgressVersion } from './useProgressVersion'
 import { isAppleMobile, isHomeScreenApp } from '../../offline/helpers'
-import { offlineKey, type OfflineItem } from '../../offline/types'
+import type { OfflineItem } from '../../offline/types'
 import { useOfflineStore } from '../../offline/useOfflineStore'
 
 export default function MusicPodcastShow() {
@@ -151,15 +151,6 @@ function returnToButton(wrapper: React.RefObject<HTMLSpanElement | null>): React
   return { get current() { return wrapper.current?.querySelector<HTMLElement>('button[aria-label="Show settings"]') ?? null } }
 }
 
-/** Re-renders when saved progress changes (a played episode, a mark as played) */
-function useProgressVersion(): number {
-  const version = useRef(0)
-  return useSyncExternalStore(
-    listener => episodeProgress.onChange(() => { version.current++; listener() }),
-    () => version.current,
-  )
-}
-
 function Episodes({ show, sub, coming }: { show: PodcastShow; sub: PodcastSubscription; coming: boolean }) {
   const [view, setView] = useEpisodeView(show.id)
   const list = useInfiniteQuery({
@@ -172,15 +163,8 @@ function Episodes({ show, sub, coming }: { show: PodcastShow; sub: PodcastSubscr
     // A new follow: episodes arrive as the first fetch runs
     refetchInterval: coming ? REFRESH_POLL_MS : false,
   })
-  const current = useMusicStore(selectCurrentTrack)
-  const playing = useMusicStore(s => s.playing)
-  // Re-render as the playing episode moves, so its row's progress stays fresh
-  useMusicStore(s => (current?.kind === 'podcast' ? Math.floor(s.position / 15) : 0))
-  useProgressVersion()
-  const watch = useWatchEpisode()
+  const actions = useEpisodeActions()
   const qc = useQueryClient()
-  const owner = useOfflineStore(s => s.owner)
-  const items = useOfflineStore(s => s.items)
   const auto = useAutoDownload(show.id)
 
   // The first fetch just finished: the list may have been asked for mid-refresh and be empty (#88)
@@ -199,8 +183,6 @@ function Episodes({ show, sub, coming }: { show: PodcastShow; sub: PodcastSubscr
     if (auto && first) void runAutoDownloadPass({ showId: show.id, show }, { episodes: first })
   }, [auto, first, show.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const downloadOf = (e: PodcastEpisode): EpisodeDownload =>
-    episodeDownloadState(owner == null ? undefined : items[offlineKey(owner, 'song', e.videoId)])
   const shown = viewEpisodes(episodes, view, id => episodeProgress.get(id))
 
   // A filter that leaves little on screen loads the next page by itself, a few pages at most per action
@@ -222,36 +204,29 @@ function Episodes({ show, sub, coming }: { show: PodcastShow; sub: PodcastSubscr
     return <ErrorMessage message={stale ? 'The list changed.' : apiErrorMessage(list.error, "Couldn't load the episodes.")}
       onRetry={() => { if (stale) void qc.resetQueries({ queryKey: ['podcast-episodes', show.id] }); else void list.refetch() }} />
   }
-  const play = (episode: PodcastEpisode) => {
-    if (current?.id === episode.videoId) { void toggle(); return }
-    playTracks([episodeTrack(episode, show)], 0)
-  }
-  const keyOf = (e: PodcastEpisode) => (owner == null ? '' : offlineKey(owner, 'song', e.videoId))
-
   return (
     <EpisodeList
       episodes={shown}
       showTitle={show.title}
-      currentId={current?.id ?? null}
-      playing={playing}
+      currentId={actions.currentId}
+      playing={actions.playing}
       coming={coming}
       gettingEpisodes={stillGettingEpisodes(sub, episodes.length)}
       failed={sub.refresh.status === 'failed' && episodes.length === 0}
-      onPlay={play}
-      onWatch={e => watch(e.videoId, e.youtubeId ?? e.videoId)}
+      onPlay={e => actions.play(e, show)}
+      onWatch={actions.watch}
       view={view}
       onView={setView}
       filteredOut={episodes.length > 0 && shown.length === 0}
       rowInfo={e => ({
         isNew: isNewEpisode(e, sub.subscribedAt, episodeProgress.get(e.videoId), Date.now()),
         dateText: publishedLabel(e.publishedAt, e.publishedPrecision, new Date()),
-        download: downloadOf(e),
-        canDownload: owner != null,
-        // A failed copy is replaced by a fresh save
-        onDownload: () => { void saveSongs([episodeTrack(e, show)], { alone: true }) },
-        onRemoveDownload: () => { if (owner != null) void removeSaved(keyOf(e)) },
-        onMarkPlayed: () => markEpisodesPlayed([e]),
-        onMarkUnplayed: () => episodeProgress.reset(e.videoId),
+        download: actions.downloadOf(e),
+        canDownload: actions.canDownload,
+        onDownload: () => actions.download(e, show),
+        onRemoveDownload: () => actions.removeDownload(e),
+        onMarkPlayed: () => actions.markPlayed(e),
+        onMarkUnplayed: () => actions.markUnplayed(e),
       })}
       more={list.hasNextPage ? { loading: list.isFetchingNextPage, load: () => { void list.fetchNextPage() } } : null}
     />

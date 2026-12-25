@@ -9,7 +9,7 @@ import { Loader, Play } from 'lucide-react'
 import clsx from 'clsx'
 import { thumbnailUrl } from '../utils/playback'
 import { LibraryCover } from './LibraryParts'
-import { playFrom } from './playFrom'
+import { playFrom, sourceOf } from './playFrom'
 import type { LibraryItem } from './yourLibrary'
 
 /** The round red play button; `run` resolves when the music starts */
@@ -41,7 +41,8 @@ export function QuickTile({ item }: { item: LibraryItem }) {
       className="group relative flex h-14 items-center gap-2 overflow-hidden rounded-md bg-neutral-800 pr-2 transition-colors hover:bg-neutral-700 md:h-16">
       <LibraryCover item={item} className={clsx('h-14 w-14 shrink-0 md:h-16 md:w-16', item.kind !== 'artist' && '!rounded-none')} />
       <span className="line-clamp-2 min-w-0 flex-1 text-xs font-semibold md:text-sm">{item.title}</span>
-      <HoverPlay label={`Play ${item.title}`} run={() => playFrom(item.to)} className="!h-9 !w-9 shrink-0" />
+      {/* A podcast show has nothing to play from here */}
+      {sourceOf(item.to) && <HoverPlay label={`Play ${item.title}`} run={() => playFrom(item.to)} className="!h-9 !w-9 shrink-0" />}
     </Link>
   )
 }

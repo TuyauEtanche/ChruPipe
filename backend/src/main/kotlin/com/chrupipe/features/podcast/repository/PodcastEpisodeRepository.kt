@@ -5,6 +5,7 @@ import com.chrupipe.features.podcast.PodcastShowEpisodesTable
 import com.chrupipe.features.podcast.PodcastShowsTable
 import com.chrupipe.features.podcast.PodcastSubscriptionsTable
 import com.chrupipe.features.podcast.PodcastEpisodeModel
+import com.chrupipe.features.podcast.PodcastFollowedEpisode
 import com.chrupipe.features.podcast.source.*
 import com.chrupipe.services.youtube.*
 import com.chrupipe.database.readTransaction
@@ -38,6 +39,10 @@ object PodcastEpisodeRepository {
     /** A snapshot under half of at least this many visible episodes is suspicious */
     const val SHRINK_MIN_VISIBLE = 20
     private const val CHUNK = 400
+    /** "New" episodes: how long after the server first saw them, how many of one show, how many in all */
+    private const val NEW_DAYS = 7L
+    private const val NEW_PER_SHOW = 10
+    private const val NEW_MAX = 50
     /** Feed episode ids ([FEED_ID_PREFIX]); longer than a video id, so a video that starts alike isn't caught */
     private val FEED_IDS = LikePattern("rss\\_" + "_".repeat(8) + "%", '\\')
 
@@ -551,18 +556,73 @@ object PodcastEpisodeRepository {
         )
     }
 
+    /** The memberships of the shows this profile follows */
+    private fun followedMemberships(userId: Int): Join = PodcastShowEpisodesTable.join(
+        PodcastSubscriptionsTable, JoinType.INNER,
+        additionalConstraint = {
+            (PodcastShowEpisodesTable.showId eq PodcastSubscriptionsTable.showId) and (PodcastSubscriptionsTable.userId eq userId)
+        },
+    )
+
+    /** [followedMemberships] with the shared episode facts, which [model] reads */
+    private fun followedEpisodes(userId: Int): Join = followedMemberships(userId).join(
+        PodcastEpisodesTable, JoinType.INNER,
+        additionalConstraint = { PodcastShowEpisodesTable.videoId eq PodcastEpisodesTable.videoId },
+    )
+
     /** One episode of a show this profile follows, as the list gives it; null otherwise, whether it exists or not */
-    fun followed(userId: Int, episodeId: String): PodcastEpisodeModel? = readTransaction {
+    fun followed(userId: Int, episodeId: String): PodcastEpisodeModel? =
+        followedByIds(userId, listOf(episodeId)).firstOrNull()?.episode
+
+    /**
+     * The episodes among [episodeIds] that are in shows this profile follows, in the order asked; the others are
+     * left out, whether they exist or not.
+     */
+    fun followedByIds(userId: Int, episodeIds: List<String>): List<PodcastFollowedEpisode> = readTransaction {
         val p = PodcastShowEpisodesTable
-        p.join(PodcastEpisodesTable, JoinType.INNER, additionalConstraint = { p.videoId eq PodcastEpisodesTable.videoId })
-            .join(PodcastSubscriptionsTable, JoinType.INNER, additionalConstraint = {
-                (p.showId eq PodcastSubscriptionsTable.showId) and (PodcastSubscriptionsTable.userId eq userId)
-            })
-            .selectAll().where { p.videoId eq episodeId }
+        val best = followedEpisodes(userId)
+            .selectAll().where { p.videoId inList episodeIds }
             // A show that still lists it, and among those the one whose feed text is known
             .orderBy(p.hidden to SortOrder.ASC, p.feedDescription.isNull() to SortOrder.ASC, p.id to SortOrder.ASC)
-            .limit(1)
-            .firstOrNull()
-            ?.let { model(it, includeAll = false) }
+            .toList()
+            .distinctBy { it[p.videoId] }
+            .associateBy { it[p.videoId] }
+        episodeIds.mapNotNull { id -> best[id]?.let { PodcastFollowedEpisode(it[p.showId], model(it, includeAll = false)) } }
+    }
+
+    /**
+     * What the followed shows published lately, newest first: first seen after this profile followed and within
+     * [NEW_DAYS] days, with a publish date (when known) at most a day older than that. The same limits as
+     * `isNewEpisode` in the frontend's podcastEpisodes.ts. Whether it was played is not decided here: progress on
+     * the device is newer than the server's.
+     */
+    fun newFor(userId: Int, now: LocalDateTime): List<PodcastFollowedEpisode> = readTransaction {
+        val p = PodcastShowEpisodesTable
+        val since = now.minusDays(NEW_DAYS)
+        val oldest = now.toLocalDate().minusDays(NEW_DAYS + 1)
+        val perShow = HashMap<Int, Int>()
+        // Only what is needed to choose: a show that just switched to its feed has hundreds of rows with descriptions
+        val kept = followedMemberships(userId)
+            .select(p.id, p.showId, p.videoId, p.firstSeenAt, p.publishedAt, PodcastSubscriptionsTable.subscribedAt)
+            .where { (p.hidden eq false) and (p.firstSeenAt greaterEq since) }
+            .toList()
+            .filter { row ->
+                val seen = row[p.firstSeenAt]
+                val published = row[p.publishedAt]
+                seen != null && seen.isAfter(row[PodcastSubscriptionsTable.subscribedAt]) &&
+                    (published == null || !published.isBefore(oldest))
+            }
+            .sortedWith(
+                compareByDescending<ResultRow> { it[p.firstSeenAt] }
+                    .thenByDescending { it[p.publishedAt] }
+                    .thenBy { it[p.id] },
+            )
+            .distinctBy { it[p.videoId] }
+            .filter { perShow.merge(it[p.showId], 1, Int::plus)!! <= NEW_PER_SHOW }
+            .take(NEW_MAX)
+            .map { it[p.id] }
+        if (kept.isEmpty()) return@readTransaction emptyList()
+        val full = followedEpisodes(userId).selectAll().where { p.id inList kept }.associateBy { it[p.id] }
+        kept.mapNotNull { id -> full[id]?.let { PodcastFollowedEpisode(it[p.showId], model(it, includeAll = false)) } }
     }
 }

@@ -2,11 +2,13 @@
  * Podcasts in ChruPipe Music: the server data the screens share (followed
  * shows, follow and unfollow). Each profile has its own follows.
  */
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { podcastApi, type FollowBody } from './api'
 import type { PodcastSubscription } from './types'
 
 export const PODCAST_SUBSCRIPTIONS = ['podcast-subscriptions'] as const
+export const PODCAST_NEW_EPISODES = ['podcast-new-episodes'] as const
+export const PODCAST_EPISODES_BY_ID = ['podcast-episodes-by-id'] as const
 
 /** While a followed show's first episode fetch is waiting or running, ask again this often */
 export const REFRESH_POLL_MS = 5_000
@@ -18,6 +20,23 @@ export function usePodcastSubscriptions() {
     staleTime: 60_000,
     // While a new follow's first episode fetch runs, keep asking how it's going
     refetchInterval: q => (q.state.data?.some(episodesComing) ? REFRESH_POLL_MS : false),
+  })
+}
+
+/** Home's "New episodes"; nothing to ask when nothing is followed */
+export function useNewEpisodes(follows: boolean) {
+  return useQuery({ queryKey: PODCAST_NEW_EPISODES, queryFn: podcastApi.newEpisodes, staleTime: 60_000, enabled: follows })
+}
+
+/** Home's "Continue listening": details of the started episodes. Only which ids matter, not their order. */
+export function useEpisodesById(ids: string[]) {
+  const sorted = [...ids].sort()
+  return useQuery({
+    queryKey: [...PODCAST_EPISODES_BY_ID, sorted],
+    queryFn: () => podcastApi.episodesByIds(sorted),
+    staleTime: 60_000,
+    placeholderData: keepPreviousData,
+    enabled: sorted.length > 0,
   })
 }
 
@@ -33,6 +52,13 @@ export function episodesComing(sub: PodcastSubscription | null | undefined): boo
   return sub.refresh.refreshing || sub.refresh.queued || sub.refresh.status === 'never'
 }
 
+/** The follows, and what Home lists from them */
+function invalidateFollows(qc: QueryClient) {
+  qc.invalidateQueries({ queryKey: PODCAST_NEW_EPISODES })
+  qc.invalidateQueries({ queryKey: PODCAST_EPISODES_BY_ID })
+  return qc.invalidateQueries({ queryKey: PODCAST_SUBSCRIPTIONS })
+}
+
 export function useFollowPodcast() {
   const qc = useQueryClient()
   return useMutation({
@@ -42,7 +68,7 @@ export function useFollowPodcast() {
         old ? [sub, ...old.filter(s => s.showId !== sub.showId)] : [sub])
       qc.invalidateQueries({ queryKey: ['podcast-episodes', sub.showId] })
     },
-    onSettled: () => qc.invalidateQueries({ queryKey: PODCAST_SUBSCRIPTIONS }),
+    onSettled: () => invalidateFollows(qc),
   })
 }
 
@@ -54,7 +80,7 @@ export function useUnfollowPodcast() {
       qc.setQueryData<PodcastSubscription[]>(PODCAST_SUBSCRIPTIONS, old => old?.filter(s => s.showId !== showId))
       qc.removeQueries({ queryKey: ['podcast-episodes', showId] })
     },
-    onSettled: () => qc.invalidateQueries({ queryKey: PODCAST_SUBSCRIPTIONS }),
+    onSettled: () => invalidateFollows(qc),
   })
 }
 
