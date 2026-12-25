@@ -6,6 +6,12 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.76.11 — 2026-12-25
+
+- Fixed: songs, episodes, saving and downloads check each sound link with
+  YouTube before using it, and get a new one when YouTube would cut it off
+  after about a minute (#242).
+
 ## 2.76.7 — 2026-12-25
 
 - Fixed: after you send a video to another device, this one now shows where it

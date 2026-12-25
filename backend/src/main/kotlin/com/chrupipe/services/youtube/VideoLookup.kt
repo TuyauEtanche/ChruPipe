@@ -30,21 +30,66 @@ object VideoLookup {
      * The service is auto-detected from the URL.
      *
      * @param url Full content URL (e.g. YouTube watch URL, SoundCloud track URL)
-     */
-    /**
      * @param forMusic only the audio matters (the music player): YouTube's `next` request is skipped, which saves
      *  more than half the lookup time. The result has no related videos, chapters or channel details; it is cached
      *  apart from the full one (a full result is good for either).
+     * @param checkSound the sound links will be played or saved: see that YouTube serves them past the first MB
+     *  ([SoundLinkCheck]) and look the video up again if not
      */
-    fun getStreams(url: String, forMusic: Boolean = false): StreamModel {
+    fun getStreams(url: String, forMusic: Boolean = false, checkSound: Boolean = false): StreamModel {
         val lightKey = "music:$url"
-        (streamCache.get(url) ?: if (forMusic) streamCache.get(lightKey) else null)?.let {
-            streamLog.info("getStreams {} cached", extractId(url))
-            return it
+        val full = streamCache.get(url)
+        val cached = full ?: if (forMusic) streamCache.get(lightKey) else null
+        val key = if (full != null || (cached == null && !forMusic)) url else lightKey
+        if (cached != null) streamLog.info("getStreams {} cached", extractId(url))
+        if (checkSound && (cached == null || !streamCache.isChecked(key))) {
+            return checkedStreams(url, forMusic, key, cached)
         }
-        if (!forMusic) return extractStreams(url).also { streamCache.put(url, it) }
-        return NewPipeDownloader.withoutNextRequest { extractStreams(url) }.also { streamCache.put(lightKey, it) }
+        return cached ?: lookUp(url, forMusic).also { streamCache.put(key, it) }
     }
+
+    /** One new extraction. Tests replace it. */
+    internal var extract: (url: String, forMusic: Boolean) -> StreamModel = { url, forMusic ->
+        if (forMusic) NewPipeDownloader.withoutNextRequest { extractStreams(url) } else extractStreams(url)
+    }
+
+    private fun lookUp(url: String, forMusic: Boolean) = extract(url, forMusic)
+
+    /**
+     * A result whose sound links YouTube serves whole, from [cached] or a new lookup; after
+     * [SoundLinkCheck.lookupLimit] refused ones the last is handed out, as without the check.
+     */
+    private fun checkedStreams(url: String, forMusic: Boolean, cachedKey: String, cached: StreamModel?): StreamModel {
+        val newKey = if (forMusic) "music:$url" else url
+        var model = cached ?: lookUp(url, forMusic)
+        var fromCache = cached != null
+        val limit = SoundLinkCheck.lookupLimit()
+        var lookups = 1
+        var refused: String?
+        while (true) {
+            refused = SoundLinkCheck.refusedLink(model)
+            if (refused == null) break
+            soundLog.info("sound link refused past 1 MB: {} lookup={}/{}", extractId(url), lookups, limit)
+            streamCache.dropByStreamUrl(refused)
+            if (lookups >= limit) break
+            model = try {
+                lookUp(url, forMusic)
+            } catch (e: Exception) {
+                soundLog.warn("lookup after a refused sound link failed: {} {}", extractId(url), e.javaClass.simpleName)
+                SoundLinkCheck.record(refused = true)
+                return model
+            }
+            fromCache = false
+            lookups++
+        }
+        SoundLinkCheck.record(refused != null)
+        // A cached result that passed keeps its age
+        if (fromCache && refused == null) streamCache.markChecked(cachedKey)
+        else streamCache.put(newKey, model, checked = true)
+        return model
+    }
+
+    private val soundLog = org.slf4j.LoggerFactory.getLogger("com.chrupipe.SoundLink")
 
     /** Recent lookups, so a replay or a tap on a prefetched song needs no new extraction */
     val streamCache = StreamInfoCache()
