@@ -771,10 +771,11 @@ async function songSource(id: string): Promise<{ url: string; wait: 'ready' | 'd
   return { url: result, wait: 'downloaded' }
 }
 
-/** Loads the song into the audio element, and starts it when `play` */
 /** A jump this close to the saved position worked */
 const JUMP_SLACK_S = 3
-const JUMP_REPEATS = 3
+/** A refused jump is tried again this far apart, for this long: the stream may not be ready yet */
+const JUMP_RETRY_MS = 1000
+const JUMP_GIVE_UP_MS = 10_000
 /** Stops waiting for the jump to a saved position: the listener moved by themselves */
 let settleJump: (() => void) | null = null
 
@@ -784,7 +785,8 @@ let settleJump: (() => void) | null = null
  * until then: the start must not overwrite the saved position.
  */
 function jumpToSaved(a: HTMLAudioElement, startAt: number, track: MusicTrack, token: number) {
-  let repeats = 0
+  let firstLost = 0
+  let lastJump = 0
   const settle = () => {
     a.removeEventListener('timeupdate', check)
     if (settleJump === settle) settleJump = null
@@ -792,11 +794,16 @@ function jumpToSaved(a: HTMLAudioElement, startAt: number, track: MusicTrack, to
   }
   const check = () => {
     if (token !== loadToken) { settle(); return }
-    if (a.paused || a.seeking || a.readyState < 1) return
-    if (a.currentTime >= startAt - JUMP_SLACK_S) { settle(); return }
+    if ((a.paused && !a.ended) || a.seeking || a.readyState < 1) return
+    // A file shorter than the saved position: the jump lands at its end
+    const target = a.duration > 0 ? Math.min(startAt, a.duration) : startAt
+    if (a.currentTime >= target - JUMP_SLACK_S) { settle(); return }
+    const now = Date.now()
     const lost = { song: track.id, startAt, at: a.currentTime }
-    if (repeats >= JUMP_REPEATS) { musicLog('resume jump failed', lost); settle(); return }
-    repeats++
+    if (!firstLost) firstLost = now
+    else if (now - firstLost >= JUMP_GIVE_UP_MS) { musicLog('resume jump failed', lost); settle(); return }
+    else if (now - lastJump < JUMP_RETRY_MS) return
+    lastJump = now
     musicLog('resume jump lost', lost)
     a.currentTime = startAt
   }
@@ -808,6 +815,7 @@ function jumpToSaved(a: HTMLAudioElement, startAt: number, track: MusicTrack, to
   }, { once: true })
 }
 
+/** Loads the song into the audio element, and starts it when `play` */
 async function load(track: MusicTrack, play: boolean, startAt = 0, isRetry = false) {
   // The same song is already loading for play and nothing was heard yet: a second request changes nothing
   if (play && startAt === 0 && !retried && firstPlay && firstPlay.song === track.id && firstPlay.token === loadToken

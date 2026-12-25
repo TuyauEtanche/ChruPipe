@@ -104,12 +104,39 @@ describe('resuming from progress saved by an older version', () => {
     expect(progress.get('a')?.position).toBe(700)
   })
 
-  it('gives up after a few tries and then saves what is heard', async () => {
+  it('keeps trying while the stream is not ready, however often the time updates', async () => {
     const a = await load()
-    for (let i = 0; i < 4; i++) tick(a, 1)
-    expect(a.currentTime).toBe(1)
+    for (let ms = 250; ms <= 3000; ms += 250) {
+      a.currentTime = ms / 1000
+      vi.advanceTimersByTime(250)
+      a.fire('timeupdate')
+    }
+    expect(progress.get('a')?.position).toBe(700)
+    tick(a, 4) // by now the browser accepts it
+    expect(a.currentTime).toBe(700)
+  })
+
+  it('gives up after about ten seconds and then saves what is heard', async () => {
+    const a = await load()
+    for (let i = 1; i <= 6; i++) tick(a, i)
+    expect(a.currentTime).toBe(6)
     tick(a, 20)
     expect(progress.get('a')?.position).toBe(20)
+  })
+
+  it('counts a jump to the end of a shorter file as done', async () => {
+    p.playTracks([ep('a')])
+    await flush()
+    const a = FakeAudio.last
+    a.loaded(600)
+    await flush()
+    a.currentTime = 600 // the browser stops at the end
+    Object.assign(a, { ended: true, paused: true })
+    a.fire('timeupdate')
+    expect(a.currentTime).toBe(600)
+    Object.assign(a, { ended: false, paused: false })
+    tick(a, 30) // nothing pulls it back afterwards
+    expect(a.currentTime).toBe(30)
   })
 
   it("does not pull the listener back after their own seek", async () => {
