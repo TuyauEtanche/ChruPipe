@@ -11,6 +11,8 @@
 package com.chrupipe.models
 
 import kotlinx.serialization.Serializable
+import com.chrupipe.features.podcast.PodcastImportSummary
+import com.chrupipe.features.podcast.PodcastStateExport
 
 // ─────────────────────────────────────────────
 // Video & Search models

@@ -3,13 +3,19 @@ package com.chrupipe.podcast
 import com.chrupipe.database.DatabaseFactory
 import com.chrupipe.database.repositories.*
 import com.chrupipe.database.tables.*
-import com.chrupipe.services.podcast.*
+import com.chrupipe.features.podcast.source.*
+import com.chrupipe.services.youtube.*
 import com.chrupipe.tempDatabase
 import org.jetbrains.exposed.sql.*
 import org.jetbrains.exposed.sql.transactions.transaction
 import java.io.File
 import java.time.LocalDateTime
 import kotlin.test.*
+import com.chrupipe.features.podcast.PodcastEpisodesTable
+import com.chrupipe.features.podcast.PodcastShowEpisodesTable
+import com.chrupipe.features.podcast.data.PodcastCatalogRepository
+import com.chrupipe.features.podcast.data.PodcastSubscriptionRepository
+import com.chrupipe.features.podcast.data.PodcastUserStateRepository
 
 /** An M5.1b database (no user-state tables, no first_seen_at) upgrades in place without losing anything */
 class UserStateMigrationTest {

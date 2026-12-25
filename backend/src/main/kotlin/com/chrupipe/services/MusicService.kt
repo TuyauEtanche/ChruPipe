@@ -1,6 +1,6 @@
 package com.chrupipe.services
 
-import com.chrupipe.services.podcast.rethrowGateRefusal
+import com.chrupipe.services.youtube.rethrowGateRefusal
 import com.chrupipe.models.MusicArtist
 import com.chrupipe.models.MusicArtistPageModel
 import com.chrupipe.models.MusicCollection

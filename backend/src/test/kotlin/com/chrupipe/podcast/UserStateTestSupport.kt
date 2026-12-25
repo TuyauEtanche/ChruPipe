@@ -1,8 +1,8 @@
 package com.chrupipe.podcast
 
-import com.chrupipe.database.repositories.PodcastUserStateRepository
-import com.chrupipe.database.tables.PodcastEpisodesTable
-import com.chrupipe.models.PodcastProgressItem
+import com.chrupipe.features.podcast.data.PodcastUserStateRepository
+import com.chrupipe.features.podcast.PodcastEpisodesTable
+import com.chrupipe.features.podcast.PodcastProgressItem
 import org.jetbrains.exposed.sql.insertIgnore
 import org.jetbrains.exposed.sql.transactions.transaction
 import java.time.LocalDateTime
