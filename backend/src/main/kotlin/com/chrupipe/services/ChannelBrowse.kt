@@ -5,6 +5,7 @@ import com.chrupipe.models.ChannelPlaylistsPageModel
 import com.chrupipe.models.ChannelVideosPageModel
 import com.chrupipe.models.VideoModel
 import com.chrupipe.models.YoutubePlaylistModel
+import com.chrupipe.services.youtube.VideoLookup
 import com.chrupipe.services.youtube.rethrowGateRefusal
 import com.chrupipe.util.isMembersOnlyVideo
 import com.chrupipe.util.looksLikeShort
@@ -231,7 +232,7 @@ object ChannelBrowse {
 
     internal fun toVideo(item: StreamInfoItem, uploader: String, uploaderUrl: String, service: String): VideoModel? = try {
         VideoModel(
-            id = ExtractorService.extractId(item.url),
+            id = VideoLookup.extractId(item.url),
             title = item.name ?: "Unknown",
             uploader = uploader,
             uploaderUrl = uploaderUrl,

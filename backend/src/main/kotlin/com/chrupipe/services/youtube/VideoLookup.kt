@@ -1,5 +1,5 @@
 /**
- * ExtractorService.kt
+ * VideoLookup.kt
  *
  * Central service that wraps NewPipeExtractor for ALL supported services:
  * - YouTube
@@ -22,11 +22,15 @@
  *   5 = Odysee        https://odysee.com
  */
 
-package com.chrupipe.services
+package com.chrupipe.services.youtube
 
 import com.chrupipe.NewPipeDownloader
 
-import com.chrupipe.services.youtube.rethrowGateRefusal
+import com.chrupipe.services.ChannelBrowse
+import com.chrupipe.services.ServiceHosts
+import com.chrupipe.services.StreamInfoCache
+import com.chrupipe.services.tabName
+import com.chrupipe.services.videoUnavailable
 import com.chrupipe.util.Popular
 import com.chrupipe.util.chaptersOf
 
@@ -54,7 +58,7 @@ import org.schabi.newpipe.extractor.channel.tabs.ChannelTabInfo
 import org.schabi.newpipe.extractor.linkhandler.ListLinkHandler
 import org.schabi.newpipe.extractor.Page
 
-object ExtractorService {
+object VideoLookup {
 
     private const val TRENDING_LIMIT = 30
 

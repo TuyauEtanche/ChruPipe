@@ -16,7 +16,7 @@ import org.schabi.newpipe.extractor.stream.StreamType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
-import com.chrupipe.services.ExtractorService
+import com.chrupipe.services.youtube.VideoLookup
 
 /**
  * The Music tab: YouTube Music search, albums and playlists, and radio
@@ -187,7 +187,7 @@ object MusicService {
 
     fun toTrack(item: StreamInfoItem): MusicTrack? {
         if (item.streamType == StreamType.LIVE_STREAM || item.streamType == StreamType.AUDIO_LIVE_STREAM) return null
-        val id = ExtractorService.extractId(item.url)
+        val id = VideoLookup.extractId(item.url)
         if (!isVideoId(id)) return null
         return MusicTrack(
             id = id,

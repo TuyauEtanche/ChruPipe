@@ -1,6 +1,6 @@
 package com.chrupipe.routes
 
-import com.chrupipe.services.ExtractorService
+import com.chrupipe.services.youtube.VideoLookup
 import io.ktor.client.*
 import io.ktor.client.engine.okhttp.*
 import io.ktor.client.request.*
@@ -327,7 +327,7 @@ fun Route.streamProxyRoutes() {
                 status = upstream.status
                 if (!status.isSuccess()) {
                     // A refused link must not be handed out again from the lookup cache
-                    if (status.value == 403 || status.value == 410) ExtractorService.streamCache.dropByStreamUrl(rawUrl)
+                    if (status.value == 403 || status.value == 410) VideoLookup.streamCache.dropByStreamUrl(rawUrl)
                     ByteArray(0)
                 } else {
                     // Never more than asked for, also from a host that ignores the range
@@ -437,7 +437,7 @@ fun Route.streamProxyRoutes() {
                 val headersAt = System.nanoTime()
                 // A refused link (expired or revoked) must not be handed out again from the lookup cache
                 if (upstream.status.value == 403 || upstream.status.value == 410) {
-                    val dropped = ExtractorService.streamCache.dropByStreamUrl(rawUrl)
+                    val dropped = VideoLookup.streamCache.dropByStreamUrl(rawUrl)
                     proxyLog.info("proxy host={} status={} dropped {} cached lookup(s)", host, upstream.status.value, dropped)
                 }
                 val body = upstream.bodyAsChannel()
@@ -540,7 +540,7 @@ fun Route.streamProxyRoutes() {
                                         if (next.status != HttpStatusCode.PartialContent || got == null ||
                                             got.first != from || got.last > to || got.total != whole.total
                                         ) {
-                                            if (next.status.value == 403 || next.status.value == 410) ExtractorService.streamCache.dropByStreamUrl(rawUrl)
+                                            if (next.status.value == 403 || next.status.value == 410) VideoLookup.streamCache.dropByStreamUrl(rawUrl)
                                             throw IOException("next piece refused (${next.status.value})")
                                         }
                                         forward(next.bodyAsChannel())

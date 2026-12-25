@@ -1,6 +1,6 @@
 package com.chrupipe.features.archive.sync
 
-import com.chrupipe.services.ExtractorService
+import com.chrupipe.services.youtube.VideoLookup
 import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Mutex
 import org.schabi.newpipe.extractor.channel.tabs.ChannelTabs
@@ -29,11 +29,11 @@ class NewPipeChannelAccess(private val channelId: String) : YoutubeChannelAccess
     private var counter = 0
 
     private enum class Stage(val tab: String?) { PLAYLIST(null), LIVE(ChannelTabs.LIVESTREAMS), VIDEOS(ChannelTabs.VIDEOS) }
-    private class Cursor(val stage: Stage, val token: ExtractorService.ChannelVideosToken?)
+    private class Cursor(val stage: Stage, val token: VideoLookup.ChannelVideosToken?)
 
-    private fun fetch(stage: Stage, token: ExtractorService.ChannelVideosToken?) =
-        if (stage == Stage.PLAYLIST) ExtractorService.uploadsPlaylistPage(channelId, token)
-        else ExtractorService.channelVideosPage(url, token, stage.tab!!)
+    private fun fetch(stage: Stage, token: VideoLookup.ChannelVideosToken?) =
+        if (stage == Stage.PLAYLIST) VideoLookup.uploadsPlaylistPage(channelId, token)
+        else VideoLookup.channelVideosPage(url, token, stage.tab!!)
 
     override suspend fun listPage(token: Any?): YoutubeChannelAccess.Page = withContext(Dispatchers.IO) {
         var cursor = token as Cursor?
@@ -67,7 +67,7 @@ class NewPipeChannelAccess(private val channelId: String) : YoutubeChannelAccess
 
     override suspend fun details(youtubeId: String): YoutubeChannelAccess.Details = withContext(Dispatchers.IO) {
         try {
-            ExtractorService.getVideoDetails("https://www.youtube.com/watch?v=$youtubeId").let { YoutubeChannelAccess.Details(it.first, it.second) }
+            VideoLookup.getVideoDetails("https://www.youtube.com/watch?v=$youtubeId").let { YoutubeChannelAccess.Details(it.first, it.second) }
         } catch (e: org.schabi.newpipe.extractor.exceptions.ContentNotAvailableException) {
             throw UploadUnavailable(e.message ?: e.javaClass.simpleName)
         }

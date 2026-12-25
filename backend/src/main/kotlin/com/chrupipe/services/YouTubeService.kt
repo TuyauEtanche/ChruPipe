@@ -1,5 +1,7 @@
 package com.chrupipe.services
 
+import com.chrupipe.services.youtube.VideoLookup
+
 import com.chrupipe.models.*
 import com.chrupipe.util.looksLikeShort
 import com.chrupipe.util.playableSubtitles
@@ -236,7 +238,7 @@ object YouTubeService {
     // ─────────────────────────────────────────
 
     fun getTrending(): List<VideoModel> =
-        ExtractorService.getTrending("youtube")
+        VideoLookup.getTrending("youtube")
 
     // ─────────────────────────────────────────
     // COMMENTS
