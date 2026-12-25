@@ -11,6 +11,7 @@ import com.chrupipe.features.podcast.source.PodcastRefresh
 import com.chrupipe.features.podcast.source.PodcastRefresher
 import com.chrupipe.features.podcast.source.RefreshRequest
 import com.chrupipe.features.podcast.source.SourceType
+import io.ktor.client.request.*
 import io.ktor.client.statement.*
 import io.ktor.http.*
 import io.ktor.server.testing.*
