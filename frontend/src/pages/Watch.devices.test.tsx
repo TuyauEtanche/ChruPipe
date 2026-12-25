@@ -130,6 +130,41 @@ describe('this device and another', () => {
   })
 })
 
+describe('the video moves to another device while this page is open', () => {
+  const playing = (videoId: string) => ({ playback: { video: { videoId, title: 'T', thumbnailUrl: '', duration: 100 } } })
+
+  it('shows the remote card without sending the video again, and "Play here instead" brings it back', async () => {
+    thisDeviceIsActive()
+    await open()
+    await act(async () => anotherDeviceIsActive(playing(VIDEO_A)))
+    await settle()
+    expect(videoElement()).toBeNull()
+    expect(text()).toContain(`Playing on ${OTHER_DEVICE.name}`)
+    expect(commands()).toEqual([])
+
+    await click('Play here instead')
+    await act(async () => thisDeviceIsActive())
+    await settle()
+    expect(videoElement()).not.toBeNull()
+  })
+
+  it('keeps its player when the other device plays a different video', async () => {
+    thisDeviceIsActive()
+    await open()
+    await act(async () => anotherDeviceIsActive(playing(VIDEO_B)))
+    await settle()
+    expect(videoElement()).not.toBeNull()
+  })
+
+  it('plays a video handed here while the old device is still shown playing it', async () => {
+    anotherDeviceIsActive(playing(VIDEO_A))
+    useConnectStore.getState().setPendingLoad({ videoId: VIDEO_A, position: 20, play: true })
+    await open()
+    await fire('canplay')
+    expect(video().currentTime).toBe(20)
+  })
+})
+
 describe('commands for this page', () => {
   it('seeks and plays on a load command for this video', async () => {
     await open()
