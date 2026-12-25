@@ -1,6 +1,6 @@
 package com.chrupipe.routes
 
-import com.chrupipe.services.MusicService
+import com.chrupipe.features.music.MusicService
 import com.chrupipe.services.PlaylistContextDto
 import com.chrupipe.services.PlaylistContextStore
 import io.ktor.http.*

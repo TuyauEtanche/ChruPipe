@@ -22,6 +22,7 @@ import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import org.schabi.newpipe.extractor.stream.StreamType
 import java.security.SecureRandom
 import java.util.Base64
+import com.chrupipe.features.music.MusicService
 
 /** A page token was never issued, has expired, was evicted, or belongs to another profile: restart from page 1 */
 class PageTokenGoneException : RuntimeException("This page has expired. Start again from the first page.")

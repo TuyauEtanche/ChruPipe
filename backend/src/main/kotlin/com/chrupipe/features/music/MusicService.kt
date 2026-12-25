@@ -1,12 +1,6 @@
-package com.chrupipe.services
+package com.chrupipe.features.music
 
 import com.chrupipe.services.youtube.rethrowGateRefusal
-import com.chrupipe.models.MusicArtist
-import com.chrupipe.models.MusicArtistPageModel
-import com.chrupipe.models.MusicCollection
-import com.chrupipe.models.MusicCollectionModel
-import com.chrupipe.models.MusicSearchModel
-import com.chrupipe.models.MusicTrack
 import org.schabi.newpipe.extractor.Image
 import org.schabi.newpipe.extractor.NewPipe
 import org.schabi.newpipe.extractor.channel.ChannelInfo
@@ -22,6 +16,7 @@ import org.schabi.newpipe.extractor.stream.StreamType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import com.chrupipe.services.ExtractorService
 
 /**
  * The Music tab: YouTube Music search, albums and playlists, and radio

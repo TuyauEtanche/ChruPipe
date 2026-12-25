@@ -21,6 +21,7 @@ import javax.crypto.spec.PBEKeySpec
 import com.chrupipe.features.download.DownloadsTable
 import com.chrupipe.features.podcast.PodcastSubscriptionsTable
 import com.chrupipe.features.podcast.repository.PodcastUserStateRepository
+import com.chrupipe.features.music.repository.MusicLibraryRepository
 
 /**
  * Profiles, passwords and login sessions.
