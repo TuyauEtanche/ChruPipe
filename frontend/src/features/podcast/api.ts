@@ -1,6 +1,7 @@
 import { api } from '../../api/client'
 import type {
   PodcastDirectoryShow, PodcastShow, PodcastResolved, PodcastSubscription, PodcastEpisode, PodcastEpisodePage,
+  PodcastFollowedEpisode,
 } from './types'
 
 // ─────────────────────────────────────────────
@@ -55,6 +56,12 @@ export const podcastApi = {
   show: (id: number) => api.get<PodcastShow>(`/podcasts/shows/${id}`).then(r => r.data),
   /** One episode of a followed show, with its text */
   episode: (id: string) => api.get<PodcastEpisode>(`/podcasts/episodes/${encodeURIComponent(id)}`).then(r => r.data),
+  /** What the followed shows published lately (Music Home) */
+  newEpisodes: () =>
+    api.get<{ episodes: PodcastFollowedEpisode[] }>('/podcasts/new-episodes').then(r => r.data.episodes),
+  /** Up to 20 episodes of followed shows; ids it doesn't know are left out */
+  episodesByIds: (ids: string[]) =>
+    api.get<{ episodes: PodcastFollowedEpisode[] }>('/podcasts/episodes', { params: { ids: ids.join(',') } }).then(r => r.data.episodes),
   /** Newest first unless `order` says otherwise (the server sorts, so paging stays right) */
   episodes: (id: number, cursor?: string | null, order: 'newest' | 'oldest' = 'newest') =>
     api.get<PodcastEpisodePage>(`/podcasts/shows/${id}/episodes`, {
