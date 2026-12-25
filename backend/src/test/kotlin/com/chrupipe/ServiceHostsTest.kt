@@ -3,7 +3,7 @@ package com.chrupipe
 import com.chrupipe.services.ChannelBrowse
 import com.chrupipe.services.youtube.VideoLookup
 import com.chrupipe.services.youtube.ChannelLookup
-import com.chrupipe.services.VideoComments
+import com.chrupipe.features.video.VideoComments
 import com.chrupipe.services.ServiceHosts
 import org.schabi.newpipe.extractor.NewPipe
 import org.schabi.newpipe.extractor.ServiceList

@@ -41,17 +41,6 @@ data class VideoModel(
     val service: String = "youtube" // which platform this item is from
 )
 
-/**
- * Search results for a query on a specific service.
- */
-@Serializable
-data class SearchModel(
-    val query: String,
-    val service: String,          // which service was searched
-    val items: List<VideoModel>,
-    val nextPage: String? = null  // URL for pagination (if supported)
-)
-
 // ─────────────────────────────────────────────
 // Stream model — playable URLs for a piece of content
 // ─────────────────────────────────────────────
@@ -170,25 +159,6 @@ data class YoutubePlaylistModel(
 // ─────────────────────────────────────────────
 // Comment model (YouTube only)
 // ─────────────────────────────────────────────
-
-@Serializable
-data class CommentModel(
-    val id: String,
-    val author: String,
-    val authorAvatarUrl: String,
-    val text: String,
-    val likeCount: Int,
-    val isHeartedByUploader: Boolean,
-    val isPinned: Boolean,
-    val publishedDate: String
-)
-
-@Serializable
-data class CommentsModel(
-    val videoId: String,
-    val comments: List<CommentModel>,
-    val nextPage: String? = null
-)
 
 // ─────────────────────────────────────────────
 // History model
@@ -340,16 +310,6 @@ data class CombinedImportSummary(
 // Service info model (returned by GET /services)
 // ─────────────────────────────────────────────
 
-/** Describes a supported streaming service — used by the frontend service selector */
-@Serializable
-data class ServiceInfoModel(
-    val id: String,                // e.g. "youtube", "soundcloud"
-    val name: String,              // e.g. "YouTube", "SoundCloud"
-    val baseUrl: String,
-    val supportsTrending: Boolean,
-    val supportsComments: Boolean
-)
-
 // ─────────────────────────────────────────────
 // Request bodies
 // ─────────────────────────────────────────────
@@ -456,36 +416,3 @@ data class ChangePasswordRequest(val currentPassword: String, val newPassword: S
 
 @Serializable
 data class SetPasswordRequest(val password: String)
-
-/** A channel hidden from the Popular tab */
-@Serializable
-data class HiddenChannel(
-    val channelUrl: String,
-    val channelName: String,
-    val hiddenAt: Long = 0,
-)
-
-@Serializable
-data class HideChannelRequest(val channelUrl: String, val channelName: String = "")
-
-/** A video hidden from this profile's suggestions */
-@Serializable
-data class HiddenVideo(
-    val videoId: String,
-    val title: String,
-    val uploader: String = "",
-    val thumbnailUrl: String = "",
-    val hiddenAt: Long = 0,
-)
-
-@Serializable
-data class HideVideoRequest(
-    val videoId: String,
-    val title: String = "",
-    val uploader: String = "",
-    val thumbnailUrl: String = "",
-)
-
-/** One page of the Popular tab; [nextCursor] is null when there are no more videos */
-@Serializable
-data class PopularPage(val videos: List<VideoModel>, val nextCursor: String?)

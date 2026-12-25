@@ -1,6 +1,5 @@
-package com.chrupipe.services
+package com.chrupipe.features.search
 
-import com.chrupipe.models.SearchModel
 import com.chrupipe.models.VideoModel
 import com.chrupipe.services.youtube.SupportedServices.resolveService
 import com.chrupipe.services.youtube.YouTubeIds.extractId

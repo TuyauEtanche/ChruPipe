@@ -5,7 +5,7 @@ import com.chrupipe.database.repositories.*
 import com.chrupipe.models.AddToHistoryRequest
 import com.chrupipe.models.SubscribeRequest
 import com.chrupipe.models.VideoModel
-import com.chrupipe.services.HomeRecommender
+import com.chrupipe.features.video.HomeRecommender
 import kotlin.test.*
 import com.chrupipe.features.library.repository.HistoryRepository
 import com.chrupipe.features.subscription.repository.FeedRepository

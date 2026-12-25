@@ -1,7 +1,7 @@
 package com.chrupipe.services
 
-import com.chrupipe.database.repositories.QueueItem
-import com.chrupipe.database.repositories.QueueRepository
+import com.chrupipe.features.video.repository.QueueItem
+import com.chrupipe.features.video.repository.QueueRepository
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.serialization.Serializable
