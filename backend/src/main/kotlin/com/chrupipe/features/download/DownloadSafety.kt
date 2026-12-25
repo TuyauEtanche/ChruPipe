@@ -1,4 +1,4 @@
-package com.chrupipe.services
+package com.chrupipe.features.download
 
 import com.chrupipe.models.StreamUrl
 import com.chrupipe.models.SubtitleTrack

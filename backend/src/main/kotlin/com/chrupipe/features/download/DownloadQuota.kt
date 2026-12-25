@@ -1,8 +1,6 @@
-package com.chrupipe.services
+package com.chrupipe.features.download
 
-import com.chrupipe.database.repositories.DownloadRepository
 import com.chrupipe.database.repositories.UserRepository
-import com.chrupipe.models.DownloadUsage
 import com.chrupipe.models.UserModel
 import com.chrupipe.util.resolveDownloadsDir
 import java.io.File
