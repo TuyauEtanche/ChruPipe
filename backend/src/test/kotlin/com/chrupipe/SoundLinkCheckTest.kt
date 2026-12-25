@@ -74,13 +74,13 @@ class SoundLinkCheckTest {
     private fun play(forMusic: Boolean = true) = allowLoopbackProxy { VideoLookup.getStreams(url, forMusic, checkSound = true) }
 
     @Test
-    fun `a good link is checked once, just past the first MB, and then served from the cache`() {
+    fun `a good link is checked once, late in the file, and then served from the cache`() {
         val good = model(sound("ok/1"))
         lookupsGive(good)
         assertEquals(good, play())
         assertEquals(good, play())
         assertEquals(1, lookups)
-        assertEquals(listOf("/ok/1 bytes=1100000-1100001"), asked.toList())
+        assertEquals(listOf("/ok/1 bytes=1300000-1300001"), asked.toList())
     }
 
     @Test
@@ -99,9 +99,10 @@ class SoundLinkCheckTest {
         lookupsGive(bad)
         assertEquals(bad, play())
         assertEquals(3, lookups)
-        repeat(2) { VideoLookup.streamCache.clear(); play() }
+        // A refused result is not kept: the next play looks the video up again
+        play(); play()
         assertEquals(9, lookups)
-        VideoLookup.streamCache.clear(); play()
+        play()
         assertEquals(10, lookups)
     }
 
@@ -112,6 +113,10 @@ class SoundLinkCheckTest {
         lookupsGive(slow)
         assertEquals(slow, play())
         assertEquals(1, lookups)
+        // Kept, but checked again next time
+        assertEquals(slow, play())
+        assertEquals(1, lookups)
+        assertEquals(2, asked.size)
     }
 
     @Test
@@ -120,6 +125,13 @@ class SoundLinkCheckTest {
         play()
         assertEquals(1, lookups)
         assertEquals(0, asked.size)
+    }
+
+    @Test
+    fun `a file just over 1 MB is checked at its end`() {
+        lookupsGive(model(sound("ok/1", length = 1_200_000)))
+        play()
+        assertEquals(listOf("/ok/1 bytes=1199998-1199999"), asked.toList())
     }
 
     @Test

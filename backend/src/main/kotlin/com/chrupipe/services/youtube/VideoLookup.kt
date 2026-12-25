@@ -65,28 +65,37 @@ object VideoLookup {
         var fromCache = cached != null
         val limit = SoundLinkCheck.lookupLimit()
         var lookups = 1
-        var refused: String?
         while (true) {
-            refused = SoundLinkCheck.refusedLink(model)
-            if (refused == null) break
-            soundLog.info("sound link refused past 1 MB: {} lookup={}/{}", extractId(url), lookups, limit)
-            streamCache.dropByStreamUrl(refused)
-            if (lookups >= limit) break
-            model = try {
-                lookUp(url, forMusic)
-            } catch (e: Exception) {
-                soundLog.warn("lookup after a refused sound link failed: {} {}", extractId(url), e.javaClass.simpleName)
+            val verdict = SoundLinkCheck.check(model)
+            if (verdict is SoundLinkCheck.Verdict.Refused) {
+                // The quality tells whether all links of one lookup share the same fate
+                soundLog.info("sound link refused past 1 MB: {} {} lookup={}/{}", extractId(url), verdict.link.quality, lookups, limit)
+                streamCache.dropByStreamUrl(verdict.link.url)
+                if (lookups < limit) {
+                    val next = try {
+                        lookUp(url, forMusic)
+                    } catch (e: Exception) {
+                        soundLog.warn("lookup after a refused sound link failed: {} {}", extractId(url), e.javaClass.simpleName)
+                        null
+                    }
+                    if (next != null) {
+                        model = next
+                        fromCache = false
+                        lookups++
+                        continue
+                    }
+                }
+                // Handed out as without the check, and not kept: the next play looks the video up again
                 SoundLinkCheck.record(refused = true)
                 return model
             }
-            fromCache = false
-            lookups++
+            if (verdict == SoundLinkCheck.Verdict.Passed) SoundLinkCheck.record(refused = false)
+            val checked = verdict != SoundLinkCheck.Verdict.Unknown
+            // A cached result keeps its age
+            if (!fromCache) streamCache.put(newKey, model, checked)
+            else if (checked) streamCache.markChecked(cachedKey)
+            return model
         }
-        SoundLinkCheck.record(refused != null)
-        // A cached result that passed keeps its age
-        if (fromCache && refused == null) streamCache.markChecked(cachedKey)
-        else streamCache.put(newKey, model, checked = true)
-        return model
     }
 
     private val soundLog = org.slf4j.LoggerFactory.getLogger("com.chrupipe.SoundLink")

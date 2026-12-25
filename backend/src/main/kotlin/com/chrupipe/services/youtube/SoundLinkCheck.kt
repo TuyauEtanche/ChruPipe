@@ -19,8 +19,14 @@ import java.util.concurrent.atomic.AtomicInteger
  * is handed out, two bytes from beyond that point are asked for.
  */
 internal object SoundLinkCheck {
-    /** Just past the first MB */
-    const val OFFSET = 1_100_000L
+    /** Files up to this size are not cut */
+    const val SAFE_LENGTH = 1024L * 1024
+
+    /**
+     * The furthest byte asked for. The cut lies a little past the first MB (a refused link was seen serving 1,110,310
+     * bytes and refusing a range ending at 1,179,647), and a short song in low quality is not much longer.
+     */
+    const val MAX_OFFSET = 1_300_000L
 
     /** Lookups of one video, the first one included, before a refused link is handed out anyway */
     const val MAX_LOOKUPS = 3
@@ -38,6 +44,17 @@ internal object SoundLinkCheck {
 
     fun lookupLimit(): Int = if (refusedInARow.get() >= GIVE_UP_AFTER) 1 else MAX_LOOKUPS
 
+    sealed interface Verdict {
+        class Refused(val link: StreamUrl) : Verdict
+        /** YouTube served every link checked */
+        object Passed : Verdict
+        /** No clear answer: hand the link out, but check it again next time */
+        object Unknown : Verdict
+        /** Nothing long enough to check */
+        object Skipped : Verdict
+    }
+
+    /** Counts videos that stayed refused; only a link that really passed starts over */
     fun record(refused: Boolean) {
         if (refused) refusedInARow.incrementAndGet() else refusedInARow.set(0)
     }
@@ -46,46 +63,49 @@ internal object SoundLinkCheck {
      * The links a player or a download is likely to take: the best and the smallest AAC (the two song qualities)
      * of the original sound track. Files too short to be cut are left out.
      */
-    fun linksToCheck(model: StreamModel): List<String> {
+    fun linksToCheck(model: StreamModel): List<StreamUrl> {
         val sound = model.audioStreams.filter { it.audioTrackType != "DESCRIPTIVE" && checkable(it.url) }
         val original = sound.filter { it.audioTrackType == "ORIGINAL" }
             .ifEmpty { sound.filter { it.audioTrackType == null } }
             .ifEmpty { sound }
         val aac = original.filter { it.isAac() }.ifEmpty { original }.sortedBy { it.bitrate ?: 0 }
         return listOfNotNull(aac.lastOrNull(), aac.firstOrNull())
-            .map { it.url }.distinct()
-            .filter { url -> (contentLength(url) ?: Long.MAX_VALUE) > OFFSET + 1 }
+            .distinctBy { it.url }
+            .filter { (contentLength(it.url) ?: Long.MAX_VALUE) > SAFE_LENGTH }
     }
+
+    /** The first of the two bytes asked for: the last two of the file, but never further than [MAX_OFFSET] */
+    fun offset(url: String): Long = minOf(MAX_OFFSET, (contentLength(url) ?: Long.MAX_VALUE) - 2)
 
     private fun StreamUrl.isAac() = codec?.startsWith("mp4a", ignoreCase = true) == true || format.contains("M4A", ignoreCase = true)
 
     private fun contentLength(url: String): Long? =
         url.substringAfter('?', "").split('&').firstOrNull { it.startsWith("clen=") }?.substringAfter('=')?.toLongOrNull()
 
-    /** A link of [model] that YouTube refuses past the first MB, or null when none of those checked is refused */
-    fun refusedLink(model: StreamModel): String? {
+    /** Asks YouTube for two late bytes of the links in [model] */
+    fun check(model: StreamModel): Verdict {
         val links = linksToCheck(model)
-        if (links.isEmpty()) return null
-        return runBlocking(Dispatchers.IO) {
-            links.map { url -> async { url.takeIf { isRefused(it) } } }.awaitAll().firstNotNullOfOrNull { it }
-        }
+        if (links.isEmpty()) return Verdict.Skipped
+        val answers = runBlocking(Dispatchers.IO) { links.map { async { it to status(it.url) } }.awaitAll() }
+        answers.firstOrNull { it.second == 403 || it.second == 410 }?.let { return Verdict.Refused(it.first) }
+        return if (answers.all { it.second == 200 || it.second == 206 }) Verdict.Passed else Verdict.Unknown
     }
 
-    /** True only when YouTube answers 403 or 410; a failed or slow check is no reason to distrust the link */
-    private suspend fun isRefused(url: String): Boolean {
+    /** What YouTube answers, or null when the check fails or takes too long */
+    private suspend fun status(url: String): Int? {
+        val from = offset(url)
         val headers: HeadersBuilder.() -> Unit = {
             append(HttpHeaders.UserAgent, USER_AGENT)
             append(HttpHeaders.AcceptEncoding, "identity")
-            append(HttpHeaders.Range, "bytes=$OFFSET-${OFFSET + 1}")
+            append(HttpHeaders.Range, "bytes=$from-${from + 1}")
         }
-        val status = try {
+        return try {
             withTimeoutOrNull(timeoutMs) { fetchChecked(url, headers, headers) { it.status.value } }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             null
         }
-        return status == 403 || status == 410
     }
 
     private const val USER_AGENT =

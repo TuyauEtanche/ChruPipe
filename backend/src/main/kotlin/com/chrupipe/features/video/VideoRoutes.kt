@@ -81,7 +81,7 @@ fun Route.streamRoutes() {
             ?: return@get call.respond(HttpStatusCode.BadRequest, "Missing video id")
         val url = "https://www.youtube.com/watch?v=$id"
         try {
-            val stream = // Players of sound only and saving to the phone use this route; the video page uses /stream?url=
+            // Players of sound only and saving to the phone use this route; the video page uses /stream?url=
             val stream = VideoLookup.getStreams(url, forMusic = call.parameters["for"] == "music", checkSound = true)
             call.respond(stream)
         } catch (e: VideoUnavailableException) {
