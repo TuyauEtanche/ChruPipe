@@ -55,3 +55,4 @@ Naming caution: in `docs/agents/`, `M1`-`M5.5` are **agent-coordination mileston
 | [0013](decisions/0013-sonnet-opus-5-6.md) | New sessions use Sonnet 5.6 and Opus 5.6; roles unchanged | Approved 2026-12-23 |
 | [0014](decisions/0014-podcast-publisher-audio.md) | Podcasts may play the publisher's audio for episodes that aren't on YouTube, clearly marked (narrows D1 for podcasts only) | Approved 2026-12-24 (issue #157) |
 | [0016](decisions/0016-new-packages.md) | New packages: test and build tools need an Opus review; packages in the app or on the server need the owner's OK | Approved 2026-12-25 (issue #224) |
+| [0017](decisions/0017-default-issue-labels.md) | Issue labels go back to GitHub's defaults; priority and status move into the issue body | Approved 2026-12-25 (issue #231) |

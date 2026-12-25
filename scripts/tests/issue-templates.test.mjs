@@ -20,10 +20,13 @@ test('there are bug, feature and task templates', () => {
 });
 
 for (const file of templates) {
-  test(`${file}: exactly one type: label`, () => {
-    assert.equal(labelsOf(file).filter((l) => l.startsWith('type: ')).length, 1);
-  });
   test(`${file}: every label is listed in docs/ISSUE_CONVENTIONS.md`, () => {
     for (const label of labelsOf(file)) assert.ok(conventions.includes('`' + label + '`'), `${label} missing`);
   });
 }
+
+test('bug and feature templates apply the matching default label', () => {
+  assert.deepEqual(labelsOf('bug_report.yml'), ['bug']);
+  assert.deepEqual(labelsOf('feature_request.yml'), ['enhancement']);
+  assert.deepEqual(labelsOf('task.yml'), []);
+});
