@@ -74,6 +74,8 @@ import VideoMenu     from './videoMenu/VideoMenu'
 import Snackbar      from './components/ui/Snackbar'
 import { setPlaybackProgress } from './player/playbackProgress'
 import { episodeProgress } from './features/podcast/episodeProgress'
+import LockSoundTest from './features/devTests/LockSoundTest'
+import { IS_DEV_ENV } from './version'
 
 // At module level, not in an effect: a child's effect could load a saved episode first and start it at 0
 setPlaybackProgress(episodeProgress)
@@ -160,6 +162,7 @@ export default function App() {
                 <Route path="/offline/list"   element={<OfflineListPage />} />
                 <Route path="/settings/*"     element={<Settings />}      />
                 <Route path="/admin/*"        element={<Admin />}         />
+                {IS_DEV_ENV && <Route path="/dev-tests/lock-sound" element={<LockSoundTest />} />}
               </Routes>
             </main>
 
