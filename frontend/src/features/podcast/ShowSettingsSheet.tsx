@@ -5,8 +5,8 @@
  */
 import { useEffect, useRef, useState } from 'react'
 import { Info, Settings, X } from 'lucide-react'
-import BottomSheet from '../components/ui/BottomSheet'
-import ToggleSwitch from '../components/ui/ToggleSwitch'
+import BottomSheet from '../../components/ui/BottomSheet'
+import ToggleSwitch from '../../components/ui/ToggleSwitch'
 import { AUTO_DOWNLOAD_COUNT } from './podcastEpisodes'
 
 /** Where Tab goes next inside the dialog: wraps at the ends. Returns the index to focus, or null to let the browser decide. */

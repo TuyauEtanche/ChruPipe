@@ -3,7 +3,7 @@
  * may this episode's auto-download be deleted right now? Ask with the item as it is at that moment, right before
  * deleting: it may have been saved by hand, or started playing, while something else was being removed.
  */
-import type { OfflineItem } from '../offline/types'
+import type { OfflineItem } from '../../offline/types'
 import { DONE_REMAINING_S, type EpisodeProgress } from './episodeProgress'
 
 export interface PlayerNow {

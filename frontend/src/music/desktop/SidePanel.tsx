@@ -10,9 +10,9 @@ import { thumbnailUrl } from '../../utils/playback'
 import { jumpTo, playTracks, removeFromQueue, showPanel } from '../player'
 import { selectCurrentTrack, useMusicStore } from '../useMusicStore'
 import { artistIdOf, artistPath, isFollowing, useFollowed, useIsLiked, useToggleFollow, useToggleLike } from '../library'
-import { ownerPath } from '../podcast'
+import { ownerPath } from '../../features/podcast/podcast'
 import TrackRow from '../TrackRow'
-import { PublisherBadge } from '../PodcastParts'
+import { PublisherBadge } from '../../features/podcast/PodcastParts'
 import { isPublisherAudio } from '../playbackKind'
 
 export default function SidePanel() {

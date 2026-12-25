@@ -5,9 +5,9 @@ import type { ReactElement } from 'react'
 import { EpisodeRow, episodeLine } from './PodcastParts'
 import { ShowSettingsButton, ShowSettingsContent, trapTab } from './ShowSettingsSheet'
 import { LinkResultView } from './PodcastSearch'
-import { EpisodeList, OfflineShowView, PodcastShowHeaderView, savedEpisodesOf } from '../pages/MusicPodcastShow'
-import type { OfflineItem } from '../offline/types'
-import type { PodcastEpisode, PodcastResolved, PodcastShow } from '../types'
+import { EpisodeList, OfflineShowView, PodcastShowHeaderView, savedEpisodesOf } from './MusicPodcastShow'
+import type { OfflineItem } from '../../offline/types'
+import type { PodcastEpisode, PodcastResolved, PodcastShow } from './types'
 
 const html = (el: ReactElement) => renderToStaticMarkup(<MemoryRouter>{el}</MemoryRouter>)
 const noop = () => {}

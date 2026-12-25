@@ -7,7 +7,7 @@ const progress = new Map<string, { done: boolean; duration?: number }>()
 const record = vi.fn()
 const markDone = vi.fn()
 
-vi.mock('../offline/downloader', () => ({ removeSaved: (k: string) => removeSaved(k) }))
+vi.mock('../../offline/downloader', () => ({ removeSaved: (k: string) => removeSaved(k) }))
 vi.mock('./autoDownload', () => ({ runAutoDownloadPass: (...a: unknown[]) => runAutoDownloadPass(...a) }))
 vi.mock('./podcastPrefs', () => ({ isAutoDownload: (id: number, o?: number | null) => isAutoDownload(id, o) }))
 vi.mock('./episodeProgress', () => ({
@@ -18,12 +18,12 @@ vi.mock('./episodeProgress', () => ({
   },
 }))
 const music = { queue: [] as unknown[], index: -1, playing: false, resumeAt: 0 }
-vi.mock('./useMusicStore', () => ({
+vi.mock('../../music/useMusicStore', () => ({
   useMusicStore: Object.assign(() => null, { getState: () => music, subscribe: () => () => {} }),
   selectCurrentTrack: (s: typeof music) => (s.index >= 0 ? s.queue[s.index] : null),
 }))
 const offline = { owner: 1 as number | null, loaded: true, items: {} as Record<string, unknown> }
-vi.mock('../offline/useOfflineStore', () => ({
+vi.mock('../../offline/useOfflineStore', () => ({
   useOfflineStore: Object.assign(() => null, { getState: () => offline, subscribe: () => () => {} }),
 }))
 

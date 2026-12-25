@@ -3,7 +3,7 @@
  * "download new episodes automatically" and the episode filter/sort of each show.
  */
 import { useSyncExternalStore } from 'react'
-import { useOfflineStore } from '../offline/useOfflineStore'
+import { useOfflineStore } from '../../offline/useOfflineStore'
 import { DEFAULT_VIEW, parseView, type EpisodeView } from './podcastEpisodes'
 
 const listeners = new Set<() => void>()

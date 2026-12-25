@@ -32,7 +32,7 @@ vi.mock('./library', async importOriginal => ({
 vi.mock('./useTrackDownload', () => ({
   useTrackDownload: () => ({ canDownload: true, download: { state: 'none' }, start: vi.fn(), remove: vi.fn() }),
 }))
-vi.mock('./EpisodeVideo', () => ({ default: () => <p>video</p> }))
+vi.mock('../features/podcast/EpisodeVideo', () => ({ default: () => <p>video</p> }))
 vi.mock('../offline/useOfflineStore', () => ({ useSaved: () => undefined, useOfflineStore: () => null }))
 vi.mock('../components/ui/BottomSheet', () => ({
   sheetOpen: () => false,

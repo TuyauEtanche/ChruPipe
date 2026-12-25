@@ -22,7 +22,7 @@ import {
 } from '../offline/helpers'
 import type { OfflineItem, OfflineList, SongQuality } from '../offline/types'
 import { formatTrackTime } from '../music/queue'
-import { podcastShowPath } from '../music/podcast'
+import { podcastShowPath } from '../features/podcast/podcast'
 import { useAuth } from '../components/auth/AuthGate'
 import { useDownloads } from '../hooks'
 

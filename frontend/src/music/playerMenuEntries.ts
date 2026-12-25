@@ -1,5 +1,5 @@
 /** Which entries the player's ⋯ menu has, in order, with their wording. Entries that don't apply are left out. */
-import type { EpisodeDownload } from './podcastEpisodes'
+import type { EpisodeDownload } from '../features/podcast/podcastEpisodes'
 
 export type PlayerMenuId = 'video' | 'openVideos' | 'played' | 'download' | 'show' | 'playlist' | 'radio' | 'sleep' | 'artist'
 

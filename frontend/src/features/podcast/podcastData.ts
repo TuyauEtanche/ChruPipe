@@ -3,8 +3,8 @@
  * shows, follow and unfollow). Each profile has its own follows.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { podcastApi, type FollowBody } from '../api/client'
-import type { PodcastSubscription } from '../types'
+import { podcastApi, type FollowBody } from './api'
+import type { PodcastSubscription } from './types'
 
 export const PODCAST_SUBSCRIPTIONS = ['podcast-subscriptions'] as const
 
