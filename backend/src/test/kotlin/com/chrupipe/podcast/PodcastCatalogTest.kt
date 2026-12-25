@@ -13,6 +13,7 @@ import kotlin.test.*
 import com.chrupipe.features.podcast.PodcastEpisodesTable
 import com.chrupipe.features.podcast.PodcastShowEpisodesTable
 import com.chrupipe.features.podcast.PodcastShowsTable
+import com.chrupipe.features.library.HistoryTable
 
 /** The shared catalog: identity, uniqueness, upsert rules, and safe schema setup */
 class PodcastCatalogTest {

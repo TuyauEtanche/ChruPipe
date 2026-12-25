@@ -1,11 +1,11 @@
 package com.chrupipe
 
 import com.chrupipe.database.DatabaseFactory
-import com.chrupipe.database.repositories.FeedRepository
+import com.chrupipe.features.subscription.repository.FeedRepository
 import com.chrupipe.models.VideoModel
 import com.chrupipe.services.ChannelBrowse
 import com.chrupipe.services.ChannelSource
-import com.chrupipe.services.FeedRefresher
+import com.chrupipe.features.subscription.FeedRefresher
 import org.schabi.newpipe.extractor.linkhandler.ListLinkHandler
 import org.schabi.newpipe.extractor.stream.ContentAvailability
 import org.schabi.newpipe.extractor.stream.StreamInfoItem

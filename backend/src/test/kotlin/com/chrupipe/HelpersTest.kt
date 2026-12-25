@@ -6,7 +6,7 @@ import com.chrupipe.routes.sessionCookieName
 import com.chrupipe.routes.clientAddressForLog
 import com.chrupipe.routes.safeForLog
 import com.chrupipe.services.StreamExtractionErrorClassifier
-import com.chrupipe.services.SubscriptionImportParser
+import com.chrupipe.features.subscription.SubscriptionImportParser
 import com.chrupipe.util.Watched
 import com.chrupipe.util.looksLikeShort
 import org.schabi.newpipe.extractor.stream.StreamInfoItem

@@ -1,7 +1,7 @@
 package com.chrupipe
 
 import com.chrupipe.features.download.DownloadRepository
-import com.chrupipe.database.repositories.FeedRepository
+import com.chrupipe.features.subscription.repository.FeedRepository
 import com.chrupipe.models.VideoModel
 import com.chrupipe.features.download.DownloadQuota
 import io.ktor.client.request.*

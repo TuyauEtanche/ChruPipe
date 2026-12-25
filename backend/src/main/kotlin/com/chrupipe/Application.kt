@@ -2,7 +2,7 @@ package com.chrupipe
 
 import com.chrupipe.database.DatabaseFactory
 import com.chrupipe.plugins.*
-import com.chrupipe.services.FeedRefresher
+import com.chrupipe.features.subscription.FeedRefresher
 import io.github.cdimascio.dotenv.dotenv
 import io.ktor.server.application.*
 import io.ktor.server.engine.*

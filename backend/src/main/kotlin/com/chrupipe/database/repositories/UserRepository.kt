@@ -22,6 +22,11 @@ import com.chrupipe.features.download.DownloadsTable
 import com.chrupipe.features.podcast.PodcastSubscriptionsTable
 import com.chrupipe.features.podcast.repository.PodcastUserStateRepository
 import com.chrupipe.features.music.repository.MusicLibraryRepository
+import com.chrupipe.features.library.HistoryTable
+import com.chrupipe.features.library.PlaylistItemsTable
+import com.chrupipe.features.library.PlaylistsTable
+import com.chrupipe.features.library.WatchlistTable
+import com.chrupipe.features.subscription.SubscriptionsTable
 
 /**
  * Profiles, passwords and login sessions.

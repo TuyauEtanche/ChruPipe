@@ -7,6 +7,9 @@ import com.chrupipe.models.SubscribeRequest
 import com.chrupipe.models.VideoModel
 import com.chrupipe.services.HomeRecommender
 import kotlin.test.*
+import com.chrupipe.features.library.repository.HistoryRepository
+import com.chrupipe.features.subscription.repository.FeedRepository
+import com.chrupipe.features.subscription.repository.SubscriptionRepository
 
 class HomeRecommenderTest {
 
