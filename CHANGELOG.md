@@ -6,6 +6,12 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.75.0 — 2026-12-25
+
+- A device nobody has used for 2 hours, with nothing playing, no longer shows
+  in the other devices' list of players. It comes back as soon as it is used
+  again. The Switch app is always listed (#217).
+
 ## 2.74.0 — 2026-12-25
 
 - Your own video playlists have Play all and Shuffle, like YouTube playlists
