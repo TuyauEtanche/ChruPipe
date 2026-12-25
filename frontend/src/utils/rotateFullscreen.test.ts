@@ -119,8 +119,10 @@ describe('sideways fullscreen (#220)', () => {
     const shell = { dataset: {} as Record<string, string> } as unknown as HTMLElement
     enterFullscreen(shell, () => {}, true)
     expect(shell.dataset.sideways).toBe('true')
-    expect(isTurned(shell, held(true))).toBe(true)
-    expect(isTurned(shell, held(false))).toBe(false)
+    expect(isTurned(shell, true, held(true))).toBe(true)
+    expect(isTurned(shell, true, held(false))).toBe(false)
+    // Left fullscreen: the mark is still there, but the page's seek bar reads across again
+    expect(isTurned(shell, false, held(true))).toBe(false)
     enterFullscreen(shell, () => {})
     expect(shell.dataset.sideways).toBeUndefined()
     vi.unstubAllGlobals()

@@ -101,9 +101,9 @@ export function wantsSideways(video: HTMLVideoElement | null, win: Window = wind
   return isPhone(win) && upright && !(video && video.videoHeight > video.videoWidth)
 }
 
-/** Whether the player is turned right now */
-export function isTurned(shell: HTMLElement | null, win: Window = window): boolean {
-  return Boolean(shell?.dataset.sideways) && Boolean(win.matchMedia?.('(orientation: portrait)').matches)
+/** Whether the player is turned right now. The mark outlives fullscreen, so ask both */
+export function isTurned(shell: HTMLElement | null, fullscreen: boolean, win: Window = window): boolean {
+  return fullscreen && Boolean(shell?.dataset.sideways) && Boolean(win.matchMedia?.('(orientation: portrait)').matches)
 }
 
 /** How far across the player a touch is, 0 to 1. Turned, "across" runs down the screen */

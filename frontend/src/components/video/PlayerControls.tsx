@@ -295,7 +295,7 @@ export default function PlayerControls({
   // ── Tapping / clicking the video area ───────────────────────────────────
   const onSurfacePointerUp = (e: ReactPointerEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect()
-    const x = fractionAcross(e, rect, isTurned(shellRef.current))
+    const x = fractionAcross(e, rect, isTurned(shellRef.current, fullscreen))
     const now = Date.now()
     const previous = lastTap.current
     lastTap.current = { time: now, x }
@@ -339,7 +339,7 @@ export default function PlayerControls({
     const bar = barRef.current
     if (!bar || !duration) return 0
     const rect = bar.getBoundingClientRect()
-    return Math.min(1, Math.max(0, fractionAcross(point, rect, isTurned(shellRef.current)))) * duration
+    return Math.min(1, Math.max(0, fractionAcross(point, rect, isTurned(shellRef.current, fullscreen)))) * duration
   }
   const onBarDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (!duration) return
