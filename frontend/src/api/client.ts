@@ -360,12 +360,18 @@ export const subscriptionApi = {
     api.delete<{ deleted: number }>('/subscriptions', { data: { ids } }).then(r => r.data),
 }
 
+export interface ImportSummary {
+  subscriptions: { added: number }
+  playlists: { added: number }
+  podcasts?: { followsAdded?: number; followsSkipped?: number; skippedUnknownEpisode?: number } | null
+}
+
 export const appDataApi = {
   exportAll: async () =>
     api.get<{ schemaVersion: number; subscriptions: SubscriptionModel[]; playlists: PlaylistWithVideos[]; history: HistoryModel[]; watchlist: WatchlistModel[] }>('/export').then(r => r.data),
 
   importAll: (payload: Record<string, unknown>) =>
-    api.post('/import', payload, { headers: { 'Content-Type': 'application/json' } }).then(r => r.data),
+    api.post<ImportSummary>('/import', payload, { headers: { 'Content-Type': 'application/json' } }).then(r => r.data),
 }
 
 // ─────────────────────────────────────────────

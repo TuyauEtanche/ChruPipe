@@ -53,7 +53,7 @@ export function episodesComing(sub: PodcastSubscription | null | undefined): boo
 }
 
 /** The follows, and what Home lists from them */
-function invalidateFollows(qc: QueryClient) {
+export function invalidateFollows(qc: QueryClient) {
   qc.invalidateQueries({ queryKey: PODCAST_NEW_EPISODES })
   qc.invalidateQueries({ queryKey: PODCAST_EPISODES_BY_ID })
   return qc.invalidateQueries({ queryKey: PODCAST_SUBSCRIPTIONS })

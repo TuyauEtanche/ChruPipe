@@ -240,6 +240,21 @@ data class PodcastResetItem(val videoId: String, val token: String, val resetAt:
 data class PodcastSavedItem(val videoId: String, val savedAt: Long)
 
 /**
+ * A followed show in a backup. A show of the public list (podcast_feed) is restored from the server's own
+ * copy of that list by [sourceId]; the file never names a feed address.
+ */
+@Serializable
+data class PodcastFollowItem(
+    val sourceType: String,
+    val sourceId: String,
+    val title: String = "",
+    val publisher: String = "",
+    val thumbnailUrl: String = "",
+    val addedVia: String = "manual",
+    val subscribedAt: String? = null,
+)
+
+/**
  * The podcast section of the data export / import. Every field has a default so older and partial files import.
  * `lineage`, the generations and the epochs let an import tell its own state from an old backup of it.
  */
@@ -254,6 +269,7 @@ data class PodcastStateExport(
     val resets: List<PodcastResetItem> = emptyList(),
     val saved: List<PodcastSavedItem> = emptyList(),
     val history: List<PodcastHistoryItem> = emptyList(),
+    val follows: List<PodcastFollowItem> = emptyList(),
 )
 
 @Serializable
@@ -268,6 +284,9 @@ data class PodcastImportSummary(
     val skippedUnknownEpisode: Int = 0,
     /** Sections an older backup of this same profile was refused for: "progress", "history" */
     val staleSections: List<String> = emptyList(),
+    val followsAdded: Int = 0,
+    /** Follows this server can't restore (yet): a show missing from its copy of the public list, or an unusable entry */
+    val followsSkipped: Int = 0,
 )
 
 /** A show of the public podcast list (Podcast Index). [indexId] is its id there. */

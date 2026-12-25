@@ -6,6 +6,12 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.72.2 — 2026-12-25
+
+- Fixed: "Export your data" now includes the podcasts you follow, and importing
+  the file follows them again. On a new server, import the same file a second
+  time once the episodes have arrived, to get your progress back too (#177).
+
 ## 2.72.1 — 2026-12-25
 
 - Internal: the server's library (history, watchlist, playlists) and

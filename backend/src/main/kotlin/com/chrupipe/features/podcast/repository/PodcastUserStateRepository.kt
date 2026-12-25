@@ -13,6 +13,8 @@ import org.jetbrains.exposed.sql.SqlExpressionBuilder.plus
 import org.jetbrains.exposed.sql.transactions.TransactionManager
 import org.jetbrains.exposed.sql.transactions.transaction
 import java.security.SecureRandom
+import java.time.LocalDateTime
+import com.chrupipe.features.podcast.PodcastDirectoryShow
 import com.chrupipe.features.podcast.PodcastEpisodesTable
 import com.chrupipe.features.podcast.PodcastHistoryEntry
 import com.chrupipe.features.podcast.PodcastHistoryItem
@@ -405,12 +407,14 @@ object PodcastUserStateRepository {
                 .orderBy(PodcastSavedTable.videoId to SortOrder.ASC).map { PodcastSavedItem(it[PodcastSavedTable.videoId], it[PodcastSavedTable.savedAt]) },
             history = PodcastHistoryTable.selectAll().where { PodcastHistoryTable.userId eq userId }
                 .orderBy(PodcastHistoryTable.videoId to SortOrder.ASC).map { PodcastHistoryItem(it[PodcastHistoryTable.videoId], it[PodcastHistoryTable.listenedAt]) },
+            follows = PodcastSubscriptionRepository.export(userId),
         )
     }
 
     sealed interface ImportOutcome {
-        data class Ok(val summary: PodcastImportSummary) : ImportOutcome
-        /** Which cap stopped the import: "tombstones", "progress", "history" or "saved". Nothing was imported. */
+        /** [followedShowIds] are the shows this import started following: their episodes still have to be fetched */
+        data class Ok(val summary: PodcastImportSummary, val followedShowIds: List<Int> = emptyList()) : ImportOutcome
+        /** Which cap stopped the import: "tombstones", "progress", "history", "saved" or "subscription". Nothing was imported. */
         data class LimitReached(val what: String, val limit: Int) : ImportOutcome
     }
 
@@ -431,9 +435,10 @@ object PodcastUserStateRepository {
     /**
      * Merges exported podcast state. Existing data stays; imported items only win by last-writer-wins and never
      * past a reset: an old backup of this profile is refused, resets already stored here are never undone, and
-     * everything happens in ONE transaction (any cap reached undoes it all).
+     * everything happens in ONE transaction (any cap reached undoes it all). Follows have no reset model either:
+     * like saved episodes they are only added. [listed] holds the backup's public-list shows, looked up by the caller.
      */
-    fun import(userId: Int, p: PodcastStateExport): ImportOutcome = try {
+    fun import(userId: Int, p: PodcastStateExport, listed: Map<String, Pair<PodcastDirectoryShow, String>> = emptyMap()): ImportOutcome = try {
         write {
             val st = ensureState(userId)
             val progressMode = mode(p.lineage, p.progressGen, p.progressEpoch, st, st.progressGen, st.progressEpoch)
@@ -500,9 +505,15 @@ object PodcastUserStateRepository {
                 savedAdded++
             }
 
+            val follows = PodcastSubscriptionRepository.restoreInTransaction(userId, p.follows, listed, LocalDateTime.now())
+            if (follows.limitReached) {
+                throw RollBack(ImportOutcome.LimitReached("subscription", PodcastSubscriptionRepository.MAX_SUBSCRIPTIONS))
+            }
+
             ImportOutcome.Ok(PodcastImportSummary(
                 progressApplied, progressIgnored, progressStale, resetsApplied, savedAdded, historyApplied, historyIgnored, unknown, staleSections,
-            ))
+                follows.addedShowIds.size, follows.skipped,
+            ), follows.addedShowIds)
         }
     } catch (e: RollBack) {
         e.failure as ImportOutcome
