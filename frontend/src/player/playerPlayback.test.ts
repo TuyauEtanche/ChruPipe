@@ -35,6 +35,12 @@ class FakeAudio extends EventTarget {
   async play() { this.paused = false; this.fire('play') }
   pause() { if (!this.paused) { this.paused = true; this.fire('pause') } }
   fire(name: string) { this.dispatchEvent(new Event(name)) }
+  /** It plays for real: the time moves */
+  moves(seconds = 0.2) {
+    this.fire('playing')
+    this.currentTime += seconds
+    this.fire('timeupdate')
+  }
   /** The browser finished loading the source */
   loaded(duration: number) {
     this.duration = duration
@@ -495,6 +501,140 @@ describe('stream first for a tapped song (P1)', () => {
     expect(a.src.startsWith('blob:')).toBe(true)
   })
 
+  describe('it says it plays, but the time stays put (#281)', () => {
+    /** As in the phone's log: 'playing' at 0:00 with data there, and then nothing */
+    async function stuckSong() {
+      p.playTracks([ep('song', 'music'), ep('next', 'music')], 0)
+      await settle()
+      const a = FakeAudio.last
+      a.loaded(200)
+      a.readyState = 3
+      a.fire('waiting')
+      a.fire('canplay')
+      a.fire('playing')
+      return a
+    }
+    const calls = (a: FakeAudio) => {
+      const order: string[] = []
+      const play = a.play.bind(a), pause = a.pause.bind(a)
+      a.play = async () => { order.push('play'); await play() }
+      a.pause = () => { order.push('pause'); pause() }
+      return order
+    }
+
+    it('keeps the loading circle until the time moves', async () => {
+      const a = await stuckSong()
+      expect(store.getState()).toMatchObject({ playing: true, loading: true })
+      a.currentTime = 0.2
+      a.fire('timeupdate')
+      expect(store.getState()).toMatchObject({ playing: true, loading: false })
+    })
+
+    it('pauses and plays by itself, as the listener had to', async () => {
+      const a = await stuckSong()
+      const order = calls(a)
+      await vi.advanceTimersByTimeAsync(2600)
+      expect(order).toEqual(['pause', 'play'])
+      expect(a.src).toBe('u')
+      a.moves()
+      expect(store.getState()).toMatchObject({ playing: true, loading: false, needsTap: false })
+      await vi.advanceTimersByTimeAsync(20_000)
+      expect(order).toEqual(['pause', 'play'])
+    })
+
+    it('takes the memory copy when it is there', async () => {
+      const a = await stuckSong()
+      finish(); await settle()
+      await vi.advanceTimersByTimeAsync(2600)
+      expect(a.src.startsWith('blob:')).toBe(true)
+      expect(a.paused).toBe(false)
+    })
+
+    it('then tries a fresh link, then shows Play, and never runs on to the next song', async () => {
+      const { extractorApi } = await import('../api/client')
+      const lookup = extractorApi.getStreamById as unknown as ReturnType<typeof vi.fn>
+      const a = await stuckSong()
+      lookup.mockClear()
+      await vi.advanceTimersByTimeAsync(2600)
+      await vi.advanceTimersByTimeAsync(2600)
+      await settle()
+      expect(lookup.mock.calls.filter(c => c[0] === 'song')).toHaveLength(1)
+      a.fire('playing')
+      await vi.advanceTimersByTimeAsync(2600)
+      expect(store.getState()).toMatchObject({ index: 0, playing: false, loading: false, needsTap: true })
+      expect(a.paused).toBe(true)
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(store.getState().index).toBe(0)
+      // The tap it asks for gets the same help again
+      const order = calls(a)
+      await p.toggle()
+      a.fire('playing')
+      await vi.advanceTimersByTimeAsync(2600)
+      expect(order).toEqual(['play', 'pause', 'play'])
+    })
+
+    it('offline there is no fresh link to try: it shows Play', async () => {
+      const a = await stuckSong()
+      vi.stubGlobal('navigator', { userAgent: 'test', onLine: false })
+      await vi.advanceTimersByTimeAsync(5300)
+      expect(store.getState()).toMatchObject({ index: 0, playing: false, needsTap: true, error: null })
+      expect(a.src).toBe('u')
+    })
+
+    it('still watches when the pause event comes after it plays again, as in a browser', async () => {
+      const a = await stuckSong()
+      a.pause = () => { a.paused = true; queueMicrotask(() => a.fire('pause')) }
+      await vi.advanceTimersByTimeAsync(5300)
+      const { extractorApi } = await import('../api/client')
+      const lookup = extractorApi.getStreamById as unknown as ReturnType<typeof vi.fn>
+      expect(lookup.mock.calls.filter(c => c[0] === 'song').length).toBeGreaterThan(1)
+    })
+
+    it('leaves a pause by the listener alone, with no circle left', async () => {
+      const a = await stuckSong()
+      const order = calls(a)
+      await p.toggle()
+      await vi.advanceTimersByTimeAsync(20_000)
+      expect(order).toEqual(['pause'])
+      expect(store.getState()).toMatchObject({ playing: false, loading: false, needsTap: false })
+    })
+
+    it('a seek is not taken for sound', async () => {
+      const a = await stuckSong()
+      const order = calls(a)
+      a.currentTime = 60
+      a.fire('seeking')
+      a.fire('timeupdate')
+      expect(store.getState().loading).toBe(true)
+      await vi.advanceTimersByTimeAsync(2600)
+      expect(order).toEqual(['pause', 'play'])
+    })
+  })
+
+  it('the silent clip of the first tap does not end the loading circle (#281)', async () => {
+    p.playTracks([ep('song', 'music')], 0)
+    const a = FakeAudio.last
+    expect(a.src).toMatch(/^data:/)
+    a.fire('canplay')
+    a.fire('playing')
+    expect(store.getState().loading).toBe(true)
+  })
+
+  it('a stall whose download has failed gets a fresh link instead of waiting for ever (#281)', async () => {
+    const { extractorApi } = await import('../api/client')
+    const lookup = extractorApi.getStreamById as unknown as ReturnType<typeof vi.fn>
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 403 })))
+    const a = await tapSong()
+    lookup.mockClear()
+    a.fire('waiting')
+    await vi.advanceTimersByTimeAsync(3000)
+    await settle()
+    expect(lookup.mock.calls.filter(c => c[0] === 'song')).toHaveLength(1)
+    a.loaded(200)
+    expect(a.currentTime).toBe(42)
+    expect(a.paused).toBe(false)
+  })
+
   it('a second tap on the song that is loading is ignored', async () => {
     p.playTracks([ep('song', 'music')], 0)
     await settle()
@@ -525,7 +665,7 @@ describe('stream first for a tapped song (P1)', () => {
     finish(); await settle()
     a.fire('waiting')
     await vi.advanceTimersByTimeAsync(1000)
-    a.fire('playing')
+    a.moves()
     await vi.advanceTimersByTimeAsync(5000)
     expect(a.src).toBe('u')
   })
@@ -736,7 +876,7 @@ describe('streaming long episodes (M2b)', () => {
     const a = await startPlaying([ep('a')])
     a.fire('waiting')
     await vi.advanceTimersByTimeAsync(5_000)
-    a.fire('playing')
+    a.moves()
     const src = a.src
     a.src = 'marker'
     await vi.advanceTimersByTimeAsync(60_000)
