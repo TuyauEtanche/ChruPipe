@@ -370,6 +370,24 @@ describe('locking the phone during a video', () => {
     expect(sound().getAttribute('src')).toBe(`/api/hls?url=${encodeURIComponent(SOUND)}`)
   })
 
+  it('looks the sound up again when a song started during the lookup', async () => {
+    let answer = () => {}
+    const held = new Promise<void>(go => { answer = go })
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (String(url).includes('skipSegments')) return new Response('[]')
+      await held
+      return new Response(master)
+    }))
+    await watching()
+    await songFirst()
+    await act(async () => answer())
+    await settle()
+    await act(async () => { toggle() })
+    await settle()
+    await fire('playing')
+    expect(sound().getAttribute('src')).toBe(`/api/hls?url=${encodeURIComponent(SOUND)}`)
+  })
+
   it('pauses the music when the sound starts', async () => {
     await watching()
     await act(async () => { toggle() })
