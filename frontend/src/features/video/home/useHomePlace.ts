@@ -66,12 +66,11 @@ export function useHomeRefresh(
  * saving the video at the top of the view. The n-th card of the grid under
  * [root] is [shown][n]. [root] is null while the grid isn't on screen.
  */
-export function useKeepPlace({ root, place, userId, shown, recency, pages, hasNextPage, fetching, failed, fetchNextPage }: {
+export function useKeepPlace({ root, place, userId, shown, pages, hasNextPage, fetching, failed, fetchNextPage }: {
   root: HTMLElement | null
   place: HomePlace | null
   userId: number
   shown: VideoModel[]
-  recency: string
   pages: number
   hasNextPage: boolean
   fetching: boolean
@@ -121,11 +120,11 @@ export function useKeepPlace({ root, place, userId, shown, recency, pages, hasNe
       const index = cards.findIndex(c => c.getBoundingClientRect().bottom > viewTop)
       if (index < 0 || !shown[index]) return
       savePlace({
-        userId, pages, recency, index, videoId: shown[index].id,
+        userId, pages, index, videoId: shown[index].id,
         offset: cards[index].getBoundingClientRect().top - viewTop,
       })
     }
     main.addEventListener('scroll', save, { passive: true })
     return () => main.removeEventListener('scroll', save)
-  }, [root, userId, shown, recency, pages, restoring])
+  }, [root, userId, shown, pages, restoring])
 }

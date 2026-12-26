@@ -9,14 +9,13 @@
  */
 
 import { useEffect, useMemo, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { useFeedStatus, useHomeFeed, useSubscriptions } from '../../../hooks'
 import { useLoadMoreOnScroll } from './useLoadMoreOnScroll'
 import { useHomeRefresh, useKeepPlace, useSavedPlace } from './useHomePlace'
 import { useAuth } from '../../../components/auth/AuthGate'
 import VideoGrid, { VideoGridSkeleton } from '../../../components/video/VideoGrid'
 import { useSuggestedVideos } from '../../../videoMenu/hiddenVideos'
-import { filterByRecency, RECENCY_ORDER, type Recency } from './homeRecency'
 import HomeChips from './HomeChips'
 import { LoadingSpinner, EmptyState, ErrorMessage } from '../../../components/common'
 
@@ -35,27 +34,21 @@ export default function Home() {
     return (data?.pages ?? []).flat().filter(v => !seen.has(v.id) && seen.add(v.id))
   }, [data])
   const { videos: visible, ready } = useSuggestedVideos(videos)
-  // The recency chips only filter what is already loaded: no extra requests
   const userId = useAuth().user.id
   const place = useSavedPlace(userId)
-  // A chip tapped on Popular arrives with the navigation
-  const picked = (useLocation().state as { recency?: Recency } | null)?.recency
-  const [recency, setRecency] = useState<Recency>(() => RECENCY_ORDER.find(id => id === (place?.recency ?? picked)) ?? 'all')
-  const shown = useMemo(() => filterByRecency(visible, recency, Date.now()), [visible, recency])
 
   // The page element, once the grid is on screen
   const [root, setRoot] = useState<HTMLDivElement | null>(null)
   const { hasNew, showNew } = useHomeRefresh(root, status?.lastRefreshAt, videos, refetch)
   useKeepPlace({
-    root, place, userId, shown, recency, pages: data?.pages.length ?? 0, hasNextPage: !!hasNextPage,
+    root, place, userId, shown: visible, pages: data?.pages.length ?? 0, hasNextPage: !!hasNextPage,
     fetching: isFetching, failed: isFetchNextPageError, fetchNextPage,
   })
 
   // Load the next page automatically when the bottom of the list scrolls into
-  // view (the "Load more" button does the same by hand). With a recency chip on,
-  // more pages load only when asked.
+  // view (the "Load more" button does the same by hand).
   const sentinel = useLoadMoreOnScroll(
-    !!hasNextPage && recency === 'all' && !isFetchNextPageError, isFetchingNextPage, fetchNextPage, visible.length,
+    !!hasNextPage && !isFetchNextPageError, isFetchingNextPage, fetchNextPage, visible.length,
   )
 
   // If Hide Shorts filtered out a whole page, fetch more right away
@@ -66,7 +59,7 @@ export default function Home() {
   // Screens without the grid keep the chips on phones: they are the way to Popular
   const withChips = (screen: React.ReactNode) => (
     <>
-      <HomeChips selected={recency} onPick={setRecency} className="px-6 pt-4" />
+      <HomeChips selected="all" className="px-6 pt-4" />
       {screen}
     </>
   )
@@ -115,15 +108,8 @@ export default function Home() {
         </div>
       )}
       <h2 className="text-lg font-semibold mb-3 px-1">New for you</h2>
-      <HomeChips selected={recency} onPick={setRecency} className="mb-4" />
-      {shown.length > 0
-        ? <VideoGrid videos={shown} suggestion />
-        : (
-          <div role="status">
-            <EmptyState icon="🕒" title={recency === 'today' ? 'Nothing from the last 24 hours' : 'Nothing from the last 7 days'}
-              subtitle={hasNextPage ? 'Only the videos loaded so far were checked. Load more to look further back.' : 'Try another filter.'} />
-          </div>
-        )}
+      <HomeChips selected="all" className="mb-4" />
+      <VideoGrid videos={visible} suggestion />
 
       <div ref={sentinel} className="flex justify-center pt-8 pb-4">
         {isFetchNextPageError ? (
