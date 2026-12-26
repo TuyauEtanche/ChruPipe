@@ -11,7 +11,10 @@ test('an Archive recording opens from the list and plays with sound', { tag: '@f
   await first.click()
   await expect(page).toHaveURL(/\/archive\/[^/]+\/.+/)
   // A recording waits for its own Play button, which is the browser's and out of a test's reach: play() is its tap
-  await page.locator('video').evaluate((video: HTMLVideoElement) => video.play())
+  // Only once it has the recording: the element shown before that is replaced
+  const video = page.locator('video')
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.readyState), { message: 'the recording never loaded', timeout: 60_000 }).toBeGreaterThan(0)
+  await video.evaluate((v: HTMLVideoElement) => v.play())
   await expectPlaying(page, { video: true })
   await expectSound(page)
 })
