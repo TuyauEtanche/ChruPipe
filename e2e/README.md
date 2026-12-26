@@ -4,12 +4,13 @@ Phone-sized browser tests that run on the server after each Dev update (issue #2
 
 ## Running
 
-Once, on the server, in the Dev checkout: `./deploy/run-e2e.sh --setup`. It asks for a normal (not admin) profile and its temporary password, then sets a random one. **Every run erases that profile's history, queue, podcast progress and followed shows**, so use a profile made for this.
+Once, on the server, in the Dev checkout: `./deploy/run-e2e.sh --setup`. It asks for a normal (not admin) profile and its temporary password, then sets a random one. **Every run erases that profile's history, queue, Watch later, subscriptions, hidden videos, podcast progress and followed shows**, so use a profile made for this.
 
+- Keep that profile closed on your own devices: every test waits until no other device is connected, and fails if one stays.
 - `./deploy/run-e2e.sh --now`: run now.
 - `./deploy/run-e2e.sh`: run only if Dev was updated since the last tested commit.
 - `sudo ./deploy/install-e2e.sh`: check every 5 minutes (`--uninstall` removes it).
-- From another checkout: `CHRUPIPE_E2E_DEV_DIR=/path/to/dev/checkout ./deploy/run-e2e.sh --now`.
+- From another checkout: `CHRUPIPE_E2E_DEV_DIR=/path/to/dev/checkout ./deploy/run-e2e.sh --now`. It tests with that checkout's tests, so the automatic run still happens afterwards.
 
 Results: `~/.local/state/chrupipe-e2e/<time>-<commit>/` (`result.json`, `summary.txt`, screenshots of failures, logs). The newest 10 are kept. A test is `passed`, `passed on retry`, `failed`, `not checked` (Dev answered that YouTube refused or timed out) or `known failure` (an open issue breaks one marked assertion; never counted as passed).
 

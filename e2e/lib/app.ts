@@ -1,5 +1,5 @@
 /** What a person does in the app, in one place, so a renamed button is fixed once */
-import { expect, type Page } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
 import { expectPlaying } from './media'
 
 export async function openVideo(page: Page, id: string) {
@@ -41,3 +41,21 @@ export async function resumeVideo(page: Page) {
 }
 
 export const nowPlaying = (page: Page) => page.getByRole('button', { name: /^Now playing: / })
+
+/** The first suggested video under a watch page: its title and its ⋮ */
+export async function firstSuggestion(page: Page) {
+  const menu = page.getByRole('button', { name: /^More for / }).first()
+  const title = (await menu.getAttribute('aria-label'))!.replace(/^More for /, '')
+  return { title, menu }
+}
+
+/** Opens a ⋮ menu and picks an entry */
+export async function choose(page: Page, menu: Locator, entry: string) {
+  await menu.click()
+  await page.getByRole('dialog').getByRole('button', { name: entry, exact: true }).click()
+}
+
+/** The video ends now */
+export const toTheEnd = (page: Page) => jumpTo(page, -3)
+
+export const pageTitle = (page: Page) => page.getByRole('heading', { level: 1 })
