@@ -3,13 +3,14 @@
  * Usage: node run.mjs <builds-dir> <media-dir> <out-dir>   (builds-dir holds zoom-before, zoom-after, next-before, next-after)
  */
 import { execFileSync, spawn } from 'node:child_process'
-import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs'
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { serve, A, B } from './server.mjs'
 
 const [builds, media, out] = process.argv.slice(2)
 const device = process.env.SIM_UDID
-const driverUrl = 'http://localhost:4444'
+let driverPort = 4444
+let driverUrl = ''
 const sleep = ms => new Promise(done => setTimeout(done, ms))
 mkdirSync(out, { recursive: true })
 
@@ -25,7 +26,8 @@ async function wd(method, path, body) {
 }
 
 async function session() {
-  const driver = spawn('safaridriver', ['--port', '4444'], { stdio: 'inherit' })
+  driverUrl = `http://localhost:${++driverPort}`
+  const driver = spawn('safaridriver', ['--port', String(driverPort)], { stdio: 'inherit' })
   const stop = () => {
     driver.kill()
     // Safari stays paired with the old session until it is closed
@@ -45,7 +47,7 @@ async function session() {
   }
   const s = `/session/${value.sessionId}`
   const js = (script, ...args) => wd('POST', `${s}/execute/sync`, { script, args })
-  const until = async (what, script, ms = 30_000) => {
+  const until = async (what, script, ms = 20_000) => {
     const end = Date.now() + ms
     for (;;) {
       const found = await js(script)
@@ -69,7 +71,12 @@ async function session() {
     },
     shot: async name => {
       // The whole simulator screen, so zoom and the keyboard show as on a phone
-      execFileSync('xcrun', ['simctl', 'io', device, 'screenshot', join(out, `${name}.png`)], { stdio: 'ignore' })
+      const png = join(out, `${name}.png`)
+      execFileSync('xcrun', ['simctl', 'io', device, 'screenshot', png], { stdio: 'ignore' })
+      // Also small, in the log: artifacts can't be downloaded from everywhere
+      const jpg = join(out, `${name}.jpg`)
+      execFileSync('sips', ['-Z', '700', '-s', 'format', 'jpeg', '-s', 'formatOptions', '35', png, '--out', jpg], { stdio: 'ignore' })
+      console.log(`SHOT ${name} ${readFileSync(jpg).toString('base64')}`)
     },
     end: async () => {
       await wd('DELETE', s).catch(e => console.log('end', e.message))
@@ -84,7 +91,11 @@ async function zoom(page, origin, name) {
   for (const way of ['tap', 'touch', 'focus']) {
     await page.go(`${origin}/admin/profiles`)
     await page.until('profile card', `const b = document.querySelector('li > button'); b?.setAttribute('data-sim-card', ''); return !!b`)
+    await page.js(listen)
+    const card = await page.js(middle('[data-sim-card]'))
     await page.tap('[data-sim-card]')
+    await sleep(2000)
+    console.log(`::notice title=${name} card ${way}::${JSON.stringify({ card, events: await page.js(events) })}`)
     await page.until('limit field', `const f = document.querySelector('input[inputmode=decimal]'); f?.setAttribute('data-sim', ''); return !!f`)
     await sleep(1500) // the sheet slides in
     const look = `const f = document.querySelector('[data-sim]'); return { fontSize: parseFloat(getComputedStyle(f).fontSize),
@@ -95,6 +106,7 @@ async function zoom(page, origin, name) {
       else await page[way]('[data-sim]')
       await sleep(2500)
       const after = await page.js(look)
+      console.log(`::notice title=${name} field ${way}::${JSON.stringify(await page.js(events))}`)
       ways[way] = { fontSize: after.fontSize, scaleBefore: before.scale, scaleAfter: after.scale, focused: after.focused }
     } catch (e) {
       ways[way] = { error: e.message }
@@ -103,6 +115,20 @@ async function zoom(page, origin, name) {
   }
   return { ways, zoomed: Object.values(ways).some(w => w.scaleAfter > w.scaleBefore + 0.01) }
 }
+
+/** Notes every touch, click and focus the page gets, and where */
+const listen = `window.simEvents = []
+  for (const type of ['pointerdown', 'touchstart', 'touchend', 'click', 'focusin', 'play', 'pause', 'seeked']) {
+    addEventListener(type, e => {
+      const t = e.target, at = e.changedTouches?.[0] ?? e
+      simEvents.push([type, t.tagName, (t.ariaLabel || t.title || t.textContent || '').trim().slice(0, 30),
+        Math.round(at.clientX ?? -1), Math.round(at.clientY ?? -1), e.isTrusted ? '' : 'script'].join(' '))
+    }, true)
+  }`
+/** The middle of an element, to compare with where the tap landed */
+const middle = css => `const r = document.querySelector('${css}').getBoundingClientRect()
+  return [Math.round(r.x + r.width / 2), Math.round(r.y + r.height / 2), innerWidth, innerHeight]`
+const events = 'return (window.simEvents ?? []).slice(0, 14)'
 
 const state = `const v = document.querySelector('video')
   return { page: location.pathname, video: v ? { paused: v.paused, t: +v.currentTime.toFixed(1), ready: v.readyState,
@@ -119,7 +145,12 @@ async function nextVideo(page, origin, name) {
     // The first Play button on screen
     await page.js(`[...document.querySelectorAll('button')]
       .find(b => /^Play/.test(b.ariaLabel || b.title) && b.getClientRects().length)?.setAttribute('data-sim-play', '')`)
+    await page.js(listen)
+    steps.playAt = await page.js(middle('[data-sim-play]'))
     await page.tap('[data-sim-play]')
+    await sleep(3000)
+    console.log(`::notice title=${name} play::${JSON.stringify({ at: steps.playAt, events: await page.js(events), ...await page.js(state) })}`)
+    await page.shot(`${name}-played`)
   }
   await page.until('first video playing', `const v = document.querySelector('video'); return !v.paused && v.currentTime > 1`)
   await page.js(`const v = document.querySelector('video'); v.currentTime = v.duration - 1.5`)
@@ -137,7 +168,7 @@ let port = 8100
 for (const [check, run] of [['zoom', zoom], ['next', nextVideo]]) {
   for (const when of ['before', 'after']) {
     const server = await serve(join(builds, `${check}-${when}`), media, ++port)
-    for (const attempt of [1, 2]) {
+    for (const attempt of [1]) {
       const name = `${check}-${when}-${attempt}`
       let page
       const result = { name }
