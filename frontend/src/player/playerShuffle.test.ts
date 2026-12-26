@@ -183,3 +183,141 @@ describe('skipping quickly through songs', () => {
     expect(lookups).toEqual(['s2'])
   })
 })
+
+describe('Next tapped past the last song before it has loaded', () => {
+  /** What the server will answer to the request for similar songs */
+  let answerRadio: (tracks: MusicTrack[]) => void
+  let radio: ReturnType<typeof vi.fn>
+  beforeEach(async () => {
+    radio = vi.mocked((await import('../api/client')).musicApi.radio) as never
+    radio.mockReset()
+    radio.mockImplementation(() => new Promise(resolve => { answerRadio = resolve }))
+  })
+  afterEach(() => { radio.mockReset(); radio.mockImplementation(async () => []) })
+
+  /** The first song failed, so the list is one further along than the taps assume */
+  async function tapPastTheEnd() {
+    p.playTracks(songs, 1)
+    await settle()
+    await answerAll()
+    for (let i = 0; i < 4; i++) void p.next()
+    await settle()
+  }
+
+  it('waits for similar songs and plays on, instead of stopping at 0:00', async () => {
+    await tapPastTheEnd()
+    expect(store.getState()).toMatchObject({ index: 4, loading: true })
+    await answerAll() // the last song has loaded: it asks for the same songs, once
+    answerRadio([track('r0'), track('r1')])
+    await settle()
+    await answerAll()
+    expect(radio).toHaveBeenCalledTimes(1)
+    expect(store.getState()).toMatchObject({ index: 5, playing: true })
+    expect(store.getState().queue).toHaveLength(7)
+    expect(FakeAudio.last.src).toBe('https://x/r0')
+  })
+
+  it('more taps while waiting move on by one song', async () => {
+    await tapPastTheEnd()
+    void p.next()
+    void p.next()
+    answerRadio([track('r0'), track('r1')])
+    await settle()
+    expect(store.getState().index).toBe(5)
+  })
+
+  it('keeps the last song when nothing similar is found', async () => {
+    await tapPastTheEnd()
+    answerRadio([])
+    await settle()
+    await answerAll()
+    expect(FakeAudio.last.src).toBe('https://x/s4')
+    expect(store.getState()).toMatchObject({ index: 4, playing: true })
+  })
+
+  it('a paused last song stays paused when nothing similar is found', async () => {
+    p.playTracks(songs, 4)
+    await settle()
+    await answerAll()
+    answerRadio([])
+    await settle()
+    void p.toggle()
+    void p.next()
+    answerRadio([])
+    await settle()
+    expect(store.getState()).toMatchObject({ index: 4, playing: false, loading: false })
+    expect(FakeAudio.last.paused).toBe(true)
+  })
+
+  it('a song removed while waiting changes nothing: it still moves on, with no spinner left', async () => {
+    p.playTracks(songs, 4)
+    await settle()
+    await answerAll()
+    answerRadio([])
+    await settle()
+    void p.next()
+    p.removeFromQueue(0)
+    answerRadio([track('r0')])
+    await settle()
+    await answerAll()
+    FakeAudio.last.fire('playing')
+    expect(store.getState()).toMatchObject({ index: 4, playing: true, loading: false })
+    expect(FakeAudio.last.src).toBe('https://x/r0')
+  })
+
+  it('the spinner goes when the tap is overtaken by a list that plays', async () => {
+    p.playTracks(songs, 4)
+    await settle()
+    await answerAll()
+    answerRadio([])
+    await settle()
+    void p.next()
+    const waitingRadio = answerRadio
+    p.playTracks([track('n0'), track('n1')])
+    await settle()
+    await answerAll()
+    waitingRadio([])
+    await settle()
+    expect(store.getState()).toMatchObject({ index: 0, playing: true, loading: false })
+  })
+
+  it('keeps the error of a last song that failed when nothing similar is found', async () => {
+    p.playTracks(songs, 4)
+    await settle()
+    await answerAll()
+    answerRadio([])
+    await settle()
+    store.setState({ error: "Couldn't play this song" })
+    void p.next()
+    answerRadio([])
+    await settle()
+    expect(store.getState()).toMatchObject({ index: 4, error: "Couldn't play this song", loading: false })
+  })
+
+  it('a list started while waiting is what plays', async () => {
+    await tapPastTheEnd()
+    p.playTracks([track('n0'), track('n1')])
+    answerRadio([track('r0')])
+    await settle()
+    await answerAll()
+    expect(store.getState().index).toBe(0)
+    expect(FakeAudio.last.src).toBe('https://x/n0')
+  })
+
+  it('a pause while waiting holds', async () => {
+    await tapPastTheEnd()
+    void p.toggle()
+    answerRadio([track('r0')])
+    await settle()
+    await answerAll()
+    expect(store.getState()).toMatchObject({ index: 5, playing: false })
+    expect(FakeAudio.last.paused).toBe(true)
+  })
+
+  it('with autoplay off it stops at once, asking for nothing', async () => {
+    ;(await import('../store/useAppStore')).useAppStore.setState({ autoplay: false })
+    await tapPastTheEnd()
+    expect(radio).not.toHaveBeenCalled()
+    expect(store.getState()).toMatchObject({ index: 4, playing: false })
+  })
+})
