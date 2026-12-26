@@ -108,7 +108,7 @@ object PlaybackHub {
         private set
 
     /** For tests: start empty, optionally with a fake clock */
-    internal fun reset(now: (() -> Long)? = null, schedule: ((Long, () -> Unit) -> (() -> Unit))? = null) {
+    internal fun reset(schedule: ((Long, () -> Unit) -> (() -> Unit))? = null, now: (() -> Long)? = null) {
         quiet.reset()
         synchronized(lock) {
             profiles.values.forEach(::close)
