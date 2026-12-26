@@ -25,7 +25,7 @@ describe('Home keeps its place', () => {
     expect(hasNewVideos(videos('a', 'b'), videos('c', 'a'))).toBe(true)
   })
 
-  const place = { userId: 1, pages: 3, recency: 'all', videoId: 'v90', index: 90, offset: -12 }
+  const place = { userId: 1, pages: 3, videoId: 'v90', index: 90, offset: -12 }
 
   it('remembers the place, and forgets it at the top', () => {
     const storage = memory()

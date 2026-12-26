@@ -63,7 +63,7 @@ describe('the account menu', () => {
 
   it('every page of the old lists is still reachable on a phone', () => {
     const tabs = SIDES.flatMap(side => side.tabs.map(tab => tab.path))
-    const chips = render(<HomeChips selected="all" onPick={() => {}} />)
+    const chips = render(<HomeChips selected="all" />)
     const reachable = (to: string, mode: AppMode) => tabs.includes(to) || chips.includes(`href="${to}"`)
       || videoLibraryItems({ playlists: [], channels: [] }, 'all').some(item => item.to === to) || drawer(mode).includes(`href="${to}"`)
       // "Manage channels" on the Library page (library.test.tsx)

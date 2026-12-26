@@ -16,7 +16,7 @@ describe('filter chips', () => {
   })
 
   it('look the same on Videos and in a library', () => {
-    const home = renderToStaticMarkup(<MemoryRouter><HomeChips selected="all" onPick={() => {}} /></MemoryRouter>)
+    const home = renderToStaticMarkup(<MemoryRouter><HomeChips selected="all" /></MemoryRouter>)
     const library = renderToStaticMarkup(
       <FilterChips options={[{ id: 'a', label: 'A' }]} value="a" onChange={() => {}} />)
     expect(home).toContain(picked)
