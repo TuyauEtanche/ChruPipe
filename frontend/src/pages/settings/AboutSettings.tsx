@@ -39,7 +39,7 @@ export default function AboutSettings() {
 
       {IS_DEV_ENV && (
         <p className="text-sm">
-          <Link to="/dev-tests/lock-sound" className="text-red-400 hover:underline">iPhone test: sound when locked</Link>
+          <Link to="/dev-tests" className="text-red-400 hover:underline">Tests</Link>
         </p>
       )}
 

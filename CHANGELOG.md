@@ -12,6 +12,11 @@ menu. When releasing, bump `version` in `frontend/package.json` and
   its devices, and backups include them. This prepares for settings and choices
   that follow your profile. Nothing you can see changes yet (#162).
 
+## 2.77.0 — 2026-12-26
+
+- New, in the Dev copy only: the results of the automatic tests, under
+  Settings > About > Tests, for admins (#234).
+
 ## 2.76.17 — 2026-12-26
 
 - A device whose connection drops while it plays, and comes back, shows on your

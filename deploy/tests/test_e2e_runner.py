@@ -35,8 +35,13 @@ elif path == "/api/auth/status":
 elif path == "/manifest.webmanifest":
     print(json.dumps({"name": world.get("name", "StaveCast Dev")}))
 else:
-    sys.stdin.read()
+    sent = sys.stdin.buffer.read()
     status, body = 204, ""
+    if path.startswith("/api/dev-tests/"):
+        with open(world["log"] + ".uploads", "a") as uploads:
+            uploads.write(json.dumps({"path": path, "body": sent.decode("latin-1")}) + "\n")
+    if path == "/api/dev-tests/runs":
+        status, body = world.get("upload", 201), json.dumps({"id": "20260101T000000000Z-0000abcd"})
     if path == "/api/auth/login":
         status = world.get("login", 200)
         body = json.dumps({"isAdmin": world.get("admin", False), "passwordChangeRequired": False})
@@ -61,6 +66,8 @@ if args[0] == "run":
         os.symlink(world["escape"], os.path.join(out, "report.json"))
     elif world.get("report") is not None:
         open(os.path.join(out, "report.json"), "w").write(json.dumps(world["report"]))
+    for name, text in world.get("shots", {}).items():
+        open(os.path.join(out, name), "w").write(text)
     print("request headers: cookie: sid=SECRETCOOKIE")
     if world.get("restart_at_end"):
         world["restarting"] = 1
@@ -126,6 +133,69 @@ class RunnerTest(unittest.TestCase):
 
     def statuses(self):
         return [t["status"] for r in self.results() for t in r["tests"]]
+
+    def uploads(self):
+        file = Path(str(self.log) + ".uploads")
+        return [json.loads(line) for line in file.read_text().splitlines()] if file.exists() else []
+
+    def failed_with_shots(self, *paths):
+        found = report("unexpected")
+        one = found["suites"][0]["specs"][0]
+        found["suites"][0]["specs"] = [dict(one, tests=[dict(one["tests"][0], results=[
+            {"errors": [], "annotations": [], "attachments": [{"name": "screenshot", "path": f"/results/{path}"}]}])])
+            for path in paths]
+        return found
+
+    def test_posts_the_result_and_each_screenshot_before_signing_out(self):
+        self.world(build=COMMIT[:7], report=self.failed_with_shots("one.jpg", "gone.jpg", "two.jpg"),
+                   shots={"one.jpg": "ONE", "two.jpg": "TWO"}, exit=1)
+        done = self.run_runner()
+        self.assertEqual(done.returncode, 0, done.stderr)
+        run, *shots = self.uploads()
+        self.assertEqual(run["path"], "/api/dev-tests/runs")
+        self.assertEqual([t["screenshot"] for t in json.loads(run["body"])["tests"]], [0, None, 1])
+        self.assertNotIn("SECRET", run["body"])
+        base = "/api/dev-tests/runs/20260101T000000000Z-0000abcd/screenshots/"
+        self.assertEqual([(s["path"], s["body"]) for s in shots], [(base + "0", "ONE"), (base + "1", "TWO")])
+        calls = self.calls()
+        self.assertIn("Content-Type: image/jpeg", calls)
+        self.assertLess(calls.rindex("/api/dev-tests/"), calls.index("/api/auth/logout"))
+        # The files on the server stay as they were
+        self.assertIn("one.jpg", self.results()[0]["tests"][0]["screenshot"])
+
+    def test_at_most_ten_screenshots_and_none_from_outside(self):
+        paths = [f"{n}.jpg" for n in range(12)]
+        self.world(build=COMMIT[:7], report=self.failed_with_shots("../result.json", *paths),
+                   shots={path: path for path in paths}, exit=1)
+        self.run_runner()
+        self.assertEqual([s["body"] for s in self.uploads()[1:]], paths[:10])
+
+    def test_a_failed_upload_says_so_and_nothing_else(self):
+        self.world(build=COMMIT[:7], report=report(), upload=404)
+        done = self.run_runner()
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("Upload to Dev failed (HTTP 404).", done.stdout)
+        self.assertEqual(self.statuses(), ["passed"])
+        self.assertIn("/api/auth/logout", self.calls())
+
+    def test_another_checkout_uploads_only_when_asked(self):
+        self.runner = DEPLOY / "run-e2e.sh"
+        self.run_runner("--now")
+        self.assertEqual(self.uploads(), [])
+        time.sleep(1)  # run folders are named by the second
+        self.run_runner("--now", "--full", "--upload")
+        self.assertEqual([u["path"] for u in self.uploads()], ["/api/dev-tests/runs"])
+        self.assertEqual(json.loads(self.uploads()[0]["body"])["set"], "full")
+
+    def test_full_needs_now(self):
+        for args in (("--full",), ("--setup", "--full"), ("--now", "--setup")):
+            self.assertNotEqual(self.run_runner(*args).returncode, 0, args)
+        self.assertEqual(self.calls(), "")
+
+    def test_a_run_that_could_not_test_is_posted_when_signed_in(self):
+        self.world(build=COMMIT[:7], report=report(), admin=True)
+        self.run_runner()
+        self.assertIn("Refused: profile", self.uploads()[0]["body"])
 
     def at(self, clock):
         self.env["CHRUPIPE_E2E_CLOCK"] = clock
