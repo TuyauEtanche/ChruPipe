@@ -358,6 +358,14 @@ export function useWatchSource({ videoRef, stream, contentKey, reloadNonce, show
     if (videoRef.current) setPlaybackRate(videoRef.current.playbackRate)
   }
 
+  // The sound in the same language as the audio track playing in video mode, if we know it
+  const currentTrack = hlsAudioTracks.find(t => t.id === selectedHlsAudioTrack)
+  const soundLanguages = currentTrack?.lang ? [currentTrack.lang, ...audioLanguages] : audioLanguages
+
+  /** The adaptive stream stops and resumes downloading, while the video's sound plays on its own (#245) */
+  const stopLoad = useCallback(() => hlsRef.current?.stopLoad(), [])
+  const startLoad = useCallback(() => hlsRef.current?.startLoad(), [])
+
   // ─────────────────────────────────────────────────────────
   // Background audio mode — switch to audio-only stream
   // ─────────────────────────────────────────────────────────
@@ -367,10 +375,7 @@ export function useWatchSource({ videoRef, stream, contentKey, reloadNonce, show
     setBackgroundAudioMode(newMode)
 
     if (newMode && stream.audioStreams.length > 0) {
-      // Same language as the audio track playing in video mode, if we know it
-      const currentTrack = hlsAudioTracks.find(t => t.id === selectedHlsAudioTrack)
-      const languages = currentTrack?.lang ? [currentTrack.lang, ...audioLanguages] : audioLanguages
-      void playSound(pickAudioStream(stream, languages) ?? stream.audioStreams[0], languages)
+      void playSound(pickAudioStream(stream, soundLanguages) ?? stream.audioStreams[0], soundLanguages)
     } else if (!newMode) {
       keepPosition()
       applySource(pickDefaultStream(stream, preferredQuality))
@@ -406,5 +411,6 @@ export function useWatchSource({ videoRef, stream, contentKey, reloadNonce, show
     hlsQualities, selectedHlsQuality, chooseHlsQuality, chooseStream,
     hlsFallbackNotice, mediaError, findingSound, backgroundAudioMode, pendingPlaybackPositionRef,
     handleError, handleVolumeChange, handleRateChange, handleBackgroundAudio,
+    soundLanguages, stopLoad, startLoad,
   }
 }

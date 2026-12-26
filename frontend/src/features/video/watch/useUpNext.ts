@@ -13,8 +13,9 @@ import { watchPath } from '../../../utils/playback'
 import type { StreamModel } from '../../../types'
 
 interface Options {
-  videoRef: RefObject<HTMLVideoElement>
-  /** Changes when the <video> element is replaced */
+  /** The <video>, or the sound that takes over from it when the phone is locked */
+  videoRef: RefObject<HTMLMediaElement>
+  /** Changes when the element is replaced */
   videoElementKey: string
   stream: StreamModel | undefined
   contentKey: string

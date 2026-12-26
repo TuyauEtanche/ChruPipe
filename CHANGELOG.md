@@ -6,6 +6,12 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.78.0 — 2026-12-26
+
+- New: on iPhone, a video's sound goes on when you lock the phone or switch
+  apps, and the picture comes back when you return. Settings > Playback >
+  Keep playing when locked, on by default (#245).
+
 ## 2.77.0 — 2026-12-26
 
 - New, in the Dev copy only: the results of the automatic tests, under
