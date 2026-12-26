@@ -6,6 +6,11 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.76.12 — 2026-12-25
+
+- Dev copy only: a test page to find out whether an iPhone lets sound go on
+  when it is locked during a video (#245). Nothing changes in the app itself.
+
 ## 2.76.11 — 2026-12-25
 
 - Fixed: on a phone, the "Playing on…" card over a video is no longer cut off,
