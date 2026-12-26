@@ -57,13 +57,13 @@ object PopularHiddenRepository {
         return true
     }
 
-    /** Shows a channel in Popular again */
-    fun unhide(userId: Int, channelUrl: String) {
+    /** Shows a channel in Popular again. False if it wasn't hidden. */
+    fun unhide(userId: Int, channelUrl: String): Boolean {
         val key = Popular.channelKey(channelUrl)
-        transaction {
+        return transaction {
             PopularHiddenChannelsTable.deleteWhere {
                 (PopularHiddenChannelsTable.userId eq userId) and (PopularHiddenChannelsTable.channelKey eq key)
-            }
+            } > 0
         }
     }
 

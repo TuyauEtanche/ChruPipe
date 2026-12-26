@@ -11,6 +11,8 @@ import io.ktor.server.routing.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.chrupipe.routes.userId
+import com.chrupipe.connect.LibraryTopic
+import com.chrupipe.connect.libraryChanged
 import com.chrupipe.services.youtube.YouTubeIds
 
 /**
@@ -125,12 +127,14 @@ fun Route.musicLibraryRoutes() {
                 if (!MusicLibraryRepository.like(call.userId, track)) {
                     call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Invalid song"))
                 } else {
+                    call.libraryChanged(LibraryTopic.MUSIC_LIKES)
                     call.respond(HttpStatusCode.Created, mapOf("liked" to track.id))
                 }
             }
         }
         delete("/{videoId}") {
-            MusicLibraryRepository.unlike(call.userId, call.parameters["videoId"].orEmpty())
+            val removed = MusicLibraryRepository.unlike(call.userId, call.parameters["videoId"].orEmpty())
+            if (removed > 0) call.libraryChanged(LibraryTopic.MUSIC_LIKES)
             call.respond(HttpStatusCode.NoContent)
         }
     }
@@ -141,6 +145,7 @@ fun Route.musicLibraryRoutes() {
             val request = call.receive<MusicCreatePlaylistRequest>()
             call.libraryChange {
                 val id = MusicLibraryRepository.createPlaylist(call.userId, request.name, request.tracks)
+                call.libraryChanged(LibraryTopic.MUSIC_PLAYLISTS)
                 call.respond(HttpStatusCode.Created, mapOf("id" to id))
             }
         }
@@ -155,14 +160,18 @@ fun Route.musicLibraryRoutes() {
                 val id = call.parameters["id"]?.toIntOrNull() ?: return@put call.respond(HttpStatusCode.NotFound, notFound)
                 val request = call.receive<MusicRenamePlaylistRequest>()
                 call.libraryChange {
-                    if (MusicLibraryRepository.renamePlaylist(call.userId, id, request.name)) call.respond(HttpStatusCode.NoContent)
-                    else call.respond(HttpStatusCode.NotFound, notFound)
+                    if (MusicLibraryRepository.renamePlaylist(call.userId, id, request.name)) {
+                        call.libraryChanged(LibraryTopic.MUSIC_PLAYLISTS)
+                        call.respond(HttpStatusCode.NoContent)
+                    } else call.respond(HttpStatusCode.NotFound, notFound)
                 }
             }
             delete {
                 val id = call.parameters["id"]?.toIntOrNull() ?: return@delete call.respond(HttpStatusCode.NotFound, notFound)
-                if (MusicLibraryRepository.deletePlaylist(call.userId, id)) call.respond(HttpStatusCode.NoContent)
-                else call.respond(HttpStatusCode.NotFound, notFound)
+                if (MusicLibraryRepository.deletePlaylist(call.userId, id)) {
+                    call.libraryChanged(LibraryTopic.MUSIC_PLAYLISTS)
+                    call.respond(HttpStatusCode.NoContent)
+                } else call.respond(HttpStatusCode.NotFound, notFound)
             }
             post("/tracks") {
                 val id = call.parameters["id"]?.toIntOrNull() ?: return@post call.respond(HttpStatusCode.NotFound, notFound)
@@ -170,7 +179,10 @@ fun Route.musicLibraryRoutes() {
                 call.libraryChange {
                     val added = MusicLibraryRepository.addTracks(call.userId, id, request.tracks)
                     if (added == null) call.respond(HttpStatusCode.NotFound, notFound)
-                    else call.respond(mapOf("added" to added))
+                    else {
+                        if (added > 0) call.libraryChanged(LibraryTopic.MUSIC_PLAYLISTS)
+                        call.respond(mapOf("added" to added))
+                    }
                 }
             }
             delete("/tracks/{itemId}") {
@@ -179,6 +191,7 @@ fun Route.musicLibraryRoutes() {
                 if (id == null || itemId == null || !MusicLibraryRepository.removeTrack(call.userId, id, itemId)) {
                     return@delete call.respond(HttpStatusCode.NotFound, notFound)
                 }
+                call.libraryChanged(LibraryTopic.MUSIC_PLAYLISTS)
                 call.respond(HttpStatusCode.NoContent)
             }
             put("/tracks/{itemId}/position") {
@@ -188,6 +201,7 @@ fun Route.musicLibraryRoutes() {
                 if (id == null || itemId == null || !MusicLibraryRepository.moveTrack(call.userId, id, itemId, request.to)) {
                     return@put call.respond(HttpStatusCode.NotFound, notFound)
                 }
+                call.libraryChanged(LibraryTopic.MUSIC_PLAYLISTS)
                 call.respond(HttpStatusCode.NoContent)
             }
         }
@@ -201,12 +215,14 @@ fun Route.musicLibraryRoutes() {
                 if (!MusicLibraryRepository.follow(call.userId, artist)) {
                     call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Not a YouTube artist link"))
                 } else {
+                    call.libraryChanged(LibraryTopic.MUSIC_ARTISTS)
                     call.respond(HttpStatusCode.Created, mapOf("followed" to MusicService.artistIdOf(artist.url)))
                 }
             }
         }
         delete("/{channelId}") {
-            MusicLibraryRepository.unfollow(call.userId, call.parameters["channelId"].orEmpty())
+            val removed = MusicLibraryRepository.unfollow(call.userId, call.parameters["channelId"].orEmpty())
+            if (removed > 0) call.libraryChanged(LibraryTopic.MUSIC_ARTISTS)
             call.respond(HttpStatusCode.NoContent)
         }
     }
@@ -219,12 +235,14 @@ fun Route.musicLibraryRoutes() {
                 if (!MusicLibraryRepository.save(call.userId, collection)) {
                     call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Not a YouTube album or playlist link"))
                 } else {
+                    call.libraryChanged(LibraryTopic.MUSIC_SAVED)
                     call.respond(HttpStatusCode.Created, mapOf("saved" to YouTubeIds.playlistIdOf(collection.url)))
                 }
             }
         }
         delete("/{listId}") {
-            MusicLibraryRepository.unsave(call.userId, call.parameters["listId"].orEmpty())
+            val removed = MusicLibraryRepository.unsave(call.userId, call.parameters["listId"].orEmpty())
+            if (removed > 0) call.libraryChanged(LibraryTopic.MUSIC_SAVED)
             call.respond(HttpStatusCode.NoContent)
         }
     }

@@ -1,6 +1,9 @@
 package com.chrupipe.features.library
 
 import com.chrupipe.models.*
+import com.chrupipe.connect.LibraryTopic
+import com.chrupipe.connect.libraryChanged
+import com.chrupipe.connect.positionSaved
 import io.ktor.http.*
 import io.ktor.server.application.*
 import io.ktor.server.request.*
@@ -30,7 +33,7 @@ fun Route.historyRoutes() {
         }
         post {
             val request = call.receive<AddToHistoryRequest>()
-            HistoryRepository.add(call.userId, request)
+            call.positionSaved(LibraryTopic.HISTORY, HistoryRepository.add(call.userId, request))
             call.respond(HttpStatusCode.Created)
         }
         post("/import") {
@@ -41,16 +44,18 @@ fun Route.historyRoutes() {
             } catch (e: Exception) {
                 return@post call.respond(HttpStatusCode.BadRequest, "Invalid import payload: ${e.message}")
             }
-            call.respond(HistoryRepository.import(call.userId, items))
+            val summary = HistoryRepository.import(call.userId, items)
+            if (summary.added + summary.updated > 0) call.libraryChanged(LibraryTopic.HISTORY)
+            call.respond(summary)
         }
         delete {
-            HistoryRepository.clearAll(call.userId)
+            if (HistoryRepository.clearAll(call.userId) > 0) call.libraryChanged(LibraryTopic.HISTORY)
             call.respond(HttpStatusCode.NoContent)
         }
         delete("/{id}") {
             val id = call.parameters["id"]?.toIntOrNull()
                 ?: return@delete call.respond(HttpStatusCode.BadRequest, "Invalid id")
-            HistoryRepository.deleteOne(call.userId, id)
+            if (HistoryRepository.deleteOne(call.userId, id) > 0) call.libraryChanged(LibraryTopic.HISTORY)
             call.respond(HttpStatusCode.NoContent)
         }
     }
@@ -70,7 +75,7 @@ fun Route.watchlistRoutes() {
         }
         post {
             val request = call.receive<AddToWatchlistRequest>()
-            WatchlistRepository.add(call.userId, request)
+            if (WatchlistRepository.add(call.userId, request)) call.libraryChanged(LibraryTopic.WATCHLIST)
             call.respond(HttpStatusCode.Created)
         }
         post("/import") {
@@ -81,12 +86,14 @@ fun Route.watchlistRoutes() {
             } catch (e: Exception) {
                 return@post call.respond(HttpStatusCode.BadRequest, "Invalid import payload: ${e.message}")
             }
-            call.respond(WatchlistRepository.import(call.userId, items))
+            val summary = WatchlistRepository.import(call.userId, items)
+            if (summary.added > 0) call.libraryChanged(LibraryTopic.WATCHLIST)
+            call.respond(summary)
         }
         delete("/{id}") {
             val id = call.parameters["id"]?.toIntOrNull()
                 ?: return@delete call.respond(HttpStatusCode.BadRequest, "Invalid id")
-            WatchlistRepository.remove(call.userId, id)
+            if (WatchlistRepository.remove(call.userId, id) > 0) call.libraryChanged(LibraryTopic.WATCHLIST)
             call.respond(HttpStatusCode.NoContent)
         }
     }
@@ -107,6 +114,7 @@ fun Route.playlistRoutes() {
         post {
             val request = call.receive<CreatePlaylistRequest>()
             val id = PlaylistRepository.create(call.userId, request)
+            call.libraryChanged(LibraryTopic.PLAYLISTS)
             call.respond(HttpStatusCode.Created, mapOf("id" to id))
         }
         post("/import") {
@@ -117,7 +125,9 @@ fun Route.playlistRoutes() {
             } catch (e: Exception) {
                 return@post call.respond(HttpStatusCode.BadRequest, "Invalid import payload: ${e.message}")
             }
-            call.respond(PlaylistRepository.import(call.userId, items))
+            val summary = PlaylistRepository.import(call.userId, items)
+            if (summary.added > 0) call.libraryChanged(LibraryTopic.PLAYLISTS)
+            call.respond(summary)
         }
         get("/containing") {
             val videoId = call.request.queryParameters["videoId"]
@@ -134,16 +144,16 @@ fun Route.playlistRoutes() {
         delete("/{id}") {
             val id = call.parameters["id"]?.toIntOrNull()
                 ?: return@delete call.respond(HttpStatusCode.BadRequest, "Invalid id")
-            PlaylistRepository.delete(call.userId, id)
+            if (PlaylistRepository.delete(call.userId, id)) call.libraryChanged(LibraryTopic.PLAYLISTS)
             call.respond(HttpStatusCode.NoContent)
         }
         post("/{id}/videos") {
             val id = call.parameters["id"]?.toIntOrNull()
                 ?: return@post call.respond(HttpStatusCode.BadRequest, "Invalid playlist id")
             val request = call.receive<AddToPlaylistRequest>()
-            if (!PlaylistRepository.addVideo(call.userId, id, request)) {
-                return@post call.respond(HttpStatusCode.NotFound, "Playlist not found")
-            }
+            val added = PlaylistRepository.addVideo(call.userId, id, request)
+                ?: return@post call.respond(HttpStatusCode.NotFound, "Playlist not found")
+            if (added) call.libraryChanged(LibraryTopic.PLAYLISTS)
             call.respond(HttpStatusCode.Created)
         }
         delete("/{id}/videos/{videoItemId}") {
@@ -151,7 +161,7 @@ fun Route.playlistRoutes() {
                 ?: return@delete call.respond(HttpStatusCode.BadRequest, "Invalid playlist id")
             val videoItemId = call.parameters["videoItemId"]?.toIntOrNull()
                 ?: return@delete call.respond(HttpStatusCode.BadRequest, "Invalid video item id")
-            PlaylistRepository.removeVideo(call.userId, id, videoItemId)
+            if (PlaylistRepository.removeVideo(call.userId, id, videoItemId)) call.libraryChanged(LibraryTopic.PLAYLISTS)
             call.respond(HttpStatusCode.NoContent)
         }
     }

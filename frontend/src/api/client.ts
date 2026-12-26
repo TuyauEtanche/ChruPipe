@@ -246,7 +246,7 @@ export const historyApi = {
   add: (data: {
     videoId: string; title: string; uploader: string
     thumbnailUrl: string; duration: number
-    watchedSeconds?: number; service?: string; url?: string
+    watchedSeconds?: number; service?: string; url?: string; ageMs?: number
   }) => api.post('/history', data),
 
   deleteOne: (id: number) =>

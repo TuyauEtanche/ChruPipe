@@ -44,6 +44,8 @@ export interface ConnectSnapshot {
   queue?: QueueItem[]
   /** Changes when a synced value does (see syncedValues.ts). Absent from an older server. */
   valuesRevision?: number | null
+  /** How often each part of the library changed since the server started; older servers send none */
+  library?: LibraryVersions | null
 }
 
 /** A YouTube playlist being played with Play all (see features/video/playlist/playlistContext.ts) */
@@ -60,3 +62,10 @@ export type ConnectCommand =
   | { type: 'skip'; delta: number }
   | { type: 'volume'; volume: number }
   | { type: 'captions'; captions: boolean }
+
+export interface LibraryVersions {
+  /** Changes when the server restarts: the numbers began again */
+  start: number
+  /** A topic that's absent is at 0; `by` is the device that made the latest change */
+  topics: Record<string, { n: number; by?: string | null }>
+}

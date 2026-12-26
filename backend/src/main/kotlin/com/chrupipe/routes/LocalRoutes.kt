@@ -8,6 +8,9 @@ import io.ktor.server.response.*
 import io.ktor.server.routing.*
 import java.time.LocalDateTime
 import com.chrupipe.connect.PlaybackHub
+import com.chrupipe.connect.LibraryTopic
+import com.chrupipe.connect.libraryChanged
+import com.chrupipe.connect.deviceId
 import com.chrupipe.connect.SyncedKeys
 import com.chrupipe.connect.SyncedValuesRepository
 import kotlinx.serialization.json.JsonElement
@@ -90,86 +93,100 @@ fun Route.dataRoutes() {
             // Podcast state first and on its own: it is checked and applied as one unit, before anything else is
             // written, so a refusal leaves the profile exactly as it was (older exports have no such section)
             var podcastSummary: PodcastImportSummary? = null
-            val podcastSection = root["podcasts"]?.takeIf { it !is kotlinx.serialization.json.JsonNull }
-            if (podcastSection != null) {
-                val section = runCatching { podcastImportJson.decodeFromJsonElement<PodcastStateExport>(podcastSection) }.getOrNull()
-                    ?: return@post call.respond(HttpStatusCode.BadRequest, PodcastApiError("Invalid podcasts section", "invalid_request"))
-                val tooMany = listOf(section.progress.size, section.resets.size, section.saved.size, section.history.size, section.follows.size).any { it > MAX_PODCAST_IMPORT_ITEMS }
-                if (tooMany || !section.progress.all(::validProgress) ||
-                    section.progress.any { it.resetToken != null && it.resetToken.length > 64 } ||
-                    section.resets.any { it.token.isEmpty() || it.token.length > 64 || !VALID_ID.matches(it.videoId) } ||
-                    section.saved.any { !VALID_ID.matches(it.videoId) } || section.history.any { !VALID_ID.matches(it.videoId) || it.at <= 0 }
-                ) {
-                    return@post call.respond(
-                        HttpStatusCode.PayloadTooLarge.takeIf { tooMany } ?: HttpStatusCode.BadRequest,
-                        PodcastApiError(
-                            if (tooMany) "The podcasts section has more than $MAX_PODCAST_IMPORT_ITEMS items in a list" else "Invalid podcasts section",
-                            if (tooMany) "import_too_large" else "invalid_request", limit = if (tooMany) MAX_PODCAST_IMPORT_ITEMS else null,
-                        ),
-                    )
-                }
-                // Shows of the public list are looked up in the server's own copy, outside the database transaction
-                val listed = if (section.follows.size > PodcastSubscriptionRepository.MAX_SUBSCRIPTIONS) emptyMap() else withContext(Dispatchers.IO) {
-                    section.follows.filter { it.sourceType == SourceType.PODCAST_FEED }.mapNotNull { f ->
-                        val show = f.sourceId.toLongOrNull()?.let { id -> runCatching { PodcastDirectory.store.find(id) }.getOrNull() }
-                        show?.let { f.sourceId to it }
-                    }.toMap()
-                }
-                podcastSummary = when (val r = PodcastUserStateRepository.import(call.userId, section, listed)) {
-                    is PodcastUserStateRepository.ImportOutcome.Ok -> {
-                        // Scheduled work, not a person's request: an import of many shows must not fill the queue against
-                        // other profiles. What doesn't fit stays due and is found again by the scheduler.
-                        withContext(Dispatchers.IO) {
-                            val now = LocalDateTime.now()
-                            r.followedShowIds.forEach { showId ->
-                                val next = PodcastEpisodeRepository.refreshState(showId)?.nextRefreshAt
-                                if (next == null || !next.isAfter(now)) PodcastRefresh.current().enqueueScheduled(showId)
-                            }
-                        }
-                        r.summary
+            // What was written, told once at the end, even when a later section fails
+            val written = mutableSetOf<LibraryTopic>()
+            try {
+                val podcastSection = root["podcasts"]?.takeIf { it !is kotlinx.serialization.json.JsonNull }
+                if (podcastSection != null) {
+                    val section = runCatching { podcastImportJson.decodeFromJsonElement<PodcastStateExport>(podcastSection) }.getOrNull()
+                        ?: return@post call.respond(HttpStatusCode.BadRequest, PodcastApiError("Invalid podcasts section", "invalid_request"))
+                    val tooMany = listOf(section.progress.size, section.resets.size, section.saved.size, section.history.size, section.follows.size).any { it > MAX_PODCAST_IMPORT_ITEMS }
+                    if (tooMany || !section.progress.all(::validProgress) ||
+                        section.progress.any { it.resetToken != null && it.resetToken.length > 64 } ||
+                        section.resets.any { it.token.isEmpty() || it.token.length > 64 || !VALID_ID.matches(it.videoId) } ||
+                        section.saved.any { !VALID_ID.matches(it.videoId) } || section.history.any { !VALID_ID.matches(it.videoId) || it.at <= 0 }
+                    ) {
+                        return@post call.respond(
+                            HttpStatusCode.PayloadTooLarge.takeIf { tooMany } ?: HttpStatusCode.BadRequest,
+                            PodcastApiError(
+                                if (tooMany) "The podcasts section has more than $MAX_PODCAST_IMPORT_ITEMS items in a list" else "Invalid podcasts section",
+                                if (tooMany) "import_too_large" else "invalid_request", limit = if (tooMany) MAX_PODCAST_IMPORT_ITEMS else null,
+                            ),
+                        )
                     }
-                    is PodcastUserStateRepository.ImportOutcome.LimitReached -> return@post call.respond(
-                        HttpStatusCode.Conflict,
-                        PodcastApiError("The import would pass the limit for ${r.what}. Nothing was imported.", "${r.what}_limit".replace("tombstones", "tombstone"), limit = r.limit),
+                    // Shows of the public list are looked up in the server's own copy, outside the database transaction
+                    val listed = if (section.follows.size > PodcastSubscriptionRepository.MAX_SUBSCRIPTIONS) emptyMap() else withContext(Dispatchers.IO) {
+                        section.follows.filter { it.sourceType == SourceType.PODCAST_FEED }.mapNotNull { f ->
+                            val show = f.sourceId.toLongOrNull()?.let { id -> runCatching { PodcastDirectory.store.find(id) }.getOrNull() }
+                            show?.let { f.sourceId to it }
+                        }.toMap()
+                    }
+                    podcastSummary = when (val r = PodcastUserStateRepository.import(call.userId, section, listed)) {
+                        is PodcastUserStateRepository.ImportOutcome.Ok -> {
+                            written += listOf(LibraryTopic.PODCAST_FOLLOWS, LibraryTopic.PODCAST_PROGRESS)
+                            // Scheduled work, not a person's request: an import of many shows must not fill the queue against
+                            // other profiles. What doesn't fit stays due and is found again by the scheduler.
+                            withContext(Dispatchers.IO) {
+                                val now = LocalDateTime.now()
+                                r.followedShowIds.forEach { showId ->
+                                    val next = PodcastEpisodeRepository.refreshState(showId)?.nextRefreshAt
+                                    if (next == null || !next.isAfter(now)) PodcastRefresh.current().enqueueScheduled(showId)
+                                }
+                            }
+                            r.summary
+                        }
+                        is PodcastUserStateRepository.ImportOutcome.LimitReached -> return@post call.respond(
+                            HttpStatusCode.Conflict,
+                            PodcastApiError("The import would pass the limit for ${r.what}. Nothing was imported.", "${r.what}_limit".replace("tombstones", "tombstone"), limit = r.limit),
+                        )
+                    }
+                }
+
+                val importedSubscriptions = Json.decodeFromString<List<SubscriptionModel>>(
+                    root["subscriptions"]?.toString() ?: "[]"
+                ).map { item ->
+                    SubscribeRequest(
+                        channelId = item.channelId,
+                        channelName = item.channelName,
+                        channelUrl = item.channelUrl,
+                        avatarUrl = item.avatarUrl,
+                        service = item.service
                     )
                 }
-            }
 
-            val importedSubscriptions = Json.decodeFromString<List<SubscriptionModel>>(
-                root["subscriptions"]?.toString() ?: "[]"
-            ).map { item ->
-                SubscribeRequest(
-                    channelId = item.channelId,
-                    channelName = item.channelName,
-                    channelUrl = item.channelUrl,
-                    avatarUrl = item.avatarUrl,
-                    service = item.service
+                val summary = CombinedImportSummary(
+                    subscriptions = SubscriptionRepository.import(call.userId, importedSubscriptions)
+                        .also { written += LibraryTopic.SUBSCRIPTIONS },
+                    playlists = PlaylistRepository.import(
+                        call.userId,
+                        Json.decodeFromString<List<PlaylistWithVideos>>(root["playlists"]?.toString() ?: "[]")
+                    ).also { written += LibraryTopic.PLAYLISTS },
+                    history = HistoryRepository.import(
+                        call.userId,
+                        Json.decodeFromString<List<HistoryModel>>(root["history"]?.toString() ?: "[]")
+                    ).also { written += LibraryTopic.HISTORY },
+                    watchlist = WatchlistRepository.import(
+                        call.userId,
+                        Json.decodeFromString<List<WatchlistModel>>(root["watchlist"]?.toString() ?: "[]")
+                    ).also { written += LibraryTopic.WATCHLIST },
+                    podcasts = podcastSummary
                 )
+                val (synced, valuesChanged) = importSyncedValues(call.userId, root["synced"])
+                PlaybackHub.libraryChanged(call.userId, written.toSet(), call.deviceId(), values = valuesChanged)
+                written.clear()
+                call.respond(summary.copy(synced = synced))
+            } finally {
+                if (written.isNotEmpty()) call.libraryChanged(*written.toTypedArray())
             }
-
-            val summary = CombinedImportSummary(
-                subscriptions = SubscriptionRepository.import(call.userId, importedSubscriptions),
-                playlists = PlaylistRepository.import(
-                    call.userId,
-                    Json.decodeFromString<List<PlaylistWithVideos>>(root["playlists"]?.toString() ?: "[]")
-                ),
-                history = HistoryRepository.import(
-                    call.userId,
-                    Json.decodeFromString<List<HistoryModel>>(root["history"]?.toString() ?: "[]")
-                ),
-                watchlist = WatchlistRepository.import(
-                    call.userId,
-                    Json.decodeFromString<List<WatchlistModel>>(root["watchlist"]?.toString() ?: "[]")
-                ),
-                podcasts = podcastSummary
-            )
-            call.respond(summary.copy(synced = importSyncedValues(call.userId, root["synced"])))
         }
     }
 }
 
-/** Restores a backup's synced values as changes made now. Unknown and invalid entries, or no section, import nothing. */
-private fun importSyncedValues(userId: Int, section: JsonElement?): Int {
+/**
+ * Restores a backup's synced values as changes made now. Unknown and invalid entries, or no section, import nothing.
+ * Returns how many were taken and whether any value changed (the caller tells the devices).
+ */
+private fun importSyncedValues(userId: Int, section: JsonElement?): Pair<Int, Boolean> {
     var count = 0
     var changed = false
     (section as? JsonObject)?.forEach { (name, value) ->
@@ -179,8 +196,7 @@ private fun importSyncedValues(userId: Int, section: JsonElement?): Int {
         count++
         changed = changed || result.changed
     }
-    if (changed) PlaybackHub.valuesChanged(userId)
-    return count
+    return count to changed
 }
 
 fun Route.docsRoutes() {
