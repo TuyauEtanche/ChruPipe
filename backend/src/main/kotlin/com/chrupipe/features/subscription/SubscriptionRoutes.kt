@@ -2,6 +2,8 @@ package com.chrupipe.features.subscription
 
 import com.chrupipe.services.youtube.rethrowGateRefusal
 import com.chrupipe.models.*
+import com.chrupipe.connect.LibraryTopic
+import com.chrupipe.connect.libraryChanged
 import com.chrupipe.services.youtube.ChannelLookup
 import com.chrupipe.features.video.HomeRecommender
 import io.ktor.http.*
@@ -45,6 +47,7 @@ fun Route.subscriptionRoutes() {
             val request = call.receive<SubscribeRequest>()
             val created = SubscriptionRepository.subscribe(call.userId, request)
             if (created) FeedRefresher.requestRefresh() // fetch the new channel right away
+            if (created) call.libraryChanged(LibraryTopic.SUBSCRIPTIONS)
             call.respond(if (created) HttpStatusCode.Created else HttpStatusCode.OK)
         }
 
@@ -83,18 +86,21 @@ fun Route.subscriptionRoutes() {
 
             val summary = SubscriptionRepository.import(call.userId, requests, overwrite)
             FeedRefresher.requestRefresh()
+            if (summary.added + summary.updated + summary.removed > 0) call.libraryChanged(LibraryTopic.SUBSCRIPTIONS)
             call.respond(summary)
         }
 
         delete {
             val request = call.receive<SubscriptionDeleteRequest>()
-            call.respond(SubscriptionDeleteSummary(SubscriptionRepository.unsubscribeMany(call.userId, request.ids)))
+            val removed = SubscriptionRepository.unsubscribeMany(call.userId, request.ids)
+            if (removed > 0) call.libraryChanged(LibraryTopic.SUBSCRIPTIONS)
+            call.respond(SubscriptionDeleteSummary(removed))
         }
 
         delete("/{id}") {
             val id = call.parameters["id"]?.toIntOrNull()
                 ?: return@delete call.respond(HttpStatusCode.BadRequest, "Invalid id")
-            SubscriptionRepository.unsubscribe(call.userId, id)
+            if (SubscriptionRepository.unsubscribe(call.userId, id) > 0) call.libraryChanged(LibraryTopic.SUBSCRIPTIONS)
             call.respond(HttpStatusCode.NoContent)
         }
     }

@@ -6,6 +6,14 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.80.0 — 2026-12-26
+
+- Likes, follows, playlists, Watch later, hidden videos and watched marks now
+  update on your other open devices within a few seconds, without reloading,
+  also when remote playback is turned off (#162).
+- Fix: a video left paused on one device no longer undoes how far you watched
+  it on another.
+
 ## 2.79.2 — 2026-12-26
 
 - Fix: a video played faster or slower now shows the right spot on your other

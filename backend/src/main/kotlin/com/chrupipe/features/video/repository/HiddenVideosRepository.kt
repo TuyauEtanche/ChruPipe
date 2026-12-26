@@ -36,12 +36,12 @@ object HiddenVideosRepository {
             .map { it[HiddenVideosTable.videoId] }
     }
 
-    /** Hides a video (hiding it again changes nothing). Over the limit, the oldest one is dropped. */
-    fun hide(userId: Int, request: HideVideoRequest): Unit = transaction {
+    /** Hides a video (hiding it again changes nothing). Over the limit, the oldest one is dropped. False if it was hidden already. */
+    fun hide(userId: Int, request: HideVideoRequest): Boolean = transaction {
         val exists = HiddenVideosTable.selectAll().where {
             (HiddenVideosTable.userId eq userId) and (HiddenVideosTable.videoId eq request.videoId)
         }.count() > 0
-        if (exists) return@transaction
+        if (exists) return@transaction false
 
         val excess = HiddenVideosTable.selectAll().where { HiddenVideosTable.userId eq userId }.count() - MAX_HIDDEN + 1
         if (excess > 0) {
@@ -61,10 +61,12 @@ object HiddenVideosRepository {
             it[thumbnailUrl] = request.thumbnailUrl.take(2000)
             it[hiddenAt] = System.currentTimeMillis()
         }
+        true
     }
 
-    fun unhide(userId: Int, videoId: String): Unit = transaction {
-        HiddenVideosTable.deleteWhere { (HiddenVideosTable.userId eq userId) and (HiddenVideosTable.videoId eq videoId) }
+    /** False if it wasn't hidden */
+    fun unhide(userId: Int, videoId: String): Boolean = transaction {
+        HiddenVideosTable.deleteWhere { (HiddenVideosTable.userId eq userId) and (HiddenVideosTable.videoId eq videoId) } > 0
     }
 
     /** Called inside the transaction that deletes a profile */

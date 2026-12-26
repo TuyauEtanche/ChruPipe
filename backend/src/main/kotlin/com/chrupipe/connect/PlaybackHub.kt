@@ -8,6 +8,8 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import com.chrupipe.services.youtube.YouTubeIds
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 /**
  * Spotify-style device playback ("Connect"), per profile.
@@ -31,11 +33,16 @@ import com.chrupipe.services.youtube.YouTubeIds
 object PlaybackHub {
 
     const val MAX_DEVICES_PER_PROFILE = 20
+    /** Devices with remote playback off; their own limit, so they never take a playing device's place */
+    const val MAX_HIDDEN_PER_PROFILE = 20
     const val IDLE_AFTER_MS = 2 * 60 * 60 * 1000L
     private const val REMEMBERED_DEVICES = 100
     private val json = Json { encodeDefaults = true; ignoreUnknownKeys = true }
 
     class Connection internal constructor(val userId: Int, val deviceId: String) {
+        /** For a hidden device: what it was last sent */
+        internal var sent: Any? = null
+
         /** Server-sent events waiting to be written to this device */
         val events = Channel<String>(capacity = 64, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     }
@@ -47,6 +54,8 @@ object PlaybackHub {
 
     private class Profile(val userId: Int) {
         val devices = LinkedHashMap<String, Device>()
+        /** Connected with remote playback off: in no list, no target, only told of changes */
+        val hiddenDevices = LinkedHashMap<String, Connection>()
         var activeDeviceId: String? = null
         /** What the active device was playing when it left, so it can still be moved elsewhere */
         var leftover: PlaybackState? = null
@@ -63,6 +72,8 @@ object PlaybackHub {
             return devices[id]?.state
         }
 
+        val isEmpty get() = devices.isEmpty() && hiddenDevices.isEmpty()
+
         fun activate(deviceId: String) {
             activeDeviceId = deviceId
             leftover = null
@@ -74,14 +85,39 @@ object PlaybackHub {
     /** When each device was last used, per profile. Outlives its connection: reconnecting by itself isn't use. */
     private val lastUsed = HashMap<Int, LinkedHashMap<String, Long>>()
     private var clock: () -> Long = System::currentTimeMillis
+    private val startedAt = System.currentTimeMillis()
+    /** Set by [reset] so tests see a "restarted server" */
+    private var start = startedAt
+    /** Per profile. Outlives [Profile], so a device coming back sees what changed meanwhile. */
+    private val versions = HashMap<Int, HashMap<LibraryTopic, TopicVersion>>()
+
+    private val timer by lazy {
+        Executors.newSingleThreadScheduledExecutor { Thread(it, "library-notices").apply { isDaemon = true } }
+    }
+
+    private val timerSchedule: (Long, () -> Unit) -> (() -> Unit) = { delayMs, task ->
+        val future = timer.schedule({ runCatching(task); Unit }, delayMs, TimeUnit.MILLISECONDS)
+        val cancel: () -> Unit = { future.cancel(false) }
+        cancel
+    }
+
+    private fun quietNotices(schedule: (Long, () -> Unit) -> (() -> Unit)) =
+        QuietNotices(schedule) { userId, topic, by -> libraryChanged(userId, setOf(topic), by) }
+
+    internal var quiet = quietNotices(timerSchedule)
+        private set
 
     /** For tests: start empty, optionally with a fake clock */
-    internal fun reset(now: (() -> Long)? = null) {
+    internal fun reset(now: (() -> Long)? = null, schedule: ((Long, () -> Unit) -> (() -> Unit))? = null) {
+        quiet.reset()
         synchronized(lock) {
-            profiles.values.flatMap { it.devices.values }.forEach { it.connection.events.close() }
+            profiles.values.forEach(::close)
             profiles.clear()
             lastUsed.clear()
+            versions.clear()
             clock = now ?: System::currentTimeMillis
+            start = maxOf(start + 1, clock())
+            quiet = quietNotices(schedule ?: timerSchedule)
         }
     }
 
@@ -90,10 +126,13 @@ object PlaybackHub {
     /**
      * Registers a device and returns its connection, or null if the profile
      * already has too many. Reconnecting with the same id replaces the old
-     * connection (its stream ends).
+     * connection (its stream ends). Without [playback] (remote playback off)
+     * the device is hidden: see [Profile.hiddenDevices].
      */
-    fun connect(userId: Int, deviceId: String, name: String, kind: String): Connection? = synchronized(lock) {
+    fun connect(userId: Int, deviceId: String, name: String, kind: String, playback: Boolean = true): Connection? = synchronized(lock) {
         val profile = profiles.getOrPut(userId) { Profile(userId) }
+        if (!playback) return connectHidden(profile, deviceId)
+        profile.hiddenDevices.remove(deviceId)?.events?.close()
         val existing = profile.devices[deviceId]
         if (existing == null && profile.devices.size >= MAX_DEVICES_PER_PROFILE) return null
         existing?.connection?.events?.close()
@@ -104,18 +143,47 @@ object PlaybackHub {
         connection
     }
 
+    private fun connectHidden(profile: Profile, deviceId: String): Connection? {
+        val existing = profile.hiddenDevices[deviceId]
+        if (existing == null && profile.hiddenDevices.size >= MAX_HIDDEN_PER_PROFILE) return null
+        existing?.events?.close()
+        // Switching remote playback off: the old stream may end later, so leave now
+        profile.devices[deviceId]?.let { playing ->
+            playing.connection.events.close()
+            remove(profile, deviceId)
+        }
+        val connection = Connection(profile.userId, deviceId)
+        profile.hiddenDevices[deviceId] = connection
+        broadcast(profile)
+        if (connection.sent == null) sendHidden(profile, connection, snapshotOf(profile))
+        return connection
+    }
+
+    private fun remove(profile: Profile, deviceId: String) {
+        val gone = profile.devices.remove(deviceId)
+        if (profile.activeDeviceId == deviceId) {
+            profile.activeDeviceId = null
+            profile.leftover = gone?.state?.copy(playing = false)
+        }
+    }
+
+    private fun close(profile: Profile) {
+        profile.devices.values.forEach { it.connection.events.close() }
+        profile.hiddenDevices.values.forEach { it.events.close() }
+    }
+
     /** The device's stream ended (tab closed, network gone, or replaced) */
     fun disconnect(connection: Connection) {
         synchronized(lock) {
             connection.events.close()
             val profile = profiles[connection.userId] ?: return
-            if (profile.devices[connection.deviceId]?.connection !== connection) return // already replaced
-            val gone = profile.devices.remove(connection.deviceId)
-            if (profile.activeDeviceId == connection.deviceId) {
-                profile.activeDeviceId = null
-                profile.leftover = gone?.state?.copy(playing = false)
+            if (profile.hiddenDevices.remove(connection.deviceId, connection)) {
+                if (profile.isEmpty) profiles.remove(connection.userId)
+                return
             }
-            if (profile.devices.isEmpty()) profiles.remove(connection.userId) else broadcast(profile)
+            if (profile.devices[connection.deviceId]?.connection !== connection) return // already replaced
+            remove(profile, connection.deviceId)
+            if (profile.isEmpty) profiles.remove(connection.userId) else broadcast(profile)
         }
     }
 
@@ -147,7 +215,8 @@ object PlaybackHub {
     fun snapshot(userId: Int): ConnectSnapshot = synchronized(lock) {
         profiles[userId]?.let { snapshotFor(snapshotOf(it), idleDevices(it), viewer = null) }
             ?: ConnectSnapshot(
-                emptyList(), null, null, queue = readQueue(userId).orEmpty(), valuesRevision = readValuesRevision(userId)
+                emptyList(), null, null, queue = readQueue(userId).orEmpty(), valuesRevision = readValuesRevision(userId),
+                library = libraryOf(userId),
             )
     }
 
@@ -169,11 +238,23 @@ object PlaybackHub {
         }
     }
 
+    /** Part of the profile's library changed: each topic's number goes up by one and its devices fetch it */
+    fun libraryChanged(userId: Int, topics: Set<LibraryTopic>, by: String? = null) {
+        if (topics.isEmpty()) return
+        synchronized(lock) {
+            val numbers = versions.getOrPut(userId) { HashMap() }
+            topics.forEach { numbers[it] = TopicVersion((numbers[it]?.n ?: 0) + 1, by) }
+            profiles[userId]?.let(::broadcast)
+        }
+    }
+
     /** The profile was deleted: end its devices' streams and keep nothing of it */
     fun forget(userId: Int) {
+        quiet.forget(userId)
         synchronized(lock) {
-            profiles.remove(userId)?.devices?.values?.forEach { it.connection.events.close() }
+            profiles.remove(userId)?.let(::close)
             lastUsed.remove(userId)
+            versions.remove(userId)
         }
     }
 
@@ -302,7 +383,20 @@ object PlaybackHub {
         serverTime = clock(),
         queue = queueOf(profile),
         valuesRevision = valuesRevisionOf(profile),
+        library = libraryOf(profile.userId),
     )
+
+    private fun libraryOf(userId: Int) =
+        LibraryVersions(start, versions[userId].orEmpty().entries.associate { it.key.wire to it.value })
+
+    /** A hidden device is sent the queue, the values revision and the library numbers, only when one changed */
+    private fun sendHidden(profile: Profile, connection: Connection, all: ConnectSnapshot) {
+        val key = Triple(all.queue, all.valuesRevision, all.library)
+        if (connection.sent == key) return
+        connection.sent = key
+        val view = all.copy(devices = emptyList(), activeDeviceId = null, state = null)
+        connection.events.trySend(sse("snapshot", json.encodeToString(view)))
+    }
 
     // The queue is stored in the database; without one (unit tests) it's just empty.
     // A failed read is never kept, so the next broadcast reads again.
@@ -359,6 +453,7 @@ object PlaybackHub {
                 if (id in idle) sse("snapshot", json.encodeToString(snapshotFor(all, idle, id))) else shared
             )
         }
+        profile.hiddenDevices.values.forEach { sendHidden(profile, it, all) }
     }
 
     private fun send(profile: Profile, deviceId: String, command: ConnectCommand) {
@@ -440,7 +535,16 @@ data class ConnectSnapshot(
     val queue: List<QueueItem> = emptyList(),
     /** Changes when a synced value of the profile does (GET /synced has the values); null if it couldn't be read */
     val valuesRevision: Long? = null,
+    /** How often each part of the library changed since the server started */
+    val library: LibraryVersions? = null,
 )
+
+/** [start] changes when the server restarts: the numbers began again. A topic that's absent is at 0. */
+@Serializable
+data class LibraryVersions(val start: Long, val topics: Map<String, TopicVersion> = emptyMap())
+
+@Serializable
+data class TopicVersion(val n: Long, val by: String? = null)
 
 /**
  * load (video, position, play) · play · pause · seek (position) ·

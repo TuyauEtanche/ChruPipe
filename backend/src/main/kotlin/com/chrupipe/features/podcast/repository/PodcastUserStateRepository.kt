@@ -5,6 +5,7 @@ import com.chrupipe.models.*
 import com.chrupipe.features.podcast.source.audioSourceOf
 import com.chrupipe.features.podcast.source.youtubeIdOf
 import com.chrupipe.database.readTransaction
+import com.chrupipe.connect.Notice
 import org.jetbrains.exposed.sql.*
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.greater
@@ -146,8 +147,11 @@ object PodcastUserStateRepository {
 
     private enum class Put { APPLIED, IGNORED, LIMIT }
 
-    /** Last-writer-wins on `at` (a tie keeps what is there). The gates were checked by the caller. */
-    private fun upsertProgress(userId: Int, e: PodcastProgressItem): Put {
+    /**
+     * Last-writer-wins on `at` (a tie keeps what is there). The gates were checked by the caller.
+     * [applied] hears whether an applied save is one to tell other devices at once (new, or `done` changed).
+     */
+    private fun upsertProgress(userId: Int, e: PodcastProgressItem, applied: (important: Boolean) -> Unit = {}): Put {
         val at = clampAt(e.at)
         repeat(2) {
             val existing = progressRow(userId, e.videoId)
@@ -156,10 +160,14 @@ object PodcastUserStateRepository {
                 PodcastProgressTable.update({ (PodcastProgressTable.userId eq userId) and (PodcastProgressTable.videoId eq e.videoId) }) {
                     it[positionS] = e.position; it[durationS] = e.duration; it[done] = e.done; it[clientAt] = at
                 }
+                applied(existing[PodcastProgressTable.done] != e.done)
                 return Put.APPLIED
             }
             if (insertCapped("podcast_progress", "video_id, position_s, duration_s, done, client_at",
-                    listOf(e.videoId, e.position, e.duration, if (e.done) 1 else 0, at), userId, MAX_PROGRESS)) return Put.APPLIED
+                    listOf(e.videoId, e.position, e.duration, if (e.done) 1 else 0, at), userId, MAX_PROGRESS)) {
+                applied(true)
+                return Put.APPLIED
+            }
             // Not inserted: a row appeared meanwhile (look again) or the cap is reached
             if (progressRow(userId, e.videoId) == null) return Put.LIMIT
         }
@@ -189,7 +197,8 @@ object PodcastUserStateRepository {
     // ── Progress ─────────────────────────────────────────────
 
     sealed interface SyncOutcome {
-        data class Ok(val epoch: String, val results: List<PodcastItemResult>) : SyncOutcome
+        /** [notice]: whether other devices should hear of the progress saved (history sync leaves it at NONE) */
+        data class Ok(val epoch: String, val results: List<PodcastItemResult>, val notice: Notice = Notice.NONE) : SyncOutcome
         /** The request's epoch is not the current one: nothing was changed */
         data class StaleEpoch(val epoch: String) : SyncOutcome
     }
@@ -220,19 +229,23 @@ object PodcastUserStateRepository {
         if (epoch != st.progressEpoch) return@write SyncOutcome.StaleEpoch(st.progressEpoch)
         val known = knownEpisodes(events.map { it.videoId })
         val tokens = tombstones(userId, events.map { it.videoId })
-        SyncOutcome.Ok(st.progressEpoch, events.map { e ->
+        var notice = Notice.NONE
+        val results = events.map { e ->
             val tomb = tokens[e.videoId]
             when {
                 e.videoId !in known -> PodcastItemResult(e.videoId, "unknown_episode")
                 e.resetToken != tomb -> PodcastItemResult(e.videoId, "stale", resetToken = tomb)
-                else -> when (upsertProgress(userId, e)) {
+                else -> when (upsertProgress(userId, e) { important -> notice = if (important) Notice.NOW else notice.atLeastLater() }) {
                     Put.APPLIED -> PodcastItemResult(e.videoId, "applied", resetToken = tomb)
                     Put.IGNORED -> PodcastItemResult(e.videoId, "ignored", resetToken = tomb, current = progressRow(userId, e.videoId)?.let { toItem(it, tomb) })
                     Put.LIMIT -> PodcastItemResult(e.videoId, "limit")
                 }
             }
-        })
+        }
+        SyncOutcome.Ok(st.progressEpoch, results, notice)
     }
+
+    private fun Notice.atLeastLater() = if (this == Notice.NONE) Notice.LATER else this
 
     /** Forgets progress for these episodes and protects each with a fresh token. All or nothing. */
     fun resetEpisodes(userId: Int, epoch: String, videoIds: List<String>): ResetOutcome = try {

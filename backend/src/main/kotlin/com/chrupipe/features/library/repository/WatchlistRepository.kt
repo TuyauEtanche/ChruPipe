@@ -34,7 +34,8 @@ object WatchlistRepository {
             }
     }
 
-    fun add(userId: Int, request: AddToWatchlistRequest) = transaction {
+    /** False if it was already there */
+    fun add(userId: Int, request: AddToWatchlistRequest): Boolean = transaction {
         WatchlistTable.insertIgnore {
             it[WatchlistTable.userId] = userId
             it[videoId] = request.videoId
@@ -43,7 +44,7 @@ object WatchlistRepository {
             it[thumbnailUrl] = request.thumbnailUrl
             it[duration] = request.duration
             it[addedAt] = LocalDateTime.now()
-        }
+        }.insertedCount > 0
     }
 
     fun import(userId: Int, items: List<WatchlistModel>): CategoryImportSummary = transaction {

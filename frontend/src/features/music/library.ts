@@ -70,9 +70,9 @@ export function songCount(n: number): string {
 
 export const LIKES_KEY = ['music-likes']
 const LIKES = LIKES_KEY
-const PLAYLISTS = ['music-playlists']
-const ARTISTS = ['music-artists']
-const SAVED = ['music-saved']
+export const PLAYLISTS = ['music-playlists']
+export const ARTISTS = ['music-artists']
+export const SAVED = ['music-saved']
 
 export function useLikes() {
   return useQuery({ queryKey: LIKES, queryFn: musicApi.likes, staleTime: 60_000 })

@@ -270,6 +270,28 @@ paths:
               schema:
                 $ref: '#/components/schemas/CommentsModel'
 
+  /connect/events:
+    get:
+      tags: [Local Data]
+      summary: Live event stream of one device
+      parameters:
+        - { name: deviceId, in: query, required: true, schema: { type: string } }
+        - { name: name, in: query, schema: { type: string } }
+        - { name: kind, in: query, schema: { type: string } }
+        - name: playback
+          in: query
+          description: With "off" the device is hidden and only told of queue, synced value and library changes
+          schema: { type: string, enum: ["off"] }
+      responses:
+        '200':
+          description: Server-sent events; a snapshot's `library` field is a LibraryVersions
+          content:
+            text/event-stream:
+              schema:
+                type: string
+        '429':
+          description: Too many devices
+
   /history:
     get:
       tags: [Local Data]
@@ -1289,6 +1311,31 @@ components:
           type: string
         url:
           type: string
+        ageMs:
+          type: integer
+          format: int64
+          description: How long ago the player was at this position. A save older than the stored one changes nothing.
+
+    LibraryVersions:
+      type: object
+      description: In each Connect snapshot, how often each part of the profile's library changed since the server started
+      properties:
+        start:
+          type: integer
+          format: int64
+          description: Changes when the server restarts
+        topics:
+          type: object
+          additionalProperties:
+            type: object
+            properties:
+              n:
+                type: integer
+                format: int64
+              by:
+                type: string
+                nullable: true
+                description: The device (X-Device-Id) that made the latest change
 
     AddToWatchlistRequest:
       type: object
