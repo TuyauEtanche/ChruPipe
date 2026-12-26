@@ -6,13 +6,20 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
-## 2.82.1 — 2026-12-26
+## 2.82.3 — 2026-12-26
 
 - Fix: a song that shows Pause but doesn't start is now started again by the
   app, without a second tap. The loading circle stays until the song really
   moves (#281).
 - Fix: the iPhone's lock screen should no longer show Play while a song plays
   (#279).
+
+## 2.82.2 — 2026-12-26
+
+- Fix: a video added with Play next could turn the whole screen black instead of
+  starting, when the phone was busy at that moment (#284).
+- If the app ever fails that way again, it says so and offers to reload, instead
+  of leaving a black screen. The error is kept in the player log.
 
 ## 2.82.0 — 2026-12-26
 

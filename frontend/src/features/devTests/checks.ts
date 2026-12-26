@@ -31,7 +31,7 @@ export const CHECKS: Check[] = [
     expect: 'The sound goes on after the skip. The picture comes back and the video goes on from there.',
   },
   {
-    id: 'audio-only-next', revision: 1, issue: 241, where: 'either', open: LONG_VIDEO,
+    id: 'audio-only-next', revision: 2, issue: 241, where: 'either', open: LONG_VIDEO,
     title: 'Audio only: the next video starts by itself',
     steps: [
       'Play the video. Open the ⋮ of a suggested video and tap Play next.',
