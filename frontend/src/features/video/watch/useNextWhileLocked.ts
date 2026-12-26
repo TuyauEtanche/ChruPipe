@@ -258,12 +258,17 @@ export function useNextWhileLocked(options: Options) {
         if (wasPausedOnPurpose(video) || video.muted) return
         const position = pendingPositionRef.current ?? record.position
         musicLog('video next: start', { when: 'loading', position })
-        startNext(record, position)
+        startNext(record, position, () => {
+          // The page doesn't then depend on its own request succeeding while locked. Cancelled first, or that
+          // request's failure would still be shown.
+          void queryClient.cancelQueries({ queryKey: ['stream', record.contentUrl] })
+          queryClient.setQueryData(['stream', record.contentUrl], record.stream)
+        })
         return
       }
       consider()
     }
     document.addEventListener('visibilitychange', onVisibility)
     return () => document.removeEventListener('visibilitychange', onVisibility)
-  }, [consider, go])
+  }, [consider, go, queryClient])
 }

@@ -34,7 +34,7 @@ import { SaveVideoButton } from '../../../offline/SaveButtons'
 import { useAuth } from '../../../components/auth/AuthGate'
 import { videoUnavailableReason } from '../../../api/client'
 import { useWatchProgress } from '../../../hooks/useWatchProgress'
-import { usePictureInPicture } from './usePictureInPicture'
+import { isFloating, usePictureInPicture } from './usePictureInPicture'
 import { useRotateFullscreen } from './useRotateFullscreen'
 import { useAnimatedFullscreen } from './useAnimatedFullscreen'
 import { startSecondsParam } from '../../podcast/podcast'
@@ -363,7 +363,9 @@ export default function Watch() {
 
           {effectivePlaybackUrl && !showRemote && !movedAway && <TapForSound videoRef={videoRef} />}
           {upNext && !showRemote && !movedAway && !soundLeads && (
-            <UpNextOverlay next={upNext} onPlay={playUpNext} onCancel={cancelUpNext} waitWhileHidden={safari} />
+            <UpNextOverlay next={upNext} onPlay={playUpNext} onCancel={cancelUpNext} 
+              // A floating picture is still watched: it goes on to the next one
+              waitWhileHidden={() => safari && !(videoRef.current && isFloating(videoRef.current))} />
           )}
           {effectivePlaybackUrl && !showRemote && !movedAway && (
             <PlayerControls

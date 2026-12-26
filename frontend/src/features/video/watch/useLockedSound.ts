@@ -140,7 +140,15 @@ export function useLockedSound(options: Options) {
 
     const comeBack = () => {
       const video = videoRef.current
-      if (!leadingRef.current || !video) return
+      if (!leadingRef.current) return
+      // The picture failed for good while away: nothing on the page could stop the sound
+      if (!video) {
+        lockedSound().pause()
+        leadingRef.current = false
+        optionsRef.current.placedKeyRef.current = null
+        flushSync(() => setSoundLeads(false))
+        return
+      }
       const sound = lockedSound()
       const { position: from, at, heard } = handOverRef.current
       const reached = sound.currentTime

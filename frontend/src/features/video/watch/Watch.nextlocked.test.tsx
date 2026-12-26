@@ -2,7 +2,7 @@
 // With the phone locked, the next video starts as sound when the current one ends (#245).
 import {
   OTHER_DEVICE, VIDEO_A, VIDEO_B, VIDEO_C, click, currentAddress, fire, goTo, hls, inSafari, manifestParsed, open,
-  play, playTo, related, requests, server, setHidden, setMedia, settle, setupWatchHarness, streamFor, text, tick,
+  hlsEvent, play, playTo, related, requests, server, setHidden, setMedia, settle, setupWatchHarness, streamFor, text, tick,
   unmount, video, videoEnds,
 } from './watchHarness'
 import { act } from 'react'
@@ -255,6 +255,20 @@ describe('the next video with the phone locked', () => {
       expect(play.mock.contexts).not.toContain(video())
     })
 
+    it('shows the next video even when the page\'s own request then fails', async () => {
+      queued(VIDEO_B)
+      await watching()
+      await videoEnds()
+      server.hold.add(`/stream/${VIDEO_B}`)
+      await click('Play now')
+      await setHidden(true)
+      await settle()
+      server.fail[`GET /stream/${VIDEO_B}`] = { status: 500 }
+      await server.release(`/stream/${VIDEO_B}`)
+      expect(text()).toContain(`Title ${VIDEO_B}`)
+      expect(text()).not.toContain('Could not load video.')
+    })
+
     it('starts nothing after Cancel', async () => {
       queued(VIDEO_B)
       await watching()
@@ -358,6 +372,30 @@ describe('the next video with the phone locked', () => {
     await settle()
     expect(sound().paused).toBe(true)
     expect(sound().getAttribute('src')).toBeNull()
+  })
+
+  it('stops on return when the picture failed for good while locked', async () => {
+    queued(VIDEO_B)
+    server.streams[VIDEO_B] = streamFor(VIDEO_B, { videoStreams: [], audioStreams: [] })
+    await watching()
+    await lock()
+    await soundEnds()
+    await playSound(20)
+    await hlsEvent('error', { fatal: true, type: 'otherError' })
+    expect(document.querySelector('video')).toBeNull()
+    await unlock()
+    expect(sound().paused).toBe(true)
+  })
+
+  it('still opens the next one while the picture floats over another app', async () => {
+    queued(VIDEO_B)
+    await watching()
+    Object.defineProperty(video(), 'webkitPresentationMode', { configurable: true, value: 'picture-in-picture' })
+    await setHidden(true)
+    await videoEnds()
+    for (let second = 0; second < 6; second++) await tick(1000)
+    await settle()
+    expect(page()).toBe(`/watch/${VIDEO_B}`)
   })
 
   it('counts down as before outside Safari, hidden or not', async () => {

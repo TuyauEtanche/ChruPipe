@@ -10,13 +10,13 @@ interface Props {
   onPlay: () => void
   onCancel: () => void
   /** No countdown while the page is hidden; it starts over on return. An iPhone would open a silent video (#245) */
-  waitWhileHidden: boolean
+  waitWhileHidden: () => boolean
 }
 
 export default function UpNextOverlay({ next, onPlay, onCancel, waitWhileHidden }: Props) {
   const [left, setLeft] = useState(COUNTDOWN)
   const [hidden, setHidden] = useState(() => document.visibilityState === 'hidden')
-  const waiting = waitWhileHidden && hidden
+  const waiting = hidden && waitWhileHidden()
 
   useEffect(() => {
     const onVisibility = () => setHidden(document.visibilityState === 'hidden')
