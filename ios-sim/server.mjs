@@ -24,7 +24,7 @@ const stream = id => {
   }
 }
 const user = {
-  id: 1, username: 'demo', isAdmin: true, createdAt: '', canDownload: false, downloadQuotaMb: null, passwordChangeRequired: false,
+  id: 1, username: 'demo', isAdmin: true, createdAt: '', canDownload: true, downloadQuotaMb: null, passwordChangeRequired: false,
 }
 
 export function serve(dist, media, port) {
@@ -70,6 +70,7 @@ export function serve(dist, media, port) {
         return json(stream(id))
       }
       if (url.pathname === '/api/auth/status') return json({ needsSetup: false, user })
+      if (url.pathname === '/api/users') return json([user])
       if (url.pathname === '/api/comments') return json({ comments: [] })
       if (url.pathname === '/api/connect/events') { res.writeHead(204); return res.end() }
       if (url.pathname.startsWith('/api/')) return json([])

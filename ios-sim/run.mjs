@@ -25,9 +25,24 @@ async function wd(method, path, body) {
 }
 
 async function session() {
-  const value = await wd('POST', '/session', {
-    capabilities: { alwaysMatch: { browserName: 'Safari', platformName: 'iOS', 'safari:useSimulator': true, 'safari:deviceUDID': device } },
-  })
+  const driver = spawn('safaridriver', ['--port', '4444'], { stdio: 'inherit' })
+  const stop = () => {
+    driver.kill()
+    // Safari stays paired with the old session until it is closed
+    try { execFileSync('xcrun', ['simctl', 'terminate', device, 'com.apple.mobilesafari'], { stdio: 'ignore' }) } catch {}
+  }
+  await sleep(3000)
+  let value
+  for (let attempt = 1; !value; attempt++) {
+    try {
+      value = await wd('POST', '/session', {
+        capabilities: { alwaysMatch: { browserName: 'Safari', platformName: 'iOS', 'safari:useSimulator': true, 'safari:deviceUDID': device } },
+      })
+    } catch (e) {
+      if (attempt === 4) { stop(); throw e }
+      await sleep(10_000)
+    }
+  }
   const s = `/session/${value.sessionId}`
   const js = (script, ...args) => wd('POST', `${s}/execute/sync`, { script, args })
   const until = async (what, script, ms = 30_000) => {
@@ -39,42 +54,54 @@ async function session() {
       await sleep(500)
     }
   }
+  const find = async css => Object.values(await wd('POST', `${s}/element`, { using: 'css selector', value: css }))[0]
   return {
     version: value.capabilities.browserVersion, js, until,
     go: url => wd('POST', `${s}/url`, { url }),
-    /** A tap, as far as safaridriver can make one */
-    tap: async (using, value) => {
-      const element = await wd('POST', `${s}/element`, { using, value })
-      await wd('POST', `${s}/element/${Object.values(element)[0]}/click`)
+    /** WebDriver's own click */
+    tap: async css => wd('POST', `${s}/element/${await find(css)}/click`),
+    /** A finger going down and up on the element */
+    touch: async css => {
+      const origin = { 'element-6066-11e4-a52e-4f735466cecf': await find(css) }
+      await wd('POST', `${s}/actions`, { actions: [{ type: 'pointer', id: 'finger', parameters: { pointerType: 'touch' }, actions: [
+        { type: 'pointerMove', duration: 0, origin, x: 0, y: 0 }, { type: 'pointerDown', button: 0 },
+        { type: 'pause', duration: 80 }, { type: 'pointerUp', button: 0 }] }] })
     },
     shot: async name => {
       // The whole simulator screen, so zoom and the keyboard show as on a phone
-      if (device) execFileSync('xcrun', ['simctl', 'io', device, 'screenshot', join(out, `${name}.png`)], { stdio: 'ignore' })
+      execFileSync('xcrun', ['simctl', 'io', device, 'screenshot', join(out, `${name}.png`)], { stdio: 'ignore' })
     },
-    end: () => wd('DELETE', s).catch(() => {}),
+    end: async () => {
+      await wd('DELETE', s).catch(e => console.log('end', e.message))
+      stop()
+    },
   }
 }
 
+/** The field the owner reported (#277): a profile's video limit. Each way of touching it, on a fresh page. */
 async function zoom(page, origin, name) {
-  for (const path of ['/music/search?q=&type=songs', '/settings', '/library']) {
-    await page.go(origin + path)
-    await sleep(3000)
-    // Marks the first text field on screen
-    const size = await page.js(`
-      const field = [...document.querySelectorAll('input, textarea')].find(e =>
-        !['hidden','file','checkbox','radio','range','button','submit'].includes(e.type) && !e.disabled && e.getClientRects().length)
-      if (!field) return null
-      field.id ||= 'sim-field'; field.setAttribute('data-sim', ''); field.scrollIntoView({ block: 'center' })
-      return parseFloat(getComputedStyle(field).fontSize)`)
-    if (size === null) continue
-    const before = await page.js('return visualViewport.scale')
-    await page.tap('css selector', '[data-sim]')
-    await sleep(2500)
-    const after = await page.js('return { scale: visualViewport.scale, focused: document.activeElement?.hasAttribute("data-sim") }')
-    await page.shot(name)
-    return { path, fontSize: size, scaleBefore: before, scaleAfter: after.scale, focused: after.focused, zoomed: after.scale > before + 0.01 }
+  const ways = {}
+  for (const way of ['tap', 'touch', 'focus']) {
+    await page.go(`${origin}/admin/profiles`)
+    await page.until('profile card', `const b = document.querySelector('li > button'); b?.setAttribute('data-sim-card', ''); return !!b`)
+    await page.tap('[data-sim-card]')
+    await page.until('limit field', `const f = document.querySelector('input[inputmode=decimal]'); f?.setAttribute('data-sim', ''); return !!f`)
+    await sleep(1500) // the sheet slides in
+    const look = `const f = document.querySelector('[data-sim]'); return { fontSize: parseFloat(getComputedStyle(f).fontSize),
+      scale: +visualViewport.scale.toFixed(3), focused: document.activeElement === f }`
+    const before = await page.js(look)
+    try {
+      if (way === 'focus') await page.js(`document.querySelector('[data-sim]').focus()`)
+      else await page[way]('[data-sim]')
+      await sleep(2500)
+      const after = await page.js(look)
+      ways[way] = { fontSize: after.fontSize, scaleBefore: before.scale, scaleAfter: after.scale, focused: after.focused }
+    } catch (e) {
+      ways[way] = { error: e.message }
+    }
+    await page.shot(`${name}-${way}`)
   }
-  throw new Error('no text field found')
+  return { ways, zoomed: Object.values(ways).some(w => w.scaleAfter > w.scaleBefore + 0.01) }
 }
 
 const state = `const v = document.querySelector('video')
@@ -92,7 +119,7 @@ async function nextVideo(page, origin, name) {
     // The first Play button on screen
     await page.js(`[...document.querySelectorAll('button')]
       .find(b => /^Play/.test(b.ariaLabel || b.title) && b.getClientRects().length)?.setAttribute('data-sim-play', '')`)
-    await page.tap('css selector', '[data-sim-play]')
+    await page.tap('[data-sim-play]')
   }
   await page.until('first video playing', `const v = document.querySelector('video'); return !v.paused && v.currentTime > 1`)
   await page.js(`const v = document.querySelector('video'); v.currentTime = v.duration - 1.5`)
@@ -105,8 +132,6 @@ async function nextVideo(page, origin, name) {
   return { ...steps, playing: !v.paused && v.t > 1 }
 }
 
-const driver = spawn('safaridriver', ['--port', '4444'], { stdio: 'inherit' })
-await sleep(3000)
 const results = []
 let port = 8100
 for (const [check, run] of [['zoom', zoom], ['next', nextVideo]]) {
@@ -136,7 +161,6 @@ for (const [check, run] of [['zoom', zoom], ['next', nextVideo]]) {
     server.close()
   }
 }
-driver.kill()
 writeFileSync(join(out, 'results.json'), JSON.stringify(results, null, 2))
 if (process.env.GITHUB_STEP_SUMMARY) {
   appendFileSync(process.env.GITHUB_STEP_SUMMARY, '```json\n' + JSON.stringify(results, null, 2) + '\n```\n')

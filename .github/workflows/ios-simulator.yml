@@ -53,12 +53,8 @@ jobs:
 
   simulator:
     needs: build
-    # Two of GitHub's pools: the Apple silicon Macs can be too busy to take a job
-    strategy:
-      fail-fast: false
-      matrix:
-        mac: [macos-26, macos-26-intel]
-    runs-on: ${{ matrix.mac }}
+    # Intel Macs: GitHub's Apple silicon pool often has no free machine
+    runs-on: macos-26-intel
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
@@ -89,6 +85,6 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: results-${{ matrix.mac }}
+          name: results
           path: results
           retention-days: 7
