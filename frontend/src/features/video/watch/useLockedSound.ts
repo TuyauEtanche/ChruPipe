@@ -85,7 +85,7 @@ export function useLockedSound(options: Options) {
       sound.currentTime = position
       sound.addEventListener('playing', () => {
         handOverRef.current.heard = true
-        musicLog('video lock: sound playing', { ms: Date.now() - now })
+        musicLog('video lock: sound playing', { ms: Date.now() - now, position: sound.currentTime })
       }, { once: true })
       // No await before this: iOS may freeze the page at any moment
       sound.play().catch((error: unknown) => {
@@ -108,9 +108,10 @@ export function useLockedSound(options: Options) {
       const reached = sound.currentTime
       const ended = sound.ended
       const playing = !sound.paused && !ended
-      // Judged by where the sound got to, not by whether play() failed: it can play after a refusal
-      const neverRan = !playing && !ended
-        && (Math.abs(reached - from) < SAME_PLACE_S || (!heard && reached < SAME_PLACE_S))
+      // Judged by where the sound got to, not by whether play() failed: it can play after a refusal.
+      // One still loading can read 0 though it says it plays.
+      const neverRan = !ended
+        && ((!heard && reached < SAME_PLACE_S) || (!playing && Math.abs(reached - from) < SAME_PLACE_S))
       const wanted = playing || (neverRan && !wasPausedOnPurpose(sound))
       const length = Number.isFinite(video.duration) ? video.duration : Infinity
       const position = ended && length !== Infinity ? length : Math.min(neverRan ? from : reached, length)
@@ -120,8 +121,9 @@ export function useLockedSound(options: Options) {
 
       sound.pause()
       leadingRef.current = false
-      optionsRef.current.startLoad()
       video.currentTime = position
+      // After the position: loading starts from there
+      optionsRef.current.startLoad()
       flushSync(() => setSoundLeads(false))
       if (wanted) video.play().catch(() => {})
     }

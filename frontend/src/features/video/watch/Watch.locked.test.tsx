@@ -176,6 +176,17 @@ describe('locking the phone during a video', () => {
       await lock()
       await stays()
     })
+    it('just after its floating window closed', async () => {
+      await watching()
+      const mode = (value: string) => {
+        Object.defineProperty(video(), 'webkitPresentationMode', { configurable: true, value })
+        return fire('webkitpresentationmodechanged')
+      }
+      await mode('picture-in-picture')
+      await mode('inline')
+      await lock()
+      await stays()
+    })
     it.each([
       ['with Audio only', () => useAppStore.setState({ backgroundAudioMode: true })],
       ['with the setting off', () => useAppStore.setState({ keepPlayingLocked: false })],
@@ -219,6 +230,25 @@ describe('locking the phone during a video', () => {
     await unlock()
     expect(video().currentTime).toBe(75)
     expect(video().paused).toBe(false)
+  })
+
+  it('keeps its place when the viewer returns while the sound is still loading', async () => {
+    await watching()
+    await lock()
+    setMedia(sound(), { currentTime: 0 })
+    await unlock()
+    expect(video().currentTime).toBe(30)
+    expect(video().paused).toBe(false)
+  })
+
+  it('sets the position before the video loads again', async () => {
+    await watching()
+    await lock()
+    await soundPlaysTo(90)
+    let loadedFrom: number | null = null
+    hls().startLoad.mockImplementation(() => { loadedFrom = video().currentTime })
+    await unlock()
+    expect(loadedFrom).toBe(90)
   })
 
   it('when refused, offers the lock screen button and otherwise resumes where it was', async () => {

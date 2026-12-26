@@ -357,7 +357,6 @@ export async function videoEnds() {
   await fire('ended')
 }
 
-/** The project's TypeScript library is older than Array.at */
 /** Puts an element where a browser would have it by now */
 export function setMedia(element: HTMLMediaElement, state: Partial<MediaState>) { Object.assign(stateOf(element), state) }
 
@@ -375,6 +374,7 @@ export async function setHidden(hidden: boolean) {
   await settle()
 }
 
+/** The project's TypeScript library is older than Array.at */
 export const lastOf = <T,>(items: T[]): T | undefined => items[items.length - 1]
 
 export const hlsInstances = () => hlsState.instances as FakeHls[]
