@@ -20,7 +20,9 @@ world = json.load(open(os.environ["FAKE_WORLD"]))
 path = "/" + url.split("/", 3)[3]
 with open(world["log"], "a") as log:
     log.write("curl " + " ".join(args) + "\n")
-if path == "/version.json":
+if path == "/version.json" and world.get("gone"):
+    sys.exit(7)  # connection refused
+elif path == "/version.json":
     print(json.dumps({"version": "9.9.9", "build": world["build"]}))
 elif path == "/api/auth/status":
     if world.get("restarting", 0) > 0:
@@ -61,6 +63,9 @@ if args[0] == "run":
     print("request headers: cookie: sid=SECRETCOOKIE")
     if world.get("restart_at_end"):
         world["restarting"] = 1
+        json.dump(world, open(os.environ["FAKE_WORLD"], "w"))
+    if world.get("frontend_gone"):
+        world["gone"] = True
         json.dump(world, open(os.environ["FAKE_WORLD"], "w"))
     if world.get("redeploy"):
         world["build"] = "fffffff"
@@ -159,6 +164,13 @@ class RunnerTest(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual(self.results(), [])
         self.assertFalse((self.state / "last-tested").exists())
+
+    def test_a_refused_connection_at_the_end_does_not_stop_the_script(self):
+        self.world(build=COMMIT[:7], report=report(), frontend_gone=True)
+        done = self.run_runner()
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("thrown away", done.stdout)
+        self.assertEqual(list(self.state.glob("2*Z-*")), [])
 
     def test_dev_that_does_not_come_up_is_a_failure(self):
         self.world(build="0000000")
@@ -261,6 +273,15 @@ class RunnerTest(unittest.TestCase):
         self.world(build=COMMIT[:7], report=found)
         self.run_runner()
         self.assertEqual(self.results()[0]["tests"][0]["reason"], "first try broke")
+
+    def test_a_retry_keeps_the_first_attempts_notes(self):
+        found = report("flaky")
+        results = found["suites"][0]["specs"][0]["tests"][0]["results"]
+        results.insert(0, {"errors": [{"message": "first try broke"}],
+                           "annotations": [{"type": "note", "description": "play() refused: NotAllowedError"}]})
+        self.world(build=COMMIT[:7], report=found)
+        self.run_runner()
+        self.assertIn("NotAllowedError", self.results()[0]["tests"][0]["reason"])
 
     def test_setup_keeps_the_new_password_when_the_reply_is_lost(self):
         self.world(build=COMMIT[:7], change="000")

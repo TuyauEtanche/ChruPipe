@@ -53,11 +53,12 @@ is_dev_build() {
   grep -Eq '"name"[[:space:]]*:[[:space:]]*"StaveCast Dev"' <<<"$manifest"
 }
 
+# Empty when the frontend refuses the connection (an update is swapping it): never ends the script
 served() { # served FIELD: a field of /version.json
   curl -fsS --max-time 10 "$api_url/version.json" 2>/dev/null |
     python3 -I -c 'import json,sys
 try: print(json.load(sys.stdin).get(sys.argv[1]) or "")
-except Exception: print("")' "$1"
+except Exception: print("")' "$1" || true
 }
 
 # The frontend serves /version.json before the backend is up (and an update stops the backend

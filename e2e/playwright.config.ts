@@ -24,6 +24,11 @@ export default defineConfig({
   projects: [
     // Linux WebKit can't play Dev's video, so it only looks at pages
     { name: 'pages', testMatch: 'pages.spec.ts', use: { ...devices['iPhone 15'] } },
-    { name: 'playback', testIgnore: 'pages.spec.ts', use: { ...devices['iPhone 15'], browserName: 'chromium' } },
+    {
+      name: 'playback',
+      testIgnore: 'pages.spec.ts',
+      // Tests open videos by address, without a tap: never depend on Chromium's default autoplay rule
+      use: { ...devices['iPhone 15'], browserName: 'chromium', launchOptions: { args: ['--autoplay-policy=no-user-gesture-required'] } },
+    },
   ],
 })

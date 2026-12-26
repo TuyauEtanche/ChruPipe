@@ -65,12 +65,30 @@ async function watch(context: BrowserContext, seen: Watch) {
       [...all, ...document.querySelectorAll('video')]
         .filter(m => !m.paused && m.duration > 30)
         .sort((a, b) => b.duration - a.duration)[0]
+    // Why something is paused: a browser rule refused play(), or the app paused it
+    const calls: string[] = []
+    ;(window as unknown as { __calls: string[] }).__calls = calls
+    const record = (what: string) => { calls.push(what); if (calls.length > 8) calls.shift() }
     const play = HTMLMediaElement.prototype.play
     HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
       all.add(this)
-      return play.call(this)
+      return play.call(this).catch((error: Error) => {
+        record(`play() refused: ${error.name}`)
+        throw error
+      })
+    }
+    const pause = HTMLMediaElement.prototype.pause
+    HTMLMediaElement.prototype.pause = function (this: HTMLMediaElement) {
+      record(`pause() at ${this.currentTime.toFixed(1)} s`)
+      pause.call(this)
     }
   })
+}
+
+/** On a failure, notes the refused plays and the pauses of a page */
+async function noteCalls(page: Page, device: string, testInfo: TestInfo) {
+  const calls = await page.evaluate(() => (window as unknown as { __calls?: string[] }).__calls ?? []).catch(() => [])
+  if (calls.length) testInfo.annotations.push({ type: 'note', description: `${device}: ${calls.join(', ')}` })
 }
 
 export async function api<T = unknown>(request: APIRequestContext, method: string, path: string, data?: unknown): Promise<T> {
@@ -92,6 +110,18 @@ export async function reset(request: APIRequestContext) {
   for (const follow of follows.subscriptions) await api(request, 'DELETE', `/podcasts/subscriptions/${follow.show.id}`)
 }
 
+/**
+ * A device of an earlier test or run can stay connected for a while: the server only notices when it
+ * writes to it. A new page would find it, and could send its video there. Clearing the queue makes the
+ * server write to every device.
+ */
+async function forgetEarlierDevices(request: APIRequestContext) {
+  await expect.poll(async () => {
+    await api(request, 'DELETE', '/queue')
+    return (await api<{ devices: unknown[] }>(request, 'GET', '/connect')).devices.length
+  }, { message: 'a device of an earlier test is still connected', timeout: 60_000, intervals: [1000] }).toBe(0)
+}
+
 export const test = base.extend<{ seen: Watch; newDevice: () => Promise<Page>; clean: void }>({
   seen: async ({}, use, testInfo) => {
     const seen: Watch = { youtube: [], pageErrors: [], serverErrors: [] }
@@ -107,7 +137,7 @@ export const test = base.extend<{ seen: Watch; newDevice: () => Promise<Page>; c
     await use(context)
   },
   /** A second browser signed in to the same profile */
-  newDevice: async ({ browser, contextOptions, seen }, use) => {
+  newDevice: async ({ browser, contextOptions, seen }, use, testInfo) => {
     const opened: BrowserContext[] = []
     await use(async () => {
       const context = await browser.newContext({ ...contextOptions, baseURL: session.url, serviceWorkers: 'block' })
@@ -116,12 +146,18 @@ export const test = base.extend<{ seen: Watch; newDevice: () => Promise<Page>; c
       await watch(context, seen)
       return context.newPage()
     })
-    for (const context of opened) await context.close()
+    for (const context of opened) {
+      if (testInfo.status !== testInfo.expectedStatus) {
+        for (const page of context.pages()) await noteCalls(page, 'second device', testInfo)
+      }
+      await context.close()
+    }
   },
   baseURL: async ({}, use) => use(session.url),
   page: async ({ page }, use, testInfo) => {
     await use(page)
     if (testInfo.status === testInfo.expectedStatus) return
+    await noteCalls(page, 'first device', testInfo)
     if (await page.locator('input[type="password"]').count().catch(() => 1)) return
     const path = testInfo.outputPath('failure.png')
     await page.screenshot({ path }).then(
@@ -130,6 +166,7 @@ export const test = base.extend<{ seen: Watch; newDevice: () => Promise<Page>; c
     )
   },
   clean: [async ({ context }, use) => {
+    await forgetEarlierDevices(context.request)
     await reset(context.request)
     await use()
     await reset(context.request)

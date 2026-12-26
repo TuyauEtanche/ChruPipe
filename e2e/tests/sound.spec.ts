@@ -74,9 +74,11 @@ test('Audio only plays a sound playlist, past the first megabyte (#239)', async 
   await audioOnlyButton(page).click()
   await expectNoPicture(page)
   await expectPlaying(page)
-  expect(asked.some(link => /hls|m3u8/i.test(link.href)), 'no sound playlist was asked for').toBe(true)
+  // 233 and 234 are the sound-only playlists; the picture's own requests can't pass for one
+  expect(asked.some(link => /\/itag\/23[34]\//.test(link.href)), 'no sound playlist was asked for').toBe(true)
   expect(asked.filter(link => link.searchParams.get('mime')?.startsWith('audio')).length, 'a plain sound file was asked for').toBe(0)
-  // YouTube refuses some plain files only after about a megabyte
+  // YouTube refuses some plain files only after about a megabyte. A silent player with a moving timer
+  // is Safari behaviour as far as we know; Chromium stops instead.
   await jumpTo(page, 150)
   await expectSound(page)
 })
