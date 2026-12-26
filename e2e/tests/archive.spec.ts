@@ -11,9 +11,17 @@ test('an Archive recording opens from the list and plays with sound', { tag: '@f
   await first.click()
   await expect(page).toHaveURL(/\/archive\/[^/]+\/.+/)
   // A recording waits for its own Play button, which is the browser's and out of a test's reach: play() is its tap
-  // Only once it has the recording: the element shown before that is replaced
+  // The player may swap its element just after loading (HLS that fails to decode gives way to the MP4, and
+  // the new element waits for another tap, #272). Tap once it
+  // has stayed the same for a few seconds, as a person would tap the player they see
   const video = page.locator('video')
-  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.readyState), { message: 'the recording never loaded', timeout: 60_000 }).toBeGreaterThan(0)
+  const state = () => video.evaluate((v: HTMLVideoElement) => ({ source: v.currentSrc, loaded: v.readyState > 0 }))
+  await expect(async () => {
+    const before = await state()
+    await page.waitForTimeout(3000)
+    expect(await state()).toEqual(before)
+    expect(before.loaded, 'the recording never loaded').toBe(true)
+  }).toPass({ timeout: 60_000 })
   await video.evaluate((v: HTMLVideoElement) => v.play())
   await expectPlaying(page, { video: true })
   await expectSound(page)
