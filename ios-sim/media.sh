@@ -3,7 +3,16 @@
 # Usage: media.sh <out-dir>
 set -euo pipefail
 out=$1
-get() { curl -fsSL --retry 3 -o "$2" "$1"; }
+# A source that refuses the download is replaced by a test pattern: the formats matter here, not the pictures
+get() {
+  if curl -fsSL --retry 3 -A 'chrupipe-test-clips' -o "$2" "$1"; then
+    echo "::notice title=clip::downloaded $1"
+  else
+    echo "::notice title=clip::test pattern instead of $1"
+    ffmpeg -loglevel error -y -f lavfi -i testsrc=size=640x360:rate=24:duration=40 -f lavfi -i sine=duration=40 \
+      -c:v libx264 -pix_fmt yuv420p -c:a aac "$2"
+  fi
+}
 mkdir -p "$out"
 tmp=$(mktemp -d)
 get https://download.blender.org/peach/bigbuckbunny_movies/BigBuckBunny_320x180.mp4 "$tmp/A.mp4"
