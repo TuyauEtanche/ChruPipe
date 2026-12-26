@@ -158,6 +158,9 @@ describe('the video moves to another device while this page is open', () => {
     expect(videoElement()).toBe(element)
     expect(element.paused).toBe(true)
     expect(commands()).toEqual([])
+    // A phone's 16:9 box is lower than the card: without a minimum height its buttons are cut off
+    const box = element.parentElement!
+    expect(box.classList.contains('min-h-80')).toBe(true)
 
     await click('Play here instead')
     await receive(loadCommand(75))
@@ -167,6 +170,7 @@ describe('the video moves to another device while this page is open', () => {
     expect(element.currentTime).toBe(75)
     expect(element.paused).toBe(false)
     expect(text()).not.toContain('Playing on')
+    expect(box.classList.contains('min-h-80')).toBe(false)
   })
 
   it.each([

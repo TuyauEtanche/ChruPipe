@@ -284,7 +284,8 @@ export default function Watch() {
         >
         <div className={playerFullscreen
           ? 'relative h-full w-full bg-black'
-          : 'aspect-video bg-black rounded-xl overflow-hidden relative'}
+          // The remote card is taller than a 16:9 box on a phone, so the box may not get lower than the card
+          : `aspect-video bg-black rounded-xl overflow-hidden relative${remoteActive && (showRemote || movedAway) ? ' w-full min-h-80' : ''}`}
         >
           {showRemote && remoteActive ? (
             <RemotePlayerCard device={remoteActive} onPickDevice={() => setShowDevicePicker(true)} />
