@@ -5,6 +5,7 @@
  */
 import { musicLog } from './diagnostics'
 import { ALL_SESSION_ACTIONS, type SessionAction } from './mediaSessionPlan'
+import { pauseOnPurpose } from '../utils/pauseOnPurpose'
 
 export interface VideoInfo {
   title: string
@@ -17,7 +18,7 @@ export interface VideoInfo {
 
 const JUMP_S = 10
 
-let holder: HTMLVideoElement | null = null
+let holder: HTMLMediaElement | null = null
 let onFree: (() => void) | null = null
 
 const session = () => ('mediaSession' in navigator ? navigator.mediaSession : null)
@@ -37,7 +38,7 @@ function setHandlers(handlers: Partial<Record<SessionAction, MediaSessionActionH
   }
 }
 
-function lengthOf(video: HTMLVideoElement, info: VideoInfo): number {
+function lengthOf(video: HTMLMediaElement, info: VideoInfo): number {
   if (info.live || !Number.isFinite(video.duration)) return 0
   return info.duration > 0 && video.duration > info.duration + 2 ? info.duration : video.duration
 }
@@ -46,7 +47,7 @@ function lengthOf(video: HTMLVideoElement, info: VideoInfo): number {
  * A video starts playing. Without `info` (the pages that don't describe their video) the buttons are cleared,
  * and the browser controls the video itself.
  */
-export function holdLockScreen(video: HTMLVideoElement, info?: VideoInfo) {
+export function holdLockScreen(video: HTMLMediaElement, info?: VideoInfo) {
   const ms = session()
   if (!ms) return
   holder = video
@@ -67,7 +68,7 @@ export function holdLockScreen(video: HTMLVideoElement, info?: VideoInfo) {
   }
   setHandlers({
     play: () => { video.play().catch(() => {}) },
-    pause: () => video.pause(),
+    pause: () => pauseOnPurpose(video),
     ...(info.live ? {} : {
       seekto: d => { if (d.seekTime != null) seekTo(d.seekTime) },
       seekforward: d => seekTo(video.currentTime + (d.seekOffset || JUMP_S)),
@@ -78,7 +79,7 @@ export function holdLockScreen(video: HTMLVideoElement, info?: VideoInfo) {
 }
 
 /** Position, length and speed; the lock screen counts on from them by itself */
-export function showVideoPosition(video: HTMLVideoElement, info: VideoInfo) {
+export function showVideoPosition(video: HTMLMediaElement, info: VideoInfo) {
   if (holder !== video) return
   const duration = lengthOf(video, info)
   try {
@@ -91,7 +92,7 @@ export function showVideoPosition(video: HTMLVideoElement, info: VideoInfo) {
 }
 
 /** The video page closed, or its video moved to another device */
-export function releaseLockScreen(video: HTMLVideoElement | null) {
+export function releaseLockScreen(video: HTMLMediaElement | null) {
   if (!holder || holder !== video) return
   holder = null
   onFree?.()

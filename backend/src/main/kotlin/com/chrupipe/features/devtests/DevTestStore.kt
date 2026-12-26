@@ -13,8 +13,45 @@ import java.time.format.DateTimeFormatter
  * Files under `DATA_DIR/dev-tests/`, one folder a run: run.json and 0.jpg to 9.jpg. Every id and
  * file name is made here; a client's value never becomes part of a path.
  */
-class DevTestStore(private val root: () -> File, private val keepRuns: Int = 30) {
+class DevTestStore(private val root: () -> File, private val keepRuns: Int = 30, private val keepChecks: Int = 200) {
     private val runs get() = root().resolve("runs")
+    private val checks get() = root().resolve("checks")
+
+    /** False when this answer (by the phone's id) is already kept */
+    @Synchronized
+    fun addCheck(result: CheckResult): Boolean {
+        if (checks().any { it.id == result.id }) return false
+        check(checks.isDirectory || checks.mkdirs()) { "could not create the checks folder" }
+        val id = newId()
+        // The log has its own file, so that listing 200 answers doesn't read 200 logs. It goes first:
+        // an answer is only there once its .json is
+        write(checks.resolve("$id.log"), result.log.toByteArray())
+        write(checks.resolve("$id.json"), Json.encodeToString(result.copy(serverId = id, log = "")).toByteArray())
+        checkIds().drop(keepChecks).forEach {
+            checks.resolve("$it.json").delete()
+            checks.resolve("$it.log").delete()
+        }
+        return true
+    }
+
+    private fun checkIds(): List<String> = checks.list()
+        ?.filter { it.endsWith(".json") }?.map { it.removeSuffix(".json") }
+        ?.filter { ID.matches(it) }?.sortedDescending() ?: emptyList()
+
+    /** Newest first, without the logs */
+    @Synchronized
+    fun checks(): List<CheckResult> = checkIds().mapNotNull { read(it) }
+
+    @Synchronized
+    fun getCheck(id: String): CheckResult? {
+        if (!ID.matches(id)) return null
+        val log = runCatching { checks.resolve("$id.log").readText() }.getOrDefault("")
+        return read(id)?.copy(log = log)
+    }
+
+    private fun read(id: String): CheckResult? {
+        return runCatching { Json.decodeFromString<CheckResult>(checks.resolve("$id.json").readText()) }.getOrNull()
+    }
 
     @Synchronized
     fun add(userId: Int, result: RunResult): String {

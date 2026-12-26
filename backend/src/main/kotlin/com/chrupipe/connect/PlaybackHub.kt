@@ -52,6 +52,8 @@ object PlaybackHub {
         var leftover: PlaybackState? = null
         /** The play queue, or null until it has been read (or needs reading again) */
         var queue: List<QueueItem>? = null
+        /** The revision of the profile's synced values, or null until it has been read (or needs reading again) */
+        var valuesRevision: Long? = null
         /** The devices left out as idle in the last broadcast */
         var hidden: Set<String> = emptySet()
 
@@ -144,7 +146,9 @@ object PlaybackHub {
 
     fun snapshot(userId: Int): ConnectSnapshot = synchronized(lock) {
         profiles[userId]?.let { snapshotFor(snapshotOf(it), idleDevices(it), viewer = null) }
-            ?: ConnectSnapshot(emptyList(), null, null, queue = readQueue(userId).orEmpty())
+            ?: ConnectSnapshot(
+                emptyList(), null, null, queue = readQueue(userId).orEmpty(), valuesRevision = readValuesRevision(userId)
+            )
     }
 
     /** The queue changed: show it on all of the profile's devices */
@@ -152,6 +156,15 @@ object PlaybackHub {
         synchronized(lock) {
             val profile = profiles[userId] ?: return
             profile.queue = null
+            broadcast(profile)
+        }
+    }
+
+    /** A synced value changed: tell the profile's devices, which fetch it */
+    fun valuesChanged(userId: Int) {
+        synchronized(lock) {
+            val profile = profiles[userId] ?: return
+            profile.valuesRevision = null
             broadcast(profile)
         }
     }
@@ -260,7 +273,8 @@ object PlaybackHub {
         previous?.let { send(profile, it, ConnectCommand(type = "pause")) }
         val playing = play ?: state.playing
         profile.activate(targetId)
-        device.state = state.copy(position = position, playing = playing, blocked = false, updatedAt = clock())
+        // The target plays at its own speed, and says which in its next report
+        device.state = state.copy(position = position, playing = playing, blocked = false, speed = 1.0, updatedAt = clock())
         send(profile, targetId, ConnectCommand(type = "load", video = video, position = position, play = playing))
         broadcast(profile)
         Result.OK
@@ -275,7 +289,7 @@ object PlaybackHub {
     /** Where a playing video is now, from its last report */
     private fun currentPosition(state: PlaybackState): Double {
         if (!state.playing) return state.position
-        val elapsed = (clock() - state.updatedAt).coerceAtLeast(0) / 1000.0
+        val elapsed = (clock() - state.updatedAt).coerceAtLeast(0) / 1000.0 * state.speed
         val position = state.position + elapsed
         val duration = state.video?.duration ?: 0
         return if (duration > 0) position.coerceAtMost(duration.toDouble()) else position
@@ -287,6 +301,7 @@ object PlaybackHub {
         state = profile.current(),
         serverTime = clock(),
         queue = queueOf(profile),
+        valuesRevision = valuesRevisionOf(profile),
     )
 
     // The queue is stored in the database; without one (unit tests) it's just empty.
@@ -295,6 +310,13 @@ object PlaybackHub {
         profile.queue ?: readQueue(profile.userId)?.also { profile.queue = it } ?: emptyList()
 
     private fun readQueue(userId: Int): List<QueueItem>? = runCatching { QueueRepository.list(userId) }.getOrNull()
+
+    // Like the queue: a failed read sends null and isn't kept
+    private fun valuesRevisionOf(profile: Profile): Long? =
+        profile.valuesRevision ?: readValuesRevision(profile.userId)?.also { profile.valuesRevision = it }
+
+    private fun readValuesRevision(userId: Int): Long? =
+        runCatching { SyncedValuesRepository.revision(userId) }.getOrNull()
 
     private fun dequeue(profile: Profile, videoId: String) {
         val removed = runCatching { QueueRepository.removeVideo(profile.userId, videoId) }.getOrDefault(0)
@@ -361,7 +383,10 @@ object PlaybackHub {
         video = state.video?.let(::cleanVideo),
         position = cleanPosition(state.position),
         volume = cleanVolume(state.volume),
+        speed = cleanSpeed(state.speed),
     )
+
+    private fun cleanSpeed(value: Double) = if (value.isFinite() && value > 0) value.coerceIn(0.25, 4.0) else 1.0
 
     private fun cleanName(name: String) =
         name.filter { !it.isISOControl() }.trim().take(40).ifEmpty { "Device" }
@@ -391,6 +416,8 @@ data class PlaybackState(
     val blocked: Boolean = false,
     /** Server time (ms) of this report */
     val updatedAt: Long = 0,
+    /** Playback speed on that device, to work out where it is between reports. Older clients send none. */
+    val speed: Double = 1.0,
 )
 
 @Serializable
@@ -411,6 +438,8 @@ data class ConnectSnapshot(
     val serverTime: Long = 0,
     /** The profile's play queue ("Up next") */
     val queue: List<QueueItem> = emptyList(),
+    /** Changes when a synced value of the profile does (GET /synced has the values); null if it couldn't be read */
+    val valuesRevision: Long? = null,
 )
 
 /**

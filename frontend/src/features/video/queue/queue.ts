@@ -2,6 +2,7 @@
 import { isVisible } from '../../../utils/visibleVideos'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { queueApi } from '../../../api/client'
+import { useConnectStore } from '../../../connect/useConnectStore'
 import type { VideoModel } from '../../../types'
 import type { ConnectVideo, QueueItem } from '../../../connect/types'
 
@@ -22,6 +23,14 @@ export function toConnectVideo(video: Pick<VideoModel, 'id' | 'url' | 'title' | 
 /** Kept live by the device connection (ConnectProvider puts each new queue here) */
 export function useQueue() {
   return useQuery({ queryKey: QUEUE_KEY, queryFn: queueApi.list, staleTime: 30_000 })
+}
+
+/** The remote's Next button: the first queued video, on the device that is playing */
+export function useRemoteNext() {
+  const { data: queue = [] } = useQueue()
+  const activeDeviceId = useConnectStore(s => s.activeDeviceId)
+  if (queue.length === 0 || !activeDeviceId) return null
+  return { title: queue[0].video.title ?? '', play: () => { queueApi.next(activeDeviceId).catch(() => {}) } }
 }
 
 export function useQueueActions() {

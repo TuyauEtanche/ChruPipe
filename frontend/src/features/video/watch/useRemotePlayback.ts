@@ -45,8 +45,10 @@ export function useRemoteTarget({ contentKey, refetch }: { contentKey: string; r
 }
 
 interface Options {
-  videoRef: RefObject<HTMLVideoElement>
+  /** The <video>, or the sound that takes over from it when the phone is locked */
+  videoRef: RefObject<HTMLMediaElement>
   videoElementKey: string
+  soundLeads: boolean
   /** What's on the page, or null until it's loaded. The same object until something in it changes. */
   video: ConnectVideo | null
   captions: { on: boolean; set: (on: boolean) => void } | null
@@ -62,11 +64,14 @@ interface Options {
 
 /** Connects the <video> to the other devices, and sends the video to the one that is playing */
 export function useRemotePlayback({
-  videoRef, videoElementKey, video, captions, streamAgeMs, contentKey, listId, listIndex, listResume, target,
+  videoRef, videoElementKey, soundLeads, video, captions, streamAgeMs, contentKey, listId, listIndex, listResume, target,
 }: Options) {
   const { reloadStream, setRemoteFor, showRemote, reloadNonce } = target
   const { applyPendingLoad } = usePlayerBridge({
-    videoRef, videoElementKey, reload: reloadStream, streamAgeMs, video, captions,
+    videoRef, videoElementKey, video, captions,
+    // A command for the sound must never rebuild the hidden video
+    reload: soundLeads ? undefined : reloadStream,
+    streamAgeMs: soundLeads ? () => 0 : streamAgeMs,
   })
   const connectEnabled = useConnectStore(s => s.enabled)
   const connectDecidedRef = useRef<string | null>(null)

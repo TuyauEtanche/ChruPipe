@@ -1,5 +1,6 @@
 package com.chrupipe.database.repositories
 
+import com.chrupipe.connect.SyncedValuesRepository
 import com.chrupipe.database.tables.*
 import com.chrupipe.models.UserModel
 import com.chrupipe.database.readTransaction
@@ -191,6 +192,7 @@ object UserRepository {
         MusicLibraryRepository.deleteAll(userId)
         PopularHiddenRepository.deleteAll(userId)
         HiddenVideosRepository.deleteAll(userId)
+        SyncedValuesRepository.deleteAll(userId)
         SessionsTable.deleteWhere { SessionsTable.userId eq userId }
         UsersTable.deleteWhere { UsersTable.id eq userId }
     }
