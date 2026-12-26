@@ -15,7 +15,7 @@ test('Play next queues a video and it plays next', async ({ page }) => {
   await expectPlaying(page)
 })
 
-test('Watch later adds and removes', async ({ page }) => {
+test('Watch later adds and removes', { tag: '@full' }, async ({ page }) => {
   await openVideo(page, content.video)
   const video = await firstSuggestion(page)
   await choose(page, video.menu, 'Watch later')
@@ -29,7 +29,7 @@ test('Watch later adds and removes', async ({ page }) => {
   await expect(page.getByText('Nothing saved to watch later')).toBeVisible()
 })
 
-test('hiding a suggestion removes its card, and Undo brings it back', async ({ page }) => {
+test('hiding a suggestion removes its card, and Undo brings it back', { tag: '@full' }, async ({ page }) => {
   await openVideo(page, content.video)
   const video = await firstSuggestion(page)
   const card = page.getByRole('button', { name: `More for ${video.title}` })
@@ -76,7 +76,7 @@ test('a playlist is made, played in order, shortened and deleted', async ({ page
   await expect(page.getByText('e2e', { exact: true })).toBeHidden()
 })
 
-test('subscribing on a channel lists it, unsubscribing removes it', async ({ page }) => {
+test('subscribing on a channel lists it, unsubscribing removes it', { tag: '@full' }, async ({ page }) => {
   await page.goto(`/channel?url=${encodeURIComponent(content.channelUrl)}`)
   const name = await pageTitle(page).innerText({ timeout: 40_000 })
   await page.getByRole('button', { name: 'Subscribe', exact: true }).click()
