@@ -66,7 +66,7 @@ class ConnectDeviceStateTest {
         join("laptop-0001", id)
         suspend fun reported(speed: String): Double {
             val response = me.postJson(
-                "/connect/report",
+                "/connect/state",
                 """{"deviceId":"laptop-0001","takeOver":true,"state":{"video":{"videoId":"v1"},"playing":true$speed}}"""
             )
             assertTrue(response.status.isSuccess(), "${response.status}")

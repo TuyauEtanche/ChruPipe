@@ -24,11 +24,15 @@ export function showsConnectBar(appMode: AppMode, barMode: BarMode | null): bool
   return barMode !== null && appMode !== 'music'
 }
 
+/** Only in the open sheet, so that the app doesn't read the video queue until it's needed */
+function QueuedRemoteControls() {
+  return <RemoteControls next={useRemoteNext()} />
+}
+
 export default function ConnectBar() {
   const barMode = useConnectStore(selectBarMode)
   const appMode = useModeStore(s => s.mode)
   const banner = useBottomBanner()
-  const next = useRemoteNext()
   // With a tab bar under it on phones, the bar leaves the home indicator to that
   const clear = hasTabs(appMode) ? 'md:pb-[max(0.5rem,env(safe-area-inset-bottom))]' : 'pb-[max(0.5rem,env(safe-area-inset-bottom))]'
   const mode = showsConnectBar(appMode, barMode) && banner === 'connect' ? barMode : null
@@ -136,7 +140,7 @@ export default function ConnectBar() {
                 {video.uploader && <p className="text-sm text-neutral-400">{video.uploader}</p>}
               </div>
               {playback.blocked && <BlockedNotice deviceName={remote.name} />}
-              <RemoteControls next={next} />
+              <QueuedRemoteControls />
               <QueuePanel compact />
               <button onClick={() => setPicker(true)}
                 className="w-full flex items-center justify-center gap-2 rounded-xl bg-neutral-800 hover:bg-neutral-700 py-2.5 text-sm">
