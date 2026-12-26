@@ -46,7 +46,14 @@ else:
         status = world.get("login", 200)
         body = json.dumps({"isAdmin": world.get("admin", False), "passwordChangeRequired": False})
         jar = args[args.index("-c") + 1]
-        open(jar, "w").write("#HttpOnly_dev\tFALSE\t/\tFALSE\t0\tsid\tSECRETCOOKIE\n")
+        world["logins"] = world.get("logins", 0) + 1
+        json.dump(world, open(os.environ["FAKE_WORLD"], "w"))
+        cookie = "SECRETCOOKIE" if world["logins"] == 1 else f"SECRETCOOKIE-{world['logins']}"
+        open(jar, "w").write(f"#HttpOnly_dev\tFALSE\t/\tFALSE\t0\tsid\t{cookie}\n")
+    if path == "/api/auth/logout":
+        # Which session this call ends, kept apart from the log so the log can be checked for cookies
+        with open(world["log"] + ".logouts", "a") as ended:
+            ended.write(open(args[args.index("-b") + 1]).read().split()[-1] + "\n")
     if path == "/api/auth/password":
         status = world.get("change", 204)
     open(args[args.index("-o") + 1], "w").write(body)
@@ -68,7 +75,10 @@ if args[0] == "run":
         open(os.path.join(out, "report.json"), "w").write(json.dumps(world["report"]))
     for name, text in world.get("shots", {}).items():
         open(os.path.join(out, name), "w").write(text)
-    print("request headers: cookie: sid=SECRETCOOKIE")
+    session = [a.split(":")[0] for a in args if a.endswith(":/session/session.json:ro")][0]
+    held = json.load(open(session))
+    for cookie in held["cookies"] + held["spare"]:
+        print("request headers: cookie: sid=" + cookie["value"])
     if world.get("restart_at_end"):
         world["restarting"] = 1
         json.dump(world, open(os.environ["FAKE_WORLD"], "w"))
@@ -271,6 +281,21 @@ class RunnerTest(unittest.TestCase):
         self.assertNotIn("SECRETPASS", everything)
         self.assertNotIn("SECRETCOOKIE", everything)
         self.assertNotIn("config/chrupipe-e2e/env:", self.calls())
+
+    def test_the_second_session_is_ended_and_its_cookie_never_kept(self):
+        self.world(build=COMMIT[:7], report=report("unexpected", message="SECRETCOOKIE-2 and SECRETCOOKIE refused"), exit=1)
+        done = self.run_runner()
+        self.assertEqual(done.returncode, 0, done.stderr)
+        ended = Path(str(self.log) + ".logouts").read_text().split()
+        self.assertEqual(sorted(ended), ["SECRETCOOKIE", "SECRETCOOKIE-2"])
+        logs = "".join(p.read_text() for p in self.state.glob("*/tests.log"))
+        self.assertIn("sid=[redacted]", logs)
+        results = "".join(json.dumps(r) for r in self.results())
+        uploaded = "".join(u["body"] for u in self.uploads())
+        self.assertIn("refused", results)
+        self.assertIn("refused", uploaded)
+        for kept in (logs, results, uploaded, done.stdout, done.stderr, self.calls()):
+            self.assertNotIn("SECRETCOOKIE", kept)
 
     def test_youtube_refusal_is_not_checked(self):
         note = [{"type": "youtube", "description": "cooling down"}]
