@@ -93,11 +93,20 @@ const downloadStops = new Map<string, AbortController>()
  * stream has buffered to the end. `want` is the reason a switch is waiting
  * for the download to finish.
  */
-let streamMusic: { id: string; token: number; want: string | null } | null = null
+let streamMusic: { id: string; token: number; want: string | null; failed?: boolean } | null = null
+/** The element says it plays, from this time on; null once the time has really moved */
+let movingFrom: number | null = null
+let notMovingTimer: ReturnType<typeof setTimeout> | null = null
+/** What was already tried to get this load's time moving: 0 nothing, 1 a pause and play, 2 a fresh link */
+let startTries = 0
 /** The element is changing over to the memory copy: its time is not the listener's position yet */
 let swapping = false
 /** How long a music stream may buffer before the memory copy takes over */
 const MUSIC_STALL_MS = 2500
+/** An iPhone can say it plays while the time stays put; after this long that is no longer a slow start */
+const NOT_MOVING_MS = 2500
+/** The same over AirPlay, where a start can take longer */
+const NOT_MOVING_WIRELESS_MS = 10_000
 /** Each song's exact length from YouTube (seconds), see realDuration() */
 const lengths = new Map<string, number>()
 /** Memory copies made from a publisher's file, see fromPublisher() */
@@ -238,9 +247,20 @@ function el(): HTMLAudioElement {
     saveProgress(true)
     updatePositionState()
   })
-  a.addEventListener('waiting', () => set({ loading: true }))
-  a.addEventListener('playing', () => set({ loading: false }))
-  a.addEventListener('canplay', () => set({ loading: false }))
+  a.addEventListener('waiting', () => { if (a.src !== SILENT) set({ loading: true }) })
+  // Not sound yet: the loading circle stays until the time moves (see watchMoving)
+  a.addEventListener('playing', () => { if (a.src !== SILENT && loadingToken !== loadToken) watchMoving() })
+  // Sound can also go on after a wait with only this event
+  a.addEventListener('canplay', () => { if (a.src !== SILENT && loadingToken !== loadToken && !a.paused && movingFrom === null) watchMoving() })
+  a.addEventListener('seeking', () => { if (movingFrom !== null) movingFrom = a.currentTime })
+  a.addEventListener('timeupdate', checkMoving)
+  for (const name of ['waiting', 'emptied'] as const) a.addEventListener(name, stopWatchingMoving)
+  // Not for the pause of startAgain(), whose event comes after it plays again
+  a.addEventListener('pause', () => { if (a.paused) stopWatchingMoving() })
+  // Paused, there is nothing more to wait for
+  for (const name of ['canplay', 'pause'] as const) a.addEventListener(name, () => {
+    if (a.src !== SILENT && loadingToken !== loadToken && a.paused && a.readyState >= 3) set({ loading: false })
+  })
   a.addEventListener('durationchange', () => {
     const real = realDuration()
     if (real > 0) set({ duration: real })
@@ -257,6 +277,81 @@ function el(): HTMLAudioElement {
   a.volume = clampVolume(get().volume)
   audio = a
   return a
+}
+
+function stopWatchingMoving() {
+  if (notMovingTimer !== null) { clearTimeout(notMovingTimer); notMovingTimer = null }
+  movingFrom = null
+}
+
+/**
+ * The element says it plays. An iPhone has said so with the time stuck at 0:00 for minutes, until a pause and a play
+ * by hand (#281). So playing is only believed once the time moves.
+ */
+function watchMoving() {
+  const a = el() as AirPlayAudio
+  stopWatchingMoving()
+  const token = loadToken
+  movingFrom = a.currentTime
+  const buffered = bufferedEnd(a)
+  notMovingTimer = setTimeout(() => {
+    notMovingTimer = null
+    if (token !== loadToken || movingFrom === null || a.paused || a.ended) return
+    if (a.seeking) { watchMoving(); return }
+    if (a.currentTime > movingFrom) { checkMoving(); return }
+    // A slow connection: a pause and play costs nothing, but a fresh link would throw away what has arrived
+    if (startTries > 0 && bufferedEnd(a) > buffered) { watchMoving(); return }
+    startAgain()
+  }, a.webkitCurrentPlaybackTargetIsWireless ? NOT_MOVING_WIRELESS_MS : NOT_MOVING_MS)
+}
+
+const bufferedEnd = (a: HTMLAudioElement) => (a.buffered.length ? a.buffered.end(a.buffered.length - 1) : 0)
+
+function checkMoving() {
+  const a = el()
+  if (movingFrom === null || a.paused || a.seeking || a.currentTime <= movingFrom) return
+  stopWatchingMoving()
+  startTries = 0
+  set({ loading: false })
+  updatePositionState() // the lock screen counted on from the moment play was asked
+}
+
+/** Playing in name only: the memory copy, else what the listener would do, else a fresh link, else ask for a tap */
+function startAgain() {
+  const a = el()
+  const track = selectCurrentTrack(get())
+  if (!track || track.id !== loadedId) return
+  const tried = startTries++
+  musicLog('playing but not moving', { song: track.id, tried, ...state(a) })
+  set({ loading: true })
+  if (streamMusic && downloaded.has(track.id)) { swapToMemory('not moving'); return }
+  if (tried === 0) {
+    pauseOnPurpose = true // not the system's pause
+    a.pause()
+    set({ loading: true }) // the pause may have taken the circle away
+    void tryPlay()
+    watchMoving() // in case no 'playing' follows
+    return
+  }
+  if (tried === 1 && navigator.onLine !== false) {
+    if (kindOf(track) === 'podcast') { void recoverStream(track, true); return }
+    reloadSong(track)
+    return
+  }
+  // Not on to the next song: when the phone itself holds the sound back, that would run through the whole list
+  pauseDeliberately()
+  set({ playing: false, loading: false, needsTap: true })
+}
+
+/** Once more from the same spot, with a fresh link */
+function reloadSong(track: MusicTrack) {
+  retried = true
+  links.delete(track.id)
+  const bad = downloaded.get(track.id)
+  if (bad) { URL.revokeObjectURL(bad); downloaded.delete(track.id) }
+  const tries = startTries
+  void load(track, wantPlay, el().currentTime || get().resumeAt, true)
+  startTries = tries
 }
 
 /** Call at the very start of a tap that should start sound (see the iPhone notes) */
@@ -330,11 +425,7 @@ function onError() {
   if (kindOf(track) === 'podcast') { void recoverStream(track); return }
   // Most often an expired link: try once more with a fresh one
   if (!retried) {
-    retried = true
-    links.delete(track.id)
-    const bad = downloaded.get(track.id)
-    if (bad) { URL.revokeObjectURL(bad); downloaded.delete(track.id) }
-    void load(track, wantPlay, a.currentTime || get().resumeAt, true)
+    reloadSong(track)
     return
   }
   set({ error: "Couldn't play this song", loading: false, playing: false })
@@ -423,7 +514,7 @@ function clearStall() {
 
 /** True when the stream has already buffered to (nearly) the end, so nothing more is needed from the network */
 function streamFullyBuffered(a: HTMLAudioElement): boolean {
-  const end = a.buffered.length ? a.buffered.end(a.buffered.length - 1) : 0
+  const end = bufferedEnd(a)
   const length = realDuration() || (Number.isFinite(a.duration) ? a.duration : 0)
   return length > 0 && end >= length - 1
 }
@@ -437,8 +528,9 @@ function swapToMemory(reason: string) {
   if (!s || s.token !== loadToken || !audio) return
   const url = downloaded.get(s.id)
   if (!url) {
-    if (!s.want) musicLog('switch to memory waits for the download', { song: s.id, reason })
+    if (!s.want) musicLog('switch to memory waits for the download', { song: s.id, reason, failed: s.failed ?? false })
     s.want = reason
+    if (s.failed) freshLinkForStall(s)
     return
   }
   streamMusic = null
@@ -457,6 +549,14 @@ function swapToMemory(reason: string) {
   if (wasPlaying) a.addEventListener('playing', () => musicLog('switched to memory', { song: s.id, reason, gapMs: Date.now() - began }), { once: true })
   a.src = url
   if (wasPlaying) void tryPlay()
+}
+
+/** The stream stalled and its download failed too: there is no memory copy to wait for */
+function freshLinkForStall(s: NonNullable<typeof streamMusic>) {
+  const track = selectCurrentTrack(get())
+  if (s.want !== 'stream stalled' || s.token !== loadToken || !track || track.id !== s.id || retried) return
+  musicLog('stream stalled and the download failed: fresh link', { song: s.id })
+  reloadSong(track)
 }
 
 /** Music playing from the stream: buffering for too long hands over to the memory copy */
@@ -852,6 +952,8 @@ async function load(track: MusicTrack, play: boolean, startAt = 0, isRetry = fal
   finished = null
   attached = null
   clearStall()
+  stopWatchingMoving()
+  if (recoveringId !== track.id) startTries = 0
   streamMusic = null
   swapping = false
   if (recoveringId !== track.id) recovery = freshRecovery() // a new episode, not a reload of the same one
@@ -894,7 +996,11 @@ async function load(track: MusicTrack, play: boolean, startAt = 0, isRetry = fal
         if (token !== loadToken) return
         wait = 'stream'
         streamMusic = { id: track.id, token, want: null }
-        copy.then(() => { if (streamMusic?.token === token && streamMusic.want) swapToMemory(streamMusic.want) }, () => {})
+        copy.then(() => { if (streamMusic?.token === token && streamMusic.want) swapToMemory(streamMusic.want) }, () => {
+          if (streamMusic?.token !== token) return
+          streamMusic.failed = true
+          freshLinkForStall(streamMusic)
+        })
       }
     }
     else { cancelDownloadsExcept(track.id); const source = await songSource(track.id); url = source.url; wait = source.wait }
@@ -1320,6 +1426,7 @@ export async function toggle(forcePlay = false) {
   }
   if (a.paused || forcePlay) {
     wantPlay = true
+    startTries = 0
     set({ error: null })
     await tryPlay()
   } else {
@@ -1566,7 +1673,7 @@ export function setConnectOpen(open: boolean) {
   set({ connectOpen: open })
 }
 
-type AirPlayAudio = HTMLAudioElement & { webkitShowPlaybackTargetPicker?: () => void }
+type AirPlayAudio = HTMLAudioElement & { webkitShowPlaybackTargetPicker?: () => void; webkitCurrentPlaybackTargetIsWireless?: boolean }
 
 /** Safari (iPhone, Mac) can send sound to AirPlay and Bluetooth speakers */
 export function canPickSpeaker(): boolean {

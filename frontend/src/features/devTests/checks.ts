@@ -41,7 +41,7 @@ export const CHECKS: Check[] = [
     expect: 'The next video starts by itself, with sound. If it says "This video is not available", tap Skip, not Fail.',
   },
   {
-    id: 'lock-screen-video', revision: 1, issue: 258, where: 'home-screen app', open: '/music',
+    id: 'lock-screen-video', revision: 2, issue: 258, where: 'home-screen app', open: '/music',
     title: 'Lock screen controls the video, not the last song',
     steps: [
       'Play a song, then open a video and turn Audio only on.',
@@ -52,7 +52,7 @@ export const CHECKS: Check[] = [
     expect: 'First the video\'s title shows, and sound and time follow every button. Then the song\'s title and buttons come back.',
   },
   {
-    id: 'locked-video-sound', revision: 1, issue: 245, where: 'either', open: LONG_VIDEO,
+    id: 'locked-video-sound', revision: 2, issue: 245, where: 'either', open: LONG_VIDEO,
     title: 'The sound goes on when the phone is locked',
     steps: [
       'Check that Settings, Playback, Keep playing when locked is on.',
@@ -60,6 +60,26 @@ export const CHECKS: Check[] = [
       'Listen for a minute, then unlock.',
     ],
     expect: 'The sound goes on without a long gap. The picture comes back at the same place and plays.',
+  },
+  {
+    id: 'song-lock-screen', revision: 1, issue: 279, where: 'home-screen app', open: '/music',
+    title: 'The lock screen shows Pause while a song plays',
+    steps: [
+      'Close the app completely and open it again. Come back here and tap Start.',
+      'Play a song, without opening a video first.',
+      'Lock the phone and look at the lock screen for about 10 seconds.',
+    ],
+    expect: 'The lock screen shows Pause, not Play, and the time moves evenly.',
+  },
+  {
+    id: 'player-opens-while-loading', revision: 1, issue: 282, where: 'home-screen app', open: '/music',
+    title: 'The player opens at once while a song loads',
+    steps: [
+      'Tap a song you have not played today.',
+      'Right away, tap the small player at the bottom. Close the big player again.',
+      'Do the same with two more songs.',
+    ],
+    expect: 'The big player opens at once each time, and every song starts without a second tap. The log sent with your answer shows where any delay comes from.',
   },
   {
     id: 'locked-next-video', revision: 1, issue: 245, where: 'home-screen app', open: LONG_VIDEO,
