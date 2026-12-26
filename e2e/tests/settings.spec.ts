@@ -39,15 +39,18 @@ test("a setting of the profile shows on a second device, and a hidden side leave
 
 test('light and dark change the page and survive a reload', tag, async ({ page }) => {
   await page.goto('/settings/appearance')
-  const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor)
+  // How bright the page is, 0 to 255. The colour fades from one to the other, so wait for the end of it
+  const brightness = () => page.evaluate(() => {
+    const [r, g, b] = getComputedStyle(document.body).backgroundColor.match(/\d+/g)!.map(Number)
+    return (r + g + b) / 3
+  })
   const toLight = page.getByRole('button', { name: /Light mode/ })
   await expect(toLight).toBeVisible()
-  const dark = await background()
+  await expect.poll(brightness, { message: 'the page does not start dark' }).toBeLessThan(60)
   await toLight.click()
   await expect(page.getByRole('button', { name: /Dark mode/ })).toBeVisible()
-  await expect.poll(background, { message: 'the background did not change' }).not.toBe(dark)
-  const light = await background()
+  await expect.poll(brightness, { message: 'the page did not turn light' }).toBeGreaterThan(200)
   await page.reload()
   await expect(page.getByRole('button', { name: /Dark mode/ })).toBeVisible()
-  await expect.poll(background).toBe(light)
+  await expect.poll(brightness, { message: 'light did not survive the reload' }).toBeGreaterThan(200)
 })
