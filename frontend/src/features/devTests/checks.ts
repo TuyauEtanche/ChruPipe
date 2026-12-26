@@ -51,6 +51,26 @@ export const CHECKS: Check[] = [
     expect: 'First the video\'s title shows, and sound and time follow every button. Then the song\'s title and buttons come back.',
   },
   {
+    id: 'locked-video-sound', revision: 1, issue: 245, where: 'either', open: LONG_VIDEO,
+    title: 'The sound goes on when the phone is locked',
+    steps: [
+      'Check that Settings, Playback, Keep playing when locked is on.',
+      'Play the video for a few seconds, then lock the phone.',
+      'Listen for a minute, then unlock.',
+    ],
+    expect: 'The sound goes on without a long gap. The picture comes back at the same place and plays.',
+  },
+  {
+    id: 'queue-while-locked', revision: 1, issue: 162, where: 'home-screen app', open: '/music',
+    title: 'Locked phone still hears from the computer',
+    steps: [
+      'Play a song and lock the phone.',
+      'On the computer, add a video to the queue after about 1, 3 and 5 minutes.',
+      'Unlock and look at Up next.',
+    ],
+    expect: 'The song kept playing and all three videos are in Up next. The log sent with your answer shows whether the connection stayed up.',
+  },
+  {
     id: 'sideways-rotation-lock', revision: 1, issue: 220, where: 'home-screen app', open: LONG_VIDEO,
     title: 'Sideways fullscreen with the rotation lock on',
     steps: [

@@ -11,6 +11,12 @@ menu. When releasing, bump `version` in `frontend/package.json` and
 - New, in the Dev copy only: guided iPhone checks on the Tests page, for the
   things the automatic tests can't check (#234).
 
+## 2.78.0 — 2026-12-26
+
+- New: on iPhone, a video's sound goes on when you lock the phone or switch
+  apps, and the picture comes back when you return. Settings > Playback >
+  Keep playing when locked, on by default (#245).
+
 ## 2.77.0 — 2026-12-26
 
 - New, in the Dev copy only: the results of the automatic tests, under

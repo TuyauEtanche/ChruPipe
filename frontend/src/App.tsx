@@ -64,6 +64,7 @@ import { useModeStore } from './mode/appMode'
 import NowPlaying    from './player/NowPlaying'
 import ConnectSheet  from './player/ConnectSheet'
 import { initMusicPlayer } from './player/player'
+import { unlockOnFirstTap } from './features/video/watch/lockedSound'
 import OnThisPhone   from './pages/OnThisPhone'
 import OfflineVideo  from './pages/OfflineVideo'
 import OfflineListPage from './pages/OfflineListPage'
@@ -99,6 +100,8 @@ export default function App() {
 
   // Lock-screen controls for the Music tab, and pausing music when a video plays
   useEffect(() => { initMusicPlayer() }, [])
+  // The tap that opens a video has to unlock the sound that takes over when the phone is locked (#245)
+  useEffect(() => { unlockOnFirstTap() }, [])
 
   return (
     <>

@@ -37,6 +37,7 @@ vi.mock('hls.js', () => {
     attachMedia = vi.fn()
     destroy = vi.fn()
     startLoad = vi.fn()
+    stopLoad = vi.fn()
     recoverMediaError = vi.fn()
     options: unknown
     constructor(options?: unknown) { this.options = options; hlsState.instances.push(this) }
@@ -58,6 +59,7 @@ export interface FakeHls {
   attachMedia: ReturnType<typeof vi.fn>
   destroy: ReturnType<typeof vi.fn>
   startLoad: ReturnType<typeof vi.fn>
+  stopLoad: ReturnType<typeof vi.fn>
   recoverMediaError: ReturnType<typeof vi.fn>
   emit: (event: string, data?: unknown) => void
 }
@@ -353,6 +355,23 @@ export async function videoEnds() {
   state.paused = true
   state.ended = true
   await fire('ended')
+}
+
+/** Puts an element where a browser would have it by now */
+export function setMedia(element: HTMLMediaElement, state: Partial<MediaState>) { Object.assign(stateOf(element), state) }
+
+/** Safari's engine, which plays a sound's playlist itself */
+export function inSafari() {
+  vi.spyOn(HTMLMediaElement.prototype, 'canPlayType').mockReturnValue('maybe')
+  vi.spyOn(navigator, 'vendor', 'get').mockReturnValue('Apple Computer, Inc.')
+}
+
+/** The page is hidden (phone locked, app left) or shown again */
+export async function setHidden(hidden: boolean) {
+  vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(hidden ? 'hidden' : 'visible')
+  vi.spyOn(document, 'hidden', 'get').mockReturnValue(hidden)
+  await act(async () => { document.dispatchEvent(new Event('visibilitychange')) })
+  await settle()
 }
 
 /** The project's TypeScript library is older than Array.at */

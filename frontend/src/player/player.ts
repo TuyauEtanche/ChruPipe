@@ -28,6 +28,7 @@ import type { MusicTrack } from '../types'
 import { selectCurrentTrack, useMusicStore, type SidePanel } from './useMusicStore'
 import { clampVolume, nextPanel } from './desktop'
 import { musicLog } from './diagnostics'
+import { pauseOnPurpose as pauseMediaOnPurpose } from './pauseOnPurpose'
 import { savedSegments, savedSongFile } from '../offline/files'
 import { onSavedSongRemoved } from '../offline/removed'
 import {
@@ -221,8 +222,11 @@ function el(): HTMLAudioElement {
       if (track) setMetadata(track)
     }
     registerLockScreenButtons()
-    // One thing at a time: pause any video that's playing
-    document.querySelectorAll('video:not([data-episode-picture])').forEach(v => { const video = v as HTMLVideoElement; if (!video.paused) video.pause() })
+    // One thing at a time: pause any video that's playing, or a locked video's sound. That sound is marked even when
+    // it hasn't started, so that coming back doesn't start the video over the song.
+    document.querySelectorAll<HTMLMediaElement>('video:not([data-episode-picture]), audio[data-video-sound]').forEach(media => {
+      if (!media.paused || media.hasAttribute('data-video-sound')) pauseMediaOnPurpose(media)
+    })
     updatePositionState()
   })
   a.addEventListener('pause', () => {
@@ -1188,12 +1192,13 @@ export function initMusicPlayer() {
   window.addEventListener('pageshow', () => { musicLog('pageshow'); sleep.check() })
   document.addEventListener('freeze', () => musicLog('freeze'))
   document.addEventListener('resume', () => musicLog('resume'))
-  // A video started playing: pause the music
+  // A video (or its sound, when locked) started playing: pause the music
   document.addEventListener('play', e => {
-    const video = e.target
+    const media = e.target
+    const isVideo = media instanceof HTMLVideoElement || (media instanceof HTMLAudioElement && media.hasAttribute('data-video-sound'))
     // The episode's own muted picture is this player, not another one
-    if (!(video instanceof HTMLVideoElement) || video.hasAttribute('data-episode-picture')) return
-    holdLockScreen(video)
+    if (!isVideo || media.hasAttribute('data-episode-picture')) return
+    holdLockScreen(media)
     if (!audio) return
     // Sound that is still on its way (a lookup, a recovery) is held back too
     if (!audio.paused || loadingToken === loadToken || recoveryInFlight) pauseDeliberately()

@@ -18,7 +18,7 @@
 
 import { isVisible } from '../../../utils/visibleVideos'
 import { useParams, useSearchParams } from 'react-router-dom'
-import { useRef, useState, useMemo } from 'react'
+import { useEffect, useRef, useState, useMemo } from 'react'
 import {
   useStream, useComments,
   useSubscribe, useSubscriptions, useUnsubscribe,
@@ -60,6 +60,7 @@ import { useWatchSource } from './useWatchSource'
 import { useSubtitles } from './useSubtitles'
 import { useRemotePlayback, useRemoteTarget } from './useRemotePlayback'
 import { useUpNext } from './useUpNext'
+import { useLockedSound } from './useLockedSound'
 
 export default function Watch() {
   const { id } = useParams<{ id: string }>()
@@ -128,9 +129,19 @@ export default function Watch() {
     hlsQualities, selectedHlsQuality, chooseHlsQuality, chooseStream,
     hlsFallbackNotice, mediaError, findingSound, backgroundAudioMode, pendingPlaybackPositionRef,
     handleError, handleVolumeChange, handleRateChange, handleBackgroundAudio,
+    soundLanguages, stopLoad, startLoad,
   } = useWatchSource({ videoRef, stream, contentKey, reloadNonce, showRemote, movedAway })
 
-  useVideoLockScreen({ videoRef, videoElementKey, stream, elsewhere: showRemote || movedAway })
+  // While the phone is locked a sound-only element may lead instead of the <video> (#245). What follows playback
+  // (progress, the lock screen, other devices, Up next, SponsorBlock) takes the leader; the picture's own controls
+  // stay on videoRef.
+  const { leaderRef, soundLeads } = useLockedSound({
+    videoRef, videoElementKey, stream, elsewhere: showRemote || movedAway,
+    audioOnly: backgroundAudioMode, languages: soundLanguages, stopLoad, startLoad,
+  })
+  const leaderKey = soundLeads ? `${videoElementKey}#sound` : videoElementKey
+
+  useVideoLockScreen({ leaderRef, leaderKey, soundLeads, stream, elsewhere: showRemote || movedAway })
 
   const { selectedSubtitle, trackRef } = useSubtitles({ videoRef, stream, videoElementKey })
 
@@ -144,8 +155,9 @@ export default function Watch() {
     duration: stream.duration,
   } : null, [stream, contentKey, contentUrl])
   const { applyPendingLoad, connectEnabled } = useRemotePlayback({
-    videoRef,
-    videoElementKey,
+    videoRef: leaderRef,
+    videoElementKey: leaderKey,
+    soundLeads,
     video: connectVideo,
     captions: stream && stream.subtitles.length > 0 ? { on: subtitlesEnabled, set: setSubtitlesEnabled } : null,
     streamAgeMs: () => Date.now() - dataUpdatedAtRef.current,
@@ -158,7 +170,7 @@ export default function Watch() {
   // Videos hidden from suggestions: not in Related, never autoplayed
   const { ids: hiddenIds, ready: hiddenReady } = useHiddenIds()
   const { upNext, playUpNext, cancelUpNext, queue, playlistCtx, playlistPos, playheadSecond } = useUpNext({
-    videoRef, videoElementKey, stream, contentKey, listId, listIndex, listResume, hiddenIds,
+    videoRef: leaderRef, videoElementKey: leaderKey, stream, contentKey, listId, listIndex, listResume, hiddenIds,
   })
 
   // Resume position, saving progress and adding to History: see hooks/useWatchProgress
@@ -169,12 +181,19 @@ export default function Watch() {
         url: contentUrl && contentUrl.startsWith('http') ? contentUrl : undefined,
       }
     : null
-  const { onTimeUpdate: handleTimeUpdate } = useWatchProgress(videoRef, progressInfo, {
+  const { onTimeUpdate: handleTimeUpdate } = useWatchProgress(leaderRef, progressInfo, {
     pendingPositionRef: pendingPlaybackPositionRef,
-    elementKey: videoElementKey,
+    elementKey: leaderKey,
     sourceKey: playbackUrl,
     startAt: startSecondsParam(searchParams.get('t')),
   })
+  // The <video> saves through its own onTimeUpdate; the sound isn't part of this page's elements
+  useEffect(() => {
+    const sound = leaderRef.current
+    if (!soundLeads || !sound) return
+    sound.addEventListener('timeupdate', handleTimeUpdate)
+    return () => sound.removeEventListener('timeupdate', handleTimeUpdate)
+  }, [soundLeads, leaderRef, handleTimeUpdate])
 
   const pip = usePictureInPicture(videoRef, videoElementKey ?? '')
 
@@ -319,7 +338,7 @@ export default function Watch() {
           )}
 
           {effectivePlaybackUrl && !showRemote && !movedAway && <TapForSound videoRef={videoRef} />}
-          {upNext && !showRemote && !movedAway && (
+          {upNext && !showRemote && !movedAway && !soundLeads && (
             <UpNextOverlay next={upNext} onPlay={playUpNext} onCancel={cancelUpNext} />
           )}
           {effectivePlaybackUrl && !showRemote && !movedAway && (
@@ -348,8 +367,8 @@ export default function Watch() {
 
         {sponsorBlockEnabled && isYoutube && !showRemote && !movedAway && (
           <SponsorBlockTrack
-            videoRef={videoRef}
-            videoKey={videoElementKey ?? ''}
+            videoRef={leaderRef}
+            videoKey={leaderKey}
             segments={segments}
             onSkip={() => setSkippedCount(c => c + 1)}
           />

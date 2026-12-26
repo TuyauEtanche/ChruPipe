@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useRef, type RefObject } from 'react'
 import { connectApi } from '../api/client'
 import { useConnectStore } from './useConnectStore'
+import { pauseOnPurpose } from '../player/pauseOnPurpose'
 import type { ConnectCommand, ConnectVideo } from './types'
 
 const REPORT_EVERY_MS = 5_000
@@ -17,7 +18,7 @@ const STALE_STREAM_MS = 10 * 60_000
 const RELOAD_SPACING_MS = 60_000
 
 interface Options {
-  videoRef: RefObject<HTMLVideoElement>
+  videoRef: RefObject<HTMLMediaElement>
   /** Changes when the <video> element is replaced (quality/audio switch) */
   videoElementKey: string | number | undefined
   /** What's on this page, or null until it's loaded */
@@ -89,7 +90,7 @@ export function usePlayerBridge({ videoRef, videoElementKey, video, captions, re
    * sound is refused, play muted (always allowed) and ask for one tap, so
    * the video still continues instead of sitting paused.
    */
-  const tryPlay = useCallback((element: HTMLVideoElement) => {
+  const tryPlay = useCallback((element: HTMLMediaElement) => {
     const notAllowed = (error: unknown) => (error as { name?: string })?.name === 'NotAllowedError'
     element.play().catch((error: unknown) => {
       if (!notAllowed(error)) return
@@ -146,7 +147,7 @@ export function usePlayerBridge({ videoRef, videoElementKey, video, captions, re
         // This page has been open a while: its links may have expired
         if ((ageRef.current?.() ?? 0) > STALE_STREAM_MS && reloadAt(target, command.play !== false)) return true
         element.currentTime = target
-        if (command.play === false) element.pause()
+        if (command.play === false) pauseOnPurpose(element)
         else { tryPlay(element); watchProgress(target) }
         return true
       }
@@ -154,7 +155,7 @@ export function usePlayerBridge({ videoRef, videoElementKey, video, captions, re
       switch (command.type) {
         case 'play': tryPlay(element); watchProgress(element.currentTime); break
         case 'pause':
-        case 'stop': element.pause(); break
+        case 'stop': pauseOnPurpose(element); break
         case 'seek': element.currentTime = Math.max(0, command.position); break
         case 'skip': element.currentTime = Math.max(0, element.currentTime + command.delta); break
         case 'volume':
@@ -185,7 +186,7 @@ export function usePlayerBridge({ videoRef, videoElementKey, video, captions, re
     if (pendingLoad.play) {
       tryPlay(element)
       watchProgress(pendingLoad.position ?? element.currentTime)
-    } else element.pause()
+    } else pauseOnPurpose(element)
   }, [tryPlay, videoRef, watchProgress])
 
   return { applyPendingLoad }

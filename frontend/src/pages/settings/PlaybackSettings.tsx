@@ -15,6 +15,7 @@ export default function PlaybackSettings() {
     audioLanguages, setAudioLanguages,
     autoplay, setAutoplay,
     backgroundAudioMode, setBackgroundAudioMode,
+    keepPlayingLocked, setKeepPlayingLocked,
   } = useAppStore()
   const normalizedPreferredQuality = preferredQuality.toLowerCase() === 'auto'
     ? 'auto'
@@ -36,6 +37,14 @@ export default function PlaybackSettings() {
           scope="device"
           checked={backgroundAudioMode}
           onChange={() => setBackgroundAudioMode(!backgroundAudioMode)}
+        />
+
+        <ToggleRow
+          label="Keep playing when locked"
+          description="On iPhone, when you lock the phone or switch apps, a video goes on as sound and uses less data. The picture comes back when you return."
+          scope="device"
+          checked={keepPlayingLocked}
+          onChange={() => setKeepPlayingLocked(!keepPlayingLocked)}
         />
 
         <SelectRow

@@ -21,7 +21,7 @@ export function canPictureInPicture(video: PiPVideo | null): boolean {
   return Boolean(video.ownerDocument.pictureInPictureEnabled)
 }
 
-const isFloating = (video: PiPVideo) =>
+export const isFloating = (video: PiPVideo) =>
   video.webkitPresentationMode === 'picture-in-picture' || video.ownerDocument.pictureInPictureElement === video
 
 export async function togglePictureInPicture(video: PiPVideo | null): Promise<void> {
