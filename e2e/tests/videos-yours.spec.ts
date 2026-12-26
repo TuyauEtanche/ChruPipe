@@ -1,13 +1,13 @@
 /** What a profile keeps: the ⋮ menu, Watch later, playlists, subscriptions */
 import { content } from '../content'
 import { test, expect, api } from '../lib/fixtures'
-import { choose, firstSuggestion, openVideo, pageTitle, playableSuggestion, toTheEnd } from '../lib/app'
+import { choose, firstSuggestion, nextVideoInWatchLater, openVideo, pageTitle, toTheEnd } from '../lib/app'
 import { expectPlaying } from '../lib/media'
 
 test('Play next queues a video and it plays next', async ({ page }) => {
-  await openVideo(page, content.video)
-  const next = await playableSuggestion(page)
+  const next = await nextVideoInWatchLater(page)
   await choose(page, next.menu, 'Play next')
+  await openVideo(page, content.video)
   await expect(page.getByRole('region', { name: 'Queue' })).toContainText(next.title)
   await toTheEnd(page)
   await expect(page.getByRole('dialog', { name: 'Up next' })).toContainText('Next in your queue')
@@ -59,8 +59,7 @@ test('a playlist is made, played in order, shortened and deleted', async ({ page
   await page.getByRole('button', { name: 'Create & add', exact: true }).click()
   await expect(page.getByRole('button', { name: /e2e .*Added/ })).toBeVisible()
   await page.getByRole('button', { name: 'Close', exact: true }).click()
-  await playableSuggestion(page)
-  const second = await firstSuggestion(page)
+  const second = await nextVideoInWatchLater(page)
   await choose(page, second.menu, 'Add to playlist')
   await page.getByRole('dialog').getByRole('button', { name: /e2e/ }).click()
   await expect(page.getByRole('dialog').getByRole('button', { name: /e2e .*Added/ })).toBeVisible()

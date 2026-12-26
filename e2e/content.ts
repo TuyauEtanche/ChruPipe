@@ -5,6 +5,8 @@
 export const content = {
   /** Big Buck Bunny (Blender Foundation): long, with several qualities */
   video: 'aqz-KE-bpKQ',
+  /** What tests that move on to another video go to: Sintel, also Blender's */
+  nextVideo: 'eRsGyueVLvQ',
   channelUrl: 'https://www.youtube.com/channel/UCSMOQeBJ2RAnuFungnQOxLg',
   search: 'blender open movie',
   musicSearch: 'daft punk',

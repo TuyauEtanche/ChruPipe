@@ -2,7 +2,7 @@
 import type { Page } from '@playwright/test'
 import { content } from '../content'
 import { test, expect, api, forgetEarlierDevices } from '../lib/fixtures'
-import { jumpTo, openVideo, pageTitle, toTheEnd } from '../lib/app'
+import { jumpTo, openVideo, pageTitle, toTheEnd, queueNextVideo } from '../lib/app'
 import { expectPlaying, media } from '../lib/media'
 
 const playingRate = (page: Page) => page.evaluate(() =>
@@ -38,10 +38,11 @@ test('a video resumes on a second device from where it was', async ({ page, newD
 test('the playback speed is used, also for the next video', { tag: '@full' }, async ({ page }) => {
   await page.goto('/settings/playback')
   await page.getByLabel('Default playback speed').selectOption('1.5')
+  await queueNextVideo(page)
   await openVideo(page, content.video)
   expect(await playingRate(page)).toBe(1.5)
   await toTheEnd(page)
-  await expect(page).not.toHaveURL(new RegExp(content.video), { timeout: 40_000 })
+  await expect(page).toHaveURL(new RegExp(content.nextVideo), { timeout: 40_000 })
   await expectPlaying(page)
   expect(await playingRate(page), 'the next video lost the speed').toBe(1.5)
 })

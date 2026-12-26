@@ -2,7 +2,7 @@
 import type { Page } from '@playwright/test'
 import { content } from '../content'
 import { test, expect } from '../lib/fixtures'
-import { audioOnlyButton, jumpTo, openVideo, pauseVideo, resumeVideo, playableSuggestion } from '../lib/app'
+import { audioOnlyButton, jumpTo, openVideo, pauseVideo, queueNextVideo, resumeVideo } from '../lib/app'
 import { expectPlaying, expectSound, media } from '../lib/media'
 
 async function expectNoPicture(page: Page) {
@@ -41,13 +41,13 @@ test('a video opened with Audio only already on has sound', async ({ page }) => 
 })
 
 test('Up next in Audio only has sound and no picture', async ({ page }) => {
+  await queueNextVideo(page)
   await openVideo(page, content.video)
-  await playableSuggestion(page)
   await audioOnlyButton(page).click()
   await expectNoPicture(page)
   await expectPlaying(page)
   await jumpTo(page, -5)
-  await expect(page).not.toHaveURL(new RegExp(content.video), { timeout: 40_000 })
+  await expect(page).toHaveURL(new RegExp(content.nextVideo), { timeout: 40_000 })
   await expectSound(page)
   await expectNoPicture(page)
 })

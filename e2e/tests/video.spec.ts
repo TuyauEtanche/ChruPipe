@@ -1,6 +1,5 @@
 import { content } from '../content'
 import { test, expect } from '../lib/fixtures'
-import { playableSuggestion } from '../lib/app'
 import { expectPlaying, expectSound, media } from '../lib/media'
 
 test('a video plays, changes quality and keeps its place', async ({ page }) => {
@@ -17,10 +16,16 @@ test('a video plays, changes quality and keeps its place', async ({ page }) => {
   expect(after.time, 'jumped after the quality change').toBeLessThan(before.time + 45)
 })
 
-test('Up next starts the next video', async ({ page }) => {
+// The one test that goes on to YouTube's own first suggestion. YouTube offering a video that it then refuses is
+// not the app failing to move on (#267 is that the app stops there), so that one case reads "not checked".
+test('Up next starts the next video', async ({ page, seen }) => {
+  page.on('response', async response => {
+    const id = new URL(response.url()).pathname.match(/\/api\/stream\/([^/]+)$/)?.[1]
+    if (!id || id === content.video || response.status() !== 400) return
+    const answer = await response.text().catch(() => '')
+    if (/Failed to extract stream.*\b(not available|unavailable)\b/is.test(answer)) seen.youtube.push(`the suggested video ${id} is unavailable`)
+  })
   await page.goto(`/watch/${content.video}`)
-  await expectPlaying(page, { video: true })
-  await playableSuggestion(page)
   await expectPlaying(page, { video: true })
   await page.evaluate(() => {
     const video = document.querySelector('video')!

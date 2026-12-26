@@ -51,26 +51,26 @@ export async function firstSuggestion(page: Page) {
   return { title, menu }
 }
 
-type Related = { id: string; title: string; uploader: string; thumbnailUrl: string }
+type Stream = { title: string; uploader: string; thumbnailUrl: string; duration: number }
 
-/**
- * The first suggestion, once it is one that plays. A test that moves on to it can't use a video YouTube no longer
- * offers, so such a suggestion is hidden (as a person would; reset() shows it again). Any other refusal is left to
- * the test, which then fails on it.
- */
-export async function playableSuggestion(page: Page) {
-  const request = page.context().request
-  for (let tries = 0; ; tries++) {
-    const suggestion = await firstSuggestion(page)
-    const { relatedVideos } = await api<{ relatedVideos: Related[] }>(request, 'GET', `/stream/${content.video}`)
-    const video = relatedVideos.find(v => v.title === suggestion.title)
-    if (!video || tries === 3) return suggestion
-    const answer = await request.get(`/api/stream/${video.id}`, { timeout: 120_000 })
-    if (answer.ok() || !/Failed to extract stream.*\b(not available|unavailable)\b/is.test(await answer.text())) return suggestion
-    const { id: videoId, title, uploader, thumbnailUrl } = video
-    await api(request, 'POST', '/videos/hidden', { videoId, title, uploader, thumbnailUrl })
-    await openVideo(page, content.video)
-  }
+/** content.nextVideo as the app's lists hold it */
+async function nextVideo(page: Page) {
+  const { title, uploader, thumbnailUrl, duration } = await api<Stream>(page.context().request, 'GET', `/stream/${content.nextVideo}`)
+  const videoId = content.nextVideo
+  return { videoId, url: `https://www.youtube.com/watch?v=${videoId}`, title, uploader, thumbnailUrl, duration }
+}
+
+/** For a test that only needs "a next video": a known one, never YouTube's first suggestion */
+export async function queueNextVideo(page: Page) {
+  await api(page.context().request, 'POST', '/queue', { video: await nextVideo(page) })
+}
+
+/** Puts content.nextVideo in Watch later and opens that page: its title and its ⋮ */
+export async function nextVideoInWatchLater(page: Page) {
+  const video = await nextVideo(page)
+  await api(page.context().request, 'POST', '/watchlist', video)
+  await page.goto('/watchlist')
+  return { title: video.title, menu: page.getByRole('button', { name: `More for ${video.title}` }) }
 }
 
 /** Opens a ⋮ menu and picks an entry */
