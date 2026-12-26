@@ -6,6 +6,11 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.82.0 — 2026-12-26
+
+- On iPhone, when a video ends with the phone locked, the next one now starts as
+  sound, and its picture is there when you unlock, also with Audio only (#245).
+
 ## 2.81.1 — 2026-12-26
 
 - When autoplay reaches a suggested video that isn't available, it now goes on
