@@ -69,6 +69,16 @@ async function watch(context: BrowserContext, seen: Watch) {
     const calls: string[] = []
     ;(window as unknown as { __calls: string[] }).__calls = calls
     const record = (what: string) => { calls.push(what); if (calls.length > 8) calls.shift() }
+    // The lock screen's buttons as the app set them, so a test can press them
+    const lock: Record<string, MediaSessionActionHandler | null> = {}
+    ;(window as unknown as { __lock: typeof lock }).__lock = lock
+    if ('mediaSession' in navigator) {
+      const set = navigator.mediaSession.setActionHandler.bind(navigator.mediaSession)
+      navigator.mediaSession.setActionHandler = (action, handler) => {
+        lock[action] = handler
+        set(action, handler)
+      }
+    }
     const play = HTMLMediaElement.prototype.play
     HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
       all.add(this)
@@ -108,6 +118,13 @@ export async function reset(request: APIRequestContext) {
   for (const sub of await api<{ id: number }[]>(request, 'GET', '/subscriptions')) await api(request, 'DELETE', `/subscriptions/${sub.id}`)
   for (const id of await api<string[]>(request, 'GET', '/videos/hidden/ids')) {
     await api(request, 'DELETE', `/videos/hidden?id=${encodeURIComponent(id)}`)
+  }
+  for (const song of await api<{ id: string }[]>(request, 'GET', '/music/likes')) {
+    await api(request, 'DELETE', `/music/likes/${encodeURIComponent(song.id)}`)
+  }
+  for (const list of await api<{ url: string }[]>(request, 'GET', '/music/saved')) {
+    const listId = new URL(list.url).searchParams.get('list')
+    if (listId) await api(request, 'DELETE', `/music/saved/${encodeURIComponent(listId)}`)
   }
   await api(request, 'POST', '/podcasts/progress/clear', {})
   await api(request, 'POST', '/podcasts/history/clear', {})

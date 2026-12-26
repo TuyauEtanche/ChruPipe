@@ -1,5 +1,7 @@
 /** What a person does in the app, in one place, so a renamed button is fixed once */
 import { expect, type Locator, type Page } from '@playwright/test'
+import { content } from '../content'
+import { api } from './fixtures'
 import { expectPlaying } from './media'
 
 export async function openVideo(page: Page, id: string) {
@@ -59,3 +61,29 @@ export async function choose(page: Page, menu: Locator, entry: string) {
 export const toTheEnd = (page: Page) => jumpTo(page, -3)
 
 export const pageTitle = (page: Page) => page.getByRole('heading', { level: 1 })
+
+const song = (page: Page, label: string | null) => (label ?? '').replace(/^Now playing: (.*) by .*$/, '$1')
+
+/** The title of the song or episode in the mini player */
+export const songPlaying = async (page: Page) => song(page, await nowPlaying(page).getAttribute('aria-label'))
+
+export async function openPlayer(page: Page) {
+  await nowPlaying(page).click()
+  return page.getByRole('dialog', { name: 'Now playing' })
+}
+
+/** The Videos | Music switch at the top */
+export const side = (page: Page, name: 'Videos' | 'Music') => page.getByRole('button', { name, exact: true }).click()
+
+/** A music playlist of the test profile holding the first songs of content.ts */
+export async function makeSongList(page: Page, count: number) {
+  const tracks = content.songs.slice(0, count).map(s => ({ ...s, artistUrl: '', thumbnailUrl: '' }))
+  const { id } = await api<{ id: number }>(page.context().request, 'POST', '/music/playlists', { name: 'e2e', tracks })
+  return id
+}
+
+export async function playSongList(page: Page, count: number) {
+  await page.goto(`/music/playlist/${await makeSongList(page, count)}`)
+  await page.getByRole('main').getByRole('button', { name: 'Play', exact: true }).click()
+  await expectPlaying(page)
+}

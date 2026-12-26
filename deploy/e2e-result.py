@@ -178,7 +178,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     out = Path(args.out)
     tests = [failure(*args.failure)] if args.failure else from_report(
-        out, args.exit_code, session_secrets(args.session), 30 if args.set == "full" else 20)
+        out, args.exit_code, session_secrets(args.session), 27 if args.set == "full" else 20)
     result = {"set": args.set, "version": args.version, "commit": args.commit, "start": args.start,
               "end": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "tests": tests}
     (out / "result.json").write_text(json.dumps(result, indent=1) + "\n")

@@ -4,7 +4,7 @@ Phone-sized browser tests that run on the server after each Dev update (issue #2
 
 ## Running
 
-Once, on the server, in the Dev checkout: `./deploy/run-e2e.sh --setup`. It asks for a normal (not admin) profile and its temporary password, then sets a random one. **Every run erases that profile's history, queue, Watch later, subscriptions, hidden videos, podcast progress and followed shows**, so use a profile made for this.
+Once, on the server, in the Dev checkout: `./deploy/run-e2e.sh --setup`. It asks for a normal (not admin) profile and its temporary password, then sets a random one. **Every run erases that profile's history, queue, Watch later, subscriptions, hidden videos, liked songs, saved albums, podcast progress and followed shows**, so use a profile made for this.
 
 - Keep that profile closed on your own devices: every test waits until no other device is connected, and fails if one stays.
 - `./deploy/run-e2e.sh --now`: the short run now; `--now --full`: all tests now.
@@ -28,4 +28,4 @@ A PR that fixes a visible bug or adds a visible feature adds or extends a test h
 
 ## What these tests can't show
 
-Lock screen, real rotation, iPhone fullscreen, picture in picture, background sound, the installed Home Screen app, offline downloads and autoplay blocking. A pass here is not a pass on iPhone.
+How the lock screen looks (the tests only call its buttons' handlers), real rotation, iPhone fullscreen, picture in picture, background sound, the installed Home Screen app, offline downloads and autoplay blocking. A pass here is not a pass on iPhone.

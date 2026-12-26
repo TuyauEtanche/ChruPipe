@@ -1,6 +1,6 @@
 /** What a profile keeps: the ⋮ menu, Watch later, playlists, subscriptions */
 import { content } from '../content'
-import { test, expect } from '../lib/fixtures'
+import { test, expect, api } from '../lib/fixtures'
 import { choose, firstSuggestion, openVideo, pageTitle, toTheEnd } from '../lib/app'
 import { expectPlaying } from '../lib/media'
 
@@ -33,6 +33,14 @@ test('hiding a suggestion removes its card, and Undo brings it back', { tag: '@f
   await openVideo(page, content.video)
   const video = await firstSuggestion(page)
   const card = page.getByRole('button', { name: `More for ${video.title}` })
+  await choose(page, card, 'Hide this video')
+  await expect(card).toBeHidden()
+  // Saved, not only gone from this screen
+  await page.reload()
+  await expect(page.getByRole('button', { name: /^More for / }).first()).toBeVisible({ timeout: 40_000 })
+  await expect(card).toBeHidden()
+  await api(page.context().request, 'DELETE', `/videos/hidden?id=${encodeURIComponent((await api<string[]>(page.context().request, 'GET', '/videos/hidden/ids'))[0])}`)
+  await page.reload()
   await choose(page, card, 'Hide this video')
   await expect(card).toBeHidden()
   await page.getByRole('button', { name: 'Undo', exact: true }).click()
