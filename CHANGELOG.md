@@ -14,6 +14,11 @@ menu. When releasing, bump `version` in `frontend/package.json` and
 - Fix: a video left paused on one device no longer undoes how far you watched
   it on another.
 
+## 2.79.3 — 2026-12-26
+
+- Dev copy only: one guided iPhone check now has you choose the next video
+  first, so an unavailable suggestion can't make it fail (#234).
+
 ## 2.79.2 — 2026-12-26
 
 - Fix: a video played faster or slower now shows the right spot on your other
