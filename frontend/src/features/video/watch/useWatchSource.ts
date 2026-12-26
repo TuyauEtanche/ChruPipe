@@ -317,11 +317,11 @@ export function useWatchSource({ videoRef, stream, contentKey, reloadNonce, show
     video.addEventListener('seeking', onSeeking)
     video.addEventListener('timeupdate', onTimeUpdate)
 
-    const recoverMedia = (failing: number | null) => {
+    const recoverMedia = (level: number | null) => {
       setMediaError(false)
       video.autoplay = wantsPlay && mayStart()
-      if (failing !== null) {
-        hls.loadLevel = failing
+      if (level !== null) {
+        hls.loadLevel = level
         steppedAsideRef.current = true
       }
       hls.recoverMediaError()
