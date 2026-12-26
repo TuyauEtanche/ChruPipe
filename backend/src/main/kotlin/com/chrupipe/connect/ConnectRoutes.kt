@@ -26,13 +26,13 @@ data class RenameDeviceRequest(val deviceId: String, val name: String)
 @Serializable
 data class ActiveDeviceRequest(val deviceId: String)
 
-private val deviceIdPattern = Regex("^[A-Za-z0-9_-]{8,64}$")
 private const val HEARTBEAT_MS = 20_000L
 
 /**
  * Spotify-style device playback (see [PlaybackHub]).
  *
  *   GET  /connect/events?deviceId=&name=&kind=   live event stream for one device
+ *                                                (playback=off: hidden, only told of changes)
  *   GET  /connect                                devices, active device, playback state
  *   POST /connect/state     { deviceId, state, takeOver }
  *   POST /connect/command   { deviceId?, command }       (no deviceId: the active device)
@@ -51,7 +51,8 @@ fun Route.connectRoutes() {
                 ?: return@get call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Invalid device id"))
             val connection = PlaybackHub.connect(
                 call.userId, deviceId,
-                call.parameters["name"].orEmpty(), call.parameters["kind"].orEmpty()
+                call.parameters["name"].orEmpty(), call.parameters["kind"].orEmpty(),
+                playback = call.parameters["playback"] != "off",
             ) ?: return@get call.respond(HttpStatusCode.TooManyRequests, mapOf("error" to "Too many devices"))
 
             call.response.header(HttpHeaders.CacheControl, "no-cache")

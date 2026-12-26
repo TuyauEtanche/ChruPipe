@@ -18,6 +18,8 @@ import com.chrupipe.services.youtube.rethrowGateRefusal
 import com.chrupipe.features.video.repository.PopularHiddenRepository
 import com.chrupipe.routes.safeForLog
 import com.chrupipe.routes.userId
+import com.chrupipe.connect.LibraryTopic
+import com.chrupipe.connect.libraryChanged
 import com.chrupipe.services.ChannelBrowse
 import com.chrupipe.services.youtube.VideoLookup
 import com.chrupipe.services.youtube.ChannelLookup
@@ -206,6 +208,7 @@ fun Route.trendingRoutes() {
                 if (!PopularHiddenRepository.hide(call.userId, request.channelUrl, request.channelName)) {
                     call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Invalid channel link"))
                 } else {
+                    call.libraryChanged(LibraryTopic.POPULAR_HIDDEN)
                     call.respond(HttpStatusCode.Created, mapOf("hidden" to request.channelUrl))
                 }
             } catch (e: PopularHiddenRepository.LimitReached) {
@@ -215,7 +218,7 @@ fun Route.trendingRoutes() {
         delete {
             val url = call.parameters["url"]
                 ?: return@delete call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Missing 'url' parameter"))
-            PopularHiddenRepository.unhide(call.userId, url)
+            if (PopularHiddenRepository.unhide(call.userId, url)) call.libraryChanged(LibraryTopic.POPULAR_HIDDEN)
             call.respond(HttpStatusCode.NoContent)
         }
     }

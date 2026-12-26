@@ -42,6 +42,8 @@ import AuthGate      from './components/auth/AuthGate'
 import UpdateBanner  from './components/updates/UpdateBanner'
 import ConnectProvider from './connect/ConnectProvider'
 import VideoConnect from './features/video/VideoConnect'
+import MusicConnect from './features/music/MusicConnect'
+import PodcastConnect from './features/podcast/PodcastConnect'
 import { addActivity } from './connect/registry'
 import { useMusicStore } from './player/useMusicStore'
 import ConnectBar    from './components/layout/ConnectBar'
@@ -113,6 +115,8 @@ export default function App() {
     <AuthGate>
     <BrowserRouter>
       <VideoConnect />
+      <MusicConnect />
+      <PodcastConnect />
       <ConnectProvider />
       <ModeSync />
       <BannerTracker />

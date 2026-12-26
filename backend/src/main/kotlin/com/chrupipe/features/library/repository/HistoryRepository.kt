@@ -8,6 +8,9 @@ import org.jetbrains.exposed.sql.transactions.transaction
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import com.chrupipe.features.library.HistoryTable
+import com.chrupipe.connect.Notice
+import com.chrupipe.util.Watched
+import java.time.Duration
 
 private val formatter = DateTimeFormatter.ISO_LOCAL_DATE_TIME
 
@@ -16,6 +19,8 @@ private val formatter = DateTimeFormatter.ISO_LOCAL_DATE_TIME
 // ─────────────────────────────────────────────
 
 object HistoryRepository {
+    private const val LATE_MS = 5_000L
+    private const val MAX_AGE_MS = 30L * 24 * 3600 * 1000
 
     fun getAll(userId: Int): List<HistoryModel> = readTransaction {
         HistoryTable.selectAll()
@@ -50,11 +55,22 @@ object HistoryRepository {
     /**
      * Records watching a video (moving it to the top of History).
      * watchedSeconds < 0 means "just opened it": keep the saved position.
+     *
+     * The newest position wins: a save says how long ago the player was there
+     * (an age, because devices' clocks aren't trusted), and one older than what
+     * is stored changes nothing. Returns whether other devices should hear of it.
      */
-    fun add(userId: Int, request: AddToHistoryRequest) = transaction {
+    fun add(userId: Int, request: AddToHistoryRequest): Notice = transaction {
         val previous = HistoryTable.selectAll()
             .where { (HistoryTable.videoId eq request.videoId) and (HistoryTable.userId eq userId) }
             .firstOrNull()
+        val opened = request.watchedSeconds < 0
+        val ageMs = if (opened) 0 else request.ageMs.coerceIn(0, MAX_AGE_MS)
+        val now = LocalDateTime.now()
+        val savedAt = now.minus(Duration.ofMillis(ageMs))
+        if (ageMs > LATE_MS && previous != null &&
+            savedAt.isBefore(minOf(previous[HistoryTable.watchedAt], now).minus(Duration.ofMillis(LATE_MS)))
+        ) return@transaction Notice.NONE
         val seconds = if (request.watchedSeconds < 0) previous?.get(HistoryTable.watchedSeconds) ?: 0 else request.watchedSeconds
         val url = request.url.ifBlank { previous?.get(HistoryTable.url) ?: "" }
         // Remove old entry for same video if exists (update to latest watch)
@@ -67,9 +83,13 @@ object HistoryRepository {
             it[uploader] = request.uploader
             it[thumbnailUrl] = request.thumbnailUrl
             it[duration] = request.duration
-            it[watchedAt] = LocalDateTime.now()
+            it[watchedAt] = savedAt
             it[watchedSeconds] = seconds
         }
+        val watchedMarkChanged = previous != null &&
+            Watched.isWatched(previous[HistoryTable.watchedSeconds], previous[HistoryTable.duration]) !=
+            Watched.isWatched(seconds, request.duration)
+        if (previous == null || opened || watchedMarkChanged) Notice.NOW else Notice.LATER
     }
 
     fun import(userId: Int, items: List<HistoryModel>): CategoryImportSummary = transaction {

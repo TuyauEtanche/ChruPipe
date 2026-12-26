@@ -13,6 +13,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import com.chrupipe.routes.userId
+import com.chrupipe.connect.LibraryTopic
+import com.chrupipe.connect.libraryChanged
+import com.chrupipe.connect.positionSaved
 
 /**
  * Podcast user state (M5.1c), all per profile. Gates and reset behaviour: docs/PODCAST_USER_STATE.md.
@@ -42,7 +45,10 @@ fun Route.podcastStateRoutes() {
             val bad = request.items.firstOrNull { !validProgress(it) }
             if (bad != null) return@put call.respond(HttpStatusCode.BadRequest, PodcastApiError("Invalid progress for ${bad.videoId.take(32)}", "invalid_item"))
             when (val r = withContext(Dispatchers.IO) { State.putProgress(call.userId, request.epoch, request.items) }) {
-                is State.SyncOutcome.Ok -> call.respond(PodcastSyncResponse(r.epoch, r.results))
+                is State.SyncOutcome.Ok -> {
+                    call.positionSaved(LibraryTopic.PODCAST_PROGRESS, r.notice)
+                    call.respond(PodcastSyncResponse(r.epoch, r.results))
+                }
                 is State.SyncOutcome.StaleEpoch -> call.respondStaleEpoch(r.epoch)
             }
         }
@@ -52,7 +58,10 @@ fun Route.podcastStateRoutes() {
             if (!call.validEpoch(request.epoch) || !call.validBatch(request.videoIds.size)) return@post
             if (request.videoIds.any { !VIDEO_ID.matches(it) }) return@post call.respond(HttpStatusCode.BadRequest, PodcastApiError("Invalid video id", "invalid_item"))
             when (val r = withContext(Dispatchers.IO) { State.resetEpisodes(call.userId, request.epoch, request.videoIds) }) {
-                is State.ResetOutcome.Ok -> call.respond(PodcastSyncResponse(r.epoch, r.results))
+                is State.ResetOutcome.Ok -> {
+                    if (r.results.any { it.status == "reset" }) call.libraryChanged(LibraryTopic.PODCAST_PROGRESS)
+                    call.respond(PodcastSyncResponse(r.epoch, r.results))
+                }
                 is State.ResetOutcome.StaleEpoch -> call.respondStaleEpoch(r.epoch)
                 is State.ResetOutcome.TombstoneLimit -> call.respond(
                     HttpStatusCode.Conflict,
@@ -64,7 +73,10 @@ fun Route.podcastStateRoutes() {
         post("/clear") {
             val expected = call.readOptionalEpoch() ?: return@post
             when (val r = withContext(Dispatchers.IO) { State.clearProgress(call.userId, expected.value) }) {
-                is State.ClearOutcome.Ok -> call.respond(PodcastEpochResponse(r.epoch))
+                is State.ClearOutcome.Ok -> {
+                    call.libraryChanged(LibraryTopic.PODCAST_PROGRESS)
+                    call.respond(PodcastEpochResponse(r.epoch))
+                }
                 is State.ClearOutcome.StaleEpoch -> call.respondStaleEpoch(r.epoch)
             }
         }

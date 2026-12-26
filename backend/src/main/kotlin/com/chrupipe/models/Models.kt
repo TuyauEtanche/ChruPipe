@@ -351,7 +351,9 @@ data class AddToHistoryRequest(
     val duration: Long,
     val watchedSeconds: Long = 0,
     val service: String = "youtube",
-    val url: String = ""
+    val url: String = "",
+    /** How long ago the player was at this position, in ms */
+    val ageMs: Long = 0
 )
 
 @Serializable

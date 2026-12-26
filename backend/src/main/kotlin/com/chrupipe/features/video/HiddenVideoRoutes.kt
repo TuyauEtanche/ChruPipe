@@ -2,6 +2,8 @@ package com.chrupipe.features.video
 
 import com.chrupipe.features.video.repository.HiddenVideosRepository
 import com.chrupipe.routes.userId
+import com.chrupipe.connect.LibraryTopic
+import com.chrupipe.connect.libraryChanged
 import io.ktor.http.*
 import io.ktor.server.application.*
 import io.ktor.server.request.*
@@ -25,13 +27,13 @@ fun Route.hiddenVideoRoutes() {
             if (request.videoId.isBlank() || request.videoId.length > HiddenVideosRepository.MAX_ID_LENGTH) {
                 return@post call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Invalid video id"))
             }
-            HiddenVideosRepository.hide(call.userId, request)
+            if (HiddenVideosRepository.hide(call.userId, request)) call.libraryChanged(LibraryTopic.HIDDEN_VIDEOS)
             call.respond(HttpStatusCode.Created, mapOf("hidden" to request.videoId))
         }
         delete {
             val id = call.request.queryParameters["id"]
             if (id.isNullOrBlank()) return@delete call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Missing 'id' parameter"))
-            HiddenVideosRepository.unhide(call.userId, id)
+            if (HiddenVideosRepository.unhide(call.userId, id)) call.libraryChanged(LibraryTopic.HIDDEN_VIDEOS)
             call.respond(HttpStatusCode.NoContent)
         }
     }

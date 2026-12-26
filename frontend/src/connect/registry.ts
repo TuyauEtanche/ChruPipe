@@ -4,6 +4,7 @@
  * neither the others nor the connection.
  */
 import type { ConnectCommand, ConnectSnapshot } from './types'
+import type { LibraryTopic } from './libraryNotices'
 
 export type LoadCommand = Extract<ConnectCommand, { type: 'load' }>
 
@@ -36,6 +37,19 @@ export function onSnapshot(listener: (snapshot: ConnectSnapshot) => void): () =>
 export function addActivity(isPlaying: () => boolean): () => void {
   activities.add(isPlaying)
   return () => { activities.delete(isPlaying) }
+}
+
+const libraryRefreshes = new Map<LibraryTopic, Set<() => void>>()
+
+/** Refreshes one part of the library when another device changed it (libraryNotices.ts) */
+export function onLibraryChange(topic: LibraryTopic, refresh: () => void): () => void {
+  const listeners = libraryRefreshes.get(topic) ?? new Set<() => void>()
+  libraryRefreshes.set(topic, listeners.add(refresh))
+  return () => { listeners.delete(refresh) }
+}
+
+export function publishLibraryChange(topic: LibraryTopic): void {
+  libraryRefreshes.get(topic)?.forEach(refresh => safely(refresh))
 }
 
 export function openLoad(command: LoadCommand): void {

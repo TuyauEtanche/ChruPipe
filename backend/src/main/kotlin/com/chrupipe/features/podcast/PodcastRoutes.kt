@@ -21,6 +21,8 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withContext
 import java.time.LocalDateTime
 import com.chrupipe.routes.userId
+import com.chrupipe.connect.LibraryTopic
+import com.chrupipe.connect.libraryChanged
 
 private val CURSOR_CHARS = Regex("^[A-Za-z0-9_=%.~+/-]+$")
 private const val MAX_CURSOR = 8192
@@ -181,7 +183,8 @@ fun Route.podcastRoutes() {
                 val showId = call.parameters["showId"]?.toIntOrNull()
                     ?: return@delete call.respond(HttpStatusCode.BadRequest, PodcastApiError("Invalid show id", "invalid_id"))
                 val userId = call.userId
-                withContext(Dispatchers.IO) { PodcastSubscriptionRepository.unsubscribe(userId, showId) }
+                val removed = withContext(Dispatchers.IO) { PodcastSubscriptionRepository.unsubscribe(userId, showId) }
+                if (removed) call.libraryChanged(LibraryTopic.PODCAST_FOLLOWS)
                 call.respond(HttpStatusCode.NoContent)
             }
 
@@ -310,6 +313,7 @@ private suspend fun PipelineContext<Unit, ApplicationCall>.subscribe() {
             val created = result is PodcastSubscriptionRepository.Result.Created
             val sub = if (result is PodcastSubscriptionRepository.Result.Created) result.subscription
             else (result as PodcastSubscriptionRepository.Result.Existing).subscription
+            if (created) call.libraryChanged(LibraryTopic.PODCAST_FOLLOWS)
             val refresher = PodcastRefresh.current()
             val (show, due) = withContext(Dispatchers.IO) {
                 val s = PodcastCatalogRepository.findById(sub.showId)!!
