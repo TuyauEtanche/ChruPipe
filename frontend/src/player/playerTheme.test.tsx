@@ -23,7 +23,7 @@ vi.mock('./player', () => ({
 }))
 vi.mock('../features/music/library', () => ({ useIsLiked: () => false, useToggleLike: () => ({ mutate: vi.fn() }) }))
 vi.mock('./DevicesButton', () => ({ DevicesButton: () => null }))
-vi.mock('../connect/bottomBanner', () => ({ useBottomBanner: () => 'music' }))
+vi.mock('../components/layout/bottomBanner', () => ({ useBottomBanner: () => 'music' }))
 
 const mini = () => renderToStaticMarkup(<MemoryRouter><MiniPlayer /></MemoryRouter>)
 

@@ -41,7 +41,10 @@ import PodcastAutoDownload from './features/podcast/PodcastAutoDownload'
 import AuthGate      from './components/auth/AuthGate'
 import UpdateBanner  from './components/updates/UpdateBanner'
 import ConnectProvider from './connect/ConnectProvider'
-import ConnectBar    from './connect/ConnectBar'
+import VideoConnect from './features/video/VideoConnect'
+import { addActivity } from './connect/registry'
+import { useMusicStore } from './player/useMusicStore'
+import ConnectBar    from './components/layout/ConnectBar'
 import Music         from './features/music/Music'
 import MusicSearch   from './features/music/MusicSearch'
 import MusicCollection from './features/music/MusicCollection'
@@ -53,7 +56,7 @@ import MusicPodcastShow from './features/podcast/MusicPodcastShow'
 import PlaylistPicker from './features/music/PlaylistPicker'
 import MusicSubpage  from './components/layout/BackButton'
 import MiniPlayer    from './player/MiniPlayer'
-import { BannerTracker } from './connect/bottomBanner'
+import { BannerTracker } from './components/layout/bottomBanner'
 import TabBar        from './components/layout/TabBar'
 import LibrarySubpage from './components/layout/LibrarySubpage'
 import PlayerBar     from './player/desktop/PlayerBar'
@@ -82,6 +85,7 @@ import { IS_DEV_ENV } from './version'
 // At module level, not in an effect: a child's effect could load a saved episode first and start it at 0
 setPlaybackProgress(episodeProgress)
 setConnectionLogger(musicLog)
+addActivity(() => useMusicStore.getState().playing)
 
 // The development copy's test pages: a production build doesn't contain them
 const DevTests = IS_DEV_ENV ? lazy(() => import('./features/devTests/DevTests')) : null
@@ -108,6 +112,7 @@ export default function App() {
     <UpdateBanner />
     <AuthGate>
     <BrowserRouter>
+      <VideoConnect />
       <ConnectProvider />
       <ModeSync />
       <BannerTracker />

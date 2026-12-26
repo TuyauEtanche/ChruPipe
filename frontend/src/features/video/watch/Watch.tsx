@@ -43,6 +43,7 @@ import DevicePicker from '../../../connect/DevicePicker'
 import TapForSound from '../../../connect/TapForSound'
 import UpNextOverlay from './UpNextOverlay'
 import QueuePanel from '../queue/QueuePanel'
+import { useRemoteNext } from '../queue/queue'
 import ChapterList from './ChapterList'
 import PlaylistPanel from '../playlist/PlaylistPanel'
 import type { ConnectVideo } from '../../../connect/types'
@@ -118,6 +119,7 @@ export default function Watch() {
 
   // ─── Playing on other devices: which one ──────────────────
   const remoteTarget = useRemoteTarget({ contentKey, refetch })
+  const remoteNext = useRemoteNext()
   const { remoteActive, showRemote, movedAway, reloadNonce } = remoteTarget
 
   const dataUpdatedAtRef = useRef(dataUpdatedAt)
@@ -285,7 +287,7 @@ export default function Watch() {
         >
         <div className={boxClass}>
           {showRemote && remoteActive ? (
-            <RemotePlayerCard device={remoteActive} onPickDevice={() => setShowDevicePicker(true)} />
+            <RemotePlayerCard device={remoteActive} next={remoteNext} onPickDevice={() => setShowDevicePicker(true)} />
           ) : effectivePlaybackUrl || findingSound ? (
             <video
               ref={videoRef}
@@ -333,7 +335,7 @@ export default function Watch() {
 
           {movedAway && remoteActive && (
             <div className="absolute inset-0">
-              <RemotePlayerCard device={remoteActive} onPickDevice={() => setShowDevicePicker(true)} />
+              <RemotePlayerCard device={remoteActive} next={remoteNext} onPickDevice={() => setShowDevicePicker(true)} />
             </div>
           )}
 

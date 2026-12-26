@@ -28,7 +28,7 @@ import type { MusicTrack } from '../types'
 import { selectCurrentTrack, useMusicStore, type SidePanel } from './useMusicStore'
 import { clampVolume, nextPanel } from './desktop'
 import { musicLog } from './diagnostics'
-import { pauseOnPurpose as pauseMediaOnPurpose } from './pauseOnPurpose'
+import { pauseOnPurpose as pauseMediaOnPurpose } from '../utils/pauseOnPurpose'
 import { savedSegments, savedSongFile } from '../offline/files'
 import { onSavedSongRemoved } from '../offline/removed'
 import {

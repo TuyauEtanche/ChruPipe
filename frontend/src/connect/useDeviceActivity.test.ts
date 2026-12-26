@@ -1,12 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { connectApi } from '../api/client'
 import { useMusicStore } from '../player/useMusicStore'
+import { addActivity } from './registry'
 import { PING_EVERY_MS, RETRY_AFTER_MS, watchDeviceActivity } from './useDeviceActivity'
 
 describe('watchDeviceActivity', () => {
   let page: EventTarget
   let video: { paused: boolean; ended: boolean; muted: boolean }
   let stop: () => void
+  let removeMusic: () => void
 
   const active = () => vi.mocked(connectApi.active)
   const tap = () => page.dispatchEvent(new Event('pointerdown'))
@@ -22,9 +24,10 @@ describe('watchDeviceActivity', () => {
     }))
     vi.spyOn(connectApi, 'active').mockResolvedValue({} as never)
     useMusicStore.setState({ playing: false })
+    removeMusic = addActivity(() => useMusicStore.getState().playing)
     stop = watchDeviceActivity('device-0001')
   })
-  afterEach(() => { stop(); vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks() })
+  afterEach(() => { stop(); removeMusic(); vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks() })
 
   it('reports an action, at most once every 5 minutes', () => {
     expect(active()).not.toHaveBeenCalled()

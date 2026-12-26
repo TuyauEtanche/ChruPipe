@@ -16,7 +16,7 @@ vi.mock('../../player/player', () => Object.fromEntries(['cancelSleepTimer', 'cy
 vi.mock('../music/library', () => ({ useIsLiked: () => false, useToggleLike: () => ({ mutate: () => {} }), addToMusicPlaylist: vi.fn(), artistPath: () => '/a' }))
 vi.mock('../../player/DevicesButton', () => ({ DevicesButton: () => null }))
 vi.mock('../../mode/appMode', () => ({ useModeStore: () => 'music' }))
-vi.mock('../../connect/bottomBanner', () => ({ useBottomBanner: () => 'music' }))
+vi.mock('../../components/layout/bottomBanner', () => ({ useBottomBanner: () => 'music' }))
 vi.mock('../../offline/useOfflineStore', () => ({ useSaved: () => undefined }))
 
 import MiniPlayer from '../../player/MiniPlayer'
