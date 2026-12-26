@@ -6,13 +6,22 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
-## 2.81.3 — 2026-12-26
+## 2.82.1 — 2026-12-26
 
 - Fix: a song that shows Pause but doesn't start is now started again by the
   app, without a second tap. The loading circle stays until the song really
   moves (#281).
 - Fix: the iPhone's lock screen should no longer show Play while a song plays
   (#279).
+
+## 2.82.0 — 2026-12-26
+
+- On iPhone, when a video ends with the phone locked, the next one now starts as
+  sound, and its picture is there when you unlock, also with Audio only (#245).
+
+## 2.81.2 — 2026-12-26
+
+- Tapping a text field on iPhone no longer zooms the app in (#277).
 
 ## 2.81.1 — 2026-12-26
 

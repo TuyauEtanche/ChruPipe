@@ -82,6 +82,28 @@ export const CHECKS: Check[] = [
     expect: 'The big player opens at once each time, and every song starts without a second tap. The log sent with your answer shows where any delay comes from.',
   },
   {
+    id: 'locked-next-video', revision: 1, issue: 245, where: 'home-screen app', open: LONG_VIDEO,
+    title: 'The next video starts with the phone locked',
+    steps: [
+      'Play the video and check that Audio only is off.',
+      'Open the ⋮ of a suggested video and tap Play next.',
+      'Drag to about a minute before the end, then lock the phone.',
+      'Listen past the end, then unlock.',
+    ],
+    expect: 'The next video\'s sound starts within a few seconds, with the phone still locked. On return the picture is there, at the same place.',
+  },
+  {
+    id: 'locked-next-audio-only', revision: 1, issue: 245, where: 'home-screen app', open: LONG_VIDEO,
+    title: 'Audio only: the next video starts with the phone locked',
+    steps: [
+      'Play the video. Open the ⋮ of a suggested video and tap Play next.',
+      'Tap Audio only.',
+      'Drag to about a minute before the end, then lock the phone.',
+      'Listen past the end, then unlock.',
+    ],
+    expect: 'The next video\'s sound starts with the phone still locked, and goes on after unlocking.',
+  },
+  {
     id: 'queue-while-locked', revision: 1, issue: 162, where: 'home-screen app', open: '/music',
     title: 'Locked phone still hears from the computer',
     steps: [
@@ -113,5 +135,15 @@ export const CHECKS: Check[] = [
     title: 'No picture in picture button in the Home Screen app',
     steps: ['Play the video and show its controls.'],
     expect: 'No picture in picture button, neither in our controls nor in the player\'s own.',
+  },
+  {
+    id: 'field-no-zoom', revision: 1, issue: 277, where: 'home-screen app', open: '/admin/profiles',
+    title: 'Typing in a field doesn\'t zoom the page in',
+    steps: [
+      'Open the Tests profile.',
+      'Tap the GB field.',
+      'Close the keyboard.',
+    ],
+    expect: 'The page doesn\'t zoom in, and nothing is cut off at the sides.',
   },
 ]

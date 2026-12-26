@@ -2,6 +2,11 @@
  * The app's one sound-only element, which takes over a video's sound when the phone is locked (#245). It is on the
  * page so that whatever looks for playing media there finds it.
  */
+import { wantsAudioPlaylist } from '../../../player/audioPlaylist'
+
+/** Safari's engine, which stops videos at a lock and plays the sound's playlist itself */
+export const isSafariEngine = () => wantsAudioPlaylist(document.createElement('video'))
+
 let element: HTMLAudioElement | null = null
 let armed = false
 
