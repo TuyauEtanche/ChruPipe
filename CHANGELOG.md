@@ -6,6 +6,11 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.76.9 — 2026-12-26
+
+- The iPhone Home Screen app no longer shows picture in picture buttons that do
+  nothing. Safari keeps them.
+
 ## 2.76.8 — 2026-12-25
 
 - Fixed: Audio only could stay silent, or stop after about a minute, while the
