@@ -6,6 +6,11 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.76.14 — 2026-12-26
+
+- With autoplay on, tapping Next quickly past the last song goes on to similar
+  songs. Before, the music could stop at 0:00 without a message (#227).
+
 ## 2.76.13 — 2026-12-26
 
 - Fixed: songs, episodes, saving and downloads check each sound link with
