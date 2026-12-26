@@ -7,8 +7,8 @@ Phone-sized browser tests that run on the server after each Dev update (issue #2
 Once, on the server, in the Dev checkout: `./deploy/run-e2e.sh --setup`. It asks for a normal (not admin) profile and its temporary password, then sets a random one. **Every run erases that profile's history, queue, Watch later, subscriptions, hidden videos, podcast progress and followed shows**, so use a profile made for this.
 
 - Keep that profile closed on your own devices: every test waits until no other device is connected, and fails if one stays.
-- `./deploy/run-e2e.sh --now`: run now.
-- `./deploy/run-e2e.sh`: run only if Dev was updated since the last tested commit.
+- `./deploy/run-e2e.sh --now`: the short run now; `--now --full`: all tests now.
+- `./deploy/run-e2e.sh`: the timer's tick. The short run if Dev was updated since the last tested commit; else, once a night between 03:00 and 06:00 (server time), the full run.
 - `sudo ./deploy/install-e2e.sh`: check every 5 minutes (`--uninstall` removes it).
 - From another checkout: `CHRUPIPE_E2E_DEV_DIR=/path/to/dev/checkout ./deploy/run-e2e.sh --now`. It tests with that checkout's tests, so the automatic run still happens afterwards.
 
@@ -17,6 +17,8 @@ Results: `~/.local/state/chrupipe-e2e/<time>-<commit>/` (`result.json`, `summary
 To mark such an assertion, wrap it in `knownFailure(testInfo, issue, ...)` (`lib/fixtures.ts`) and end the test if it returns false. The PR that fixes the issue removes the mark and needs a run against Dev, because what follows has not run until then.
 
 ## Adding a test
+
+The short run stays under 7 minutes and the full run under 25. Tag a test `{ tag: '@full' }` to leave it to the nightly run.
 
 Page checks go in `tests/pages.spec.ts` (WebKit, no playback). Anything that plays goes in another `tests/*.spec.ts` (Chromium). Find things by role and visible name. Prove playing with `expectPlaying`, not with a button's state. Fixed ids live in `content.ts`; keep a run to 4 videos outside the music queue. Check types with `npm ci && npm run typecheck`.
 

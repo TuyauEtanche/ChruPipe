@@ -6,6 +6,12 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.76.16 — 2026-12-26
+
+- Fixed: while a video or Audio only plays, the lock screen shows that video,
+  and its buttons and time bar control it. Before, they controlled the last
+  song in the music queue (#258).
+
 ## 2.76.15 — 2026-12-26
 
 - Nothing changes in how the app works: the video screens moved into their own
