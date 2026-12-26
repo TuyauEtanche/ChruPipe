@@ -109,3 +109,9 @@ export async function playSongList(page: Page, count: number) {
   await page.getByRole('main').getByRole('button', { name: 'Play', exact: true }).click()
   await expectPlaying(page)
 }
+
+/** Goes to another page as a tap on a link would: no reload, so what is playing or being saved goes on */
+export const goInApp = (page: Page, path: string) => page.evaluate(to => {
+  history.pushState({}, '', to)
+  dispatchEvent(new PopStateEvent('popstate'))
+}, path)

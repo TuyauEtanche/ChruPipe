@@ -92,7 +92,7 @@ setup() {
   echo "Dev found at $api_url."
   read -r -p "Test profile name [Tests]: " username
   username="${username:-Tests}"
-  echo "Every run erases this profile's history, queue, Watch later, subscriptions, hidden videos, liked songs, saved albums, podcast progress and followed shows."
+  echo "Every run erases this profile's history, queue, Watch later, subscriptions, hidden videos, liked songs, saved albums, podcast progress, followed shows and downloads."
   read -r -s -p "Its temporary password: " password
   echo
   status="$(sign_in "$username" "$password")"

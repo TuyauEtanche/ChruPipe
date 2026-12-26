@@ -2,7 +2,7 @@
 import type { Page } from '@playwright/test'
 import { content } from '../content'
 import { test, expect } from '../lib/fixtures'
-import { audioOnlyButton, jumpTo, openPlayer, pageTitle, playSongList, side, songPlaying, toTheEnd } from '../lib/app'
+import { audioOnlyButton, goInApp, jumpTo, openPlayer, pageTitle, playSongList, side, songPlaying, toTheEnd } from '../lib/app'
 import { expectPlaying, expectSound, media } from '../lib/media'
 
 const tag = { tag: '@full' }
@@ -52,12 +52,6 @@ const press = (page: Page, action: string, details: object = {}) => page.evaluat
   if (!handler) throw new Error(`the lock screen has no ${name as string} button`)
   handler({ action: name as MediaSessionAction, ...more as object })
 }, [action, details] as const)
-
-/** Goes to another page as a tap on a link would: no reload, so the music player stays as it is */
-const goInApp = (page: Page, path: string) => page.evaluate(to => {
-  history.pushState({}, '', to)
-  dispatchEvent(new PopStateEvent('popstate'))
-}, path)
 
 const lockTitle = (page: Page) => page.evaluate(() => navigator.mediaSession.metadata?.title ?? '')
 

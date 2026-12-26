@@ -46,11 +46,11 @@ export async function knownFailure(testInfo: TestInfo, issue: number, assertion:
 }
 
 /** Records, on every page of a context, what Dev answered and what the app threw */
-async function watch(context: BrowserContext, seen: Watch) {
+export async function watch(context: BrowserContext, seen: Watch, origin = new URL(session.url).origin) {
   context.on('page', page => page.on('pageerror', e => seen.pageErrors.push(e.message)))
   context.on('response', async response => {
     const url = new URL(response.url())
-    if (url.origin !== new URL(session.url).origin || !url.pathname.startsWith('/api/')) return
+    if (url.origin !== origin || !url.pathname.startsWith('/api/')) return
     const status = response.status()
     if (status < 400) return
     const body = await response.json().catch(() => ({})) as { error?: string; message?: string }
@@ -103,6 +103,20 @@ async function noteCalls(page: Page, device: string, testInfo: TestInfo) {
   if (calls.length) testInfo.annotations.push({ type: 'note', description: `${device}: ${calls.join(', ')}` })
 }
 
+/** When a test fails: the refused plays and pauses of its first page, and a picture of it */
+export async function noteFailure(page: Page, testInfo: TestInfo) {
+  if (testInfo.status === testInfo.expectedStatus) return
+  await noteCalls(page, 'first device', testInfo)
+  // Never a picture of a sign-in page
+  if (await page.locator('input[type="password"]').count().catch(() => 1)) return
+  // Small: it is also sent to Dev's /dev-tests page
+  const path = testInfo.outputPath('failure.jpg')
+  await page.screenshot({ path, type: 'jpeg', quality: 60, scale: 'css' }).then(
+    () => testInfo.attachments.push({ name: 'screenshot', contentType: 'image/jpeg', path }),
+    () => {},
+  )
+}
+
 export async function api<T = unknown>(request: APIRequestContext, method: string, path: string, data?: unknown): Promise<T> {
   const response = await request.fetch(`${session.url}/api${path}`, { method, headers: CSRF, data })
   if (!response.ok()) throw new Error(`${method} /api${path.split('?')[0]} answered ${response.status()}`)
@@ -131,6 +145,11 @@ export async function reset(request: APIRequestContext) {
   // The sides are the profile's own setting: only Videos and Music unless a test turns Archive on
   const { user } = await api<{ user: { enabledSides?: string[] } }>(request, 'GET', '/auth/status')
   if (user.enabledSides?.includes('archive')) await api(request, 'PUT', '/profile/sides/archive', { enabled: false })
+  // Copies on the server count against the profile's space, so none may stay. (Copies made for a phone are not
+  // listed: the app deletes them once it has them, and the server a day later.)
+  for (const download of await api<{ id: number }[]>(request, 'GET', '/downloads')) {
+    await api(request, 'DELETE', `/downloads/${download.id}`)
+  }
   await api(request, 'POST', '/podcasts/progress/clear', {})
   await api(request, 'POST', '/podcasts/history/clear', {})
   for (const list of await api<{ id: number; name: string }[]>(request, 'GET', '/music/playlists')) {
@@ -186,15 +205,7 @@ export const test = base.extend<{ seen: Watch; newDevice: () => Promise<Page>; c
   baseURL: async ({}, use) => use(session.url),
   page: async ({ page }, use, testInfo) => {
     await use(page)
-    if (testInfo.status === testInfo.expectedStatus) return
-    await noteCalls(page, 'first device', testInfo)
-    if (await page.locator('input[type="password"]').count().catch(() => 1)) return
-    // Small: it is also sent to Dev's /dev-tests page
-    const path = testInfo.outputPath('failure.jpg')
-    await page.screenshot({ path, type: 'jpeg', quality: 60, scale: 'css' }).then(
-      () => testInfo.attachments.push({ name: 'screenshot', contentType: 'image/jpeg', path }),
-      () => {},
-    )
+    await noteFailure(page, testInfo)
   },
   clean: [async ({ context }, use) => {
     await forgetEarlierDevices(context.request)
