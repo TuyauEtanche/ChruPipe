@@ -38,12 +38,16 @@ test("the remote's buttons act on the other device", { tag: '@full' }, async ({ 
   await remote.getByRole('button', { name: 'Pause', exact: true }).click()
   await expect.poll(() => media(second), { message: 'the other device did not pause' }).toBeNull()
   await remote.getByRole('button', { name: 'Play', exact: true }).click()
-  const before = (await expectPlaying(second, { video: true })).time
+  await expectPlaying(second, { video: true })
 
+  // Within 5 seconds: playing alone gets no further than that, so only the button explains the jump
+  const at = async () => (await media(second))?.time ?? NaN
+  let from = await at()
   await remote.getByRole('button', { name: 'Forward 10 seconds' }).click()
-  await expect.poll(async () => (await media(second))?.time ?? 0, { message: 'the other device did not move' }).toBeGreaterThan(before + 9)
+  await expect.poll(async () => await at() - from, { message: 'the other device did not move', timeout: 5000, intervals: [250] }).toBeGreaterThan(9)
+  from = await at()
   await remote.getByRole('button', { name: 'Back 10 seconds' }).click()
-  await expect.poll(async () => (await media(second))?.time ?? Infinity, { message: 'the other device did not move back' }).toBeLessThan(before + 9)
+  await expect.poll(async () => await at() - from, { message: 'the other device did not move back', timeout: 5000, intervals: [250] }).toBeLessThan(-5)
 
   await remote.getByRole('button', { name: /^Next: / }).click()
   await expect(second).toHaveURL(new RegExp(content.nextVideo), { timeout: 40_000 })
