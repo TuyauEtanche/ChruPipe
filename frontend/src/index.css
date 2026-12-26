@@ -105,6 +105,14 @@
   }
 }
 
+/* iPhone zooms in on a field whose text is under 16px, and stays zoomed after typing (#277).
+   !important beats every text-sm a field carries. Touch screens only: a mouse keeps the small text. */
+@media (pointer: coarse) {
+  input, select, textarea {
+    font-size: 16px !important;
+  }
+}
+
 /* Music player seek bar: thin track, filled up to --progress, round thumb.
    It takes the text colour, so it shows in both themes. */
 .music-seek {
