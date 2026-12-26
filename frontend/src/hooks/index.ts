@@ -44,10 +44,12 @@ export function useVideo(id: string) {
   })
 }
 
+export const fetchStream = (id: string) => id.startsWith('http') ? extractorApi.getStream(id) : extractorApi.getStreamById(id)
+
 export function useStream(id: string) {
   return useQuery({
     queryKey: ['stream', id],
-    queryFn: () => id.startsWith('http') ? extractorApi.getStream(id) : extractorApi.getStreamById(id),
+    queryFn: () => fetchStream(id),
     enabled: !!id,
     staleTime: 1000 * 60 * 10, // stream URLs last ~10 mins
   })

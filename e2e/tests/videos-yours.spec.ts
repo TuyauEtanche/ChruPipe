@@ -1,18 +1,43 @@
 /** What a profile keeps: the ⋮ menu, Watch later, playlists, subscriptions */
 import { content } from '../content'
 import { test, expect, api } from '../lib/fixtures'
-import { choose, firstSuggestion, nextVideoInWatchLater, openVideo, pageTitle, toTheEnd } from '../lib/app'
+import { audioOnlyButton, choose, firstSuggestion, nextVideoInWatchLater, openVideo, pageTitle, toTheEnd } from '../lib/app'
 import { expectPlaying } from '../lib/media'
+import type { Page } from '@playwright/test'
+
+/** The queued video opens once, with the page as busy as on a phone: it used to be taken off the queue 50 times, and the app crashed (#284) */
+async function playsQueuedOnce(page: Page, title: string) {
+  const removed: string[] = []
+  page.on('request', request => {
+    if (request.method() === 'DELETE' && /^\/api\/queue\/\d+$/.test(new URL(request.url()).pathname)) removed.push(request.url())
+  })
+  await toTheEnd(page)
+  await expect(page.getByRole('dialog', { name: 'Up next' })).toContainText('Next in your queue')
+  const browser = await page.context().newCDPSession(page)
+  await browser.send('Emulation.setCPUThrottlingRate', { rate: 10 })
+  await expect.poll(() => removed.length, { message: 'the queued video was not taken off the queue', timeout: 20_000 }).toBeGreaterThan(0)
+  await browser.send('Emulation.setCPUThrottlingRate', { rate: 1 })
+  await expect(pageTitle(page)).toHaveText(title, { timeout: 40_000 })
+  await expectPlaying(page)
+  expect(removed).toHaveLength(1)
+}
 
 test('Play next queues a video and it plays next', async ({ page }) => {
   const next = await nextVideoInWatchLater(page)
   await choose(page, next.menu, 'Play next')
   await openVideo(page, content.video)
   await expect(page.getByRole('region', { name: 'Queue' })).toContainText(next.title)
-  await toTheEnd(page)
-  await expect(page.getByRole('dialog', { name: 'Up next' })).toContainText('Next in your queue')
-  await expect(pageTitle(page)).toHaveText(next.title, { timeout: 40_000 })
+  await playsQueuedOnce(page, next.title)
+})
+
+test('Play next in Audio only: the queued video plays next', { tag: '@full' }, async ({ page }) => {
+  const next = await nextVideoInWatchLater(page)
+  await choose(page, next.menu, 'Play next')
+  await openVideo(page, content.video)
+  await audioOnlyButton(page).click()
+  await expect(audioOnlyButton(page)).toHaveClass(/bg-red-600/)
   await expectPlaying(page)
+  await playsQueuedOnce(page, next.title)
 })
 
 test('Watch later adds and removes', { tag: '@full' }, async ({ page }) => {

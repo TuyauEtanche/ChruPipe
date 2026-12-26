@@ -53,7 +53,7 @@ beforeEach(() => {
   session.metadata = null
   session.position = undefined
   useMusicStore.setState({ queue: [song], index: 0, resumeAt: 12, position: 12 })
-  if (sound()) { sound().removeAttribute('src') }
+  if (sound()) { sound().removeAttribute('src'); setMedia(sound(), { paused: true }) }
 })
 
 /** The video plays, at 30 s */
@@ -319,8 +319,10 @@ describe('locking the phone during a video', () => {
     expect(session.metadata?.title).toBe('Old song')
   })
 
-  it('offers the next video only on return when the sound ends while away', async () => {
+  // With the next video ready it would start at once: Watch.nextlocked.test.tsx
+  it('offers the next video only on return when it could not be looked up', async () => {
     server.streams[VIDEO_A] = streamFor(VIDEO_A, { relatedVideos: [related(VIDEO_B)] })
+    server.fail[`GET /stream/${VIDEO_B}`] = { status: 429 }
     await watching()
     await lock()
     setMedia(sound(), { currentTime: 100, paused: true, ended: true })
@@ -357,6 +359,35 @@ describe('locking the phone during a video', () => {
     expect(video().paused).toBe(true)
   })
 
+  it('empties the sound when a song starts, and fills it again when the video plays (#279)', async () => {
+    await watching()
+    expect(sound().getAttribute('src')).not.toBeNull()
+    await songFirst()
+    expect(sound().getAttribute('src')).toBeNull()
+    await act(async () => { toggle() })
+    await settle()
+    await fire('playing')
+    expect(sound().getAttribute('src')).toBe(`/api/hls?url=${encodeURIComponent(SOUND)}`)
+  })
+
+  it('looks the sound up again when a song started during the lookup', async () => {
+    let answer = () => {}
+    const held = new Promise<void>(go => { answer = go })
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (String(url).includes('skipSegments')) return new Response('[]')
+      await held
+      return new Response(master)
+    }))
+    await watching()
+    await songFirst()
+    await act(async () => answer())
+    await settle()
+    await act(async () => { toggle() })
+    await settle()
+    await fire('playing')
+    expect(sound().getAttribute('src')).toBe(`/api/hls?url=${encodeURIComponent(SOUND)}`)
+  })
+
   it('pauses the music when the sound starts', async () => {
     await watching()
     await act(async () => { toggle() })
@@ -375,7 +406,8 @@ describe('locking the phone during a video', () => {
     await act(async () => document.body.click())
     await act(async () => document.body.click())
     expect(load).toHaveBeenCalledTimes(1)
-    expect(sound().getAttribute('src')).toMatch(/^data:audio\/wav/)
+    // iPhone's lock screen can show this paused element instead of a song that plays, once it has a file (#279)
+    expect(sound().hasAttribute('src')).toBe(false)
     expect(play).not.toHaveBeenCalled()
   })
 })

@@ -261,6 +261,8 @@ describe('Next tapped past the last song before it has loaded', () => {
     await settle()
     await answerAll()
     FakeAudio.last.fire('playing')
+    FakeAudio.last.currentTime += 0.2
+    FakeAudio.last.fire('timeupdate')
     expect(store.getState()).toMatchObject({ index: 4, playing: true, loading: false })
     expect(FakeAudio.last.src).toBe('https://x/r0')
   })

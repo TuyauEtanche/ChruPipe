@@ -4,10 +4,12 @@
  * computers). Tap it for the full Now Playing screen. On phones in ChruPipe Music it floats as a rounded card
  * just above the tab bar, with a thin progress line along its bottom edge.
  */
+import { useRef, type PointerEvent } from 'react'
 import { Heart, Loader2, Pause, Play, SkipForward } from 'lucide-react'
 import clsx from 'clsx'
 import { thumbnailUrl } from '../utils/playback'
 import { next, setNowPlayingOpen, toggle } from './player'
+import { musicLog } from './diagnostics'
 import { DevicesButton } from './DevicesButton'
 import { PublisherBadge, SkipButton } from './PlayerButtons'
 import { isPublisherAudio } from './playbackKind'
@@ -38,6 +40,18 @@ export default function MiniPlayer() {
   const liked = useIsLiked(track?.id)
   const toggleLike = useToggleLike()
   const banner = useBottomBanner()
+  const touch = useRef({ at: 0, noticed: 0 })
+
+  // An iPhone took seconds to show the player while a song loaded (#282): the log says where the time goes
+  const onTouch = (e: PointerEvent) => { touch.current = { at: e.timeStamp, noticed: performance.now() } }
+  const openPlayer = () => {
+    const { at, noticed } = touch.current
+    const tapped = performance.now()
+    setNowPlayingOpen(true)
+    requestAnimationFrame(() => setTimeout(() => musicLog('player opened', {
+      touchToPage: noticed - at, pageToTap: tapped - noticed, tapToScreen: performance.now() - tapped, loading,
+    })))
+  }
 
   if (!track || open || banner !== 'music') return null
   const progress = progressPercent(position, duration)
@@ -62,7 +76,8 @@ export default function MiniPlayer() {
         <div className="flex items-center gap-1 py-1.5 pl-1.5 pr-1 md:gap-3 md:px-3 md:py-2">
           <button
             type="button"
-            onClick={() => setNowPlayingOpen(true)}
+            onPointerDown={onTouch}
+            onClick={openPlayer}
             aria-label={`Now playing: ${track.title} by ${track.artist}. Open the player`}
             className="flex min-w-0 flex-1 items-center gap-3 text-left"
           >

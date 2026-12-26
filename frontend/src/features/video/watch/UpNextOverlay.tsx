@@ -1,18 +1,42 @@
 /** "Up next" over the player when a video ends: plays the next one after 5 seconds */
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Play, X } from 'lucide-react'
 import type { UpNext } from '../queue/queue'
 
 const COUNTDOWN = 5
 
-export default function UpNextOverlay({ next, onPlay, onCancel }: { next: UpNext; onPlay: () => void; onCancel: () => void }) {
+interface Props {
+  next: UpNext
+  onPlay: () => void
+  onCancel: () => void
+  /** No countdown while the page is hidden; it starts over on return. An iPhone would open a silent video (#245) */
+  waitWhileHidden: () => boolean
+}
+
+export default function UpNextOverlay({ next, onPlay, onCancel, waitWhileHidden }: Props) {
   const [left, setLeft] = useState(COUNTDOWN)
+  const [hidden, setHidden] = useState(() => document.visibilityState === 'hidden')
+  const waiting = hidden && waitWhileHidden()
+  // Only once: a busy page can draw this again, with a new onPlay, before it is gone (#284)
+  const playedRef = useRef(false)
+  const play = () => {
+    if (playedRef.current) return
+    playedRef.current = true
+    onPlay()
+  }
 
   useEffect(() => {
-    if (left <= 0) { onPlay(); return }
+    const onVisibility = () => setHidden(document.visibilityState === 'hidden')
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => document.removeEventListener('visibilitychange', onVisibility)
+  }, [])
+
+  useEffect(() => {
+    if (waiting) { setLeft(COUNTDOWN); return }
+    if (left <= 0) { play(); return }
     const timer = setTimeout(() => setLeft(n => n - 1), 1000)
     return () => clearTimeout(timer)
-  }, [left, onPlay])
+  }, [left, onPlay, waiting])
 
   return (
     <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/75 p-4" role="dialog" aria-label="Up next">
@@ -29,7 +53,7 @@ export default function UpNextOverlay({ next, onPlay, onCancel }: { next: UpNext
           <button onClick={onCancel} className="flex items-center gap-1.5 rounded-full bg-white/15 hover:bg-white/25 px-4 py-2 text-sm">
             <X size={16} /> Cancel
           </button>
-          <button onClick={onPlay} className="flex items-center gap-1.5 rounded-full bg-white text-black px-4 py-2 text-sm font-semibold">
+          <button onClick={play} className="flex items-center gap-1.5 rounded-full bg-white text-black px-4 py-2 text-sm font-semibold">
             <Play size={16} fill="currentColor" /> Play now
           </button>
         </div>

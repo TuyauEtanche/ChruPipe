@@ -49,6 +49,8 @@ export interface WatchProgressOptions {
   resolveEntry?: (history: HistoryModel[]) => Pick<HistoryModel, 'watchedSeconds'> | undefined
   /** The link asked to start here (?t=, seconds, e.g. from a podcast's "Watch video"): wins over History */
   startAt?: number | null
+  /** The key of a video whose position was set by whoever started it: it is not restored again (#245) */
+  placedKeyRef?: MutableRefObject<string | null>
 }
 
 /** Where to resume from, or null (nothing saved, under 10 s, or watched to the end) */
@@ -73,7 +75,7 @@ export function progressPayload(info: WatchProgressInfo, seconds: number) {
 export function useWatchProgress(
   videoRef: RefObject<HTMLMediaElement | null>,
   info: WatchProgressInfo | null,
-  { pendingPositionRef, elementKey, sourceKey, resolveEntry, startAt }: WatchProgressOptions,
+  { pendingPositionRef, elementKey, sourceKey, resolveEntry, startAt, placedKeyRef }: WatchProgressOptions,
 ) {
   const { data: history, isFetchedAfterMount: historyFresh } = useHistory()
   const addToHistory = useAddToHistory()
@@ -98,6 +100,7 @@ export function useWatchProgress(
     // (quality, audio only) keep their position via pendingPositionRef.
     if (restoredHistoryForRef.current === key) return
     restoredHistoryForRef.current = key
+    if (placedKeyRef && placedKeyRef.current === key) { placedKeyRef.current = null; return }
     // Sent from another device with its position: that wins over History
     if (hasPendingPosition(key)) return
 
