@@ -6,6 +6,7 @@ Phone-sized browser tests that run on the server after each Dev update (issue #2
 
 Once, on the server, in the Dev checkout: `./deploy/run-e2e.sh --setup`. It asks for a normal (not admin) profile and its temporary password, then sets a random one. **Every run erases that profile's history, queue, podcast progress and followed shows**, so use a profile made for this.
 
+- Keep that profile closed on your own devices: every test waits until no other device is connected, and fails if one stays.
 - `./deploy/run-e2e.sh --now`: run now.
 - `./deploy/run-e2e.sh`: run only if Dev was updated since the last tested commit.
 - `sudo ./deploy/install-e2e.sh`: check every 5 minutes (`--uninstall` removes it).

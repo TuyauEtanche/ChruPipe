@@ -101,6 +101,14 @@ export async function api<T = unknown>(request: APIRequestContext, method: strin
 export async function reset(request: APIRequestContext) {
   await api(request, 'DELETE', '/history')
   await api(request, 'DELETE', '/queue')
+  for (const item of await api<{ id: number }[]>(request, 'GET', '/watchlist')) await api(request, 'DELETE', `/watchlist/${item.id}`)
+  for (const list of await api<{ id: number; name: string }[]>(request, 'GET', '/playlists')) {
+    if (list.name === 'e2e') await api(request, 'DELETE', `/playlists/${list.id}`)
+  }
+  for (const sub of await api<{ id: number }[]>(request, 'GET', '/subscriptions')) await api(request, 'DELETE', `/subscriptions/${sub.id}`)
+  for (const id of await api<string[]>(request, 'GET', '/videos/hidden/ids')) {
+    await api(request, 'DELETE', `/videos/hidden?id=${encodeURIComponent(id)}`)
+  }
   await api(request, 'POST', '/podcasts/progress/clear', {})
   await api(request, 'POST', '/podcasts/history/clear', {})
   for (const list of await api<{ id: number; name: string }[]>(request, 'GET', '/music/playlists')) {
@@ -115,7 +123,7 @@ export async function reset(request: APIRequestContext) {
  * writes to it. A new page would find it, and could send its video there. Clearing the queue makes the
  * server write to every device.
  */
-async function forgetEarlierDevices(request: APIRequestContext) {
+export async function forgetEarlierDevices(request: APIRequestContext) {
   await expect.poll(async () => {
     await api(request, 'DELETE', '/queue')
     return (await api<{ devices: unknown[] }>(request, 'GET', '/connect')).devices.length
