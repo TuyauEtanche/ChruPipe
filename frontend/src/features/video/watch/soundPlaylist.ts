@@ -33,12 +33,18 @@ export function pickSoundPlaylist(master: string, masterUrl: string, languages: 
 }
 
 /** Null when it can't be had (no sound of its own, server out of reach, too slow): the caller plays the file */
-export async function findSoundPlaylist(masterUrl: string, languages: string[]): Promise<string | null> {
+export async function findSoundPlaylist(
+  masterUrl: string, languages: string[],
+  /** The HTTP status of an answer that wasn't a success */
+  onRefused?: (status: number) => void,
+): Promise<string | null> {
   const giveUp = new AbortController()
   const timer = setTimeout(() => giveUp.abort(), TIMEOUT_MS)
   try {
     const answer = await fetch(proxyMediaUrl(masterUrl), { credentials: 'same-origin', signal: giveUp.signal })
-    return answer.ok ? pickSoundPlaylist(await answer.text(), masterUrl, languages) : null
+    if (answer.ok) return pickSoundPlaylist(await answer.text(), masterUrl, languages)
+    onRefused?.(answer.status)
+    return null
   } catch {
     return null
   } finally {

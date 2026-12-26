@@ -62,12 +62,15 @@ import { useSubtitles } from './useSubtitles'
 import { useRemotePlayback, useRemoteTarget } from './useRemotePlayback'
 import { useUpNext } from './useUpNext'
 import { useLockedSound } from './useLockedSound'
+import { isSafariEngine } from './lockedSound'
+import { useNextWhileLocked, type NextRecord } from './useNextWhileLocked'
+import { contentUrlOf } from '../../../utils/playback'
 
 export default function Watch() {
   const { id } = useParams<{ id: string }>()
   const [searchParams] = useSearchParams()
   // Support both /watch/:id (YouTube) and /watch?url= (any service)
-  const contentUrl = searchParams.get('url') ?? (id ? `https://www.youtube.com/watch?v=${id}` : '')
+  const contentUrl = searchParams.get('url') ?? (id ? contentUrlOf(id) : '')
   const youtubeVideoId =
     id ??
     contentUrl.match(/[?&]v=([^&]+)/)?.[1] ??
@@ -122,6 +125,14 @@ export default function Watch() {
   const remoteNext = useRemoteNext()
   const { remoteActive, showRemote, movedAway, reloadNonce } = remoteTarget
 
+  const keepPlayingLocked = useAppStore(s => s.keepPlayingLocked)
+  const [safari] = useState(isSafariEngine)
+  // The sound-only element may lead instead of the <video>, and does for the next video while locked (#245)
+  const soundLeadsRef = useRef(false)
+  const placedKeyRef = useRef<string | null>(null)
+  const stayPausedRef = useRef(false)
+  const nextRecordRef = useRef<NextRecord | null>(null)
+
   const dataUpdatedAtRef = useRef(dataUpdatedAt)
   dataUpdatedAtRef.current = dataUpdatedAt
 
@@ -132,14 +143,17 @@ export default function Watch() {
     hlsFallbackNotice, mediaError, findingSound, backgroundAudioMode, pendingPlaybackPositionRef,
     handleError, handleVolumeChange, handleRateChange, handleBackgroundAudio,
     soundLanguages, stopLoad, startLoad,
-  } = useWatchSource({ videoRef, stream, contentKey, reloadNonce, showRemote, movedAway })
+  } = useWatchSource({ videoRef, stream, contentKey, reloadNonce, showRemote, movedAway, leadingRef: soundLeadsRef, stayPausedRef })
 
   // While the phone is locked a sound-only element may lead instead of the <video> (#245). What follows playback
   // (progress, the lock screen, other devices, Up next, SponsorBlock) takes the leader; the picture's own controls
   // stay on videoRef.
-  const { leaderRef, soundLeads } = useLockedSound({
+  const soundAllowed = safari && !showRemote && !movedAway && (backgroundAudioMode || keepPlayingLocked)
+  const { leaderRef, soundLeads, startNext } = useLockedSound({
     videoRef, videoElementKey, stream, elsewhere: showRemote || movedAway,
     audioOnly: backgroundAudioMode, languages: soundLanguages, stopLoad, startLoad,
+    allowed: soundAllowed, contentKey, leadingRef: soundLeadsRef, placedKeyRef, stayPausedRef,
+    pendingPositionRef: pendingPlaybackPositionRef,
   })
   const leaderKey = soundLeads ? `${videoElementKey}#sound` : videoElementKey
 
@@ -171,7 +185,7 @@ export default function Watch() {
   // ─── Up next (queue, then autoplay) and chapters ──────────
   // Videos hidden from suggestions: not in Related, never autoplayed
   const { ids: hiddenIds, ready: hiddenReady } = useHiddenIds()
-  const { upNext, playUpNext, cancelUpNext, skipping, skipped, queue, playlistCtx, playlistPos, playheadSecond } = useUpNext({
+  const { upNext, playUpNext, cancelUpNext, pickNext, openNext, skipping, skipped, queue, playlistCtx, playlistPos, playheadSecond } = useUpNext({
     videoRef: leaderRef, videoElementKey: leaderKey, stream, contentKey, listId, listIndex, listResume, hiddenIds,
     unavailable: !stream && videoUnavailableReason(streamError) !== null,
   })
@@ -184,11 +198,18 @@ export default function Watch() {
         url: contentUrl && contentUrl.startsWith('http') ? contentUrl : undefined,
       }
     : null
-  const { onTimeUpdate: handleTimeUpdate } = useWatchProgress(leaderRef, progressInfo, {
+  const { onTimeUpdate: handleTimeUpdate, saveProgress } = useWatchProgress(leaderRef, progressInfo, {
     pendingPositionRef: pendingPlaybackPositionRef,
     elementKey: leaderKey,
     sourceKey: playbackUrl,
     startAt: startSecondsParam(searchParams.get('t')),
+    placedKeyRef,
+  })
+  useNextWhileLocked({
+    videoRef, leaderRef, leaderKey, videoElementKey, leadingRef: soundLeadsRef, recordRef: nextRecordRef,
+    allowed: soundAllowed, audioOnly: backgroundAudioMode, languages: soundLanguages,
+    stream, contentUrl, upNext, pickNext, openNext, startNext, saveProgress,
+    pendingPositionRef: pendingPlaybackPositionRef,
   })
   // The <video> saves through its own onTimeUpdate; the sound isn't part of this page's elements
   useEffect(() => {
@@ -342,7 +363,7 @@ export default function Watch() {
 
           {effectivePlaybackUrl && !showRemote && !movedAway && <TapForSound videoRef={videoRef} />}
           {upNext && !showRemote && !movedAway && !soundLeads && (
-            <UpNextOverlay next={upNext} onPlay={playUpNext} onCancel={cancelUpNext} />
+            <UpNextOverlay next={upNext} onPlay={playUpNext} onCancel={cancelUpNext} waitWhileHidden={safari} />
           )}
           {effectivePlaybackUrl && !showRemote && !movedAway && (
             <PlayerControls

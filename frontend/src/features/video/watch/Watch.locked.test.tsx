@@ -319,8 +319,10 @@ describe('locking the phone during a video', () => {
     expect(session.metadata?.title).toBe('Old song')
   })
 
-  it('offers the next video only on return when the sound ends while away', async () => {
+  // With the next video ready it would start at once: Watch.nextlocked.test.tsx
+  it('offers the next video only on return when it could not be looked up', async () => {
     server.streams[VIDEO_A] = streamFor(VIDEO_A, { relatedVideos: [related(VIDEO_B)] })
+    server.fail[`GET /stream/${VIDEO_B}`] = { status: 429 }
     await watching()
     await lock()
     setMedia(sound(), { currentTime: 100, paused: true, ended: true })
