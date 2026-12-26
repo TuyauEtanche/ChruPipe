@@ -23,7 +23,8 @@ test('Watch later adds and removes', async ({ page }) => {
   await page.goto('/watchlist')
   await expect(page.getByText(video.title, { exact: true })).toBeVisible()
   await choose(page, page.getByRole('button', { name: `More for ${video.title}` }), 'Remove from Watch later')
-  await expect(page.getByText(video.title, { exact: true })).toBeHidden()
+  // Only the list: the closing menu still shows the title for a moment
+  await expect(page.getByRole('main').getByText(video.title, { exact: true })).toBeHidden()
   await page.reload()
   await expect(page.getByText('Nothing saved to watch later')).toBeVisible()
 })
