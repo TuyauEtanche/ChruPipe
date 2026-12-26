@@ -19,6 +19,7 @@ Navigation only. Each row names the authoritative document; read that one, not a
 | Coding rules by path | `.claude/rules/` (frontend, backend, podcast, deploy, testing) |
 | Workflows | `.claude/skills/`; agents in `.claude/agents/` |
 | Tooling scripts (check, repo-state, review-bundle, env-check, git-guard) | `scripts/`, usage in `CLAUDE.md` Commands |
+| Automatic browser tests against a running Dev | `e2e/` (see its `README.md`), `deploy/run-e2e.sh`, `deploy/e2e-result.py`, `deploy/install-e2e.sh` |
 
 ## Code map
 
@@ -26,7 +27,7 @@ Go from a feature to its files. Backend = `backend/src/main/kotlin/com/chrupipe/
 
 | Feature | Backend | Frontend | Tests | Rules |
 |---|---|---|---|---|
-| Videos, watch, comments | `B/features/video/`, `B/services/{StreamInfoCache,StreamExtractionErrorClassifier}.kt`, `B/services/youtube/{VideoLookup,SupportedServices,YouTubeIds}.kt` | `F/pages/{Watch,Home,Feed,Popular}.tsx`, `F/features/video/watch/` (the watch page's hooks), `F/components/video/`, `F/hooks/` | `BT/{StreamInfoCacheTest,HomeRecommenderTest,PopularTest}.kt`, `backend/src/test/kotlin/com/locostream/services/`, `F/pages/Watch.*.test.tsx` (page harness `F/pages/watchHarness.tsx`) | frontend, backend |
+| Videos, watch, comments | `B/features/video/`, `B/services/{StreamInfoCache,StreamExtractionErrorClassifier}.kt`, `B/services/youtube/{VideoLookup,SoundLinkCheck,SupportedServices,YouTubeIds}.kt` | `F/pages/{Watch,Home,Feed,Popular}.tsx`, `F/features/video/watch/` (the watch page's hooks), `F/components/video/`, `F/hooks/` | `BT/{StreamInfoCacheTest,SoundLinkCheckTest,HomeRecommenderTest,PopularTest}.kt`, `backend/src/test/kotlin/com/locostream/services/`, `F/pages/Watch.*.test.tsx` (page harness `F/pages/watchHarness.tsx`) | frontend, backend |
 | ⋮ menu on video cards, message bar, hidden videos | `B/features/video/{HiddenVideoRoutes.kt,repository/HiddenVideosRepository.kt}` | `F/videoMenu/`, `F/components/ui/{Snackbar.tsx,snackbarStore.ts}`, `F/utils/share.ts` | `F/videoMenu/*.test.ts`, `F/components/video/VideoCard.menu.test.tsx`, `BT/HiddenVideosTest.kt` | frontend, backend |
 | Channels and channel playlists | `B/features/video/VideoRoutes.kt` (`/channel*`, `/youtube/playlist`), `B/services/ChannelBrowse.kt`, `B/services/youtube/ChannelLookup.kt` | `F/pages/{Channel,YoutubePlaylist,Subscriptions}.tsx`, `F/components/video/Channel*.tsx`, `F/hooks/useChannelPaging.ts` | `BT/ChannelBrowseTest.kt` | frontend, backend |
 | Search | `B/features/search/` | `F/pages/Search.tsx`, `F/features/music/MusicSearch.tsx`, `F/components/layout/searchSuggest.ts` | `BT/SearchSuggestionsTest.kt` | frontend |

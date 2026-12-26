@@ -63,7 +63,7 @@ internal var downloadHttpClient: HttpClient = newDownloadHttpClient()
 
 /** Where a download's streams come from: a fresh server-side extraction of its YouTube id. Tests replace it. */
 internal var downloadStreamSource: (videoId: String) -> StreamModel = { id ->
-    VideoLookup.getStreams("https://www.youtube.com/watch?v=$id")
+    VideoLookup.getStreams("https://www.youtube.com/watch?v=$id", checkSound = true)
 }
 
 /** The check every fetched link (and every redirect hop) must pass. Tests swap it to reach a local upstream. */

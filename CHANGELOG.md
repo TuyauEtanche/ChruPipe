@@ -6,6 +6,12 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.76.13 — 2026-12-26
+
+- Fixed: songs, episodes, saving and downloads check each sound link with
+  YouTube before using it, and get a new one when YouTube would cut it off
+  after about a minute (#242).
+
 ## 2.76.12 — 2026-12-25
 
 - Dev copy only: a test page to find out whether an iPhone lets sound go on

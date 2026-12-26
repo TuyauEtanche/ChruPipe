@@ -16,7 +16,7 @@ class StreamInfoCache(
     private val maxEntries: Int = 200,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
-    private class Entry(val model: StreamModel, val until: Long)
+    private class Entry(val model: StreamModel, val until: Long, var checked: Boolean)
 
     private val entries = object : LinkedHashMap<String, Entry>(16, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Entry>?) = size > maxEntries
@@ -29,12 +29,19 @@ class StreamInfoCache(
         return entry.model
     }
 
+    /** Whether the sound links under [key] were already tried against YouTube */
     @Synchronized
-    fun put(key: String, model: StreamModel) {
+    fun isChecked(key: String): Boolean = entries[key]?.checked == true
+
+    @Synchronized
+    fun markChecked(key: String) { entries[key]?.checked = true }
+
+    @Synchronized
+    fun put(key: String, model: StreamModel, checked: Boolean = false) {
         val now = clock()
         val expiry = earliestExpiryMs(model) ?: return
         val until = minOf(now + MAX_AGE_MS, expiry - SAFETY_MS)
-        if (until > now) entries[key] = Entry(model, until)
+        if (until > now) entries[key] = Entry(model, until, checked)
     }
 
     /** Drops every entry holding this stream link (YouTube refused it: 403/410) */

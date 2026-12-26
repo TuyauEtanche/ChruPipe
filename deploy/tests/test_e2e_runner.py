@@ -1,0 +1,272 @@
+"""run-e2e.sh's own decisions, with fake curl and docker. Linux only, like the runner."""
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+DEPLOY = Path(__file__).resolve().parents[1]
+COMMIT = "abc1234def5678900000000000000000000000aa"
+
+FAKE_CURL = r'''
+import json, os, sys
+args = sys.argv[1:]
+url = args[-1]
+world = json.load(open(os.environ["FAKE_WORLD"]))
+path = "/" + url.split("/", 3)[3]
+with open(world["log"], "a") as log:
+    log.write("curl " + " ".join(args) + "\n")
+if path == "/version.json":
+    print(json.dumps({"version": "9.9.9", "build": world["build"]}))
+elif path == "/api/auth/status":
+    print(world.get("backend", 200), end="")
+elif path == "/manifest.webmanifest":
+    print(json.dumps({"name": world.get("name", "StaveCast Dev")}))
+else:
+    sys.stdin.read()
+    status, body = 204, ""
+    if path == "/api/auth/login":
+        status = world.get("login", 200)
+        body = json.dumps({"isAdmin": world.get("admin", False), "passwordChangeRequired": False})
+        jar = args[args.index("-c") + 1]
+        open(jar, "w").write("#HttpOnly_dev\tFALSE\t/\tFALSE\t0\tsid\tSECRETCOOKIE\n")
+    if path == "/api/auth/password":
+        status = world.get("change", 204)
+    open(args[args.index("-o") + 1], "w").write(body)
+    print(status, end="")
+'''
+
+FAKE_DOCKER = r'''
+import json, os, sys
+args = sys.argv[1:]
+world = json.load(open(os.environ["FAKE_WORLD"]))
+with open(world["log"], "a") as log:
+    log.write("docker " + " ".join(args) + "\n")
+if args[0] == "run":
+    out = [a.split(":")[0] for a in args if a.endswith(":/results")][0]
+    if world.get("escape"):
+        # A container pointing its report at a file of the server user's
+        os.symlink(world["escape"], os.path.join(out, "report.json"))
+    elif world.get("report") is not None:
+        open(os.path.join(out, "report.json"), "w").write(json.dumps(world["report"]))
+    print("request headers: cookie: sid=SECRETCOOKIE")
+    if world.get("redeploy"):
+        world["build"] = "fffffff"
+        json.dump(world, open(os.environ["FAKE_WORLD"], "w"))
+    sys.exit(world.get("exit", 0))
+'''
+
+
+def report(status="expected", annotations=(), message=""):
+    result = {"errors": [{"message": message}] if message else [], "annotations": [], "attachments": []}
+    test = {"status": status, "projectName": "playback", "annotations": list(annotations), "results": [result]}
+    return {"errors": [], "suites": [{"specs": [{"title": "a video plays", "tests": [test]}]}]}
+
+
+@unittest.skipUnless(sys.platform.startswith("linux") and shutil.which("flock"), "needs Linux")
+class RunnerTest(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.root)
+        bin_dir = self.root / "bin"
+        bin_dir.mkdir()
+        for name, code in (("curl", FAKE_CURL), ("docker", FAKE_DOCKER)):
+            (bin_dir / name).write_text(f"#!{sys.executable}\n{code}")
+            (bin_dir / name).chmod(0o755)
+        (self.root / "dev/.git").mkdir(parents=True)
+        (self.root / "dev/.git/chrupipe-deployed-commit").write_text(COMMIT + "\n")
+        config = self.root / "config/chrupipe-e2e"
+        config.mkdir(parents=True)
+        (config / "env").write_text("E2E_URL=http://dev:3001\nE2E_USERNAME=Tests\nE2E_PASSWORD=SECRETPASS\n")
+        self.state = self.root / "state/chrupipe-e2e"
+        self.world_file = self.root / "world.json"
+        self.log = self.root / "log"
+        self.world(build=COMMIT[:7], report=report())
+        self.env = dict(os.environ, PATH=f"{bin_dir}:{os.environ['PATH']}", FAKE_WORLD=str(self.world_file),
+                        XDG_CONFIG_HOME=str(self.root / "config"), XDG_STATE_HOME=str(self.root / "state"),
+                        CHRUPIPE_E2E_DEV_DIR=str(self.root / "dev"), CHRUPIPE_E2E_WAIT_SECONDS="0")
+
+    def world(self, **values):
+        values["log"] = str(self.log)
+        self.world_file.write_text(json.dumps(values))
+
+    def run_runner(self, *args):
+        return subprocess.run(["bash", str(DEPLOY / "run-e2e.sh"), *args], env=self.env,
+                              capture_output=True, text=True, timeout=60)
+
+    def calls(self):
+        return self.log.read_text() if self.log.exists() else ""
+
+    def results(self):
+        return [json.loads(p.read_text()) for p in sorted(self.state.glob("*/result.json"))]
+
+    def statuses(self):
+        return [t["status"] for r in self.results() for t in r["tests"]]
+
+    def test_runs_once_per_deployed_commit(self):
+        done = self.run_runner()
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(self.statuses(), ["passed"])
+        self.assertIn("1 passed", done.stdout)
+        self.assertIn("/api/auth/logout", self.calls())
+        self.log.unlink()
+        self.assertEqual(self.run_runner().returncode, 0)
+        self.assertEqual(self.calls(), "")
+        self.run_runner("--now")
+        self.assertIn("docker run", self.calls())
+
+    def test_secrets_stay_off_command_lines_and_results(self):
+        self.world(build=COMMIT[:7], report=report("unexpected", message="cookie SECRETCOOKIE refused"), exit=1)
+        done = self.run_runner()
+        self.assertEqual(done.returncode, 0, done.stderr)
+        everything = self.calls() + done.stdout + done.stderr + "".join(json.dumps(r) for r in self.results())
+        self.assertNotIn("SECRETPASS", everything)
+        self.assertNotIn("SECRETCOOKIE", everything)
+        self.assertNotIn("config/chrupipe-e2e/env:", self.calls())
+
+    def test_youtube_refusal_is_not_checked(self):
+        note = [{"type": "youtube", "description": "cooling down"}]
+        self.world(build=COMMIT[:7], report=report("unexpected", note), exit=1)
+        self.run_runner()
+        self.assertEqual(self.statuses(), ["not checked"])
+
+    def test_passed_on_retry(self):
+        self.world(build=COMMIT[:7], report=report("flaky"))
+        self.run_runner()
+        self.assertEqual(self.statuses(), ["passed on retry"])
+
+    def test_no_result_is_a_failure(self):
+        self.world(build=COMMIT[:7], report=None, exit=137)
+        done = self.run_runner()
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(self.statuses(), ["failed"])
+
+    def test_changed_build_is_thrown_away_and_tested_next_time(self):
+        self.world(build=COMMIT[:7], report=report(), redeploy=True)
+        done = self.run_runner()
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(self.results(), [])
+        self.assertFalse((self.state / "last-tested").exists())
+
+    def test_dev_that_does_not_come_up_is_a_failure(self):
+        self.world(build="0000000")
+        self.run_runner()
+        self.assertEqual(self.results()[0]["tests"][0]["name"], "Dev did not come up")
+        self.assertNotIn("/api/auth/login", self.calls())
+
+    def test_refuses_admin(self):
+        self.world(build=COMMIT[:7], admin=True)
+        self.run_runner()
+        self.assertEqual(self.statuses(), ["failed"])
+        self.assertNotIn("docker run", self.calls())
+        self.assertIn("/api/auth/logout", self.calls())
+
+    def test_refuses_a_site_that_is_not_dev(self):
+        self.world(build=COMMIT[:7], name="StaveCast")
+        self.run_runner()
+        self.assertEqual(self.statuses(), ["failed"])
+        self.assertNotIn("/api/auth/login", self.calls())
+
+    def test_wrong_password_is_not_tried_again(self):
+        self.world(build=COMMIT[:7], login=401)
+        self.run_runner()
+        self.log.unlink()
+        self.assertNotEqual(self.run_runner("--now").returncode, 0)
+        self.assertNotIn("/api/auth/login", self.calls())
+
+    def setup_profile(self, typed="Tests\nTemporary-Pass-1\n"):
+        env = dict(self.env, CHRUPIPE_E2E_URL="http://dev:3001")
+        return subprocess.run(["bash", str(DEPLOY / "run-e2e.sh"), "--setup"], env=env, input=typed,
+                              capture_output=True, text=True, timeout=60)
+
+    def test_setup_stores_a_new_password_only_the_owner_can_read(self):
+        done = self.setup_profile()
+        self.assertEqual(done.returncode, 0, done.stderr)
+        saved = self.root / "config/chrupipe-e2e/env"
+        self.assertEqual(saved.stat().st_mode & 0o777, 0o600)
+        password = saved.read_text().split("E2E_PASSWORD=")[1].strip()
+        self.assertGreater(len(password), 30)
+        self.assertNotIn(password, self.calls() + done.stdout + done.stderr)
+        self.assertNotIn("Temporary-Pass-1", self.calls() + done.stdout + done.stderr)
+
+    def test_setup_refuses_admin(self):
+        self.world(build=COMMIT[:7], admin=True)
+        done = self.setup_profile()
+        self.assertNotEqual(done.returncode, 0)
+        self.assertNotIn("/api/auth/password", self.calls())
+        self.assertIn("SECRETPASS", (self.root / "config/chrupipe-e2e/env").read_text())
+
+    def test_waits_for_the_backend_not_only_the_frontend(self):
+        self.world(build=COMMIT[:7], backend=502)
+        self.run_runner()
+        self.assertEqual(self.results()[0]["tests"][0]["name"], "Dev did not come up")
+        self.assertNotIn("/api/auth/login", self.calls())
+
+    def test_log_holds_no_cookie(self):
+        self.run_runner()
+        log = next(self.state.glob("*/tests.log")).read_text()
+        self.assertIn("[redacted]", log)
+        self.assertNotIn("SECRETCOOKIE", log)
+
+    def test_a_linked_report_is_not_followed(self):
+        other = self.root / "other"
+        other.write_text(json.dumps(report()))
+        self.world(build=COMMIT[:7], escape=str(other))
+        self.run_runner()
+        self.assertEqual(self.statuses(), ["failed"])
+        self.assertEqual(json.loads(other.read_text()), report())
+
+    def test_a_screenshot_outside_the_folder_is_dropped(self):
+        for path in ("/results/../result.json", "/etc/hostname", "/results/link.png"):
+            found = report("unexpected")
+            found["suites"][0]["specs"][0]["tests"][0]["results"][0]["attachments"] = [{"name": "screenshot", "path": path}]
+            self.world(build=COMMIT[:7], report=found, exit=1)
+            self.run_runner("--now")
+            run = sorted(self.state.glob("*/result.json"))[-1]
+            (run.parent / "files/link.png").unlink(missing_ok=True)
+            self.assertIsNone(json.loads(run.read_text())["tests"][0]["screenshot"], path)
+
+    def test_known_failure_is_counted_apart(self):
+        found = report()
+        found["suites"][0]["specs"][0]["tests"][0]["results"][0]["annotations"] = [{"type": "known failure", "description": "#237"}]
+        self.world(build=COMMIT[:7], report=found)
+        done = self.run_runner()
+        self.assertEqual(self.statuses(), ["known failure"])
+        self.assertIn("0 passed, 0 passed on retry, 0 failed, 0 not checked, 1 known failure", done.stdout)
+
+    def test_a_stale_mark_is_reported(self):
+        found = report()
+        found["suites"][0]["specs"][0]["tests"][0]["results"][0]["annotations"] = [{"type": "stale mark", "description": "remove it"}]
+        self.world(build=COMMIT[:7], report=found)
+        done = self.run_runner()
+        self.assertEqual(self.statuses(), ["passed"])
+        self.assertIn("remove it", done.stdout)
+
+    def test_retry_keeps_the_first_reason(self):
+        found = report("flaky")
+        results = found["suites"][0]["specs"][0]["tests"][0]["results"]
+        results.insert(0, {"errors": [{"message": "first try broke"}]})
+        self.world(build=COMMIT[:7], report=found)
+        self.run_runner()
+        self.assertEqual(self.results()[0]["tests"][0]["reason"], "first try broke")
+
+    def test_setup_keeps_the_new_password_when_the_reply_is_lost(self):
+        self.world(build=COMMIT[:7], change="000")
+        done = self.setup_profile()
+        self.assertNotEqual(done.returncode, 0)
+        self.assertIn("env.new", done.stderr)
+        self.assertTrue((self.root / "config/chrupipe-e2e/env.new").exists())
+
+    def test_keeps_ten_runs(self):
+        for n in range(12):
+            (self.state / f"20200101T0000{n:02d}Z-aaaaaaa").mkdir(parents=True, exist_ok=True)
+        self.run_runner()
+        self.assertEqual(len(list(self.state.glob("2*Z-*"))), 10)
+
+
+if __name__ == "__main__":
+    unittest.main()
