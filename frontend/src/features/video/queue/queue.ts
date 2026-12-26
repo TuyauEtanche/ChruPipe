@@ -54,7 +54,12 @@ export interface UpNext {
   itemId?: number
   /** Comes from Play all on a YouTube playlist (Watch page only, never the shared queue); `playlistIndex` is its position */
   playlistIndex?: number
+  /** Autoplay only: the suggestions to go on to if this one turns out to be unavailable (#267) */
+  fallbacks?: ConnectVideo[]
 }
+
+/** How many suggestions autoplay tries before it shows the error */
+const SUGGESTIONS_TRIED = 3
 
 /**
  * What plays after the current video: the first queued one, otherwise (with
@@ -74,11 +79,13 @@ export function pickUpNext(
   if (queued) return { video: queued.video, fromQueue: true, itemId: queued.id }
   if (options.playlistNext) return { video: options.playlistNext.video, fromQueue: false, playlistIndex: options.playlistNext.index }
   if (!options.autoplay) return null
-  const candidate = related.find(v =>
+  const [first, ...fallbacks] = related.filter(v =>
     v.id !== options.currentId &&
     v.duration > 0 &&
     isVisible(v, { hideShorts: options.hideShorts, hideMembersOnly: !!options.hideMembersOnly }) &&
     !options.isWatched(v.id, v.duration) &&
     !options.hidden?.has(v.id))
-  return candidate ? { video: toConnectVideo(candidate), fromQueue: false } : null
+    .slice(0, SUGGESTIONS_TRIED)
+    .map(toConnectVideo)
+  return first ? { video: first, fromQueue: false, fallbacks } : null
 }

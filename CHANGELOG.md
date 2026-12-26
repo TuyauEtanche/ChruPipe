@@ -6,6 +6,11 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.81.1 — 2026-12-26
+
+- When autoplay reaches a suggested video that isn't available, it now goes on
+  to the next suggestion, trying up to three, instead of stopping there (#267).
+
 ## 2.81.0 — 2026-12-26
 
 - Videos Home no longer has the "Last 24 hours" and "Last 7 days" filters.

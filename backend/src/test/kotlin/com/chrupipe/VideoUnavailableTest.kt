@@ -33,6 +33,19 @@ class VideoUnavailableTest {
     }
 
     @Test
+    fun `a video YouTube calls gone is unavailable, a refusal of the server is not`() {
+        fun reason(message: String) = videoUnavailable(ContentNotAvailableException(message))?.message
+        assertEquals("This video isn't available.", reason("Got error UNPLAYABLE: \"This video is not available\""))
+        assertEquals("This video isn't available.", reason("Got error ERROR: \"This video is unavailable\""))
+        // Also the first half of YouTube's rate limit ("Video unavailable. This content isn't available, try again
+        // later"), and the extractor passes on only that half
+        assertNull(reason("Got error ERROR: \"Video unavailable\""))
+        assertNull(reason("Got error UNPLAYABLE: \"This content isn't available, try again later.\""))
+        assertNull(reason("Got error UNPLAYABLE: \"The following content is not available on this app.\""))
+        assertNull(reason("Got error LOGIN_REQUIRED: \"This video is unavailable\""))
+    }
+
+    @Test
     fun `the app receives the reason with its own error code`() = testApplication {
         application {
             install(ContentNegotiation) { json() }
