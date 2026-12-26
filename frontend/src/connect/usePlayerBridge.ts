@@ -80,6 +80,7 @@ export function usePlayerBridge({ videoRef, videoElementKey, video, captions, re
       muted: element.muted,
       captions: captionsRef.current?.on ?? false,
       blocked: blockedRef.current,
+      speed: element.playbackRate,
     }, takeOver).catch(() => { /* offline: the next report catches up */ })
   }, [enabled, deviceId, videoRef])
 
@@ -120,6 +121,7 @@ export function usePlayerBridge({ videoRef, videoElementKey, video, captions, re
     element.addEventListener('pause', onChange)
     element.addEventListener('seeked', onChange)
     element.addEventListener('ended', onChange)
+    element.addEventListener('ratechange', onChange)
     element.addEventListener('volumechange', onVolume)
     const timer = setInterval(() => { if (!element.paused) report(false) }, REPORT_EVERY_MS)
     if (!element.paused) report(true)
@@ -130,6 +132,7 @@ export function usePlayerBridge({ videoRef, videoElementKey, video, captions, re
       element.removeEventListener('pause', onChange)
       element.removeEventListener('seeked', onChange)
       element.removeEventListener('ended', onChange)
+      element.removeEventListener('ratechange', onChange)
       element.removeEventListener('volumechange', onVolume)
     }
   }, [enabled, videoElementKey, report, videoRef])

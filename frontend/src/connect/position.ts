@@ -2,14 +2,14 @@ import type { PlaybackState } from './types'
 
 /**
  * Where the active device's video is right now. Reports arrive every few
- * seconds, so while it plays, add the time since the last report (on the
- * server's clock, via [serverOffset] = server time − this device's time).
+ * seconds, so while it plays, add the time since the last report, at that
+ * device's speed (on the server's clock, via [serverOffset] = server time − this device's time).
  */
 export function livePosition(state: PlaybackState | null, now: number, serverOffset: number): number {
   if (!state) return 0
   let position = state.position
   if (state.playing && state.updatedAt > 0) {
-    position += Math.max(0, now + serverOffset - state.updatedAt) / 1000
+    position += Math.max(0, now + serverOffset - state.updatedAt) / 1000 * (state.speed ?? 1)
   }
   const duration = state.video?.duration ?? 0
   return duration > 0 ? Math.min(position, duration) : position

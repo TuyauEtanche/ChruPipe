@@ -6,6 +6,11 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.79.2 — 2026-12-26
+
+- Fix: a video played faster or slower now shows the right spot on your other
+  devices, and moves there without jumping (#162).
+
 ## 2.79.1 — 2026-12-26
 
 - The server can now keep small choices per profile and share them with all of

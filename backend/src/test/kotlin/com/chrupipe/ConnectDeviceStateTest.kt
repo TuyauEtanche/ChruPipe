@@ -45,6 +45,42 @@ class ConnectDeviceStateTest {
         postJson("/queue", """{"video":{"videoId":"$id","title":"T $id","duration":60}}""")
 
     @Test
+    fun `a move from a device playing at double speed lands where it really is`() {
+        var now = 1_000_000L
+        PlaybackHub.reset { now }
+        join("laptop-0001")
+        join("phone-00001")
+        PlaybackHub.report(1, "laptop-0001", playing(first, 100.0).copy(speed = 2.0), takeOver = true)
+        now += 4_000
+        PlaybackHub.transfer(1, "phone-00001", play = null)
+
+        val moved = stateOf("phone-00001")!!
+        assertEquals(108.0, moved.position)
+        assertEquals(1.0, moved.speed) // the target reports its own
+    }
+
+    @Test
+    fun `no speed counts as 1, and a bad one is corrected`() = withApi {
+        val (me, _) = ownerAndKid()
+        val id = me.myId()
+        join("laptop-0001", id)
+        suspend fun reported(speed: String): Double {
+            val response = me.postJson(
+                "/connect/report",
+                """{"deviceId":"laptop-0001","takeOver":true,"state":{"video":{"videoId":"v1"},"playing":true$speed}}"""
+            )
+            assertTrue(response.status.isSuccess(), "${response.status}")
+            return stateOf("laptop-0001", id)!!.speed
+        }
+        assertEquals(1.0, reported(""))
+        assertEquals(1.5, reported(""","speed":1.5"""))
+        assertEquals(1.0, reported(""","speed":0"""))
+        assertEquals(1.0, reported(""","speed":-2"""))
+        assertEquals(0.25, reported(""","speed":0.01"""))
+        assertEquals(4.0, reported(""","speed":100"""))
+    }
+
+    @Test
     fun `two devices each keep their own state, and both are in the snapshot`() {
         val laptop = join("laptop-0001")
         join("phone-00001")

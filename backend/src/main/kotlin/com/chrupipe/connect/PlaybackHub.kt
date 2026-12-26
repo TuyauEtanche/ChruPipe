@@ -273,7 +273,8 @@ object PlaybackHub {
         previous?.let { send(profile, it, ConnectCommand(type = "pause")) }
         val playing = play ?: state.playing
         profile.activate(targetId)
-        device.state = state.copy(position = position, playing = playing, blocked = false, updatedAt = clock())
+        // The target plays at its own speed, and says which in its next report
+        device.state = state.copy(position = position, playing = playing, blocked = false, speed = 1.0, updatedAt = clock())
         send(profile, targetId, ConnectCommand(type = "load", video = video, position = position, play = playing))
         broadcast(profile)
         Result.OK
@@ -288,7 +289,7 @@ object PlaybackHub {
     /** Where a playing video is now, from its last report */
     private fun currentPosition(state: PlaybackState): Double {
         if (!state.playing) return state.position
-        val elapsed = (clock() - state.updatedAt).coerceAtLeast(0) / 1000.0
+        val elapsed = (clock() - state.updatedAt).coerceAtLeast(0) / 1000.0 * state.speed
         val position = state.position + elapsed
         val duration = state.video?.duration ?: 0
         return if (duration > 0) position.coerceAtMost(duration.toDouble()) else position
@@ -382,7 +383,10 @@ object PlaybackHub {
         video = state.video?.let(::cleanVideo),
         position = cleanPosition(state.position),
         volume = cleanVolume(state.volume),
+        speed = cleanSpeed(state.speed),
     )
+
+    private fun cleanSpeed(value: Double) = if (value.isFinite() && value > 0) value.coerceIn(0.25, 4.0) else 1.0
 
     private fun cleanName(name: String) =
         name.filter { !it.isISOControl() }.trim().take(40).ifEmpty { "Device" }
@@ -412,6 +416,8 @@ data class PlaybackState(
     val blocked: Boolean = false,
     /** Server time (ms) of this report */
     val updatedAt: Long = 0,
+    /** Playback speed on that device, to work out where it is between reports. Older clients send none. */
+    val speed: Double = 1.0,
 )
 
 @Serializable

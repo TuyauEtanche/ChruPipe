@@ -83,8 +83,16 @@ describe('what the bridge reports', () => {
     media.volume = 0.5
     render({ captions: { on: true, set: () => {} } })
     expect(lastReport()).toEqual(['device-0001', {
-      video, position: 12, playing: false, volume: 0.5, muted: false, captions: true, blocked: false,
+      video, position: 12, playing: false, volume: 0.5, muted: false, captions: true, blocked: false, speed: 1,
     }, false])
+  })
+
+  it('reports the speed it plays at', () => {
+    render()
+    settle()
+    media.playbackRate = 2
+    media.emit('ratechange')
+    expect(lastReport()[1].speed).toBe(2)
   })
 
   it('takes over on play, and only then', () => {
@@ -93,7 +101,7 @@ describe('what the bridge reports', () => {
     media.paused = false
     media.emit('play')
     expect(lastReport()[2]).toBe(true)
-    for (const type of ['pause', 'seeked', 'ended']) {
+    for (const type of ['pause', 'seeked', 'ended', 'ratechange']) {
       settle()
       media.emit(type)
       expect(reports()).toHaveBeenCalledTimes(1)
