@@ -35,6 +35,7 @@ import { chapterAt } from './chapters'
 import { SPONSOR_COLORS } from './SponsorBlockTrack'
 import { usePictureInPicture } from './usePictureInPicture'
 import { enterFullscreen, exitFullscreen, fractionAcross, isTurned, wantsSideways } from './rotateFullscreen'
+import { pauseOnPurpose } from '../../../player/pauseOnPurpose'
 
 type WebKitVideo = HTMLVideoElement & {
   webkitShowPlaybackTargetPicker?: () => void
@@ -179,7 +180,7 @@ export default function PlayerControls({
     const video = videoRef.current
     if (!video) return
     if (video.paused || video.ended) void video.play().catch(() => {})
-    else video.pause()
+    else pauseOnPurpose(video)
   }, [videoRef])
 
   const seekBy = useCallback((delta: number) => {

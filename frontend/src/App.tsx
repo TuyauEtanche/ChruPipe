@@ -64,6 +64,7 @@ import { useModeStore } from './mode/appMode'
 import NowPlaying    from './player/NowPlaying'
 import ConnectSheet  from './player/ConnectSheet'
 import { initMusicPlayer } from './player/player'
+import { unlockOnFirstTap } from './features/video/watch/lockedSound'
 import OnThisPhone   from './pages/OnThisPhone'
 import OfflineVideo  from './pages/OfflineVideo'
 import OfflineListPage from './pages/OfflineListPage'
@@ -85,6 +86,7 @@ setConnectionLogger(musicLog)
 // The development copy's test pages: a production build doesn't contain them
 const DevTests = IS_DEV_ENV ? lazy(() => import('./features/devTests/DevTests')) : null
 const LockSoundTest = IS_DEV_ENV ? lazy(() => import('./features/devTests/LockSoundTest')) : null
+const CheckButton = IS_DEV_ENV ? lazy(() => import('./features/devTests/CheckButton')) : null
 
 export default function App() {
   const theme = useAppStore(s => s.theme)
@@ -98,6 +100,8 @@ export default function App() {
 
   // Lock-screen controls for the Music tab, and pausing music when a video plays
   useEffect(() => { initMusicPlayer() }, [])
+  // The tap that opens a video has to unlock the sound that takes over when the phone is locked (#245)
+  useEffect(() => { unlockOnFirstTap() }, [])
 
   return (
     <>
@@ -197,6 +201,7 @@ export default function App() {
       <ConnectSheet />
       <PlaylistPicker />
       <VideoMenu />
+      {CheckButton && <Suspense><CheckButton /></Suspense>}
     </BrowserRouter>
     </AuthGate>
     </>

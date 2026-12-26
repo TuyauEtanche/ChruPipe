@@ -69,6 +69,9 @@ interface AppState {
   // ─── Background audio ────────────────────────────
   // When true the player switches to audio-only stream for background play
   backgroundAudioMode: boolean
+  /** A video goes on as sound when the phone is locked (#245) */
+  keepPlayingLocked: boolean
+  setKeepPlayingLocked: (on: boolean) => void
   setBackgroundAudioMode: (enabled: boolean) => void
 
   // ─── Content ────────────────────────────────────
@@ -193,6 +196,8 @@ export const useAppStore = create<AppState>()(
       // ─── Background audio ────────────────────────
       backgroundAudioMode: false,
       setBackgroundAudioMode: (enabled) => set({ backgroundAudioMode: enabled }),
+      keepPlayingLocked: true,
+      setKeepPlayingLocked: (on) => set({ keepPlayingLocked: on }),
 
       // ─── Content ────────────────────────────────
       hideShorts: true,
@@ -248,6 +253,7 @@ export const useAppStore = create<AppState>()(
         sponsorBlockEnabled:     state.sponsorBlockEnabled,
         sponsorBlockCategories:  state.sponsorBlockCategories,
         backgroundAudioMode:     state.backgroundAudioMode,
+        keepPlayingLocked:       state.keepPlayingLocked,
         hideShorts:              state.hideShorts,
         hideMembersOnly:         state.hideMembersOnly,
         autoplay:                state.autoplay,
