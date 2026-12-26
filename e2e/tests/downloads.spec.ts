@@ -109,14 +109,16 @@ test('a broken connection does not lose a download', tag, async ({ offlineApp })
 
 test('a download on the server shows the space, plays and is removed', tag, async ({ page }) => {
   const request = page.context().request
-  const stream = await api<{ title: string; uploader: string; thumbnailUrl: string; videoStreams: { url: string; quality: string; format: string; isVideoOnly: boolean }[] }>(
+  type Link = { url: string; quality: string; codec?: string | null }
+  const stream = await api<{ title: string; uploader: string; thumbnailUrl: string; videoStreams: Link[]; audioStreams: Link[] }>(
     request, 'GET', `/stream/${content.shortVideo}`)
-  // One file with picture and sound: nothing for the server to join
-  const video = stream.videoStreams.find(s => !s.isVideoOnly)
-  expect(video, 'no video with sound to download').toBeTruthy()
+  // Picture and sound come apart from YouTube: the server joins them into an MP4
+  const video = stream.videoStreams.find(s => s.codec?.startsWith('avc1'))
+  const audio = stream.audioStreams.find(s => s.codec?.startsWith('mp4a'))
+  expect(video && audio, 'no H.264 picture and AAC sound to download').toBeTruthy()
   const { id } = await api<{ id: number }>(request, 'POST', '/downloads', {
     videoId: content.shortVideo, title: stream.title, uploader: stream.uploader, thumbnailUrl: stream.thumbnailUrl,
-    streamUrl: video!.url, quality: video!.quality,
+    streamUrl: video!.url, audioStreamUrl: audio!.url, quality: video!.quality, forPhone: true,
   })
   await expect.poll(async () => (await api<{ status: string }>(request, 'GET', `/downloads/${id}`)).status,
     { message: 'the server did not finish', timeout: 90_000, intervals: [2000] }).toBe('COMPLETED')
