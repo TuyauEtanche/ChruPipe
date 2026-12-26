@@ -222,7 +222,8 @@ export default function Watch() {
   const shellClass = playerFullscreen ? 'fixed inset-0 z-[100] flex items-center justify-center bg-black' : 'relative'
   const boxClass = playerFullscreen
     ? 'relative h-full w-full bg-black'
-    : 'aspect-video bg-black rounded-xl overflow-hidden relative'
+    // The remote card is taller than a 16:9 box on a phone, so the box may not get lower than the card
+    : `aspect-video bg-black rounded-xl overflow-hidden relative${remoteActive && (showRemote || movedAway) ? ' w-full min-h-80' : ''}`
   if (!contentUrl) {
     return <ErrorMessage message="No video URL provided." />
   }
