@@ -1316,17 +1316,22 @@ export async function next(auto = false) {
   if (n < 0 && useAppStore.getState().autoplay && queue.length > 0 && kindOf(queue[queue.length - 1]) === 'music') {
     // Out of songs: add similar ones and keep going (never songs after an episode). A tap waits for them too:
     // quick taps reach the end before the last song has loaded and asked for them.
-    if (!auto) { prime(); wantPlay = true; set({ loading: true, error: null }) }
+    if (!auto) { prime(); wantPlay = true; set({ loading: true }) }
     const last = queue[index]
     const token = loadToken
     await extendWithRadio(queue[queue.length - 1].id)
+    const stillLoading = loadingToken === loadToken
     // Something else was started meanwhile: that is what plays now
-    if (get().index !== index || get().queue[index] !== last || (!auto && token !== loadToken)) return
-    n = nextIndex(get().queue.length, index, get().repeat, auto)
+    if (selectCurrentTrack(get()) !== last || (!auto && token !== loadToken)) {
+      if (!auto && !stillLoading) set({ loading: false })
+      return
+    }
+    // The last song may have moved, when others were removed or reordered
+    n = nextIndex(get().queue.length, get().index, get().repeat, auto)
     waited = true
     if (!auto && n < 0) {
       // Nowhere to go: the last song carries on, rather than be stopped for a request that found nothing
-      if (loadingToken !== loadToken) {
+      if (!stillLoading) {
         if (el().paused) wantPlay = false
         set({ loading: false })
       }
@@ -1345,7 +1350,7 @@ export async function next(auto = false) {
   if (!auto) prime()
   set({ index: n, resumeAt: 0 })
   const track = get().queue[n]
-  if (n === index && loadedId === track.id) {
+  if (!waited && n === index && loadedId === track.id) {
     // Repeat one
     endedAtRealEnd = null
     settleJump?.()

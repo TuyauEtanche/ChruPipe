@@ -249,6 +249,51 @@ describe('Next tapped past the last song before it has loaded', () => {
     expect(FakeAudio.last.paused).toBe(true)
   })
 
+  it('a song removed while waiting changes nothing: it still moves on, with no spinner left', async () => {
+    p.playTracks(songs, 4)
+    await settle()
+    await answerAll()
+    answerRadio([])
+    await settle()
+    void p.next()
+    p.removeFromQueue(0)
+    answerRadio([track('r0')])
+    await settle()
+    await answerAll()
+    FakeAudio.last.fire('playing')
+    expect(store.getState()).toMatchObject({ index: 4, playing: true, loading: false })
+    expect(FakeAudio.last.src).toBe('https://x/r0')
+  })
+
+  it('the spinner goes when the tap is overtaken by a list that plays', async () => {
+    p.playTracks(songs, 4)
+    await settle()
+    await answerAll()
+    answerRadio([])
+    await settle()
+    void p.next()
+    const waitingRadio = answerRadio
+    p.playTracks([track('n0'), track('n1')])
+    await settle()
+    await answerAll()
+    waitingRadio([])
+    await settle()
+    expect(store.getState()).toMatchObject({ index: 0, playing: true, loading: false })
+  })
+
+  it('keeps the error of a last song that failed when nothing similar is found', async () => {
+    p.playTracks(songs, 4)
+    await settle()
+    await answerAll()
+    answerRadio([])
+    await settle()
+    store.setState({ error: "Couldn't play this song" })
+    void p.next()
+    answerRadio([])
+    await settle()
+    expect(store.getState()).toMatchObject({ index: 4, error: "Couldn't play this song", loading: false })
+  })
+
   it('a list started while waiting is what plays', async () => {
     await tapPastTheEnd()
     p.playTracks([track('n0'), track('n1')])
