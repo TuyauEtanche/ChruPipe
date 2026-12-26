@@ -42,6 +42,8 @@ services:
     # Environment variables available inside the container.
     environment:
       - DATA_DIR=/app/data
+      # "dev" turns on the test result routes (issue #234)
+      - APP_ENV=${APP_ENV:-}
       - DOWNLOADS_DIR=/app/downloads
       - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-}
       # A different name per copy, so dev and production sign-ins don't clash

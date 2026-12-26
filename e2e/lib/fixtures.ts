@@ -167,9 +167,10 @@ export const test = base.extend<{ seen: Watch; newDevice: () => Promise<Page>; c
     if (testInfo.status === testInfo.expectedStatus) return
     await noteCalls(page, 'first device', testInfo)
     if (await page.locator('input[type="password"]').count().catch(() => 1)) return
-    const path = testInfo.outputPath('failure.png')
-    await page.screenshot({ path }).then(
-      () => testInfo.attachments.push({ name: 'screenshot', contentType: 'image/png', path }),
+    // Small: it is also sent to Dev's /dev-tests page
+    const path = testInfo.outputPath('failure.jpg')
+    await page.screenshot({ path, type: 'jpeg', quality: 60, scale: 'css' }).then(
+      () => testInfo.attachments.push({ name: 'screenshot', contentType: 'image/jpeg', path }),
       () => {},
     )
   },
