@@ -6,6 +6,11 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.76.15 — 2026-12-26
+
+- Nothing changes in how the app works: the video screens moved into their own
+  folder in the code (#108).
+
 ## 2.76.14 — 2026-12-26
 
 - With autoplay on, tapping Next quickly past the last song goes on to similar
