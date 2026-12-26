@@ -6,6 +6,14 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.82.5 — 2026-12-26
+
+- Fix: skipping in a video can no longer cost you the picture. When the browser
+  can't decode one spot, the video switches to another quality for a moment
+  (#271, #255).
+- Fix: when only the sound can be played, the video page now says so and offers
+  Try again.
+
 ## 2.82.4 — 2026-12-26
 
 - Fix: the iPhone's lock screen now shows Pause while a song plays after a

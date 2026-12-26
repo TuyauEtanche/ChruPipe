@@ -409,7 +409,21 @@ export default function Watch() {
 
         {hlsFallbackNotice && (
           <div role="status" className="mt-2 text-xs text-amber-400">
-            Adaptive playback is unavailable. Using a progressive stream.
+            {hlsFallbackNotice === 'progressive' ? 'Adaptive playback is unavailable. Using a progressive stream.' : (
+              <>
+                The picture can't be played right now. Only the sound is playing.{' '}
+                <button
+                  type="button"
+                  className="underline"
+                  onClick={() => {
+                    const video = videoRef.current
+                    void remoteTarget.reloadStream(video?.currentTime ?? 0, !video?.paused)
+                  }}
+                >
+                  Try again
+                </button>
+              </>
+            )}
           </div>
         )}
 

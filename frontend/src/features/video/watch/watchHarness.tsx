@@ -33,6 +33,7 @@ vi.mock('hls.js', () => {
     startLevel = -1
     currentLevel = -1
     nextLevel = -1
+    loadLevel = 0
     loadSource = vi.fn()
     attachMedia = vi.fn()
     destroy = vi.fn()
@@ -57,6 +58,8 @@ export interface FakeHls {
   audioTracks: unknown[]
   audioTrack: number
   currentLevel: number
+  loadLevel: number
+  nextLevel: number
   loadSource: ReturnType<typeof vi.fn>
   attachMedia: ReturnType<typeof vi.fn>
   destroy: ReturnType<typeof vi.fn>

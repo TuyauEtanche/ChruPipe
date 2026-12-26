@@ -18,6 +18,24 @@ import { findSoundPlaylist } from './soundPlaylist'
 import type { HlsQualityOption } from '../../../utils/playback'
 import type { StreamModel, StreamUrl } from '../../../types'
 
+/** Why the adaptive stream was given up: what plays instead has a picture, or is only the sound */
+export type FallbackNotice = 'progressive' | 'sound'
+
+/** After this much moving playback, an error is a new incident, and the chosen quality comes back */
+const RECOVERED_AFTER_SECONDS = 10
+
+/**
+ * The level to try when the one at [failing] can't be decoded: the next lower playable one, else the next higher.
+ * Another quality of the same video has its own segments, so a broken one is left behind (#271).
+ */
+function otherLevel(hls: Hls, failing: number): number | null {
+  const qualities = getPlayableHlsQualities(hls.levels.map((level, levelIndex) => ({ ...level, levelIndex })))
+  const height = hls.levels[failing]?.height
+  if (!height) return null
+  const found = [...qualities].reverse().find(q => q.height < height) ?? qualities.find(q => q.height > height)
+  return found?.levelIndex ?? null
+}
+
 type HlsAudioTrack = {
   id: number
   name: string
@@ -89,7 +107,7 @@ export function useWatchSource({ videoRef, stream, contentKey, reloadNonce, show
   const [selectedHlsQuality, setSelectedHlsQuality] = useState<number | 'auto'>('auto')
   const [hlsAudioTracks, setHlsAudioTracks] = useState<HlsAudioTrack[]>([])
   const [selectedHlsAudioTrack, setSelectedHlsAudioTrack] = useState<number | null>(null)
-  const [hlsFallbackNotice, setHlsFallbackNotice] = useState(false)
+  const [hlsFallbackNotice, setHlsFallbackNotice] = useState<FallbackNotice | null>(null)
   const [directPlaybackFallback, setDirectPlaybackFallback] = useState(false)
   const [mediaError, setMediaError] = useState(false)
   /** The HLS source is the video's sound alone (see soundPlaylist.ts) */
@@ -98,6 +116,14 @@ export function useWatchSource({ videoRef, stream, contentKey, reloadNonce, show
   const [findingSound, setFindingSound] = useState(false)
   /** Bumped by every choice of source, so a sound lookup that ends later is dropped */
   const sourceChoiceRef = useRef(0)
+  /** The quality level the person chose (-1: Auto), and whether another one is playing for the moment */
+  const chosenLevelRef = useRef(-1)
+  const steppedAsideRef = useRef(false)
+  /** A recovery put off because the sound was leading; done when the picture loads again */
+  const pendingRecoveryRef = useRef<(() => void) | null>(null)
+  const soundPlaylistRef = useRef(false)
+  soundPlaylistRef.current = soundPlaylist
+  const playSoundRef = useRef<(file: StreamUrl, languages: string[]) => Promise<void>>()
 
   const playbackSourceUrl = useMemo(() => {
     if (useHls && hlsSourceUrl) return hlsSourceUrl
@@ -143,20 +169,32 @@ export function useWatchSource({ videoRef, stream, contentKey, reloadNonce, show
     if (!stream) return
     keepPosition()
     // Read, not subscribed to: turning Audio only on must not rebuild the player before the sound is there
-    const fallback = useAppStore.getState().backgroundAudioMode
-      ? pickAudioStream(stream)
-      : pickProgressiveFallback(stream, preferredQualityRef.current)
+    const { backgroundAudioMode: soundOnly, audioLanguages: languages } = useAppStore.getState()
+    const file = soundOnly ? null : pickProgressiveFallback(stream, preferredQualityRef.current)
+    // YouTube often has no file with both picture and sound: then only the sound is left, and the page says so
+    const picture = file && stream.videoStreams.includes(file) ? file : null
+    const sound = picture ? null : pickAudioStream(stream, languages)
 
     sourceChoiceRef.current++
-    setSelectedStream(fallback)
-    setSoundPlaylist(false)
-    setUseHls(false)
-    setHlsSourceUrl(null)
     setHlsQualities([])
     setHlsAudioTracks([])
     setSelectedHlsAudioTrack(null)
     setSelectedHlsQuality('auto')
-    setHlsFallbackNotice(true)
+    setHlsFallbackNotice(picture || soundOnly ? 'progressive' : 'sound')
+
+    // Not again when it is YouTube's HLS sound that failed: then its plain file
+    if (!picture && sound && !soundPlaylistRef.current) {
+      applySource({ stream: null, useHls: false, hlsUrl: null })
+      setFindingSound(true)
+      void playSoundRef.current?.(sound, languages)
+      return
+    }
+
+    const fallback = picture ?? sound
+    setSelectedStream(fallback)
+    setSoundPlaylist(false)
+    setUseHls(false)
+    setHlsSourceUrl(null)
     if (!fallback) setMediaError(true)
   }, [stream])
 
@@ -201,6 +239,8 @@ export function useWatchSource({ videoRef, stream, contentKey, reloadNonce, show
     }
   }
 
+  playSoundRef.current = playSound
+
   // ─────────────────────────────────────────────────────────
   // On stream load: pick best quality stream + restore resume position
   // ─────────────────────────────────────────────────────────
@@ -211,7 +251,7 @@ export function useWatchSource({ videoRef, stream, contentKey, reloadNonce, show
 
     // Read, not subscribed to: the Audio only button switches the stream itself and keeps the position
     const { backgroundAudioMode: soundOnly, audioLanguages: languages } = useAppStore.getState()
-    setHlsFallbackNotice(false)
+    setHlsFallbackNotice(null)
     const sound = soundOnly ? pickAudioStream(stream, languages) : null
     if (sound) {
       applySource({ stream: null, useHls: false, hlsUrl: null })
@@ -246,6 +286,46 @@ export function useWatchSource({ videoRef, stream, contentKey, reloadNonce, show
     hlsRef.current = hls
     let networkRecoveryAttempts = 0
     let mediaRecoveryAttempts = 0
+    chosenLevelRef.current = -1
+    steppedAsideRef.current = false
+    pendingRecoveryRef.current = null
+
+    // Playback that goes on for a while ends an incident. Time that moves counts: not paused, buffering or a jump
+    let moved = 0
+    let lastTime: number | null = null
+    let wantsPlay = mayStart()
+    const onPlay = () => { wantsPlay = true }
+    // The browser also pauses a video it can no longer decode: that says nothing about what the person wants
+    const onPause = () => { if (!video.error) wantsPlay = false }
+    const onSeeking = () => { lastTime = null }
+    const onTimeUpdate = () => {
+      const step = lastTime === null || video.paused ? 0 : video.currentTime - lastTime
+      lastTime = video.currentTime
+      if (step <= 0 || step > 2) return
+      moved += step
+      if (moved < RECOVERED_AFTER_SECONDS) return
+      networkRecoveryAttempts = 0
+      mediaRecoveryAttempts = 0
+      if (!steppedAsideRef.current) return
+      steppedAsideRef.current = false
+      // nextLevel: the change happens where a segment starts
+      hls.nextLevel = chosenLevelRef.current
+      musicLog('video: back to the chosen quality')
+    }
+    video.addEventListener('play', onPlay)
+    video.addEventListener('pause', onPause)
+    video.addEventListener('seeking', onSeeking)
+    video.addEventListener('timeupdate', onTimeUpdate)
+
+    const recoverMedia = (level: number | null) => {
+      setMediaError(false)
+      video.autoplay = wantsPlay && mayStart()
+      if (level !== null) {
+        hls.loadLevel = level
+        steppedAsideRef.current = true
+      }
+      hls.recoverMediaError()
+    }
     let preferredAudioTrackSelected = false
 
     const updateAudioTracks = (tracks: typeof hls.audioTracks) => {
@@ -308,6 +388,7 @@ export function useWatchSource({ videoRef, stream, contentKey, reloadNonce, show
             ?? qualities[0].height
 
           applyHlsQuality(hls, preferredLevelIndex)
+          chosenLevelRef.current = preferredLevelIndex
           setSelectedHlsQuality(preferredHeight)
         }
       }
@@ -316,18 +397,43 @@ export function useWatchSource({ videoRef, stream, contentKey, reloadNonce, show
     })
     hls.on(Hls.Events.ERROR, (_event, data) => {
       if (!data.fatal) return
+      moved = 0
+      lastTime = null
+      const failing = data.frag?.level ?? (hls.currentLevel >= 0 ? hls.currentLevel : hls.loadLevel)
+      const said = (step: string) => musicLog('video: playback error', {
+        type: data.type, details: data.details, at: Math.round(video.currentTime),
+        height: hls.levels[failing]?.height, step,
+      })
 
       if (data.type === Hls.ErrorTypes.NETWORK_ERROR && networkRecoveryAttempts === 0) {
         networkRecoveryAttempts += 1
+        said('load again')
         hls.startLoad()
+        return
+      }
+      if (data.type === Hls.ErrorTypes.MEDIA_ERROR && leadingRef.current) {
+        // The sound is playing by itself: nothing may load or start here until the picture is wanted again
+        said('wait for the picture')
+        pendingRecoveryRef.current = () => recoverMedia(null)
         return
       }
       if (data.type === Hls.ErrorTypes.MEDIA_ERROR && mediaRecoveryAttempts === 0) {
         mediaRecoveryAttempts += 1
-        hls.recoverMediaError()
+        said('rebuild')
+        recoverMedia(null)
         return
       }
+      if (data.type === Hls.ErrorTypes.MEDIA_ERROR && mediaRecoveryAttempts === 1 && !soundPlaylist) {
+        const other = otherLevel(hls, failing)
+        if (other !== null) {
+          mediaRecoveryAttempts += 1
+          said(`change to ${hls.levels[other].height}p`)
+          recoverMedia(other)
+          return
+        }
+      }
 
+      said('give up')
       fallbackFromHls()
     })
 
@@ -336,6 +442,10 @@ export function useWatchSource({ videoRef, stream, contentKey, reloadNonce, show
     hls.attachMedia(video)
 
     return () => {
+      video.removeEventListener('play', onPlay)
+      video.removeEventListener('pause', onPause)
+      video.removeEventListener('seeking', onSeeking)
+      video.removeEventListener('timeupdate', onTimeUpdate)
       if (hlsRef.current === hls) hlsRef.current = null
       hls.destroy()
       // hls.js turns AirPlay off on iPhone; the next source on this element may be able to use it
@@ -388,6 +498,8 @@ export function useWatchSource({ videoRef, stream, contentKey, reloadNonce, show
   const startLoad = useCallback((position?: number) => {
     const hls = hlsRef.current
     if (!hls) return
+    pendingRecoveryRef.current?.()
+    pendingRecoveryRef.current = null
     if (position === undefined) { hls.startLoad(); return }
     // One that hasn't read its playlist yet ignores the argument and takes this
     hls.config.startPosition = position
@@ -413,6 +525,9 @@ export function useWatchSource({ videoRef, stream, contentKey, reloadNonce, show
   /** A quality of the adaptive stream, or Auto */
   const chooseHlsQuality = (choice: HlsQualityOption | 'auto') => {
     applyHlsQuality(hlsRef.current, choice === 'auto' ? 'auto' : choice.levelIndex)
+    // The person's choice wins over the one waiting to come back
+    chosenLevelRef.current = choice === 'auto' ? -1 : choice.levelIndex
+    steppedAsideRef.current = false
     setSelectedHlsQuality(choice === 'auto' ? 'auto' : choice.height)
     setPreferredQuality(choice === 'auto' ? 'auto' : `${choice.height}p`)
   }
