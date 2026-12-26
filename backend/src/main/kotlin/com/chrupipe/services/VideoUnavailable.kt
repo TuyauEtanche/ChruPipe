@@ -14,7 +14,7 @@ class VideoUnavailableException(message: String, cause: Throwable) : IllegalArgu
  * ChruPipe itself ("try again later", "not available on this app"), where trying other videos makes things worse.
  */
 private val GONE = Regex(
-    """^Got error (UNPLAYABLE|ERROR): "(This video is (not available|unavailable)|Video unavailable|This video has been removed)""",
+    """^Got error (UNPLAYABLE|ERROR): "(This video is (not available|unavailable)|This video has been removed)""",
 )
 
 /** The reason to show when the extractor says the video itself is restricted, or null for any other failure */

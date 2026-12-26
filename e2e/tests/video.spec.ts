@@ -17,16 +17,19 @@ test('a video plays, changes quality and keeps its place', async ({ page }) => {
   expect(after.time, 'jumped after the quality change').toBeLessThan(before.time + 45)
 })
 
-// The one test that goes on to YouTube's own first suggestion. YouTube offering a video that it then refuses is
-// not the app failing to move on (#267 is that the app stops there), so that one case reads "not checked".
+// The one test that goes on to YouTube's own suggestions. The app passes over unavailable ones, three tried in all
+// (#267), so only YouTube offering three that it then refuses reads "not checked".
 test('Up next starts the next video', async ({ page, seen }) => {
+  const unavailable = new Set<string>()
   page.on('response', async response => {
     // The app asks for a video by its id, or by its address: /api/stream?url=…
     const { pathname, searchParams } = new URL(response.url())
     const id = searchParams.get('url')?.match(/[?&]v=([^&]+)/)?.[1] ?? pathname.match(/\/api\/stream\/([^/]+)$/)?.[1]
     if (!pathname.startsWith('/api/stream') || !id || id === content.video || response.status() !== 400) return
     const answer = await response.text().catch(() => '')
-    if (/Failed to extract stream.*\b(not available|unavailable)\b/is.test(answer)) seen.youtube.push(`the suggested video ${id} is unavailable`)
+    if (!answer.includes('"video_unavailable"')) return
+    unavailable.add(id)
+    if (unavailable.size === 3) seen.youtube.push(`three suggested videos are unavailable: ${[...unavailable].join(', ')}`)
   })
   await page.goto(`/watch/${content.video}`)
   await expectPlaying(page, { video: true })
