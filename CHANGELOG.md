@@ -6,6 +6,13 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.82.2 — 2026-12-26
+
+- Fix: a video added with Play next could turn the whole screen black instead of
+  starting, when the phone was busy at that moment (#284).
+- If the app ever fails that way again, it says so and offers to reload, instead
+  of leaving a black screen. The error is kept in the player log.
+
 ## 2.82.0 — 2026-12-26
 
 - On iPhone, when a video ends with the phone locked, the next one now starts as

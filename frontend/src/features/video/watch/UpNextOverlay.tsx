@@ -1,5 +1,5 @@
 /** "Up next" over the player when a video ends: plays the next one after 5 seconds */
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Play, X } from 'lucide-react'
 import type { UpNext } from '../queue/queue'
 
@@ -17,6 +17,13 @@ export default function UpNextOverlay({ next, onPlay, onCancel, waitWhileHidden 
   const [left, setLeft] = useState(COUNTDOWN)
   const [hidden, setHidden] = useState(() => document.visibilityState === 'hidden')
   const waiting = hidden && waitWhileHidden()
+  // Only once: a busy page can draw this again, with a new onPlay, before it is gone (#284)
+  const playedRef = useRef(false)
+  const play = () => {
+    if (playedRef.current) return
+    playedRef.current = true
+    onPlay()
+  }
 
   useEffect(() => {
     const onVisibility = () => setHidden(document.visibilityState === 'hidden')
@@ -26,7 +33,7 @@ export default function UpNextOverlay({ next, onPlay, onCancel, waitWhileHidden 
 
   useEffect(() => {
     if (waiting) { setLeft(COUNTDOWN); return }
-    if (left <= 0) { onPlay(); return }
+    if (left <= 0) { play(); return }
     const timer = setTimeout(() => setLeft(n => n - 1), 1000)
     return () => clearTimeout(timer)
   }, [left, onPlay, waiting])
@@ -46,7 +53,7 @@ export default function UpNextOverlay({ next, onPlay, onCancel, waitWhileHidden 
           <button onClick={onCancel} className="flex items-center gap-1.5 rounded-full bg-white/15 hover:bg-white/25 px-4 py-2 text-sm">
             <X size={16} /> Cancel
           </button>
-          <button onClick={onPlay} className="flex items-center gap-1.5 rounded-full bg-white text-black px-4 py-2 text-sm font-semibold">
+          <button onClick={play} className="flex items-center gap-1.5 rounded-full bg-white text-black px-4 py-2 text-sm font-semibold">
             <Play size={16} fill="currentColor" /> Play now
           </button>
         </div>
