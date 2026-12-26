@@ -94,4 +94,14 @@ export const CHECKS: Check[] = [
     steps: ['Play the video and show its controls.'],
     expect: 'No picture in picture button, neither in our controls nor in the player\'s own.',
   },
+  {
+    id: 'field-no-zoom', revision: 1, issue: 277, where: 'home-screen app', open: '/admin/profiles',
+    title: 'Typing in a field doesn\'t zoom the page in',
+    steps: [
+      'Open the Tests profile.',
+      'Tap the GB field.',
+      'Close the keyboard.',
+    ],
+    expect: 'The page doesn\'t zoom in, and nothing is cut off at the sides.',
+  },
 ]
