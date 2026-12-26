@@ -34,10 +34,11 @@ export const CHECKS: Check[] = [
     id: 'audio-only-next', revision: 1, issue: 241, where: 'either', open: LONG_VIDEO,
     title: 'Audio only: the next video starts by itself',
     steps: [
-      'Play the video and tap Audio only.',
+      'Play the video. Open the ⋮ of a suggested video and tap Play next.',
+      'Tap Audio only.',
       'Drag to a few seconds before the end and wait.',
     ],
-    expect: 'The next video starts by itself, with sound.',
+    expect: 'The next video starts by itself, with sound. If it says "This video is not available", tap Skip, not Fail.',
   },
   {
     id: 'lock-screen-video', revision: 1, issue: 258, where: 'home-screen app', open: '/music',
