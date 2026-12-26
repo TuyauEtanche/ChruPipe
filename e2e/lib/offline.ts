@@ -1,6 +1,7 @@
 /**
  * The app as it can open with no connection. A browser gives a service worker only to a secure address, and
- * Dev's local one is plain http, so these tests reach it through a relay on localhost, which counts as secure.
+ * Dev's local one is plain http, so these tests reach it through a relay on 127.0.0.1, which counts as secure
+ * (Dev's origin rules allow that address and refuse a "localhost" one).
  */
 import { connect, createServer, type Socket } from 'node:net'
 import type { AddressInfo } from 'node:net'
@@ -22,7 +23,7 @@ async function relayToDev() {
   })
   await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
   return {
-    url: `http://localhost:${(server.address() as AddressInfo).port}`,
+    url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
     close: () => {
       for (const socket of open) socket.destroy()
       return new Promise<void>(resolve => server.close(() => resolve()))

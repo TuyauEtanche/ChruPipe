@@ -131,12 +131,10 @@ export async function reset(request: APIRequestContext) {
   // The sides are the profile's own setting: only Videos and Music unless a test turns Archive on
   const { user } = await api<{ user: { enabledSides?: string[] } }>(request, 'GET', '/auth/status')
   if (user.enabledSides?.includes('archive')) await api(request, 'PUT', '/profile/sides/archive', { enabled: false })
-  // Copies on the server count against the profile's space, so none may stay
-  const downloads = await api<{ id: number }[]>(request, 'GET', '/downloads')
-  for (const download of downloads) await api(request, 'DELETE', `/downloads/${download.id}`)
-  if (downloads.length) {
-    const { usedBytes } = await api<{ usedBytes: number }>(request, 'GET', '/downloads/usage')
-    if (usedBytes !== 0) throw new Error(`${usedBytes} bytes stay used after deleting every download`)
+  // Copies on the server count against the profile's space, so none may stay. (Copies made for a phone are not
+  // listed: the app deletes them once it has them, and the server a day later.)
+  for (const download of await api<{ id: number }[]>(request, 'GET', '/downloads')) {
+    await api(request, 'DELETE', `/downloads/${download.id}`)
   }
   await api(request, 'POST', '/podcasts/progress/clear', {})
   await api(request, 'POST', '/podcasts/history/clear', {})

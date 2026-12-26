@@ -12,12 +12,15 @@ const GIGABYTE = 1024 ** 3
 const usage = (request: APIRequestContext) =>
   api<{ canDownload: boolean; usedBytes: number; quotaBytes: number | null }>(request, 'GET', '/downloads/usage')
 
-/** The server keeps no copy: nothing listed, nothing counted */
-async function expectNothingOnServer(request: APIRequestContext) {
+/**
+ * The test leaves no copy on the server: nothing listed, and the space used is back to what it was before. Not
+ * simply 0: a copy an earlier, cut-off run had made for a phone stays unlisted for a day.
+ */
+async function expectNothingLeft(request: APIRequestContext, before: number) {
   await expect.poll(async () => ({
     listed: (await api<unknown[]>(request, 'GET', '/downloads')).length,
     used: (await usage(request)).usedBytes,
-  }), { message: 'a copy stays on the server', timeout: 60_000, intervals: [2000] }).toEqual({ listed: 0, used: 0 })
+  }), { message: 'a copy stays on the server', timeout: 60_000, intervals: [2000] }).toEqual({ listed: 0, used: before })
 }
 
 /** "On this device" folds its categories: opens one */
@@ -71,9 +74,10 @@ async function playsSaved(page: Page, title: string) {
 
 test('a saved video plays with no connection, and no copy stays on the server', tag, async ({ offlineApp, context }) => {
   const { page } = offlineApp
+  const before = (await usage(context.request)).usedBytes
   const title = await saveShortVideo(page)
   await expect(saved(page)).toBeVisible({ timeout: 110_000 })
-  await expectNothingOnServer(context.request)
+  await expectNothingLeft(context.request, before)
 
   const offline = await offlineApp.goOffline()
   await expect(page.getByRole('status').filter({ hasText: "You're offline." })).toBeVisible()
@@ -111,6 +115,7 @@ test('a broken connection does not lose a download', tag, async ({ offlineApp })
 
 test('a download on the server shows the space, plays and is removed', tag, async ({ page }) => {
   const request = page.context().request
+  const before = (await usage(request)).usedBytes
   type Link = { url: string; quality: string; codec?: string | null }
   const stream = await api<{ title: string; uploader: string; thumbnailUrl: string; videoStreams: Link[]; audioStreams: Link[] }>(
     request, 'GET', `/stream/${content.shortVideo}`)
@@ -127,7 +132,7 @@ test('a download on the server shows the space, plays and is removed', tag, asyn
     { message: 'the server did not finish', timeout: 90_000, intervals: [2000] }).toBe('COMPLETED')
 
   const { usedBytes, quotaBytes } = await usage(request)
-  expect(usedBytes).toBeGreaterThan(0)
+  expect(usedBytes).toBeGreaterThan(before)
   expect(quotaBytes, 'the test profile needs a limit of at most 1 GB').not.toBeNull()
   expect(quotaBytes!).toBeLessThanOrEqual(GIGABYTE)
   await page.goto('/downloads')
@@ -137,5 +142,5 @@ test('a download on the server shows the space, plays and is removed', tag, asyn
   await page.goto('/downloads')
   await page.getByRole('button', { name: `Remove download: ${stream.title}` }).click()
   await expect(page.getByText('No downloads yet')).toBeVisible()
-  await expectNothingOnServer(request)
+  await expectNothingLeft(request, before)
 })
