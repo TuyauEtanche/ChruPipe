@@ -11,12 +11,16 @@ package com.chrupipe.plugins
 
 import com.chrupipe.features.archive.archiveHlsRoutes
 import com.chrupipe.features.archive.archiveRoutes
+import com.chrupipe.features.devtests.DevTestStore
+import com.chrupipe.features.devtests.devTestRoutes
+import com.chrupipe.features.devtests.devTestsFromEnvironment
 import com.chrupipe.features.download.downloadRoutes
 import com.chrupipe.features.podcast.podcastRoutes
 import com.chrupipe.routes.*
 import com.chrupipe.util.Sides
 import io.ktor.server.application.*
 import io.ktor.server.routing.*
+import java.io.File
 import com.chrupipe.features.music.musicRoutes
 import com.chrupipe.features.library.historyRoutes
 import com.chrupipe.features.library.playlistRoutes
@@ -34,7 +38,8 @@ import com.chrupipe.features.video.streamRoutes
 import com.chrupipe.features.video.trendingRoutes
 import com.chrupipe.features.video.youtubePlaylistRoutes
 
-fun Application.configureRouting() {
+/** @param devTests where the development copy keeps test results; null leaves those routes out */
+fun Application.configureRouting(devTests: (() -> File)? = devTestsFromEnvironment()) {
     routing {
         // Refuse state-changing requests that didn't come from the app itself
         requireCsrfHeader()
@@ -82,6 +87,7 @@ fun Application.configureRouting() {
                 archiveRoutes()  // /archive — streamer VOD archives, only for profiles that turned it on
             }
             pairingApproveRoutes() // POST /pair/approve — sign a TV or console in by its code
+            if (devTests != null) devTestRoutes(DevTestStore(devTests)) // /dev-tests — Dev only
         }
     }
 }

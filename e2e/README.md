@@ -12,7 +12,7 @@ Once, on the server, in the Dev checkout: `./deploy/run-e2e.sh --setup`. It asks
 - `sudo ./deploy/install-e2e.sh`: check every 5 minutes (`--uninstall` removes it).
 - From another checkout: `CHRUPIPE_E2E_DEV_DIR=/path/to/dev/checkout ./deploy/run-e2e.sh --now`. It tests with that checkout's tests, so the automatic run still happens afterwards.
 
-Results: `~/.local/state/chrupipe-e2e/<time>-<commit>/` (`result.json`, `summary.txt`, screenshots of failures, logs). The newest 10 are kept. A test is `passed`, `passed on retry`, `failed`, `not checked` (Dev answered that YouTube refused or timed out) or `known failure` (an open issue breaks one marked assertion; never counted as passed).
+Results: `~/.local/state/chrupipe-e2e/<time>-<commit>/` (`result.json`, `summary.txt`, screenshots of failures, logs). The newest 10 are kept. Each result and its failure screenshots are also posted to Dev, where an admin reads them under Settings > About > Tests; from another checkout only with `--upload`. A test is `passed`, `passed on retry`, `failed`, `not checked` (Dev answered that YouTube refused or timed out) or `known failure` (an open issue breaks one marked assertion; never counted as passed).
 
 To mark such an assertion, wrap it in `knownFailure(testInfo, issue, ...)` (`lib/fixtures.ts`) and end the test if it returns false. The PR that fixes the issue removes the mark and needs a run against Dev, because what follows has not run until then.
 

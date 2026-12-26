@@ -5,6 +5,7 @@ import argparse
 import datetime
 import json
 import re
+import shutil
 import sys
 from pathlib import Path
 
@@ -13,6 +14,9 @@ KNOWN = "known failure"
 OUTCOMES = (PASSED, RETRIED, FAILED, NOT_CHECKED, KNOWN)
 # The one folder the test container can write to
 FILES = "files"
+# Dev's limits for one run's pictures (features/devtests)
+MAX_SCREENSHOTS = 10
+MAX_SCREENSHOT_BYTES = 500 * 1024
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
 
 
@@ -127,6 +131,21 @@ def summary(result):
     return "\n".join(lines)
 
 
+def prepare_upload(run_dir, target):
+    """What the runner posts to Dev: result.json with each screenshot as a number, and the pictures it may send"""
+    result = json.loads((run_dir / "result.json").read_text())
+    target.mkdir(parents=True, exist_ok=True)
+    count = 0
+    for test in result["tests"]:
+        path, test["screenshot"] = test.get("screenshot"), None
+        file = path and count < MAX_SCREENSHOTS and inside(run_dir, path.removeprefix(FILES + "/"))
+        if file and file.stat().st_size <= MAX_SCREENSHOT_BYTES:
+            shutil.copyfile(file, target / f"{count}.jpg")
+            test["screenshot"] = count
+            count += 1
+    (target / "result.json").write_text(json.dumps(result) + "\n")
+
+
 def session_secrets(path):
     if not path:
         return []
@@ -143,6 +162,9 @@ def main(argv=None):
         for line in sys.stdin:
             sys.stdout.write(redact(line, secrets))
             sys.stdout.flush()
+        return
+    if argv[:1] == ["--prepare-upload"]:
+        prepare_upload(Path(argv[1]), Path(argv[2]))
         return
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", required=True)

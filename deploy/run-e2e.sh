@@ -6,6 +6,9 @@
 #   ./deploy/run-e2e.sh           runs only if Dev was updated since the last tested commit
 #   ./deploy/run-e2e.sh --now     runs regardless
 #
+# The result is also posted to Dev (its /dev-tests page). From another checkout than the one
+# Dev is deployed from, only with --upload.
+#
 # Exit 0 when the run happened, whatever the tests said. The password is never on a
 # command line, in the journal or in a result, and never enters the test container:
 # this script signs in, hands the container the session only, and signs out.
@@ -18,7 +21,8 @@
 
 image="chrupipe-e2e"
 keep_runs=10
-work="" api_url="" jar="" signed_in=false container=""
+usage="usage: run-e2e.sh [--setup|--now] [--upload]"
+work="" api_url="" jar="" signed_in=false container="" upload=false
 
 die() { echo "run-e2e: $*" >&2; exit 1; }
 
@@ -28,12 +32,12 @@ cleanup() {
   if [[ -n "$work" ]]; then rm -rf "$work"; fi
 }
 
-# api METHOD PATH: the request body comes from stdin, the reply goes to $work/reply; prints the status
+# api METHOD PATH [TYPE]: the request body comes from stdin, the reply goes to $work/reply; prints the status
 api() {
   local code
   # On a lost connection curl prints a status of its own and fails: keep just one
   code="$(curl -sS --max-time 20 -o "$work/reply" -w '%{http_code}' -b "$jar" -c "$jar" \
-    -H 'X-Requested-With: ChruPipe' -H 'Content-Type: application/json' \
+    -H 'X-Requested-With: ChruPipe' -H "Content-Type: ${3:-application/json}" \
     -X "$1" --data-binary @- "$api_url$2" 2>/dev/null)" || code=000
   echo "$code"
 }
@@ -116,7 +120,26 @@ failed_run() {
     --start "$start" --failure "$1" "$2"
 }
 
+# The files in the run folder stay the record: a failed upload only says so
+upload_run() {
+  local status id n
+  python3 -I "$repo_dir/deploy/e2e-result.py" --prepare-upload "$run_dir" "$work/upload" || { echo "Upload to Dev failed: no upload was prepared."; return 0; }
+  status="$(api POST /api/dev-tests/runs <"$work/upload/result.json")"
+  if [[ "$status" != 201 ]]; then
+    echo "Upload to Dev failed (HTTP $status)."
+    return 0
+  fi
+  id="$(json_get id)"
+  [[ "$id" =~ ^[0-9A-Za-z-]+$ ]] || { echo "Upload to Dev failed: no run id in the reply."; return 0; }
+  for n in 0 1 2 3 4 5 6 7 8 9; do
+    [[ -f "$work/upload/$n.jpg" ]] || continue
+    status="$(api POST "/api/dev-tests/runs/$id/screenshots/$n" image/jpeg <"$work/upload/$n.jpg")"
+    [[ "$status" == 204 ]] || echo "Upload of screenshot $n failed (HTTP $status)."
+  done
+}
+
 finish_run() {
+  if [[ "$signed_in" == true ]] && { [[ "$upload" == true ]] || [[ "$repo_dir" -ef "$dev_dir" ]]; }; then upload_run; fi
   # Another checkout tests with its own tests: the automatic run with the merged ones must still happen
   if [[ "$repo_dir" -ef "$dev_dir" ]]; then echo "$commit" >"$state_dir/last-tested"; fi
   # Run folders start with a UTC time, so names sort by age
@@ -236,11 +259,14 @@ PY
 main() {
   set -euo pipefail
   umask 077
-  local mode="${1:-}"
-  case "$mode" in
-    "" | --now | --setup) ;;
-    *) die "usage: run-e2e.sh [--setup|--now]" ;;
-  esac
+  local mode="" arg
+  for arg in "$@"; do
+    case "$arg" in
+      --upload) upload=true ;;
+      --now | --setup) [[ -z "$mode" ]] || die "$usage"; mode="$arg" ;;
+      *) die "$usage" ;;
+    esac
+  done
   repo_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
   dev_dir="${CHRUPIPE_E2E_DEV_DIR:-$repo_dir}"
   config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/chrupipe-e2e"
