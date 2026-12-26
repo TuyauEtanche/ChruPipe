@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createSyncedValues, RETRY_AFTER_FAILURE_MS, SEND_DELAY_MS, type SyncedApi } from './syncedValues'
+import { createSyncedValues, RETRY_AFTER_FAILURE_MS, SEND_DELAY_MS, SYNCED, type SyncedApi } from './syncedValues'
 
 const NAME = 'playback.together'
 const failure = (status: number) => Object.assign(new Error(`HTTP ${status}`), { response: { status } })
@@ -276,6 +276,20 @@ describe('synced values', () => {
       await settle()
       expect(server.rows.get(1)?.value).toBe('one')
       expect(values.get(NAME)).toBe('one')
+    }
+  })
+
+  it('counts a list as sent, though storage hands back a copy of it', async () => {
+    const keys = SYNCED as unknown as Record<string, (value: unknown) => boolean>
+    keys['test.list'] = value => Array.isArray(value)
+    try {
+      const values = await bound()
+      values.set('test.list' as never, ['a'] as never)
+      await settle()
+      await values.run()
+      expect(server.puts).toHaveLength(1)
+    } finally {
+      delete keys['test.list']
     }
   })
 

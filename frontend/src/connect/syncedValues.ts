@@ -40,7 +40,9 @@ const storageKey = (userId: number) => `chrupipe-synced:user-${userId}`
 const emptyStored = (): Stored => ({ known: {}, pending: {} })
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 const isListed = (name: string): name is SyncedName => Object.prototype.hasOwnProperty.call(SYNCED, name)
-const sameChange = (a: Change | undefined, b: Change) => a !== undefined && a.changedAt === b.changedAt && a.value === b.value
+// By JSON text: storage is read again between a send and its answer, so a list or object is never the same one
+const sameChange = (a: Change | undefined, b: Change) =>
+  a !== undefined && a.changedAt === b.changedAt && JSON.stringify(a.value) === JSON.stringify(b.value)
 
 const defaultTimers: SyncedTimers = {
   schedule: (run, ms) => setTimeout(run, ms),
