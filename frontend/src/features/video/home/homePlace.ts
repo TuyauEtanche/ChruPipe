@@ -19,7 +19,6 @@ export interface HomePlace {
   userId: number
   /** Pages loaded */
   pages: number
-  recency: string
   /** First video on screen, and how far its top is from the top of the view */
   videoId: string
   /** Where it was in the list, used if it has left the list since */
@@ -45,7 +44,7 @@ export function readPlace(userId: number, storage: Storage = sessionStorage): Ho
       || typeof p.pages !== 'number' || typeof p.index !== 'number') return null
     return {
       userId, videoId: p.videoId, index: p.index, offset: p.offset,
-      pages: Math.min(p.pages, MAX_PAGES), recency: String(p.recency),
+      pages: Math.min(p.pages, MAX_PAGES),
     }
   } catch {
     return null

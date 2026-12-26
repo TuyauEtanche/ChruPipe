@@ -13,7 +13,7 @@
 
 import { chipClass } from '../../../components/ui/chip'
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { Shuffle } from 'lucide-react'
 import { extractorApi, servicesApi } from '../../../api/client'
@@ -28,7 +28,6 @@ import type { VideoModel } from '../../../types'
 export default function Popular() {
   // Active service tab — defaults to YouTube
   const [activeService, setActiveService] = useState('youtube')
-  const navigate = useNavigate()
   const { seed, reshuffle } = usePopularSeed()
   const hide = useHideChannel()
   const unhide = useUnhideChannel()
@@ -75,7 +74,7 @@ export default function Popular() {
     <div className="p-6">
 
       {/* Home's chips, with Popular selected */}
-      <HomeChips selected="popular" onPick={recency => navigate('/', { state: { recency } })} className="-mt-2 mb-4" />
+      <HomeChips selected="popular" className="-mt-2 mb-4" />
 
       {/* Service tab bar */}
       {trendingServices.length > 1 && (

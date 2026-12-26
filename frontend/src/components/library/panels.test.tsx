@@ -50,7 +50,13 @@ describe('the top bar', () => {
     expect(html).toContain('value="bath"')
   })
 
+  it('the only chips are All and Popular', () => {
+    const chips = render(<HomeChips selected="all" />)
+    expect([...chips.matchAll(/href="([^"]*)"/g)].map(m => m[1])).toEqual(['/', '/popular'])
+    expect(chips).not.toContain('<button')
+  })
+
   it('Popular is a chip on computers too', () => {
-    expect(render(<HomeChips selected="all" onPick={() => {}} />)).not.toContain('md:hidden')
+    expect(render(<HomeChips selected="all" />)).not.toContain('md:hidden')
   })
 })
