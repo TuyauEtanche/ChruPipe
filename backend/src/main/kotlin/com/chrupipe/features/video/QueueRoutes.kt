@@ -2,9 +2,9 @@ package com.chrupipe.features.video
 
 import com.chrupipe.features.video.repository.QueueRepository
 import com.chrupipe.routes.userId
-import com.chrupipe.services.ConnectCommand
-import com.chrupipe.services.ConnectVideo
-import com.chrupipe.services.PlaybackHub
+import com.chrupipe.connect.ConnectCommand
+import com.chrupipe.connect.ConnectVideo
+import com.chrupipe.connect.PlaybackHub
 import io.ktor.http.*
 import io.ktor.server.application.*
 import io.ktor.server.request.*

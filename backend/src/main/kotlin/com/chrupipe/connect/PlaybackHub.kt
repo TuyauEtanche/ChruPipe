@@ -1,4 +1,4 @@
-package com.chrupipe.services
+package com.chrupipe.connect
 
 import com.chrupipe.features.video.repository.QueueItem
 import com.chrupipe.features.video.repository.QueueRepository

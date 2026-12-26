@@ -1,7 +1,7 @@
 package com.chrupipe
 
-import com.chrupipe.services.*
-import com.chrupipe.services.PlaybackHub.Result
+import com.chrupipe.connect.*
+import com.chrupipe.connect.PlaybackHub.Result
 import io.ktor.client.request.*
 import io.ktor.client.statement.*
 import io.ktor.http.*
