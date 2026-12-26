@@ -90,6 +90,8 @@ test('a saved video plays with no connection, and no copy stays on the server', 
   await page.goto('/offline')
   page.on('dialog', dialog => void dialog.accept())
   await page.getByRole('button', { name: `Remove ${title} from this device` }).click()
+  // Removing takes a moment: reload only once it has left the screen
+  await expect(saved(page)).toBeHidden()
   await page.reload()
   await expect(page.getByText('Nothing saved yet')).toBeVisible()
 })
