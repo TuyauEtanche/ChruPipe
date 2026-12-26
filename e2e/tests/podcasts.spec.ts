@@ -15,14 +15,13 @@ async function follow(page: Page) {
 
 test('a show found by search is followed, listed and unfollowed', tag, async ({ page }) => {
   await page.goto(`/music/search?q=${encodeURIComponent("Dolly Parton's America")}&type=podcasts`)
-  await expect(page.getByRole('button', { name: 'Follow', exact: true }).first()).toBeVisible({ timeout: 60_000 })
-  await page.getByRole('main').getByText(showName).first().click()
-  const title = await page.getByRole('heading', { level: 1 }).innerText({ timeout: 60_000 })
-  await page.getByRole('button', { name: 'Follow', exact: true }).click()
-  await expect(page.getByRole('button', { name: 'Following' })).toBeVisible()
+  // Several shows share the name: whichever is listed first is the one followed
+  await page.getByRole('main').getByRole('button', { name: 'Follow', exact: true }).first().click({ timeout: 60_000 })
+  await expect(page.getByRole('main').getByText('Following', { exact: true })).toHaveCount(1, { timeout: 40_000 })
   await page.goto('/music?show=podcasts')
   await expect(page.getByRole('heading', { name: 'Your shows' })).toBeVisible()
-  await page.getByRole('main').getByText(title, { exact: true }).first().click()
+  await page.getByRole('main').getByRole('link', { name: showName }).first().click()
+  const title = await page.getByRole('heading', { level: 1 }).innerText({ timeout: 60_000 })
   page.on('dialog', dialog => void dialog.accept())
   await page.getByRole('button', { name: 'Following' }).click()
   await expect(page.getByRole('button', { name: 'Follow', exact: true })).toBeVisible()
@@ -34,7 +33,8 @@ test('a show found by search is followed, listed and unfollowed', tag, async ({ 
 test('an episode skips, changes speed, is marked, and shows in Continue listening', tag, async ({ page }) => {
   const show = await follow(page)
   await page.goto(`/music/podcast/${show.id}`)
-  await page.locator('main').getByRole('button', { name: /^Play / }).first().click({ timeout: 60_000 })
+  // Not the trailer, which is about a minute long: the test goes past 2 minutes
+  await page.getByRole('main').getByRole('button', { name: /^Play (?!.*trailer)/i }).first().click({ timeout: 60_000 })
   await expectPlaying(page)
   const episode = await songPlaying(page)
   const player = await openPlayer(page)

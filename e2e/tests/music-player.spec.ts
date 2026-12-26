@@ -92,8 +92,8 @@ test("the lock screen's buttons move the video, then the music (#258)", tag, asy
 
   // Switch without reloading: leave the video and play the old song again
   await side(page, 'Music')
-  const player = await openPlayer(page)
-  await player.getByRole('button', { name: 'Play', exact: true }).click()
+  // No mini player yet: whatever was started last holds the bottom, and that was the video
+  await page.getByRole('main').getByRole('button', { name: 'Play', exact: true }).click()
   await expectPlaying(page)
   await expect.poll(() => lockTitle(page), { message: 'the lock screen does not show the song again' }).toBe(titles[0])
   await press(page, 'seekto', { seekTime: 100 })
