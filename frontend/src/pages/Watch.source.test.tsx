@@ -5,7 +5,7 @@ import {
   proxied, server, setupWatchHarness, source, sourceOf, streamFor, text, unmount, video,
 } from './watchHarness'
 import { act } from 'react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Hls from 'hls.js'
 import { useAppStore } from '../store/useAppStore'
 
@@ -308,5 +308,124 @@ describe('source set-up and fallbacks', () => {
     await open()
     const modes = () => [...(video().textTracks as unknown as Iterable<{ mode: string }>)].map(t => t.mode)
     expect(modes()).toEqual(['disabled', 'showing'])
+  })
+})
+
+// YouTube refuses some plain sound files after their first megabyte, never the HLS version (#239)
+describe('Audio only of a YouTube video', () => {
+  const FILE = 'https://media/audio-en'
+  const SOUND = 'https://media/sound/234.m3u8'
+  const master = [
+    '#EXTM3U',
+    '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="234",NAME="English",LANGUAGE="en",DEFAULT=YES,AUTOSELECT=YES,URI="' + SOUND + '"',
+    '#EXT-X-STREAM-INF:BANDWIDTH=900,AUDIO="234"', 'https://media/720.m3u8',
+  ].join('\n')
+  let answer: () => Promise<Response>
+  let asked: string[]
+
+  beforeEach(() => {
+    asked = []
+    answer = async () => new Response(master)
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => { asked.push(url); return url === proxied(MASTER).split('&')[0] ? answer() : new Response('[]') }))
+    server.streams[VIDEO_A] = streamFor(VIDEO_A, { audioStreams: [source(FILE, '128', { format: 'M4A', audioLanguage: 'en' })] })
+  })
+  afterEach(() => { vi.restoreAllMocks() })
+  const inSafari = () => {
+    vi.spyOn(HTMLMediaElement.prototype, 'canPlayType').mockReturnValue('maybe')
+    vi.spyOn(navigator, 'vendor', 'get').mockReturnValue('Apple Computer, Inc.')
+  }
+  const forSafari = `/api/hls?url=${encodeURIComponent(SOUND)}`
+
+  it('iPhone: plays the sound\'s own playlist from the same position, and goes back to the video', async () => {
+    inSafari()
+    await open()
+    await manifestParsed()
+    await playTo(25)
+    await click('Background audio only')
+    expect(sourceOf()).toBe(forSafari)
+    await fire('loadedmetadata')
+    expect(video().currentTime).toBe(25)
+
+    await playTo(80)
+    await click('Background audio only')
+    expect(hls().loadSource).toHaveBeenCalledWith(proxied(MASTER))
+    await fire('loadedmetadata')
+    expect(video().currentTime).toBe(80)
+  })
+
+  it('other browsers: plays it through hls.js, on the same element', async () => {
+    await open()
+    await manifestParsed()
+    const before = video()
+    await playTo(25)
+    await click('Background audio only')
+    expect(hls().loadSource).toHaveBeenCalledWith(proxied(SOUND))
+    expect(video()).toBe(before)
+    await manifestParsed([0])
+    expect(video().paused).toBe(false)
+    expect(text()).not.toContain('Adaptive playback is unavailable')
+    await fire('loadedmetadata')
+    expect(video().currentTime).toBe(25)
+  })
+
+  it('keeps the video going while the sound is looked up, and continues from where it got to', async () => {
+    let found!: (r: Response) => void
+    answer = () => new Promise(resolve => { found = resolve })
+    await open()
+    await manifestParsed()
+    await playTo(25)
+    const player = hls()
+    await click('Background audio only')
+    expect(hls()).toBe(player)
+    expect(player.destroy).not.toHaveBeenCalled()
+    await playTo(27)
+    await act(async () => found(new Response(master)))
+    expect(player.destroy).toHaveBeenCalled()
+    await fire('loadedmetadata')
+    expect(video().currentTime).toBe(27)
+  })
+
+  it('stays with the video when Audio only is turned off before the sound is found', async () => {
+    let found!: (r: Response) => void
+    answer = () => new Promise(resolve => { found = resolve })
+    await open()
+    await manifestParsed()
+    await click('Background audio only')
+    await click('Background audio only')
+    await act(async () => found(new Response(master)))
+    expect(hlsInstances().some(h => (h.loadSource.mock.calls[0] as string[])[0] === proxied(SOUND))).toBe(false)
+  })
+
+  it('starts with the sound when it was already on', async () => {
+    inSafari()
+    useAppStore.setState({ backgroundAudioMode: true })
+    let found!: (r: Response) => void
+    answer = () => new Promise(resolve => { found = resolve })
+    await open()
+    expect(text()).toContain('Loading audio')
+    await act(async () => found(new Response(master)))
+    expect(sourceOf()).toBe(forSafari)
+    expect(hlsInstances()).toHaveLength(0)
+  })
+
+  it('plays the plain file when the playlist cannot be had', async () => {
+    answer = async () => new Response('', { status: 502 })
+    await open()
+    await playTo(25)
+    await click('Background audio only')
+    expect(sourceOf()).toBe(proxied(FILE))
+    await fire('loadedmetadata')
+    expect(video().currentTime).toBe(25)
+  })
+
+  it('iPhone: falls back to the plain file when the playlist does not play, keeping the position', async () => {
+    inSafari()
+    await open()
+    await playTo(25)
+    await click('Background audio only')
+    await fire('error') // before it loaded anything
+    expect(sourceOf()).toBe(proxied(FILE))
+    await fire('loadedmetadata')
+    expect(video().currentTime).toBe(25)
   })
 })
