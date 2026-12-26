@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // The lock screen's buttons and time belong to what is playing, not to the last song in the queue (#258)
 import {
-  VIDEO_A, VIDEO_B, anotherDeviceIsActive, click, fire, goTo, manifestParsed, open, playTo, server, settle,
+  VIDEO_A, VIDEO_B, anotherDeviceIsActive, click, fire, goTo, manifestParsed, open, play, playTo, server, settle,
   setupWatchHarness, source, streamFor, unmount, video,
 } from './watchHarness'
 import { act } from 'react'
@@ -134,5 +134,43 @@ describe('the lock screen after the video', () => {
     }))
     await settle()
     expect(session.metadata?.title).not.toBe(`Title ${VIDEO_A}`)
+  })
+})
+
+/** The queue's song plays; its <audio> is what was started last */
+async function playSong() {
+  await act(async () => { toggle(true) })
+  await settle()
+  const audio = play.mock.contexts[play.mock.contexts.length - 1] as HTMLAudioElement
+  expect(audio.tagName).toBe('AUDIO')
+  return audio
+}
+
+describe('a video that starts during a song', () => {
+  it('keeps its own position when the song\'s pause arrives late, as in a browser', async () => {
+    await openPlaying()
+    const audio = await playSong()
+    audio.currentTime = 90
+    await playTo(20)
+    await act(async () => { await video().play() })
+    await act(async () => { audio.dispatchEvent(new Event('pause')) })
+    expect(session.position).toEqual({ duration: 100, position: 20, playbackRate: 1 })
+  })
+
+  it('on a page that does not describe it leaves the buttons to the browser, until the video is gone', async () => {
+    await playSong()
+    expect(handlers.has('nexttrack')).toBe(true)
+    // As on the Archive and Downloads pages
+    const other = document.body.appendChild(document.createElement('video'))
+    await act(async () => { await other.play() })
+    expect(handlers.size).toBe(0)
+    expect(session.metadata).toBeNull()
+
+    document.dispatchEvent(new Event('visibilitychange'))
+    expect(handlers.size).toBe(0)
+    other.remove()
+    document.dispatchEvent(new Event('visibilitychange'))
+    expect(session.metadata?.title).toBe('Old song')
+    expect(handlers.has('nexttrack')).toBe(true)
   })
 })
