@@ -20,8 +20,10 @@ test('a video plays, changes quality and keeps its place', async ({ page }) => {
 // not the app failing to move on (#267 is that the app stops there), so that one case reads "not checked".
 test('Up next starts the next video', async ({ page, seen }) => {
   page.on('response', async response => {
-    const id = new URL(response.url()).pathname.match(/\/api\/stream\/([^/]+)$/)?.[1]
-    if (!id || id === content.video || response.status() !== 400) return
+    // The app asks for a video by its id, or by its address: /api/stream?url=…
+    const { pathname, searchParams } = new URL(response.url())
+    const id = searchParams.get('url')?.match(/[?&]v=([^&]+)/)?.[1] ?? pathname.match(/\/api\/stream\/([^/]+)$/)?.[1]
+    if (!pathname.startsWith('/api/stream') || !id || id === content.video || response.status() !== 400) return
     const answer = await response.text().catch(() => '')
     if (/Failed to extract stream.*\b(not available|unavailable)\b/is.test(answer)) seen.youtube.push(`the suggested video ${id} is unavailable`)
   })
