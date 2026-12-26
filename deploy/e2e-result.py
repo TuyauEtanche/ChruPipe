@@ -76,6 +76,11 @@ def entry(name, test, out, secrets):
     else:
         outcome = FAILED
         reason = reason or "did not run"
+    if outcome == KNOWN and len(results) > 1 and errors_of(results[0]):
+        reason = clean(f"{reason}; first attempt: {errors_of(results[0])}", secrets)
+    said = [n.get("description", "") for n in marks if n.get("type") == "note"]
+    if said:
+        reason = clean("\n".join([reason, *dict.fromkeys(said)]), secrets)
     screenshot = None
     for attachment in last.get("attachments", []):
         if attachment.get("name") == "screenshot" and attachment.get("path"):

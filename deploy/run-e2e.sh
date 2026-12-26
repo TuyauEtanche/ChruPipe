@@ -210,6 +210,15 @@ PY
   docker rm -f "$container" >/dev/null 2>&1 || true
   container=""
 
+  # A backend that restarted at the end of the run is waited for; an update shows a new build instead
+  local now_build waited_again=0
+  until ready "${commit:0:7}"; do
+    now_build="$(served build)"
+    if ((waited_again >= wait_max)) || [[ -n "$now_build" && "$now_build" != "${commit:0:7}" ]]; then break; fi
+    sleep 5
+    waited_again=$((waited_again + 5))
+  done
+
   # A deploy during the run: these results belong to neither build
   if ! ready "${commit:0:7}" || [[ "$(cat "$dev_dir/.git/chrupipe-deployed-commit")" != "$commit" ]]; then
     echo "Dev changed during the run; thrown away, the next run tests the new build."

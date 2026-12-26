@@ -23,7 +23,12 @@ with open(world["log"], "a") as log:
 if path == "/version.json":
     print(json.dumps({"version": "9.9.9", "build": world["build"]}))
 elif path == "/api/auth/status":
-    print(world.get("backend", 200), end="")
+    if world.get("restarting", 0) > 0:
+        world["restarting"] -= 1
+        json.dump(world, open(os.environ["FAKE_WORLD"], "w"))
+        print(502, end="")
+    else:
+        print(world.get("backend", 200), end="")
 elif path == "/manifest.webmanifest":
     print(json.dumps({"name": world.get("name", "StaveCast Dev")}))
 else:
@@ -54,6 +59,9 @@ if args[0] == "run":
     elif world.get("report") is not None:
         open(os.path.join(out, "report.json"), "w").write(json.dumps(world["report"]))
     print("request headers: cookie: sid=SECRETCOOKIE")
+    if world.get("restart_at_end"):
+        world["restarting"] = 1
+        json.dump(world, open(os.environ["FAKE_WORLD"], "w"))
     if world.get("redeploy"):
         world["build"] = "fffffff"
         json.dump(world, open(os.environ["FAKE_WORLD"], "w"))
@@ -260,6 +268,23 @@ class RunnerTest(unittest.TestCase):
         self.assertNotEqual(done.returncode, 0)
         self.assertIn("env.new", done.stderr)
         self.assertTrue((self.root / "config/chrupipe-e2e/env.new").exists())
+
+    def test_a_backend_restart_at_the_end_keeps_the_result(self):
+        self.env["CHRUPIPE_E2E_WAIT_SECONDS"] = "10"
+        self.world(build=COMMIT[:7], report=report(), restart_at_end=True)
+        done = self.run_runner()
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(self.statuses(), ["passed"])
+
+    def test_known_failure_keeps_the_first_attempts_reason(self):
+        found = report("flaky")
+        results = found["suites"][0]["specs"][0]["tests"][0]["results"]
+        results[0]["annotations"] = [{"type": "known failure", "description": "#242"}]
+        results.insert(0, {"errors": [{"message": "first try broke"}]})
+        self.world(build=COMMIT[:7], report=found)
+        self.run_runner()
+        self.assertEqual(self.statuses(), ["known failure"])
+        self.assertIn("first try broke", self.results()[0]["tests"][0]["reason"])
 
     def test_keeps_ten_runs(self):
         for n in range(12):

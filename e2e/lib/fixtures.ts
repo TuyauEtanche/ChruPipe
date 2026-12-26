@@ -60,6 +60,11 @@ async function watch(context: BrowserContext, seen: Watch) {
   await context.addInitScript(() => {
     const all = new Set<HTMLMediaElement>()
     ;(window as unknown as { __media: Set<HTMLMediaElement> }).__media = all
+    // What is playing: the longest one not paused, so the silent unlocking clip never counts
+    ;(window as unknown as { __playing: () => HTMLMediaElement | undefined }).__playing = () =>
+      [...all, ...document.querySelectorAll('video')]
+        .filter(m => !m.paused && m.duration > 30)
+        .sort((a, b) => b.duration - a.duration)[0]
     const play = HTMLMediaElement.prototype.play
     HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
       all.add(this)

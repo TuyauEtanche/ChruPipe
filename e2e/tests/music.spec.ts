@@ -1,9 +1,8 @@
 import type { Page } from '@playwright/test'
 import { content } from '../content'
 import { test, expect, api } from '../lib/fixtures'
-import { expectPlaying } from '../lib/media'
-
-const nowPlaying = (page: Page) => page.getByRole('button', { name: /^Now playing: / })
+import { jumpTo, nowPlaying } from '../lib/app'
+import { expectPlaying, expectSound } from '../lib/media'
 
 /** Next five times quickly ends on one song that plays and stays (#227); returns its label */
 async function fiveNexts(page: Page): Promise<string> {
@@ -30,8 +29,12 @@ test('Play all and Shuffle survive five quick Nexts', async ({ page, context }) 
   await header.getByRole('button', { name: 'Play', exact: true }).click()
   // Five Nexts from the first of six songs end on the sixth
   expect(await fiveNexts(page)).toContain(`Now playing: ${content.songs[5].title} by `)
+  await expectSound(page)
   await header.getByRole('button', { name: 'Shuffle', exact: true }).first().click()
   await expectPlaying(page)
   const first = await nowPlaying(page).getAttribute('aria-label')
   expect(await fiveNexts(page), 'Next did not change the song').not.toBe(first)
+  // Past the first megabyte, where YouTube has refused some links (#242)
+  await jumpTo(page, 125)
+  await expectSound(page)
 })

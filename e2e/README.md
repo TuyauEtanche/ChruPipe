@@ -19,6 +19,10 @@ To mark such an assertion, wrap it in `knownFailure(testInfo, issue, ...)` (`lib
 
 Page checks go in `tests/pages.spec.ts` (WebKit, no playback). Anything that plays goes in another `tests/*.spec.ts` (Chromium). Find things by role and visible name. Prove playing with `expectPlaying`, not with a button's state. Fixed ids live in `content.ts`; keep a run to 4 videos outside the music queue. Check types with `npm ci && npm run typecheck`.
 
+Put repeated actions in `lib/app.ts`. Wherever something should be heard, use `expectSound`: moving time does not prove sound.
+
+A PR that fixes a visible bug or adds a visible feature adds or extends a test here, or says why this suite can't show it. A regression the owner reports gets a test for that exact case.
+
 ## What these tests can't show
 
 Lock screen, real rotation, iPhone fullscreen, picture in picture, background sound, the installed Home Screen app, offline downloads and autoplay blocking. A pass here is not a pass on iPhone.
