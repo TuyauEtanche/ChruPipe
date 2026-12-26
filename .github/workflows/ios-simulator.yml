@@ -1,0 +1,89 @@
+name: iPhone simulator trial
+
+# A trial (#234): can Safari in Apple's iPhone simulator catch two bugs found on a real iPhone?
+# By hand or on the trial branch only, never on pull requests. Standard runners only (free on a public repository).
+on:
+  push:
+    branches: [claude/project-thread-e4uuqx]
+    paths: [ios-sim/**, .github/workflows/ios-simulator.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-simulator
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12.5.1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - name: Build the app before and after each fix
+        run: |
+          build() {
+            git worktree add --detach "$RUNNER_TEMP/$1" "$2"
+            (cd "$RUNNER_TEMP/$1/frontend" && pnpm install --frozen-lockfile && pnpm run build)
+            mkdir -p trial/builds && cp -r "$RUNNER_TEMP/$1/frontend/dist" "trial/builds/$1"
+          }
+          build zoom-before 149e5200235349ab760edf4f07c7742651745e3c   # main before PR 278
+          build zoom-after 474a1379a5e72ad5e89ce790e8a95a195112cdc3    # PR 278
+          build next-before 24c1ffee99e92dbe527a4f6c24d2c1eb1c0083b0   # before PR 246
+          build next-after 7d17c8f9d6254ac0f4729cf303320881835ddb45    # PR 246
+      - name: Make the clips
+        run: |
+          command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+          ios-sim/media.sh trial/media
+      - uses: actions/upload-artifact@v7
+        with:
+          name: trial-app
+          path: trial
+          retention-days: 3
+
+  simulator:
+    needs: build
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v8
+        with:
+          name: trial-app
+          path: trial
+      - name: Start an iPhone simulator
+        run: |
+          udid=$(xcrun simctl list devices available -j | node -e '
+            const all = JSON.parse(require("fs").readFileSync(0)).devices
+            const newest = Object.keys(all).filter(k => k.includes("SimRuntime.iOS") && all[k].some(d => d.name.startsWith("iPhone")))
+              .sort((a, b) => a.localeCompare(b, "en", { numeric: true })).pop()
+            const phones = all[newest].filter(d => d.name.startsWith("iPhone"))
+            console.error(newest, phones[0].name)
+            console.log(phones[0].udid)')
+          xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid" -b
+          sudo safaridriver --enable
+          echo "SIM_UDID=$udid" >> "$GITHUB_ENV"
+      - name: Run the checks
+        run: node ios-sim/run.mjs trial/builds trial/media results
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: results
+          path: results
+          retention-days: 7
