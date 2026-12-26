@@ -1,5 +1,6 @@
 import MusicDiagnostics from '../../player/MusicDiagnostics'
-import { versionLabel } from '../../version'
+import { Link } from 'react-router-dom'
+import { IS_DEV_ENV, versionLabel } from '../../version'
 import SettingsCard from '../../components/settings/ui/SettingsCard'
 
 export default function AboutSettings() {
@@ -35,6 +36,12 @@ export default function AboutSettings() {
           </p>
         </div>
       </section>
+
+      {IS_DEV_ENV && (
+        <p className="text-sm">
+          <Link to="/dev-tests/lock-sound" className="text-red-400 hover:underline">iPhone test: sound when locked</Link>
+        </p>
+      )}
 
       <SettingsCard title="Diagnostics">
         <MusicDiagnostics />

@@ -132,7 +132,22 @@ function stateOf(element: HTMLMediaElement) {
   return state
 }
 
+/** iPhone's rule: play() is refused, unless it comes from a tap or this same element was started by a tap before */
+let needsTap = false
+let tapping = false
+let startedByTap = new WeakSet<HTMLMediaElement>()
+export function playLikeIphone() { needsTap = true }
+/** What happens in [action] counts as the person's tap */
+export async function byTap(action: () => Promise<void>) {
+  tapping = true
+  try { await action() } finally { tapping = false }
+}
+
 export const play = vi.fn(async function (this: HTMLMediaElement) {
+  if (needsTap && !tapping && !startedByTap.has(this)) {
+    throw Object.assign(new Error('refused'), { name: 'NotAllowedError' })
+  }
+  if (tapping) startedByTap.add(this)
   const state = stateOf(this)
   state.paused = false
   state.ended = false
@@ -160,7 +175,16 @@ function fakeMedia() {
     Object.defineProperty(proto, name, { configurable: true, ...descriptor })
   define('play', { value: play, writable: true })
   define('pause', { value: pause, writable: true })
-  define('load', { value: () => {}, writable: true })
+  // A browser starts over with every new address and on load()
+  const startOver = (element: HTMLMediaElement) => {
+    media.delete(element)
+    element.playbackRate = element.defaultPlaybackRate
+  }
+  define('load', { value(this: HTMLMediaElement) { startOver(this) }, writable: true })
+  define('src', {
+    get(this: HTMLMediaElement) { return this.getAttribute('src') ?? '' },
+    set(this: HTMLMediaElement, url: string) { this.setAttribute('src', url); startOver(this) },
+  })
   define('canPlayType', { value: () => '', writable: true })
   define('currentTime', {
     get(this: HTMLMediaElement) { return stateOf(this).currentTime },
@@ -366,6 +390,8 @@ export function setupWatchHarness() {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('[]')))
     fakeMedia()
     hlsState.instances.length = 0
+    needsTap = false
+    startedByTap = new WeakSet()
     play.mockClear()
     pause.mockClear()
     server = fakeServer()
