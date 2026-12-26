@@ -3,7 +3,7 @@
 import {
   OTHER_DEVICE, VIDEO_A, VIDEO_B, anotherDeviceIsActive, click, findButton, fire, hls, hlsInstances, lastOf, goTo,
   open, play, related, requests, server, settle, setupWatchHarness, streamFor, text,
-  tick, video, videoElement, videoEnds, page, queryClient,
+  tick, video, videoElement, videoEnds, page, queryClient, unmount,
 } from './watchHarness'
 import { act } from 'react'
 import { describe, expect, it, vi } from 'vitest'
@@ -158,6 +158,9 @@ describe('the video moves to another device while this page is open', () => {
     expect(videoElement()).toBe(element)
     expect(element.paused).toBe(true)
     expect(commands()).toEqual([])
+    // A phone's 16:9 box is lower than the card: without a minimum height its buttons are cut off
+    const box = element.parentElement!
+    expect(box.classList.contains('min-h-80')).toBe(true)
 
     await click('Play here instead')
     await receive(loadCommand(75))
@@ -167,6 +170,7 @@ describe('the video moves to another device while this page is open', () => {
     expect(element.currentTime).toBe(75)
     expect(element.paused).toBe(false)
     expect(text()).not.toContain('Playing on')
+    expect(box.classList.contains('min-h-80')).toBe(false)
   })
 
   it.each([
@@ -278,14 +282,24 @@ describe('commands for this page', () => {
     expect(findButton('Tap for sound')).toBeUndefined()
   })
 
-  it('drops "Tap for sound" when the video changes', async () => {
+  it('keeps "Tap for sound" on the next video, which plays on the same muted <video>', async () => {
     await open()
     play.mockImplementationOnce(async () => { throw Object.assign(new Error('refused'), { name: 'NotAllowedError' }) })
     await receive({ type: 'play' })
     expect(findButton('Tap for sound')).toBeDefined()
     await goTo(`/watch/${VIDEO_B}`)
-    expect(videoElement()).not.toBeNull()
+    expect(video().muted).toBe(true)
+    await click('Tap for sound')
+    expect(video().muted).toBe(false)
     expect(findButton('Tap for sound')).toBeUndefined()
+  })
+
+  it('drops "Tap for sound" with the muted <video>', async () => {
+    await open()
+    play.mockImplementationOnce(async () => { throw Object.assign(new Error('refused'), { name: 'NotAllowedError' }) })
+    await receive({ type: 'play' })
+    await unmount()
+    expect(useConnectStore.getState().needsTapForSound).toBe(false)
   })
 })
 

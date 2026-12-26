@@ -6,6 +6,34 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.76.12 — 2026-12-25
+
+- Dev copy only: a test page to find out whether an iPhone lets sound go on
+  when it is locked during a video (#245). Nothing changes in the app itself.
+
+## 2.76.11 — 2026-12-25
+
+- Fixed: on a phone, the "Playing on…" card over a video is no longer cut off,
+  so "Play here instead" can be reached (#237).
+
+## 2.76.10 — 2026-12-26
+
+- Fixed: on iPhone, the video after "Up next" loaded but stayed paused. The
+  player is now kept from one video to the next, because an iPhone only lets a
+  player start by itself once you have tapped it (#241). Mute carries over to
+  the next video too.
+
+## 2.76.9 — 2026-12-26
+
+- The iPhone Home Screen app no longer shows picture in picture buttons that do
+  nothing. Safari keeps them.
+
+## 2.76.8 — 2026-12-25
+
+- Fixed: Audio only could stay silent, or stop after about a minute, while the
+  timer kept moving. YouTube refuses some of its plain sound files after the
+  first megabyte, so Audio only now plays the same sound as the video does (#239).
+
 ## 2.76.7 — 2026-12-25
 
 - Fixed: after you send a video to another device, this one now shows where it
