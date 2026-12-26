@@ -12,6 +12,11 @@ menu. When releasing, bump `version` in `frontend/package.json` and
   and its buttons and time bar control it. Before, they controlled the last
   song in the music queue (#258).
 
+## 2.76.15 — 2026-12-26
+
+- Nothing changes in how the app works: the video screens moved into their own
+  folder in the code (#108).
+
 ## 2.76.14 — 2026-12-26
 
 - With autoplay on, tapping Next quickly past the last song goes on to similar
