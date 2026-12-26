@@ -3,7 +3,7 @@
 import {
   OTHER_DEVICE, VIDEO_A, VIDEO_B, anotherDeviceIsActive, click, findButton, fire, hls, hlsInstances, lastOf, goTo,
   open, play, related, requests, server, settle, setupWatchHarness, streamFor, text,
-  tick, video, videoElement, videoEnds, page, queryClient,
+  tick, video, videoElement, videoEnds, page, queryClient, unmount,
 } from './watchHarness'
 import { act } from 'react'
 import { describe, expect, it, vi } from 'vitest'
@@ -278,14 +278,24 @@ describe('commands for this page', () => {
     expect(findButton('Tap for sound')).toBeUndefined()
   })
 
-  it('drops "Tap for sound" when the video changes', async () => {
+  it('keeps "Tap for sound" on the next video, which plays on the same muted <video>', async () => {
     await open()
     play.mockImplementationOnce(async () => { throw Object.assign(new Error('refused'), { name: 'NotAllowedError' }) })
     await receive({ type: 'play' })
     expect(findButton('Tap for sound')).toBeDefined()
     await goTo(`/watch/${VIDEO_B}`)
-    expect(videoElement()).not.toBeNull()
+    expect(video().muted).toBe(true)
+    await click('Tap for sound')
+    expect(video().muted).toBe(false)
     expect(findButton('Tap for sound')).toBeUndefined()
+  })
+
+  it('drops "Tap for sound" with the muted <video>', async () => {
+    await open()
+    play.mockImplementationOnce(async () => { throw Object.assign(new Error('refused'), { name: 'NotAllowedError' }) })
+    await receive({ type: 'play' })
+    await unmount()
+    expect(useConnectStore.getState().needsTapForSound).toBe(false)
   })
 })
 

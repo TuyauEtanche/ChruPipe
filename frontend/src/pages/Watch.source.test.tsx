@@ -353,14 +353,14 @@ describe('Audio only of a YouTube video', () => {
     expect(video().currentTime).toBe(80)
   })
 
-  it('other browsers: plays it through hls.js, on a new element', async () => {
+  it('other browsers: plays it through hls.js, on the same element', async () => {
     await open()
     await manifestParsed()
     const before = video()
     await playTo(25)
     await click('Background audio only')
     expect(hls().loadSource).toHaveBeenCalledWith(proxied(SOUND))
-    expect(video()).not.toBe(before)
+    expect(video()).toBe(before)
     await manifestParsed([0])
     expect(video().paused).toBe(false)
     expect(text()).not.toContain('Adaptive playback is unavailable')

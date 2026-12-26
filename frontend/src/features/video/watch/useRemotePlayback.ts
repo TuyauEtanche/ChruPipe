@@ -64,7 +64,7 @@ interface Options {
 export function useRemotePlayback({
   videoRef, videoElementKey, video, captions, streamAgeMs, contentKey, listId, listIndex, listResume, target,
 }: Options) {
-  const { reloadStream, setRemoteFor } = target
+  const { reloadStream, setRemoteFor, showRemote, reloadNonce } = target
   const { applyPendingLoad } = usePlayerBridge({
     videoRef, videoElementKey, reload: reloadStream, streamAgeMs, video, captions,
   })
@@ -87,7 +87,8 @@ export function useRemotePlayback({
       }, remote.id).catch(() => setRemoteFor(null))
     }
   }, [video, contentKey, listId, listIndex, listResume])
-  useEffect(() => () => useConnectStore.getState().setNeedsTapForSound(false), [contentKey])
+  // The next video plays on the same <video>, still muted, so the offer stays until that element goes
+  useEffect(() => () => useConnectStore.getState().setNeedsTapForSound(false), [showRemote, reloadNonce])
 
   return { applyPendingLoad, connectEnabled }
 }

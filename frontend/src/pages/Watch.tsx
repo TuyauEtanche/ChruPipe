@@ -123,11 +123,11 @@ export default function Watch() {
 
   // ─── Source and quality ───────────────────────────────────
   const {
-    selectedStream, useHls, isYoutubeHls, playbackUrl, effectivePlaybackUrl, videoElementKey,
+    selectedStream, isYoutubeHls, playbackUrl, effectivePlaybackUrl, videoElementKey,
     hlsQualities, selectedHlsQuality, chooseHlsQuality, chooseStream,
     hlsFallbackNotice, mediaError, findingSound, backgroundAudioMode, pendingPlaybackPositionRef,
     handleError, handleVolumeChange, handleRateChange, handleBackgroundAudio,
-  } = useWatchSource({ videoRef, stream, contentKey, reloadNonce, showRemote })
+  } = useWatchSource({ videoRef, stream, contentKey, reloadNonce, showRemote, movedAway })
 
   const { selectedSubtitle, trackRef } = useSubtitles({ videoRef, stream, videoElementKey })
 
@@ -219,17 +219,23 @@ export default function Watch() {
   // ─────────────────────────────────────────────────────────
   // Render
   // ─────────────────────────────────────────────────────────
+  const shellClass = playerFullscreen ? 'fixed inset-0 z-[100] flex items-center justify-center bg-black' : 'relative'
+  const boxClass = playerFullscreen
+    ? 'relative h-full w-full bg-black'
+    : 'aspect-video bg-black rounded-xl overflow-hidden relative'
   if (!contentUrl) {
     return <ErrorMessage message="No video URL provided." />
   }
-  if (isLoading && playerFullscreen) {
-    // Same element tree as the player below, so the fullscreen element survives the
-    // switch to the next video (a different tree would drop us out of fullscreen)
+  if (isLoading && (playerFullscreen || videoRef.current)) {
+    // Same element tree as the player below, so the fullscreen element and the <video> survive the switch to the
+    // next video. A different tree would drop us out of fullscreen, and iPhone doesn't let a new <video> start by
+    // itself (#241).
     return (
       <div className="flex flex-col lg:flex-row gap-6 p-6 max-w-screen-2xl mx-auto">
         <div className="flex-1 min-w-0">
-          <div ref={playerShellRef} className="fixed inset-0 z-[100] flex items-center justify-center bg-black">
-            <div className="relative h-full w-full bg-black">
+          <div ref={playerShellRef} className={shellClass}>
+            <div className={boxClass}>
+              <video ref={videoRef} key={reloadNonce} autoPlay playsInline className="absolute inset-0 w-full h-full" />
               <LoadingSpinner text="Loading video..." />
             </div>
           </div>
@@ -252,21 +258,15 @@ export default function Watch() {
         {/* ── Video player ──────────────────────────────── */}
         <div
           ref={playerShellRef}
-          className={playerFullscreen
-            ? 'fixed inset-0 z-[100] flex items-center justify-center bg-black'
-            : 'relative'}
+          className={shellClass}
         >
-        <div className={playerFullscreen
-          ? 'relative h-full w-full bg-black'
-          : 'aspect-video bg-black rounded-xl overflow-hidden relative'}
-        >
+        <div className={boxClass}>
           {showRemote && remoteActive ? (
             <RemotePlayerCard device={remoteActive} onPickDevice={() => setShowDevicePicker(true)} />
-          ) : effectivePlaybackUrl ? (
+          ) : effectivePlaybackUrl || findingSound ? (
             <video
               ref={videoRef}
-              key={videoElementKey}
-              src={useHls ? undefined : effectivePlaybackUrl}
+              key={reloadNonce}
               autoPlay
               playsInline
               className="w-full h-full"
@@ -297,12 +297,15 @@ export default function Watch() {
                 />
               )}
             </video>
-          ) : findingSound ? (
-            <LoadingSpinner text="Loading audio..." />
           ) : (
             <div className="flex items-center justify-center h-full text-neutral-400">
               No playable stream found
             </div>
+          )}
+
+          {/* Over the <video>, not in its place: the next one has to play on the same element (#241) */}
+          {findingSound && !showRemote && (
+            <div className="absolute inset-0"><LoadingSpinner text="Loading audio..." /></div>
           )}
 
           {movedAway && remoteActive && (

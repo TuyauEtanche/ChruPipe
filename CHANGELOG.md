@@ -6,6 +6,13 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.76.10 — 2026-12-26
+
+- Fixed: on iPhone, the video after "Up next" loaded but stayed paused. The
+  player is now kept from one video to the next, because an iPhone only lets a
+  player start by itself once you have tapped it (#241). Mute carries over to
+  the next video too.
+
 ## 2.76.9 — 2026-12-26
 
 - The iPhone Home Screen app no longer shows picture in picture buttons that do
