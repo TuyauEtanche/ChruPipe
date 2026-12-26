@@ -874,11 +874,12 @@ ChruPipe/
 │   │   ├── components/
 │   │   │   ├── layout/              Navbar, Sidebar
 │   │   │   ├── video/               VideoCard, VideoGrid
-│   │   │   ├── playlist/            AddToPlaylistModal
+│   │   │   ├── playlist/            Playlist choices
 │   │   │   └── common/              LoadingSpinner, ErrorMessage, EmptyState
+│   │   ├── features/video/          The video screens (watch, home, channels, library...)
 │   │   ├── hooks/
 │   │   │   ├── index.ts             All TanStack Query hooks
-│   │   │   └── useSponsorBlock.ts   SponsorBlock segment hook
+│   │   │   └── useWatchProgress.ts  Watch position and history
 │   │   ├── pages/                   One file per route
 │   │   ├── store/
 │   │   │   └── useAppStore.ts       Zustand global state + user preferences

@@ -1,4 +1,4 @@
-/** What is in the Videos Library. Pure (tested); the screen is pages/Library.tsx. */
+/** What is in the Videos Library. Pure (tested); the screen is Library.tsx. */
 import type { LibraryItem, LibrarySort } from '../../../components/library/libraryItems'
 import type { PlaylistModel, SubscriptionModel } from '../../../types'
 

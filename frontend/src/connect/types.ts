@@ -42,7 +42,7 @@ export interface ConnectSnapshot {
   queue?: QueueItem[]
 }
 
-/** A YouTube playlist being played with Play all (see playlist/playlistContext.ts) */
+/** A YouTube playlist being played with Play all (see features/video/playlist/playlistContext.ts) */
 export interface PlaylistRef {
   id: string
   index: number
