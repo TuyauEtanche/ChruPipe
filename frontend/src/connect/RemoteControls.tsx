@@ -2,8 +2,7 @@
 import { useEffect, useState } from 'react'
 import { Pause, Play, RotateCcw, RotateCw, SkipForward, Subtitles, Volume2, VolumeX } from 'lucide-react'
 import clsx from 'clsx'
-import { connectApi, queueApi } from '../api/client'
-import { useQueue } from '../features/video/queue/queue'
+import { connectApi } from '../api/client'
 import { useConnectStore } from './useConnectStore'
 import { clockTime, livePosition, skipTo } from './position'
 import type { ConnectCommand } from './types'
@@ -23,11 +22,14 @@ function useTicker(active: boolean) {
   return active ? Date.now() : now
 }
 
-export default function RemoteControls({ compact = false }: { compact?: boolean }) {
+export interface RemoteNext {
+  title: string
+  play: () => void
+}
+
+export default function RemoteControls({ compact = false, next }: { compact?: boolean; next?: RemoteNext | null }) {
   const playback = useConnectStore(s => s.playback)
   const serverOffset = useConnectStore(s => s.serverOffset)
-  const activeDeviceId = useConnectStore(s => s.activeDeviceId)
-  const { data: queue = [] } = useQueue()
   const now = useTicker(Boolean(playback?.playing))
   const [dragging, setDragging] = useState<number | null>(null)
   if (!playback?.video) return null
@@ -72,9 +74,9 @@ export default function RemoteControls({ compact = false }: { compact?: boolean 
           className="p-2 rounded-full hover:bg-neutral-800">
           <RotateCw size={compact ? 20 : 24} />
         </button>
-        {queue.length > 0 && activeDeviceId && (
-          <button aria-label={`Next: ${queue[0].video.title}`} title={`Next: ${queue[0].video.title}`}
-            onClick={() => queueApi.next(activeDeviceId).catch(() => {})}
+        {next && (
+          <button aria-label={`Next: ${next.title}`} title={`Next: ${next.title}`}
+            onClick={next.play}
             className="p-2 rounded-full hover:bg-neutral-800">
             <SkipForward size={compact ? 20 : 24} />
           </button>
