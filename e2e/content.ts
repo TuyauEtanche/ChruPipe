@@ -7,6 +7,8 @@ export const content = {
   video: 'aqz-KE-bpKQ',
   /** What tests that move on to another video go to: Sintel, also Blender's */
   nextVideo: 'eRsGyueVLvQ',
+  /** Sintel's trailer (Blender): under a minute, so saving it takes few megabytes */
+  shortVideo: 'HOfdboHvshg',
   channelUrl: 'https://www.youtube.com/channel/UCSMOQeBJ2RAnuFungnQOxLg',
   search: 'blender open movie',
   musicSearch: 'daft punk',

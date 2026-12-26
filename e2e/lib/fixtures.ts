@@ -46,11 +46,11 @@ export async function knownFailure(testInfo: TestInfo, issue: number, assertion:
 }
 
 /** Records, on every page of a context, what Dev answered and what the app threw */
-async function watch(context: BrowserContext, seen: Watch) {
+export async function watch(context: BrowserContext, seen: Watch, origin = new URL(session.url).origin) {
   context.on('page', page => page.on('pageerror', e => seen.pageErrors.push(e.message)))
   context.on('response', async response => {
     const url = new URL(response.url())
-    if (url.origin !== new URL(session.url).origin || !url.pathname.startsWith('/api/')) return
+    if (url.origin !== origin || !url.pathname.startsWith('/api/')) return
     const status = response.status()
     if (status < 400) return
     const body = await response.json().catch(() => ({})) as { error?: string; message?: string }
@@ -131,6 +131,13 @@ export async function reset(request: APIRequestContext) {
   // The sides are the profile's own setting: only Videos and Music unless a test turns Archive on
   const { user } = await api<{ user: { enabledSides?: string[] } }>(request, 'GET', '/auth/status')
   if (user.enabledSides?.includes('archive')) await api(request, 'PUT', '/profile/sides/archive', { enabled: false })
+  // Copies on the server count against the profile's space, so none may stay
+  const downloads = await api<{ id: number }[]>(request, 'GET', '/downloads')
+  for (const download of downloads) await api(request, 'DELETE', `/downloads/${download.id}`)
+  if (downloads.length) {
+    const { usedBytes } = await api<{ usedBytes: number }>(request, 'GET', '/downloads/usage')
+    if (usedBytes !== 0) throw new Error(`${usedBytes} bytes stay used after deleting every download`)
+  }
   await api(request, 'POST', '/podcasts/progress/clear', {})
   await api(request, 'POST', '/podcasts/history/clear', {})
   for (const list of await api<{ id: number; name: string }[]>(request, 'GET', '/music/playlists')) {
