@@ -53,11 +53,12 @@ is_dev_build() {
   grep -Eq '"name"[[:space:]]*:[[:space:]]*"StaveCast Dev"' <<<"$manifest"
 }
 
+# Empty when the frontend refuses the connection (an update is swapping it): never ends the script
 served() { # served FIELD: a field of /version.json
   curl -fsS --max-time 10 "$api_url/version.json" 2>/dev/null |
     python3 -I -c 'import json,sys
 try: print(json.load(sys.stdin).get(sys.argv[1]) or "")
-except Exception: print("")' "$1"
+except Exception: print("")' "$1" || true
 }
 
 # The frontend serves /version.json before the backend is up (and an update stops the backend
@@ -82,7 +83,7 @@ setup() {
   echo "Dev found at $api_url."
   read -r -p "Test profile name [Tests]: " username
   username="${username:-Tests}"
-  echo "Every run erases this profile's history, queue, podcast progress and followed shows."
+  echo "Every run erases this profile's history, queue, Watch later, subscriptions, hidden videos, podcast progress and followed shows."
   read -r -s -p "Its temporary password: " password
   echo
   status="$(sign_in "$username" "$password")"
@@ -116,7 +117,8 @@ failed_run() {
 }
 
 finish_run() {
-  echo "$commit" >"$state_dir/last-tested"
+  # Another checkout tests with its own tests: the automatic run with the merged ones must still happen
+  if [[ "$repo_dir" -ef "$dev_dir" ]]; then echo "$commit" >"$state_dir/last-tested"; fi
   # Run folders start with a UTC time, so names sort by age
   local old
   while IFS= read -r old; do rm -rf "${state_dir:?}/$old"; done < <(
@@ -209,6 +211,15 @@ PY
   set -e
   docker rm -f "$container" >/dev/null 2>&1 || true
   container=""
+
+  # A backend that restarted at the end of the run is waited for; an update shows a new build instead
+  local now_build waited_again=0
+  until ready "${commit:0:7}"; do
+    now_build="$(served build)"
+    if ((waited_again >= wait_max)) || [[ -n "$now_build" && "$now_build" != "${commit:0:7}" ]]; then break; fi
+    sleep 5
+    waited_again=$((waited_again + 5))
+  done
 
   # A deploy during the run: these results belong to neither build
   if ! ready "${commit:0:7}" || [[ "$(cat "$dev_dir/.git/chrupipe-deployed-commit")" != "$commit" ]]; then

@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import { content } from '../content'
 import { test, expect, api } from '../lib/fixtures'
-import { expectPlaying, media } from '../lib/media'
+import { expectPlaying, expectSound, media } from '../lib/media'
 
 /** The first episode's Play button on a show's page */
 async function playFirstEpisode(page: Page, show: number) {
@@ -27,7 +27,8 @@ test('an episode resumes where it was left (#223)', async ({ page, context, newD
 
   const second = await newDevice()
   await playFirstEpisode(second, follow.show.id)
-  await expectPlaying(second)
+  // The middle of an episode is far past the first megabyte (#242)
+  await expectSound(second)
   const resumed = (await media(second))!.time
   expect(resumed, 'did not start near the saved place').toBeGreaterThan(middle - 10)
   expect(resumed).toBeLessThan(middle + 60)
