@@ -55,7 +55,7 @@ jobs:
     needs: build
     # Intel Macs: GitHub's Apple silicon pool often has no free machine
     runs-on: macos-26-intel
-    timeout-minutes: 40
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v7
         with:
@@ -78,10 +78,19 @@ jobs:
             console.log(phones[0].udid)')
           xcrun simctl boot "$udid"
           xcrun simctl bootstatus "$udid" -b
-          sudo safaridriver --enable
           echo "SIM_UDID=$udid" >> "$GITHUB_ENV"
+      - name: Install Appium
+        run: |
+          npm install --global appium@3
+          appium driver install xcuitest
       - name: Run the checks
-        run: node ios-sim/run.mjs trial/builds trial/media results
+        run: |
+          appium --log-level warn --log appium.log >/dev/null 2>&1 &
+          for i in $(seq 60); do curl -sf http://localhost:4723/status >/dev/null && break; sleep 2; done
+          node ios-sim/run.mjs trial/builds trial/media results
+      - name: Show what Appium complained about
+        if: failure()
+        run: tail -n 60 appium.log
       - uses: actions/upload-artifact@v7
         if: always()
         with:

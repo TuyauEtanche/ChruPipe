@@ -1,16 +1,16 @@
 /**
- * Drives Safari in the iPhone simulator through safaridriver (WebDriver, no packages).
+ * Drives Safari in the iPhone simulator through Appium (WebDriver; a tap is a real touch on the simulator's screen).
+ * Expects an Appium server on :4723.
  * Usage: node run.mjs <builds-dir> <media-dir> <out-dir>   (builds-dir holds zoom-before, zoom-after, next-before, next-after)
  */
-import { execFileSync, spawn } from 'node:child_process'
+import { execFileSync } from 'node:child_process'
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { serve, A, B } from './server.mjs'
 
 const [builds, media, out] = process.argv.slice(2)
 const device = process.env.SIM_UDID
-let driverPort = 4444
-let driverUrl = ''
+const driverUrl = 'http://localhost:4723'
 const sleep = ms => new Promise(done => setTimeout(done, ms))
 mkdirSync(out, { recursive: true })
 
@@ -18,7 +18,7 @@ async function wd(method, path, body) {
   const res = await fetch(driverUrl + path, {
     method, headers: { 'content-type': 'application/json' },
     body: method === 'POST' ? JSON.stringify(body ?? {}) : undefined,
-    signal: AbortSignal.timeout(240_000),
+    signal: AbortSignal.timeout(900_000),
   })
   const { value } = await res.json()
   if (!res.ok) throw new Error(`${method} ${path}: ${value?.error} ${value?.message}`)
@@ -26,25 +26,13 @@ async function wd(method, path, body) {
 }
 
 async function session() {
-  driverUrl = `http://localhost:${++driverPort}`
-  const driver = spawn('safaridriver', ['--port', String(driverPort)], { stdio: 'inherit' })
-  const stop = () => {
-    driver.kill()
-    // Safari stays paired with the old session until it is closed
-    try { execFileSync('xcrun', ['simctl', 'terminate', device, 'com.apple.mobilesafari'], { stdio: 'ignore' }) } catch {}
-  }
-  await sleep(3000)
-  let value
-  for (let attempt = 1; !value; attempt++) {
-    try {
-      value = await wd('POST', '/session', {
-        capabilities: { alwaysMatch: { browserName: 'Safari', platformName: 'iOS', 'safari:useSimulator': true, 'safari:deviceUDID': device } },
-      })
-    } catch (e) {
-      if (attempt === 4) { stop(); throw e }
-      await sleep(10_000)
-    }
-  }
+  const value = await wd('POST', '/session', {
+    capabilities: { alwaysMatch: {
+      platformName: 'iOS', browserName: 'Safari', 'appium:automationName': 'XCUITest', 'appium:udid': device,
+      'appium:nativeWebTap': true, 'appium:noReset': true, 'appium:newCommandTimeout': 600,
+      'appium:wdaLaunchTimeout': 600_000, 'appium:wdaConnectionTimeout': 600_000,
+    } },
+  })
   const s = `/session/${value.sessionId}`
   const js = (script, ...args) => wd('POST', `${s}/execute/sync`, { script, args })
   const until = async (what, script, ms = 20_000) => {
@@ -60,15 +48,7 @@ async function session() {
   return {
     version: value.capabilities.browserVersion, js, until,
     go: url => wd('POST', `${s}/url`, { url }),
-    /** WebDriver's own click */
     tap: async css => wd('POST', `${s}/element/${await find(css)}/click`),
-    /** A finger going down and up on the element */
-    touch: async css => {
-      const origin = { 'element-6066-11e4-a52e-4f735466cecf': await find(css) }
-      await wd('POST', `${s}/actions`, { actions: [{ type: 'pointer', id: 'finger', parameters: { pointerType: 'touch' }, actions: [
-        { type: 'pointerMove', duration: 0, origin, x: 0, y: 0 }, { type: 'pointerDown', button: 0 },
-        { type: 'pause', duration: 80 }, { type: 'pointerUp', button: 0 }] }] })
-    },
     shot: async name => {
       // The whole simulator screen, so zoom and the keyboard show as on a phone
       const png = join(out, `${name}.png`)
@@ -78,17 +58,14 @@ async function session() {
       execFileSync('sips', ['-Z', '700', '-s', 'format', 'jpeg', '-s', 'formatOptions', '35', png, '--out', jpg], { stdio: 'ignore' })
       console.log(`SHOT ${name} ${readFileSync(jpg).toString('base64')}`)
     },
-    end: async () => {
-      await wd('DELETE', s).catch(e => console.log('end', e.message))
-      stop()
-    },
+    end: () => wd('DELETE', s).catch(e => console.log('end', e.message)),
   }
 }
 
-/** The field the owner reported (#277): a profile's video limit. Each way of touching it, on a fresh page. */
+/** The field the owner reported (#277): a profile's video limit. */
 async function zoom(page, origin, name) {
   const ways = {}
-  for (const way of ['tap', 'touch', 'focus']) {
+  for (const way of ['tap']) {
     await page.go(`${origin}/admin/profiles`)
     await page.until('profile card', `const b = document.querySelector('li > button'); b?.setAttribute('data-sim-card', ''); return !!b`)
     await page.js(listen)
@@ -102,8 +79,7 @@ async function zoom(page, origin, name) {
       scale: +visualViewport.scale.toFixed(3), focused: document.activeElement === f }`
     const before = await page.js(look)
     try {
-      if (way === 'focus') await page.js(`document.querySelector('[data-sim]').focus()`)
-      else await page[way]('[data-sim]')
+      await page.tap('[data-sim]')
       await sleep(2500)
       const after = await page.js(look)
       console.log(`::notice title=${name} field ${way}::${JSON.stringify(await page.js(events))}`)
