@@ -1,5 +1,6 @@
 import { content } from '../content'
 import { test, expect } from '../lib/fixtures'
+import { toTheEnd } from '../lib/app'
 import { expectPlaying, expectSound, media } from '../lib/media'
 
 test('a video plays, changes quality and keeps its place', async ({ page }) => {
@@ -35,4 +36,32 @@ test('Up next starts the next video', async ({ page, seen }) => {
   })
   await expect(page).not.toHaveURL(new RegExp(content.video), { timeout: 40_000 })
   await expectPlaying(page, { video: true })
+})
+
+// Dev's real answers, except that the first suggestion is one made up here and reported gone (#267)
+test('Up next passes over a suggestion that is not available', async ({ page }) => {
+  const gone = 'e2eGone0000'
+  const idOf = (url: URL) => url.searchParams.get('url')?.match(/[?&]v=([^&]+)/)?.[1]
+  const suggestion = (id: string) => ({
+    id, url: `https://www.youtube.com/watch?v=${id}`, title: id, uploader: 'e2e', uploaderUrl: '', thumbnailUrl: '',
+    duration: 100, viewCount: 0, uploadDate: '', service: 'youtube', isLive: false,
+  })
+  await page.route('**/api/stream?**', async route => {
+    const id = idOf(new URL(route.request().url()))
+    if (id === gone) {
+      return route.fulfill({ status: 400, json: { error: 'video_unavailable', message: "This video isn't available." } })
+    }
+    if (id !== content.video) return route.continue()
+    const response = await route.fetch()
+    await route.fulfill({
+      response,
+      json: { ...await response.json() as object, relatedVideos: [suggestion(gone), suggestion(content.nextVideo)] },
+    })
+  })
+  await page.goto(`/watch/${content.video}`)
+  await expectPlaying(page, { video: true })
+  await toTheEnd(page)
+  await expect(page).toHaveURL(new RegExp(content.nextVideo), { timeout: 40_000 })
+  await expectPlaying(page, { video: true })
+  await expect(page.getByText("Skipped a video that isn't available.")).toBeVisible()
 })

@@ -3,14 +3,25 @@
  * offer when the video ends, and where playback is (for chapters).
  */
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useHistory } from '../../../hooks'
 import { useAppStore } from '../../../store/useAppStore'
 import { pickUpNext, useQueue, useQueueActions, type UpNext } from '../queue/queue'
+import type { ConnectVideo } from '../../../connect/types'
 import { fetchContext, loadContext, playlistNext, playlistPosition, playlistWatchPath } from '../playlist/playlistContext'
 import { isWatched } from '../../../utils/watched'
 import { watchPath } from '../../../utils/playback'
 import type { StreamModel } from '../../../types'
+
+/** Carried with the address of a video that autoplay opened, never of one the person opened */
+interface Suggested {
+  /** What to go on to if this one is unavailable */
+  fallbacks: ConnectVideo[]
+  /** An unavailable one was passed over to get here */
+  skipped?: boolean
+}
+
+const suggestionPath = (video: ConnectVideo) => watchPath({ id: video.videoId, url: video.url || undefined })
 
 interface Options {
   /** The <video>, or the sound that takes over from it when the phone is locked */
@@ -25,12 +36,15 @@ interface Options {
   listResume: boolean
   /** Videos hidden from suggestions: never autoplayed */
   hiddenIds: ReadonlySet<string>
+  /** YouTube won't give this video out (not a timeout or a refused request) */
+  unavailable: boolean
 }
 
 export function useUpNext({
-  videoRef, videoElementKey, stream, contentKey, listId, listIndex, listResume, hiddenIds,
+  videoRef, videoElementKey, stream, contentKey, listId, listIndex, listResume, hiddenIds, unavailable,
 }: Options) {
   const navigate = useNavigate()
+  const suggested = (useLocation().state as { suggested?: Suggested } | null)?.suggested
   const { data: queue = [] } = useQueue()
   const queueActions = useQueueActions()
   const { data: history } = useHistory()
@@ -78,19 +92,31 @@ export function useUpNext({
       video.removeEventListener('play', onPlay)
     }
   }, [videoElementKey])
+  // Autoplay opened a video that can't be played: go on to the next suggestion instead of stopping (#267)
+  const fallbacks = suggested?.fallbacks.filter(v => !hiddenIds.has(v.videoId)) ?? []
+  const skipping = unavailable && fallbacks.length > 0
+  useEffect(() => {
+    if (!skipping) return
+    const [next, ...rest] = fallbacks
+    navigate(suggestionPath(next), { replace: true, state: { suggested: { fallbacks: rest, skipped: true } } })
+  }, [skipping, contentKey])
   const playUpNext = useCallback(() => {
     if (!upNext) return
     setUpNext(null)
     if (upNext.itemId != null) queueActions.remove.mutate(upNext.itemId)
+    if (upNext.fallbacks) {
+      navigate(suggestionPath(upNext.video), { state: { suggested: { fallbacks: upNext.fallbacks } } })
+      return
+    }
     navigate(upNext.playlistIndex != null && listId
       ? playlistWatchPath(upNext.video, listId, upNext.playlistIndex)
       // A queued video in the middle of a playlist: remember where the playlist was, so it carries on afterwards
       : listId && upNext.fromQueue
         ? playlistWatchPath(upNext.video, listId, playlistPosition(loadContext(listId), contentKey, listIndex, listResume), true)
-        : watchPath({ id: upNext.video.videoId, url: upNext.video.url || undefined }))
+        : suggestionPath(upNext.video))
   }, [upNext, navigate, queueActions.remove, listId, contentKey, listIndex, listResume])
 
   const cancelUpNext = () => setUpNext(null)
 
-  return { upNext, playUpNext, cancelUpNext, queue, playlistCtx, playlistPos, playheadSecond }
+  return { upNext, playUpNext, cancelUpNext, skipping, skipped: !!suggested?.skipped, queue, playlistCtx, playlistPos, playheadSecond }
 }

@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 // What the watch page offers when a video ends today (#108, step 9.1)
 import {
-  VIDEO_A, VIDEO_B, VIDEO_C, click, currentAddress, findButton, fire, goTo, hls, manifestParsed, open, page,
-  playTo, queryClient, related, requests, server, setupWatchHarness, streamFor, text, tick, video, videoEnds,
+  VIDEO_A, VIDEO_B, VIDEO_C, byTap, click, currentAddress, findButton, fire, goTo, hls, manifestParsed, open, page,
+  playLikeIphone,
+  playTo, queryClient, related, requests, server, settle, setupWatchHarness, streamFor, text, tick, video, videoEnds,
 } from './watchHarness'
 import { describe, expect, it } from 'vitest'
 import { useAppStore } from '../../../store/useAppStore'
@@ -209,5 +210,73 @@ describe('playlist, chapters and what is offered', () => {
     await click('0:50Second')
     expect(video().currentTime).toBe(50)
     expect(video().paused).toBe(false)
+  })
+})
+
+describe('a suggestion that cannot be played (#267)', () => {
+  const VIDEO_E = 'eeeeeeeeeee'
+  const NOTE = "Skipped a video that isn't available."
+  const unavailable = { status: 400, data: { error: 'video_unavailable', message: "This video isn't available." } }
+  /** Each move to another suggestion renders only once React's act() ends, so each needs its own */
+  const hops = async () => { await settle(); await settle() }
+  const cannotPlay = (...ids: string[]) => ids.forEach(id => { server.fail[`GET /stream/${id}`] = unavailable })
+  /** VIDEO_A ends and the countdown to its first suggestion runs out */
+  async function autoplay(...suggestions: string[]) {
+    withRelated(...suggestions)
+    for (const id of suggestions) server.streams[id] = streamFor(id)
+    await open()
+    await videoEnds()
+    await countDown()
+  }
+
+  it('is skipped for the next one, on the same <video>, with a short note', async () => {
+    cannotPlay(VIDEO_B)
+    withRelated(VIDEO_B, VIDEO_C)
+    playLikeIphone()
+    await open()
+    const element = video()
+    await byTap(async () => { await element.play() })
+    await videoEnds()
+    await countDown()
+    expect(currentAddress()).toBe(`/watch/${VIDEO_C}`)
+    expect(video()).toBe(element)
+    await manifestParsed()
+    expect(element.paused).toBe(false)
+    expect(text()).toContain(NOTE)
+  })
+
+  it('stops after three suggestions and shows why', async () => {
+    cannotPlay(VIDEO_B, VIDEO_C, VIDEO_D)
+    await autoplay(VIDEO_B, VIDEO_C, VIDEO_D, VIDEO_E)
+    await hops()
+    expect(currentAddress()).toBe(`/watch/${VIDEO_D}`)
+    expect(text()).toContain("This video isn't available.")
+    expect(requests('GET', `/stream/${VIDEO_E}`)).toHaveLength(0)
+  })
+
+  it('plays the third one when the first two cannot be played', async () => {
+    cannotPlay(VIDEO_B, VIDEO_C)
+    await autoplay(VIDEO_B, VIDEO_C, VIDEO_D)
+    await hops()
+    expect(currentAddress()).toBe(`/watch/${VIDEO_D}`)
+    expect(text()).toContain(`Title ${VIDEO_D}`)
+  })
+
+  for (const status of [403, 429, 500]) {
+    it(`is not skipped on a ${status}`, async () => {
+      server.fail[`GET /stream/${VIDEO_B}`] = { status }
+      await autoplay(VIDEO_B, VIDEO_C)
+      expect(currentAddress()).toBe(`/watch/${VIDEO_B}`)
+      expect(text()).toContain('Could not load video.')
+    })
+  }
+
+  it('is not skipped when the person opens it', async () => {
+    cannotPlay(VIDEO_B)
+    withRelated(VIDEO_B, VIDEO_C)
+    await open()
+    await goTo(`/watch/${VIDEO_B}`)
+    expect(currentAddress()).toBe(`/watch/${VIDEO_B}`)
+    expect(text()).toContain("This video isn't available.")
   })
 })

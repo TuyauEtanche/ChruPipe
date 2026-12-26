@@ -171,8 +171,9 @@ export default function Watch() {
   // ─── Up next (queue, then autoplay) and chapters ──────────
   // Videos hidden from suggestions: not in Related, never autoplayed
   const { ids: hiddenIds, ready: hiddenReady } = useHiddenIds()
-  const { upNext, playUpNext, cancelUpNext, queue, playlistCtx, playlistPos, playheadSecond } = useUpNext({
+  const { upNext, playUpNext, cancelUpNext, skipping, skipped, queue, playlistCtx, playlistPos, playheadSecond } = useUpNext({
     videoRef: leaderRef, videoElementKey: leaderKey, stream, contentKey, listId, listIndex, listResume, hiddenIds,
+    unavailable: !stream && videoUnavailableReason(streamError) !== null,
   })
 
   // Resume position, saving progress and adding to History: see hooks/useWatchProgress
@@ -251,7 +252,7 @@ export default function Watch() {
   if (!contentUrl) {
     return <ErrorMessage message="No video URL provided." />
   }
-  if (isLoading && (playerFullscreen || videoRef.current)) {
+  if ((isLoading || skipping) && (playerFullscreen || videoRef.current)) {
     // Same element tree as the player below, so the fullscreen element and the <video> survive the switch to the
     // next video. A different tree would drop us out of fullscreen, and iPhone doesn't let a new <video> start by
     // itself (#241).
@@ -268,7 +269,7 @@ export default function Watch() {
       </div>
     )
   }
-  if (isLoading) return <LoadingSpinner text="Loading video..." />
+  if (isLoading || skipping) return <LoadingSpinner text="Loading video..." />
   if (isError || !stream) {
     const reason = videoUnavailableReason(streamError)
     return <ErrorMessage message={reason ?? 'Could not load video.'} onRetry={reason ? undefined : refetch} />
@@ -376,6 +377,12 @@ export default function Watch() {
           />
         )}
         </div>
+
+        {skipped && (
+          <div role="status" className="mt-2 text-xs text-amber-400">
+            Skipped a video that isn't available.
+          </div>
+        )}
 
         {hlsFallbackNotice && (
           <div role="status" className="mt-2 text-xs text-amber-400">

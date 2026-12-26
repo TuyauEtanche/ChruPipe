@@ -6,6 +6,11 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.80.1 — 2026-12-26
+
+- When autoplay reaches a suggested video that isn't available, it now goes on
+  to the next suggestion, trying up to three, instead of stopping there (#267).
+
 ## 2.80.0 — 2026-12-26
 
 - Likes, follows, playlists, Watch later, hidden videos and watched marks now
