@@ -40,6 +40,8 @@ export interface ConnectSnapshot {
   serverTime: number
   /** The profile's play queue ("Up next"), shared by its devices */
   queue?: QueueItem[]
+  /** Changes when a synced value does (see syncedValues.ts). Absent from an older server. */
+  valuesRevision?: number | null
 }
 
 /** A YouTube playlist being played with Play all (see features/video/playlist/playlistContext.ts) */

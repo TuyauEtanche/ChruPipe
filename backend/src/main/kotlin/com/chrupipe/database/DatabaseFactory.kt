@@ -1,5 +1,6 @@
 package com.chrupipe.database
 
+import com.chrupipe.connect.SyncedValuesTable
 import com.chrupipe.database.tables.*
 import com.chrupipe.util.resolveDataDir
 import org.jetbrains.exposed.sql.Database
@@ -135,7 +136,8 @@ object DatabaseFactory {
                 PodcastProgressTable,
                 PodcastResetTombstonesTable,
                 PodcastSavedTable,
-                PodcastHistoryTable
+                PodcastHistoryTable,
+                SyncedValuesTable
             )
         }
 

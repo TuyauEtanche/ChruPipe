@@ -17,6 +17,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type FormE
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { authApi, apiErrorMessage, SIGNED_OUT_EVENT } from '../../api/client'
 import { bindEpisodeProgress, startEpisodeProgressSync } from '../../features/podcast/episodeProgressSync'
+import { syncedValues } from '../../connect/syncedValues'
 import { useAppStore } from '../../store/useAppStore'
 import type { UserModel } from '../../types'
 import PasswordChecklist from './PasswordChecklist'
@@ -111,6 +112,12 @@ export default function AuthGate({ children }: { children: ReactNode }) {
     bindEpisodeProgress(user ? user.id : null)
   }, [user?.id])
   useEffect(() => startEpisodeProgressSync(), [])
+
+  // Values that follow the profile (#162)
+  useEffect(() => {
+    syncedValues.bind(user ? user.id : null)
+  }, [user?.id])
+  useEffect(() => syncedValues.start(), [])
 
   // Back online: check the server again
   useEffect(() => {

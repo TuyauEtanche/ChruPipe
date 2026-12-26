@@ -6,6 +6,12 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.78.1 — 2026-12-26
+
+- The server can now keep small choices per profile and share them with all of
+  its devices, and backups include them. This prepares for settings and choices
+  that follow your profile. Nothing you can see changes yet (#162).
+
 ## 2.76.17 — 2026-12-26
 
 - A device whose connection drops while it plays, and comes back, shows on your
