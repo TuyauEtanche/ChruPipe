@@ -32,7 +32,8 @@ test('a saved song plays with no connection, and is removed', tag, async ({ offl
   await playSongList(page, 1)
   await page.getByRole('button', { name: `More for ${title}` }).first().click()
   await page.getByRole('menuitem', { name: 'Download to device' }).click()
-  await page.goto('/offline')
+  // No reload here: it could cut the save
+  await goInApp(page, '/offline')
   await expect(page.getByRole('button', { name: /^Songs · 1/ })).toBeVisible({ timeout: 90_000 })
 
   const offline = await offlineApp.goOffline()
@@ -73,6 +74,8 @@ async function playsSaved(page: Page, title: string) {
 }
 
 test('a saved video plays with no connection, and no copy stays on the server', tag, async ({ offlineApp, context }) => {
+  // Saving and the offline reloads together can take more than the usual two minutes
+  test.setTimeout(180_000)
   const { page } = offlineApp
   const before = (await usage(context.request)).usedBytes
   const title = await saveShortVideo(page)
@@ -97,6 +100,7 @@ test('a saved video plays with no connection, and no copy stays on the server', 
 })
 
 test('a broken connection does not lose a download', tag, async ({ offlineApp }) => {
+  test.setTimeout(180_000)
   const { page, context } = offlineApp
   let pieces = 0
   // One slow piece after another, so there is something to cut

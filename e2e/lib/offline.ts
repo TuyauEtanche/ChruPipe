@@ -6,7 +6,7 @@
 import { connect, createServer, type Socket } from 'node:net'
 import type { AddressInfo } from 'node:net'
 import type { BrowserContext, Page } from '@playwright/test'
-import { test as base, session, watch } from './fixtures'
+import { test as base, noteFailure, session, watch } from './fixtures'
 
 /** Pipes each connection to Dev, and to nowhere else */
 async function relayToDev() {
@@ -40,7 +40,7 @@ export interface OfflineApp {
 }
 
 export const test = base.extend<{ offlineApp: OfflineApp }>({
-  offlineApp: async ({ browser, contextOptions, seen }, use) => {
+  offlineApp: async ({ browser, contextOptions, seen }, use, testInfo) => {
     const relay = await relayToDev()
     const context = await browser.newContext({ ...contextOptions, baseURL: relay.url, serviceWorkers: 'allow' })
     // For the app at the relay, and for the test's own API calls, which go to Dev
@@ -67,6 +67,7 @@ export const test = base.extend<{ offlineApp: OfflineApp }>({
         return { answers: () => answers }
       },
     })
+    await noteFailure(page, testInfo)
     await context.close()
     await relay.close()
   },

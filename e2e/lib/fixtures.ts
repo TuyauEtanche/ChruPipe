@@ -103,6 +103,20 @@ async function noteCalls(page: Page, device: string, testInfo: TestInfo) {
   if (calls.length) testInfo.annotations.push({ type: 'note', description: `${device}: ${calls.join(', ')}` })
 }
 
+/** When a test fails: the refused plays and pauses of its first page, and a picture of it */
+export async function noteFailure(page: Page, testInfo: TestInfo) {
+  if (testInfo.status === testInfo.expectedStatus) return
+  await noteCalls(page, 'first device', testInfo)
+  // Never a picture of a sign-in page
+  if (await page.locator('input[type="password"]').count().catch(() => 1)) return
+  // Small: it is also sent to Dev's /dev-tests page
+  const path = testInfo.outputPath('failure.jpg')
+  await page.screenshot({ path, type: 'jpeg', quality: 60, scale: 'css' }).then(
+    () => testInfo.attachments.push({ name: 'screenshot', contentType: 'image/jpeg', path }),
+    () => {},
+  )
+}
+
 export async function api<T = unknown>(request: APIRequestContext, method: string, path: string, data?: unknown): Promise<T> {
   const response = await request.fetch(`${session.url}/api${path}`, { method, headers: CSRF, data })
   if (!response.ok()) throw new Error(`${method} /api${path.split('?')[0]} answered ${response.status()}`)
@@ -191,15 +205,7 @@ export const test = base.extend<{ seen: Watch; newDevice: () => Promise<Page>; c
   baseURL: async ({}, use) => use(session.url),
   page: async ({ page }, use, testInfo) => {
     await use(page)
-    if (testInfo.status === testInfo.expectedStatus) return
-    await noteCalls(page, 'first device', testInfo)
-    if (await page.locator('input[type="password"]').count().catch(() => 1)) return
-    // Small: it is also sent to Dev's /dev-tests page
-    const path = testInfo.outputPath('failure.jpg')
-    await page.screenshot({ path, type: 'jpeg', quality: 60, scale: 'css' }).then(
-      () => testInfo.attachments.push({ name: 'screenshot', contentType: 'image/jpeg', path }),
-      () => {},
-    )
+    await noteFailure(page, testInfo)
   },
   clean: [async ({ context }, use) => {
     await forgetEarlierDevices(context.request)
