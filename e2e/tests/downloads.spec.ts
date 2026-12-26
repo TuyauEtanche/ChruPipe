@@ -2,7 +2,7 @@
 import type { APIRequestContext, Page } from '@playwright/test'
 import { content } from '../content'
 import { api } from '../lib/fixtures'
-import { jumpTo, pageTitle, playSongList } from '../lib/app'
+import { goInApp, jumpTo, pageTitle, playSongList } from '../lib/app'
 import { expectPlaying, expectSound } from '../lib/media'
 import { expect, test } from '../lib/offline'
 
@@ -53,7 +53,9 @@ async function saveShortVideo(page: Page) {
   const title = await pageTitle(page).innerText({ timeout: 60_000 })
   await page.getByRole('button', { name: 'Save to device' }).click()
   await page.getByRole('menuitem', { name: /^480p/ }).click()
-  await page.goto('/offline')
+  // The button becomes a link once the save is under way. No reload from here on: it would cut the save
+  await expect(page.getByRole('main').getByRole('link', { name: /^(Preparing|Waiting|Saving|Finishing|On this device)/ })).toBeVisible()
+  await goInApp(page, '/offline')
   return title
 }
 
@@ -112,13 +114,14 @@ test('a download on the server shows the space, plays and is removed', tag, asyn
   type Link = { url: string; quality: string; codec?: string | null }
   const stream = await api<{ title: string; uploader: string; thumbnailUrl: string; videoStreams: Link[]; audioStreams: Link[] }>(
     request, 'GET', `/stream/${content.shortVideo}`)
-  // Picture and sound come apart from YouTube: the server joins them into an MP4
+  // Picture and sound come apart from YouTube: the server joins them into one file. Not forPhone: the
+  // Downloads page leaves those copies out
   const video = stream.videoStreams.find(s => s.codec?.startsWith('avc1'))
   const audio = stream.audioStreams.find(s => s.codec?.startsWith('mp4a'))
   expect(video && audio, 'no H.264 picture and AAC sound to download').toBeTruthy()
   const { id } = await api<{ id: number }>(request, 'POST', '/downloads', {
     videoId: content.shortVideo, title: stream.title, uploader: stream.uploader, thumbnailUrl: stream.thumbnailUrl,
-    streamUrl: video!.url, audioStreamUrl: audio!.url, quality: video!.quality, forPhone: true,
+    streamUrl: video!.url, audioStreamUrl: audio!.url, quality: video!.quality,
   })
   await expect.poll(async () => (await api<{ status: string }>(request, 'GET', `/downloads/${id}`)).status,
     { message: 'the server did not finish', timeout: 90_000, intervals: [2000] }).toBe('COMPLETED')
