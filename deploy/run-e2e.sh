@@ -24,13 +24,16 @@
 image="chrupipe-e2e"
 keep_runs=10
 usage="usage: run-e2e.sh [--setup|--now [--full]] [--upload]"
-work="" api_url="" jar="" signed_in=false container="" set_name=short upload=false
+work="" api_url="" jar="" spare_jar="" signed_in=false container="" set_name=short upload=false
 
 die() { echo "run-e2e: $*" >&2; exit 1; }
 
 cleanup() {
   if [[ -n "$container" ]]; then docker rm -f "$container" >/dev/null 2>&1 || true; fi
-  if [[ "$signed_in" == true ]]; then api POST /api/auth/logout </dev/null >/dev/null || true; fi
+  if [[ "$signed_in" == true ]]; then
+    api POST /api/auth/logout </dev/null >/dev/null || true
+    if [[ -n "$spare_jar" ]]; then jar="$spare_jar"; api POST /api/auth/logout </dev/null >/dev/null || true; fi
+  fi
   if [[ -n "$work" ]]; then rm -rf "$work"; fi
 }
 
@@ -221,20 +224,29 @@ run() {
     return 0
   fi
 
-  # The container gets the session, never the password
-  python3 -I - "$jar" "$api_url" "$work/session.json" <<'PY'
+  # A second sign-in for the sign-out test to end, so the run's own session stays
+  local run_jar="$jar"
+  jar="$work/spare-cookies"
+  : >"$jar"
+  if [[ "$(sign_in "$username" "$password")" == 200 ]]; then spare_jar="$jar"; fi
+  jar="$run_jar"
+
+  # The container gets the sessions, never the password
+  python3 -I - "$jar" "$api_url" "$work/session.json" "$spare_jar" <<'PY'
 import json, sys
-jar, url, out = sys.argv[1:4]
-cookies = []
-for line in open(jar):
-    if line.startswith("#HttpOnly_"):
-        line = line[len("#HttpOnly_"):]
-    elif line.startswith("#"):
-        continue
-    parts = line.rstrip("\n").split("\t")
-    if len(parts) == 7:
-        cookies.append({"name": parts[5], "value": parts[6], "url": url})
-json.dump({"url": url, "cookies": cookies}, open(out, "w"))
+jar, url, out, spare = sys.argv[1:5]
+def read(path):
+    cookies = []
+    for line in open(path):
+        if line.startswith("#HttpOnly_"):
+            line = line[len("#HttpOnly_"):]
+        elif line.startswith("#"):
+            continue
+        parts = line.rstrip("\n").split("\t")
+        if len(parts) == 7:
+            cookies.append({"name": parts[5], "value": parts[6], "url": url})
+    return cookies
+json.dump({"url": url, "cookies": read(jar), "spare": read(spare) if spare else []}, open(out, "w"))
 PY
   chmod 600 "$work/session.json"
 
