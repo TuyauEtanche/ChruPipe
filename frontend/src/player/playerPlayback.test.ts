@@ -15,7 +15,10 @@ vi.mock('../utils/playback', () => ({ pickAudioStream: () => ({ url: 'u' }), pro
 
 class FakeAudio extends EventTarget {
   static last: FakeAudio
-  src = ''
+  /** A new address stops the element, without an event */
+  get src() { return this.address }
+  set src(url: string) { this.address = url; this.paused = true }
+  private address = ''
   currentTime = 0
   duration = NaN
   paused = true
@@ -32,7 +35,8 @@ class FakeAudio extends EventTarget {
   setAttribute() {}
   removeAttribute() { this.src = '' }
   load() {}
-  async play() { this.paused = false; this.fire('play') }
+  /** As in a browser: asking for what it already does sends no event */
+  async play() { if (this.paused) { this.paused = false; this.fire('play') } }
   pause() { if (!this.paused) { this.paused = true; this.fire('pause') } }
   fire(name: string) { this.dispatchEvent(new Event(name)) }
   /** It plays for real: the time moves */
@@ -95,6 +99,50 @@ async function startPlaying(tracks: ReturnType<typeof ep>[], start = 0) {
   await flush()
   return a
 }
+
+// iPhone's lock screen shows the element last used during a tap, and a song starts only after its lookup (#279)
+describe('every tap that starts a song uses its element at once', () => {
+  /** What the element is asked during [tap] itself, before anything asynchronous */
+  function askedDuring(a: FakeAudio, tap: () => unknown) {
+    const play = vi.spyOn(a, 'play'), pause = vi.spyOn(a, 'pause')
+    const events = vi.fn()
+    a.addEventListener('play', events)
+    a.addEventListener('pause', events)
+    void tap()
+    const asked = { play: play.mock.calls.length, pause: pause.mock.calls.length, events: events.mock.calls.length }
+    play.mockRestore(); pause.mockRestore()
+    return asked
+  }
+
+  it.each<[string, () => unknown]>([
+    ['another list', () => p.playTracks([ep('c')])],
+    ['next', () => p.next()],
+    ['a song in the queue', () => p.jumpTo(1)],
+    ['the playing one removed', () => p.removeFromQueue(0)],
+  ])('%s, while one plays: play(), without an event', async (_, tap) => {
+    const a = await startPlaying([ep('a'), ep('b')])
+    expect(askedDuring(a, tap)).toMatchObject({ play: 1, events: 0 })
+    await flush()
+  })
+
+  it('while paused: pause(), and what was wanted stays as it was', async () => {
+    const a = await startPlaying([ep('a'), ep('b')])
+    await p.toggle()
+    expect(askedDuring(a, () => p.jumpTo(1))).toMatchObject({ play: 0, pause: 1, events: 0 })
+    await flush()
+    a.loaded(3600)
+    await flush()
+    expect(store.getState()).toMatchObject({ index: 1, playing: true })
+  })
+
+  it('a paused song resumed: pause() first, then it plays', async () => {
+    const a = await startPlaying([ep('a')])
+    await p.toggle()
+    expect(askedDuring(a, () => p.toggle())).toEqual({ play: 1, pause: 1, events: 1 })
+    await flush()
+    expect(a.paused).toBe(false)
+  })
+})
 
 describe('speed', () => {
   it('applies the chosen speed to podcasts and re-applies it after a new source', async () => {
@@ -517,8 +565,9 @@ describe('stream first for a tapped song (P1)', () => {
     const calls = (a: FakeAudio) => {
       const order: string[] = []
       const play = a.play.bind(a), pause = a.pause.bind(a)
-      a.play = async () => { order.push('play'); await play() }
-      a.pause = () => { order.push('pause'); pause() }
+      // Only what changes something: a tap also asks for what the element already does (#279)
+      a.play = async () => { if (a.paused) order.push('play'); await play() }
+      a.pause = () => { if (!a.paused) order.push('pause'); pause() }
       return order
     }
 
@@ -695,10 +744,11 @@ describe('stream first for a tapped song (P1)', () => {
     p.playTracks([ep('song', 'music')], 0)
     await settle()
     const a = FakeAudio.last
-    const play = vi.spyOn(a, 'play')
+    const started = vi.fn()
+    a.addEventListener('play', started)
     p.playTracks([ep('song', 'music')], 0)
     await settle()
-    expect(play).not.toHaveBeenCalled()
+    expect(started).not.toHaveBeenCalled()
     expect(a.src).toBe('u')
   })
 

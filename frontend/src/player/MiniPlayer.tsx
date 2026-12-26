@@ -5,6 +5,7 @@
  * just above the tab bar, with a thin progress line along its bottom edge.
  */
 import { useRef, type PointerEvent } from 'react'
+import { flushSync } from 'react-dom'
 import { Heart, Loader2, Pause, Play, SkipForward } from 'lucide-react'
 import clsx from 'clsx'
 import { thumbnailUrl } from '../utils/playback'
@@ -42,15 +43,29 @@ export default function MiniPlayer() {
   const banner = useBottomBanner()
   const touch = useRef({ at: 0, noticed: 0 })
 
-  // An iPhone took seconds to show the player while a song loaded (#282): the log says where the time goes
+  // An iPhone took seconds to show the player while a song loaded (#282). The log splits that time: drawn by React,
+  // the browser's next frame, painted. `longestGap` is how long no other work could run meanwhile.
   const onTouch = (e: PointerEvent) => { touch.current = { at: e.timeStamp, noticed: performance.now() } }
   const openPlayer = () => {
     const { at, noticed } = touch.current
     const tapped = performance.now()
-    setNowPlayingOpen(true)
-    requestAnimationFrame(() => setTimeout(() => musicLog('player opened', {
-      touchToPage: noticed - at, pageToTap: tapped - noticed, tapToScreen: performance.now() - tapped, loading,
-    })))
+    const since = () => performance.now() - tapped
+    let last = tapped
+    let longestGap = 0
+    const beat = () => { const now = performance.now(); longestGap = Math.max(longestGap, now - last); last = now }
+    const beats = setInterval(beat, 20)
+    flushSync(() => setNowPlayingOpen(true))
+    const drawn = since()
+    requestAnimationFrame(() => {
+      const frame = since()
+      setTimeout(() => {
+        beat()
+        clearInterval(beats)
+        musicLog('player opened', {
+          touchToPage: noticed - at, pageToTap: tapped - noticed, drawn, frame, tapToScreen: since(), longestGap, loading,
+        })
+      })
+    })
   }
 
   if (!track || open || banner !== 'music') return null

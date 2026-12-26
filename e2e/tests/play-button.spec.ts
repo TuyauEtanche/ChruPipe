@@ -67,6 +67,22 @@ test('the play button matches the song, in the small and the full player', async
   await expectHonestButton(page)
 })
 
+test('the full player opens at once while a song loads (#282)', async ({ page }) => {
+  await page.goto(`/music/playlist/${await makeSongList(page, 2)}`)
+  await tapPlay(page)
+  // The circle: the song has no sound yet
+  await expect(page.getByTestId('mini-player').locator('.animate-spin')).toBeVisible()
+  const ms = await page.evaluate(() => new Promise<number>(done => {
+    const from = performance.now()
+    document.querySelector<HTMLElement>('[data-testid="mini-player"] button[aria-label^="Now playing: "]')!.click()
+    const look = () => (document.querySelector('[data-testid="now-playing"]')
+      ? setTimeout(() => done(performance.now() - from)) : requestAnimationFrame(look))
+    requestAnimationFrame(look)
+  }))
+  expect(ms, 'ms from the tap to the player').toBeLessThan(1000)
+  await expectPlaying(page)
+})
+
 /**
  * What an iPhone's log showed: the browser says the song plays, and the time stays at 0:00 until someone pauses and
  * plays. Chromium doesn't do that by itself, so its first start of the song is replaced by one that behaves so.

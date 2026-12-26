@@ -138,6 +138,67 @@ describe('the next video with the phone locked', () => {
     expect((await soundEnds()).src).toBe(soundOf('ddddddddddd'))
   })
 
+  // The lock screen never shows a muted element, and otherwise shows the video that was tapped, as paused (#279)
+  it.each([['', false], [' with Audio only', true]])('mutes the video through three in a row, and tells nobody%s', async (_, audioOnly) => {
+    await act(async () => useConnectStore.setState({ enabled: true, connected: true, deviceId: 'this-device', activeDeviceId: 'this-device', devices: [OTHER_DEVICE] }))
+    const fourth = 'ddddddddddd'
+    for (const id of [VIDEO_A, VIDEO_B, VIDEO_C, fourth]) {
+      server.streams[id] = streamFor(id, { audioStreams: [{ url: `https://media/${id}/a`, quality: '128k', format: 'M4A', isVideoOnly: false, codec: 'mp4a' }] })
+    }
+    useAppStore.setState({ backgroundAudioMode: audioOnly })
+    queued(VIDEO_B, VIDEO_C, fourth)
+    if (audioOnly) {
+      await open()
+      await fire('loadedmetadata')
+      await fire('playing')
+      await playTo(30)
+      await setHidden(true)
+      setMedia(video(), { currentTime: 100, paused: true, ended: true })
+      await fire('ended')
+    } else {
+      await watching()
+      await lock()
+      await soundIsHeard()
+      await playSound(31)
+      expect(video().muted).toBe(true)
+      await soundEnds()
+    }
+    for (const [id, left] of [[VIDEO_B, [VIDEO_C, fourth]], [VIDEO_C, [fourth]], [fourth, []]] as [string, string[]][]) {
+      expect(page()).toBe(`/watch/${id}`)
+      expect(sound().getAttribute('src')).toBe(soundOf(id))
+      await soundIsHeard()
+      expect(video().muted).toBe(true)
+      expect(sound().muted).toBe(false)
+      queued(...left)
+      await playSound(30)
+      await tick(5_000)
+      if (left.length) await soundEnds()
+    }
+    await unlock()
+    expect(video().muted).toBe(false)
+    expect(video().paused).toBe(false)
+    expect(sound().muted).toBe(true)
+    await tick(5_000)
+    const reports = JSON.stringify(server.sent.filter(r => r.url.includes('/connect/')).map(r => r.data))
+    expect(reports).toContain('"muted":false')
+    expect(reports).not.toContain('"muted":true')
+  })
+
+  it('looks the one after it up only once its own sound moves', async () => {
+    queued(VIDEO_B, VIDEO_C)
+    server.history = [{ id: 1, videoId: VIDEO_B, watchedSeconds: 40, duration: 100 } as never]
+    await watching()
+    await lock()
+    await playSound(31)
+    await soundEnds()
+    queued(VIDEO_C)
+    await soundIsHeard()
+    await playSound(40)
+    expect(asked(VIDEO_C)).toBe(0)
+    await playSound(40.3)
+    expect(asked(VIDEO_C)).toBe(1)
+  })
+
   it('follows a playlist', async () => {
     const entry = (videoId: string) => ({ videoId, url: '', title: `Title ${videoId}`, uploader: 'Uploader', thumbnailUrl: '', duration: 100 })
     server.playlists.PL1 = { id: 'PL1', title: 'List', videos: [entry(VIDEO_A), entry(VIDEO_B)] }
@@ -217,6 +278,7 @@ describe('the next video with the phone locked', () => {
     await act(async () => { await (await import('./watchHarness')).queryClient.invalidateQueries({ queryKey: ['queue'] }) })
     await settle()
     await server.release(`/stream/${VIDEO_B}`)
+    await playSound(31)
     expect((await soundEnds()).src).toBe(soundOf(VIDEO_C))
   })
 
@@ -450,6 +512,11 @@ describe('the next video with the phone locked', () => {
   })
 })
 
+/** The browser says that the sound is heard */
+async function soundIsHeard() {
+  await act(async () => { sound().dispatchEvent(new Event('playing')) })
+  await settle()
+}
 async function playSound(seconds: number) {
   setMedia(sound(), { currentTime: seconds, ended: false })
   await act(async () => { sound().dispatchEvent(new Event('timeupdate')) })

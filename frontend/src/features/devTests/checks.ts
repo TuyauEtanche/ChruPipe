@@ -41,7 +41,7 @@ export const CHECKS: Check[] = [
     expect: 'The next video starts by itself, with sound. If it says "This video is not available", tap Skip, not Fail.',
   },
   {
-    id: 'lock-screen-video', revision: 2, issue: 258, where: 'home-screen app', open: '/music',
+    id: 'lock-screen-video', revision: 3, issue: 258, where: 'home-screen app', open: '/music',
     title: 'Lock screen controls the video, not the last song',
     steps: [
       'Play a song, then open a video and turn Audio only on.',
@@ -49,17 +49,17 @@ export const CHECKS: Check[] = [
       'Skip ahead, drag the bar, then pause and play.',
       'Unlock, play a song again and lock the phone.',
     ],
-    expect: 'First the video\'s title shows, and sound and time follow every button. Then the song\'s title and buttons come back.',
+    expect: 'First the video\'s title shows, and sound and time follow every button. Then the song\'s title and buttons come back. The lock screen shows Pause while you hear sound.',
   },
   {
-    id: 'locked-video-sound', revision: 2, issue: 245, where: 'either', open: LONG_VIDEO,
+    id: 'locked-video-sound', revision: 3, issue: 245, where: 'either', open: LONG_VIDEO,
     title: 'The sound goes on when the phone is locked',
     steps: [
       'Check that Settings, Playback, Keep playing when locked is on.',
       'Play the video for a few seconds, then lock the phone.',
-      'Listen for a minute, then unlock.',
+      'Look at the lock screen and listen for a minute, then unlock.',
     ],
-    expect: 'The sound goes on without a long gap. The picture comes back at the same place and plays.',
+    expect: 'The sound goes on without a long gap. The lock screen shows Pause while you hear sound. The picture comes back at the same place and plays.',
   },
   {
     id: 'song-lock-screen', revision: 1, issue: 279, where: 'home-screen app', open: '/music',
@@ -72,7 +72,7 @@ export const CHECKS: Check[] = [
     expect: 'The lock screen shows Pause, not Play, and the time moves evenly.',
   },
   {
-    id: 'player-opens-while-loading', revision: 1, issue: 282, where: 'home-screen app', open: '/music',
+    id: 'player-opens-while-loading', revision: 2, issue: 282, where: 'home-screen app', open: '/music',
     title: 'The player opens at once while a song loads',
     steps: [
       'Tap a song you have not played today.',
@@ -82,26 +82,26 @@ export const CHECKS: Check[] = [
     expect: 'The big player opens at once each time, and every song starts without a second tap. The log sent with your answer shows where any delay comes from.',
   },
   {
-    id: 'locked-next-video', revision: 1, issue: 245, where: 'home-screen app', open: LONG_VIDEO,
+    id: 'locked-next-video', revision: 2, issue: 245, where: 'home-screen app', open: LONG_VIDEO,
     title: 'The next video starts with the phone locked',
     steps: [
       'Play the video and check that Audio only is off.',
       'Open the ⋮ of a suggested video and tap Play next.',
       'Drag to about a minute before the end, then lock the phone.',
-      'Listen past the end, then unlock.',
+      'Listen past the end and look at the lock screen, then unlock.',
     ],
-    expect: 'The next video\'s sound starts within a few seconds, with the phone still locked. On return the picture is there, at the same place.',
+    expect: 'The next video\'s sound starts within a few seconds, with the phone still locked. The lock screen shows Pause while you hear sound; Play for a few seconds between the two videos is fine. On return the picture is there, at the same place.',
   },
   {
-    id: 'locked-next-audio-only', revision: 1, issue: 245, where: 'home-screen app', open: LONG_VIDEO,
+    id: 'locked-next-audio-only', revision: 2, issue: 245, where: 'home-screen app', open: LONG_VIDEO,
     title: 'Audio only: the next video starts with the phone locked',
     steps: [
       'Play the video. Open the ⋮ of a suggested video and tap Play next.',
       'Tap Audio only.',
       'Drag to about a minute before the end, then lock the phone.',
-      'Listen past the end, then unlock.',
+      'Listen past the end and look at the lock screen, then unlock.',
     ],
-    expect: 'The next video\'s sound starts with the phone still locked, and goes on after unlocking.',
+    expect: 'The next video\'s sound starts with the phone still locked, and goes on after unlocking. The lock screen shows Pause while you hear sound; Play for a few seconds between the two videos is fine.',
   },
   {
     id: 'queue-while-locked', revision: 1, issue: 162, where: 'home-screen app', open: '/music',

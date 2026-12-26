@@ -340,6 +340,84 @@ describe('locking the phone during a video', () => {
     expect(currentAddress()).toBe(`/watch/${VIDEO_B}`)
   })
 
+  // iPhone's lock screen shows the element last used during a tap, playing or not, but never a muted one (#279)
+  describe('mutes whichever of the two does not lead', () => {
+    const heard = async () => {
+      await act(async () => { sound().dispatchEvent(new Event('playing')) })
+      await settle()
+    }
+
+    it('the video once the sound is heard, not before, and unmuted before it plays again', async () => {
+      await watching()
+      expect(sound().muted).toBe(true)
+      await lock()
+      expect(sound().muted).toBe(false)
+      expect(video().muted).toBe(false)
+      await heard()
+      expect(video().muted).toBe(true)
+      expect(sound().muted).toBe(false)
+      await soundPlaysTo(42)
+      let mutedAtPlay: boolean | null = null
+      video().addEventListener('play', () => { mutedAtPlay = video().muted })
+      await unlock()
+      expect(mutedAtPlay).toBe(false)
+      expect(sound().muted).toBe(true)
+      // And the next lock works the same
+      await lock()
+      expect(sound().paused).toBe(false)
+    })
+
+    it('not the video when the return came first', async () => {
+      await watching()
+      await lock()
+      await unlock()
+      await heard()
+      expect(video().muted).toBe(false)
+    })
+
+    it('leaves the viewer\'s own mute alone', async () => {
+      await watching()
+      video().muted = true
+      await lock()
+      await unlock()
+      expect(video().muted).toBe(true)
+      expect(sound().muted).toBe(true)
+    })
+
+    it('the sound after a song starts', async () => {
+      await watching()
+      await songFirst()
+      expect(sound().muted).toBe(true)
+    })
+
+    it('the sound after a move to another device, and the video is as before', async () => {
+      await act(async () => useConnectStore.setState({ enabled: true, connected: true, deviceId: 'this-device', activeDeviceId: 'this-device', devices: [OTHER_DEVICE] }))
+      await watching()
+      await lock()
+      await heard()
+      const before = video()
+      await act(async () => useConnectStore.setState({
+        activeDeviceId: OTHER_DEVICE.id,
+        playback: { video: { videoId: VIDEO_A }, position: 0, playing: true } as never,
+      }))
+      await settle()
+      expect(sound().paused).toBe(true)
+      expect(sound().muted).toBe(true)
+      expect(before.muted).toBe(false)
+    })
+
+    it('both when the page closes, with the position saved', async () => {
+      await watching()
+      await playTo(47)
+      const before = video()
+      await unmount()
+      expect(before.muted).toBe(true)
+      expect(sound().muted).toBe(true)
+      const left = vi.mocked(fetch).mock.calls.filter(([url]) => url === '/api/history').pop()
+      expect(JSON.parse(String(left?.[1]?.body)).watchedSeconds).toBe(47)
+    })
+  })
+
   it('stops the sound when another video is opened', async () => {
     await watching()
     await lock()

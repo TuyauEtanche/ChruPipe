@@ -6,6 +6,14 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.82.4 — 2026-12-26
+
+- Fix: the iPhone's lock screen now shows Pause while a song plays after a
+  video, and while a locked video's sound plays. Between two videos it can still
+  show Play for a few seconds (#279, #245).
+- Fix: the big music player should open faster while a song loads. The player log
+  now shows where any delay is left (#282).
+
 ## 2.82.3 — 2026-12-26
 
 - Fix: a song that shows Pause but doesn't start is now started again by the

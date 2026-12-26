@@ -51,6 +51,10 @@ interface Options {
   leaderKey: string
   videoElementKey: string
   leadingRef: RefObject<boolean>
+  /** Muted by the viewer, not by the page while the sound leads */
+  mutedByViewer: () => boolean
+  /** The sound leads but hasn't begun to play */
+  soundWaits: () => boolean
   recordRef: MutableRefObject<NextRecord | null>
   /** The sound may lead here */
   allowed: boolean
@@ -102,10 +106,10 @@ export function useNextWhileLocked(options: Options) {
 
   /** Starts the next video now, or notes that it is wanted as soon as it is ready */
   const go = useCallback((when: 'ended' | 'countdown' | 'late') => {
-    const { allowed, videoRef, leaderRef, recordRef, pickNext, openNext, startNext, saveProgress, contentUrl, history, stream } = latest.current
+    const { allowed, videoRef, leaderRef, recordRef, pickNext, openNext, startNext, saveProgress, contentUrl, history, stream, mutedByViewer } = latest.current
     const video = videoRef.current
     const leader = leaderRef.current
-    if (!allowed || !isHidden() || !video || !leader || !stream || video.muted || isFloating(video)) return
+    if (!allowed || !isHidden() || !video || !leader || !stream || mutedByViewer() || isFloating(video)) return
     // A song was started meanwhile: it is not to be talked over
     if (useMusicStore.getState().playing) return
     const next = pickNext()
@@ -181,13 +185,15 @@ export function useNextWhileLocked(options: Options) {
 
   /** Looks the next video up, if it is time to and it isn't already known. [now]: whatever is left to play. */
   const consider = useCallback((now = false) => {
-    const { allowed, stream, videoRef, leaderRef, leadingRef, recordRef, pickNext, contentUrl, audioOnly } = latest.current
+    const { allowed, stream, videoRef, leaderRef, leadingRef, recordRef, pickNext, contentUrl, audioOnly, soundWaits } = latest.current
     const video = videoRef.current
     const leader = leaderRef.current
     if (!allowed || !stream || !video || !leader) return
     const record = recordRef.current
     // The page's own video hasn't played yet: its record is still what a lock would start
     if (record?.contentUrl === contentUrl && !leadingRef.current) return
+    // The sound that is starting comes first: timeupdate asks again once it moves
+    if (!now && soundWaits()) return
     const soon = secondsLeft() <= AHEAD_S
     // The bar can be dragged to the end from the lock screen, so a hidden page doesn't wait for the last part.
     // iPhone has already paused the video when the page is hidden, so Audio only goes by who paused it.
@@ -250,7 +256,7 @@ export function useNextWhileLocked(options: Options) {
   useEffect(() => {
     const onVisibility = () => {
       if (!isHidden()) { waitingRef.current = false; return }
-      const { allowed, videoRef, leaderRef, leadingRef, recordRef, contentUrl, upNext, startNext, pendingPositionRef } = latest.current
+      const { allowed, videoRef, leaderRef, leadingRef, recordRef, contentUrl, upNext, startNext, pendingPositionRef, mutedByViewer } = latest.current
       const video = videoRef.current
       if (!allowed || !video) return
       // Locked while "Up next" counts down
@@ -258,7 +264,7 @@ export function useNextWhileLocked(options: Options) {
       // Locked after the next video opened and before it played
       const record = recordRef.current
       if (record?.contentUrl === contentUrl && !leadingRef.current) {
-        if (wasPausedOnPurpose(video) || video.muted || useMusicStore.getState().playing) return
+        if (wasPausedOnPurpose(video) || mutedByViewer() || useMusicStore.getState().playing) return
         const position = pendingPositionRef.current ?? record.position
         musicLog('video next: start', { when: 'loading', position })
         startNext(record, position, () => {

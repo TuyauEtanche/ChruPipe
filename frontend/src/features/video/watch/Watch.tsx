@@ -149,7 +149,7 @@ export default function Watch() {
   // (progress, the lock screen, other devices, Up next, SponsorBlock) takes the leader; the picture's own controls
   // stay on videoRef.
   const soundAllowed = safari && !showRemote && !movedAway && (backgroundAudioMode || keepPlayingLocked)
-  const { leaderRef, soundLeads, startNext } = useLockedSound({
+  const { leaderRef, soundLeads, startNext, mutedByViewer, soundWaits } = useLockedSound({
     videoRef, videoElementKey, stream, elsewhere: showRemote || movedAway,
     audioOnly: backgroundAudioMode, languages: soundLanguages, stopLoad, startLoad,
     allowed: soundAllowed, contentKey, leadingRef: soundLeadsRef, placedKeyRef, stayPausedRef,
@@ -208,7 +208,7 @@ export default function Watch() {
   useNextWhileLocked({
     videoRef, leaderRef, leaderKey, videoElementKey, leadingRef: soundLeadsRef, recordRef: nextRecordRef,
     allowed: soundAllowed, audioOnly: backgroundAudioMode, languages: soundLanguages,
-    stream, contentUrl, upNext, pickNext, openNext, startNext, saveProgress,
+    stream, contentUrl, upNext, pickNext, openNext, startNext, saveProgress, mutedByViewer, soundWaits,
     pendingPositionRef: pendingPlaybackPositionRef,
   })
   // The <video> saves through its own onTimeUpdate; the sound isn't part of this page's elements

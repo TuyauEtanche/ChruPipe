@@ -14,6 +14,8 @@ export function lockedSound(): HTMLAudioElement {
   if (!element) {
     element = document.createElement('audio')
     element.preload = 'metadata'
+    // Sound only while it leads: iPhone's lock screen never shows a muted element (#279)
+    element.muted = true
     element.setAttribute('data-video-sound', '')
   }
   if (!element.isConnected) document.body.appendChild(element)
