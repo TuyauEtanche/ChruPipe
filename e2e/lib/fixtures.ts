@@ -5,6 +5,8 @@ import { test as base, expect, type APIRequestContext, type BrowserContext, type
 export interface Session {
   url: string
   cookies: { name: string; value: string; url: string }[]
+  /** A second sign-in, for the test that signs out */
+  spare?: { name: string; value: string; url: string }[]
 }
 
 export const session: Session = JSON.parse(readFileSync(process.env.E2E_SESSION ?? 'session.json', 'utf8')) as Session
@@ -126,6 +128,9 @@ export async function reset(request: APIRequestContext) {
     const listId = new URL(list.url).searchParams.get('list')
     if (listId) await api(request, 'DELETE', `/music/saved/${encodeURIComponent(listId)}`)
   }
+  // The sides are the profile's own setting: only Videos and Music unless a test turns Archive on
+  const { user } = await api<{ user: { enabledSides?: string[] } }>(request, 'GET', '/auth/status')
+  if (user.enabledSides?.includes('archive')) await api(request, 'PUT', '/profile/sides/archive', { enabled: false })
   await api(request, 'POST', '/podcasts/progress/clear', {})
   await api(request, 'POST', '/podcasts/history/clear', {})
   for (const list of await api<{ id: number; name: string }[]>(request, 'GET', '/music/playlists')) {

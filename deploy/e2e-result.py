@@ -150,7 +150,8 @@ def session_secrets(path):
     if not path:
         return []
     try:
-        return [c["value"] for c in json.loads(Path(path).read_text())["cookies"]]
+        session = json.loads(Path(path).read_text())
+        return [c["value"] for c in session["cookies"] + session.get("spare", [])]
     except (OSError, ValueError, KeyError, TypeError):
         return []
 
