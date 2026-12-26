@@ -6,6 +6,11 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.79.0 — 2026-12-26
+
+- New, in the Dev copy only: guided iPhone checks on the Tests page, for the
+  things the automatic tests can't check (#234).
+
 ## 2.77.0 — 2026-12-26
 
 - New, in the Dev copy only: the results of the automatic tests, under
