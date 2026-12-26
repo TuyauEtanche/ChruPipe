@@ -1,5 +1,5 @@
 import { useAppStore } from '../../store/useAppStore'
-import HiddenChannelsSettings from '../../popular/HiddenChannelsSettings'
+import HiddenChannelsSettings from '../../features/video/popular/HiddenChannelsSettings'
 import HiddenVideosSettings from '../../videoMenu/HiddenVideosSettings'
 import SettingsCard from '../../components/settings/ui/SettingsCard'
 import ToggleRow from '../../components/settings/ui/ToggleRow'

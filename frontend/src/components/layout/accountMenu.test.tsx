@@ -3,8 +3,8 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
 import Sidebar from './Sidebar'
 import AccountMenuItems from './AccountMenuItems'
-import { videoLibraryItems } from '../library/videoLibrary'
-import HomeChips from '../video/HomeChips'
+import { videoLibraryItems } from '../../features/video/library/videoLibrary'
+import HomeChips from '../../features/video/home/HomeChips'
 import { SIDES } from '../../mode/sides'
 import type { AppMode } from '../../mode/appMode'
 
@@ -16,7 +16,7 @@ vi.mock('../auth/AuthGate', () => ({ useAuth: () => ({ user: { id: 1, username: 
 vi.mock('../../features/music/desktop/LibraryPanel', () => ({ default: () => null }))
 const screen = vi.hoisted(() => ({ wide: false }))
 vi.mock('../../hooks/useMediaQuery', () => ({ useMediaQuery: () => screen.wide }))
-vi.mock('../library/VideoPanel', () => ({ default: () => <p>video panel</p> }))
+vi.mock('../../features/video/library/VideoPanel', () => ({ default: () => <p>video panel</p> }))
 vi.mock('../../features/archive/ArchivePanel', () => ({ default: () => null }))
 const side = vi.hoisted(() => ({ mode: 'videos' }))
 vi.mock('../../mode/appMode', async original => ({

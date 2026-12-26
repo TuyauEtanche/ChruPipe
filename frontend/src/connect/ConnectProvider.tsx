@@ -6,11 +6,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
-import { QUEUE_KEY } from './queue'
+import { QUEUE_KEY } from '../features/video/queue/queue'
 import { useConnectStore } from './useConnectStore'
 import { useDeviceActivity } from './useDeviceActivity'
 import type { ConnectCommand, ConnectSnapshot } from './types'
-import { forgetContext, playlistWatchPath } from '../playlist/playlistContext'
+import { forgetContext, playlistWatchPath } from '../features/video/playlist/playlistContext'
 import { watchPath } from '../utils/playback'
 
 const RETRY_MS = 10_000

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { VideoModel } from '../types'
-import { pickUpNext } from '../connect/queue'
+import { pickUpNext } from '../features/video/queue/queue'
 import { isVisible } from './visibleVideos'
 
 const video = (id: string, extra: Partial<VideoModel> = {}): VideoModel => ({

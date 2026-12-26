@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
-import VideoPanel from './VideoPanel'
+import VideoPanel from '../../features/video/library/VideoPanel'
 import ArchivePanel from '../../features/archive/ArchivePanel'
 import { SideSearchBox } from '../layout/TopBarParts'
-import HomeChips from '../video/HomeChips'
+import HomeChips from '../../features/video/home/HomeChips'
 
 const data = vi.hoisted(() => ({ history: [] as unknown[] }))
 vi.mock('../../hooks', () => {

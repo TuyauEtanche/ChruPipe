@@ -6,7 +6,7 @@
 import type { QueryClient } from '@tanstack/react-query'
 import { apiErrorMessage, historyApi } from '../api/client'
 import { showMessage } from '../components/ui/snackbarStore'
-import { toConnectVideo } from '../connect/queue'
+import { toConnectVideo } from '../features/video/queue/queue'
 import type { ConnectVideo, QueueItem } from '../connect/types'
 import type { HistoryModel, VideoModel, WatchlistModel } from '../types'
 import { historyPayload, type HistoryPayload } from '../utils/watched'

@@ -12,7 +12,7 @@ import { selectBarMode, selectRemoteActive, useConnectStore, type BarMode } from
 import { useModeStore, type AppMode } from '../mode/appMode'
 import { hasTabs } from '../mode/sides'
 import RemoteControls from './RemoteControls'
-import QueuePanel from './QueuePanel'
+import QueuePanel from '../features/video/queue/QueuePanel'
 import { useBottomBanner } from './bottomBanner'
 import DevicePicker, { DeviceIcon } from './DevicePicker'
 import BottomSheet from '../components/ui/BottomSheet'

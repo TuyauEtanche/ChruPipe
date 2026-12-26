@@ -5,9 +5,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { rowVideo } from './rowVideo'
 import { menuEntries } from './menuEntries'
 import { rowToFocus } from './useRowFocus'
-import Watchlist from '../pages/Watchlist'
-import History from '../pages/History'
-import PlaylistView from '../pages/PlaylistView'
+import Watchlist from '../features/video/library/Watchlist'
+import History from '../features/video/library/History'
+import PlaylistView from '../features/video/library/PlaylistView'
 
 // History asks which sides the profile has
 vi.mock('../components/auth/AuthGate', () => ({ useAuth: () => ({ user: { id: 1 }, offline: false }) }))

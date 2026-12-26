@@ -12,7 +12,7 @@
  *   const toggleTheme = useAppStore(s => s.toggleTheme)
  */
 
-import type { VideoLibraryFilter, VideoLibrarySort } from '../components/library/videoLibrary'
+import type { VideoLibraryFilter, VideoLibrarySort } from '../features/video/library/videoLibrary'
 import type { LibraryView } from '../components/library/libraryItems'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'

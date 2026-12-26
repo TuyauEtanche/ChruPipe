@@ -485,10 +485,10 @@ export const connectApi = {
 
 /** Play all's order, kept on the server so another of your devices can carry on with the playlist (not the Connect queue) */
 export const playlistContextApi = {
-  save: (context: import('../playlist/playlistContext').PlaylistContext) =>
+  save: (context: import('../features/video/playlist/playlistContext').PlaylistContext) =>
     api.put(`/playlist-context/${encodeURIComponent(context.id)}`, context),
   get: (id: string) =>
-    api.get<import('../playlist/playlistContext').PlaylistContext>(`/playlist-context/${encodeURIComponent(id)}`).then(r => r.data),
+    api.get<import('../features/video/playlist/playlistContext').PlaylistContext>(`/playlist-context/${encodeURIComponent(id)}`).then(r => r.data),
 }
 
 export const queueApi = {
