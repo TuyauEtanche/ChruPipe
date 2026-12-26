@@ -6,7 +6,7 @@ import {
   playTo, proxied, related, requests, server, settle, setupWatchHarness, sourceOf, streamFor, text, tick, video, videoEnds,
 } from './watchHarness'
 import { act } from 'react'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useAppStore } from '../store/useAppStore'
 import { useConnectStore } from '../connect/useConnectStore'
 import type { HistoryModel } from '../types'
@@ -66,6 +66,89 @@ describe('the next video on iPhone', () => {
     await open()
     await manifestParsed()
     expect(video().paused).toBe(true)
+  })
+})
+
+describe('Audio only, while the sound is still being looked up', () => {
+  const sound = (id: string) => `https://media/${id}/sound.m3u8`
+  const forSafari = (id: string) => `/api/hls?url=${encodeURIComponent(sound(id))}`
+  let found: (() => void)[]
+  /** Safari, with every sound lookup waiting until found */
+  function safariWithSlowLookups() {
+    found = []
+    vi.spyOn(HTMLMediaElement.prototype, 'canPlayType').mockReturnValue('maybe')
+    vi.spyOn(navigator, 'vendor', 'get').mockReturnValue('Apple Computer, Inc.')
+    vi.stubGlobal('fetch', vi.fn((url: string) => {
+      const id = [VIDEO_A, VIDEO_B].find(v => url.startsWith('/api/proxy') && url.includes(v))
+      if (!id) return Promise.resolve(new Response('[]'))
+      return new Promise<Response>(resolve => found.push(() => resolve(new Response([
+        '#EXTM3U',
+        `#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="234",NAME="English",LANGUAGE="en",DEFAULT=YES,AUTOSELECT=YES,URI="${sound(id)}"`,
+        '#EXT-X-STREAM-INF:BANDWIDTH=900,AUDIO="234"', 'https://media/720.m3u8',
+      ].join('\n')))))
+    }))
+    for (const id of [VIDEO_A, VIDEO_B]) {
+      server.streams[id] = streamFor(id, {
+        relatedVideos: id === VIDEO_A ? [related(VIDEO_B)] : [],
+        audioStreams: [{ url: `https://media/${id}/audio`, quality: '128', format: 'M4A', isVideoOnly: false, codec: 'mp4a', audioLanguage: 'en' }],
+      })
+    }
+  }
+  const soundIsFound = async () => {
+    expect(found.length).toBeGreaterThan(0)
+    await act(async () => { found.splice(0).forEach(go => go()) })
+    await settle()
+  }
+  afterEach(() => { vi.restoreAllMocks() })
+
+  it('iPhone: plays the sound when turned on, and the next video after it, on the same <video>', async () => {
+    playLikeIphone()
+    safariWithSlowLookups()
+    await byTap(async () => { await open(); await manifestParsed() })
+    const element = video()
+    await playTo(25)
+    await click('Background audio only')
+    await soundIsFound()
+    expect(sourceOf()).toBe(forSafari(VIDEO_A))
+    expect(element.paused).toBe(false)
+
+    await videoEnds()
+    await countDown()
+    expect(currentAddress()).toBe(`/watch/${VIDEO_B}`)
+    expect(text()).toContain('Loading audio...')
+    expect(video()).toBe(element)
+    expect(sourceOf()).toBeNull()
+    await soundIsFound()
+    expect(text()).not.toContain('Loading audio...')
+    expect(video()).toBe(element)
+    expect(sourceOf()).toBe(forSafari(VIDEO_B))
+    expect(element.paused).toBe(false)
+  })
+
+  it('stays paused when the video moved to another device before the sound was found', async () => {
+    safariWithSlowLookups()
+    useConnectStore.setState({ enabled: true, connected: true, deviceId: 'this-device', activeDeviceId: 'this-device' })
+    await open()
+    await manifestParsed()
+    await playTo(25)
+    await click('Background audio only')
+    await act(async () => video().pause())
+    await act(async () => anotherDeviceIsActive({ playback: { video: { videoId: VIDEO_A, title: 'T', thumbnailUrl: '', duration: 100 } } }))
+    await settle()
+    play.mockClear()
+    await soundIsFound()
+    expect(sourceOf()).toBe(forSafari(VIDEO_A))
+    expect(video().paused).toBe(true)
+    expect(video().autoplay).toBe(false)
+    expect(play).not.toHaveBeenCalled()
+    await fire('loadedmetadata')
+    expect(video().currentTime).toBe(25)
+
+    // Back on this device, the next source starts by itself again
+    await act(async () => useConnectStore.setState({ activeDeviceId: 'this-device', playback: null }))
+    await settle()
+    await click('Background audio only')
+    expect(video().autoplay).toBe(true)
   })
 })
 
