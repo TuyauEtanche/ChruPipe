@@ -105,6 +105,8 @@ let swapping = false
 const MUSIC_STALL_MS = 2500
 /** An iPhone can say it plays while the time stays put; after this long that is no longer a slow start */
 const NOT_MOVING_MS = 2500
+/** The same over AirPlay, where a start can take longer */
+const NOT_MOVING_WIRELESS_MS = 10_000
 /** Each song's exact length from YouTube (seconds), see realDuration() */
 const lengths = new Map<string, number>()
 /** Memory copies made from a publisher's file, see fromPublisher() */
@@ -248,6 +250,8 @@ function el(): HTMLAudioElement {
   a.addEventListener('waiting', () => { if (a.src !== SILENT) set({ loading: true }) })
   // Not sound yet: the loading circle stays until the time moves (see watchMoving)
   a.addEventListener('playing', () => { if (a.src !== SILENT && loadingToken !== loadToken) watchMoving() })
+  // Sound can also go on after a wait with only this event
+  a.addEventListener('canplay', () => { if (a.src !== SILENT && loadingToken !== loadToken && !a.paused && movingFrom === null) watchMoving() })
   a.addEventListener('seeking', () => { if (movingFrom !== null) movingFrom = a.currentTime })
   a.addEventListener('timeupdate', checkMoving)
   for (const name of ['waiting', 'emptied'] as const) a.addEventListener(name, stopWatchingMoving)
@@ -285,18 +289,23 @@ function stopWatchingMoving() {
  * by hand (#281). So playing is only believed once the time moves.
  */
 function watchMoving() {
-  const a = el()
+  const a = el() as AirPlayAudio
   stopWatchingMoving()
   const token = loadToken
   movingFrom = a.currentTime
+  const buffered = bufferedEnd(a)
   notMovingTimer = setTimeout(() => {
     notMovingTimer = null
     if (token !== loadToken || movingFrom === null || a.paused || a.ended) return
     if (a.seeking) { watchMoving(); return }
     if (a.currentTime > movingFrom) { checkMoving(); return }
+    // A slow connection: a pause and play costs nothing, but a fresh link would throw away what has arrived
+    if (startTries > 0 && bufferedEnd(a) > buffered) { watchMoving(); return }
     startAgain()
-  }, NOT_MOVING_MS)
+  }, a.webkitCurrentPlaybackTargetIsWireless ? NOT_MOVING_WIRELESS_MS : NOT_MOVING_MS)
 }
+
+const bufferedEnd = (a: HTMLAudioElement) => (a.buffered.length ? a.buffered.end(a.buffered.length - 1) : 0)
 
 function checkMoving() {
   const a = el()
@@ -319,6 +328,7 @@ function startAgain() {
   if (tried === 0) {
     pauseOnPurpose = true // not the system's pause
     a.pause()
+    set({ loading: true }) // the pause may have taken the circle away
     void tryPlay()
     watchMoving() // in case no 'playing' follows
     return
@@ -504,7 +514,7 @@ function clearStall() {
 
 /** True when the stream has already buffered to (nearly) the end, so nothing more is needed from the network */
 function streamFullyBuffered(a: HTMLAudioElement): boolean {
-  const end = a.buffered.length ? a.buffered.end(a.buffered.length - 1) : 0
+  const end = bufferedEnd(a)
   const length = realDuration() || (Number.isFinite(a.duration) ? a.duration : 0)
   return length > 0 && end >= length - 1
 }
@@ -1663,7 +1673,7 @@ export function setConnectOpen(open: boolean) {
   set({ connectOpen: open })
 }
 
-type AirPlayAudio = HTMLAudioElement & { webkitShowPlaybackTargetPicker?: () => void }
+type AirPlayAudio = HTMLAudioElement & { webkitShowPlaybackTargetPicker?: () => void; webkitCurrentPlaybackTargetIsWireless?: boolean }
 
 /** Safari (iPhone, Mac) can send sound to AirPlay and Bluetooth speakers */
 export function canPickSpeaker(): boolean {

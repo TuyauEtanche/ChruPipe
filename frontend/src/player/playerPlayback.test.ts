@@ -573,6 +573,62 @@ describe('stream first for a tapped song (P1)', () => {
       expect(order).toEqual(['play', 'pause', 'play'])
     })
 
+    it('a slow connection is waited for: no fresh link while data arrives', async () => {
+      const { extractorApi } = await import('../api/client')
+      const lookup = extractorApi.getStreamById as unknown as ReturnType<typeof vi.fn>
+      const a = await stuckSong()
+      const order = calls(a)
+      lookup.mockClear()
+      for (let s = 1; s <= 10; s++) {
+        a.buffered = { length: 1, end: () => s }
+        await vi.advanceTimersByTimeAsync(1000)
+      }
+      expect(order).toEqual(['pause', 'play'])
+      expect(lookup.mock.calls.filter(c => c[0] === 'song')).toHaveLength(0)
+      expect(store.getState()).toMatchObject({ playing: true, loading: true, needsTap: false })
+      a.currentTime = 0.2
+      a.fire('timeupdate')
+      expect(store.getState()).toMatchObject({ playing: true, loading: false })
+    })
+
+    it('data that stops arriving still ends in a fresh link', async () => {
+      const { extractorApi } = await import('../api/client')
+      const lookup = extractorApi.getStreamById as unknown as ReturnType<typeof vi.fn>
+      const a = await stuckSong()
+      lookup.mockClear()
+      await vi.advanceTimersByTimeAsync(2600)
+      a.buffered = { length: 1, end: () => 3 }
+      await vi.advanceTimersByTimeAsync(2600)
+      expect(lookup.mock.calls.filter(c => c[0] === 'song')).toHaveLength(0)
+      await vi.advanceTimersByTimeAsync(2600)
+      expect(lookup.mock.calls.filter(c => c[0] === 'song')).toHaveLength(1)
+    })
+
+    it('AirPlay gets longer to start', async () => {
+      p.playTracks([ep('song', 'music')], 0)
+      await settle()
+      const a = FakeAudio.last
+      Object.assign(a, { webkitCurrentPlaybackTargetIsWireless: true })
+      a.loaded(200)
+      a.fire('playing')
+      const order = calls(a)
+      await vi.advanceTimersByTimeAsync(9000)
+      expect(order).toEqual([])
+      await vi.advanceTimersByTimeAsync(1100)
+      expect(order).toEqual(['pause', 'play'])
+    })
+
+    it('the circle goes when sound comes back with only a canplay', async () => {
+      const a = await tapSong()
+      a.moves()
+      a.fire('waiting')
+      expect(store.getState().loading).toBe(true)
+      a.fire('canplay')
+      a.currentTime += 0.2
+      a.fire('timeupdate')
+      expect(store.getState().loading).toBe(false)
+    })
+
     it('offline there is no fresh link to try: it shows Play', async () => {
       const a = await stuckSong()
       vi.stubGlobal('navigator', { userAgent: 'test', onLine: false })
