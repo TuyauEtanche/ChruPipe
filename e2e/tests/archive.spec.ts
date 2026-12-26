@@ -1,6 +1,5 @@
 /** The Archive side: its list opens, and a recording plays with sound */
 import { test, expect, api } from '../lib/fixtures'
-import { resumeVideo } from '../lib/app'
 import { expectSound, expectPlaying } from '../lib/media'
 
 test('an Archive recording opens from the list and plays with sound', { tag: '@full' }, async ({ page }) => {
@@ -11,8 +10,8 @@ test('an Archive recording opens from the list and plays with sound', { tag: '@f
   await expect(first, 'Dev has no Archive recording for this profile').toBeVisible({ timeout: 60_000 })
   await first.click()
   await expect(page).toHaveURL(/\/archive\/[^/]+\/.+/)
-  // A recording waits for a tap
-  await resumeVideo(page)
+  // A recording waits for its own Play button, which is the browser's and out of a test's reach: play() is its tap
+  await page.locator('video').evaluate((video: HTMLVideoElement) => video.play())
   await expectPlaying(page, { video: true })
   await expectSound(page)
 })
