@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import DevTests from './DevTests'
 import { runsApi, type RunSummary } from './runsApi'
+import { checksApi } from './results'
 
 vi.hoisted(() => {
   vi.stubGlobal('__APP_VERSION__', '3.0.0')
@@ -44,6 +45,7 @@ beforeEach(() => {
     summary('old', '2.9.0', { passed: 3 }),
   ])
   vi.spyOn(runsApi, 'get').mockResolvedValue({ id: 'new', result: { ...summary('new', '3.0.0', {}), tests } })
+  vi.spyOn(checksApi, 'list').mockResolvedValue([])
   host = document.body.appendChild(document.createElement('div'))
   root = createRoot(host)
 })

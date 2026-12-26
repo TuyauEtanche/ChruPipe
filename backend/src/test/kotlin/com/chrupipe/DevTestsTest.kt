@@ -61,7 +61,46 @@ class DevTestsTest {
         get("/dev-tests/runs"),
         get("/dev-tests/runs/$id"),
         get("/dev-tests/runs/$id/screenshots/0"),
+        postJson("/dev-tests/checks", check("a")),
+        get("/dev-tests/checks"),
+        get("/dev-tests/checks/$id"),
     )
+
+    private fun check(id: String, outcome: String = "pass", note: String = "", log: String = "the log") =
+        """{"id":"$id","checkId":"lock","revision":1,"outcome":"$outcome","note":"$note","log":"$log","serverId":"../x","extra":1}"""
+
+    @Test
+    fun `guided results are the admin's, kept once, listed without their logs`() = withDevApi {
+        val (owner, kid) = ownerAndKid()
+        assertEquals(HttpStatusCode.Forbidden, kid.postJson("/dev-tests/checks", check("a")).status)
+        assertEquals(HttpStatusCode.Forbidden, kid.get("/dev-tests/checks").status)
+        assertEquals(HttpStatusCode.Forbidden, kid.get("/dev-tests/checks/20260101T000000000Z-00000000").status)
+
+        assertEquals(HttpStatusCode.Created, owner.postJson("/dev-tests/checks", check("a", note = "n".repeat(2000))).status)
+        assertEquals(HttpStatusCode.OK, owner.postJson("/dev-tests/checks", check("a")).status, "a resend")
+        Thread.sleep(5)
+        owner.postJson("/dev-tests/checks", check("b", "fail"))
+        val list = owner.get("/dev-tests/checks").jsonArray().map { it.jsonObject }
+        assertEquals(listOf("b", "a"), list.map { it["id"]!!.jsonPrimitive.content })
+        assertEquals(1000, list[1]["note"]!!.jsonPrimitive.content.length)
+        assertTrue(list.all { (it["log"]?.jsonPrimitive?.content ?: "") == "" })
+        val serverId = list[0]["serverId"]!!.jsonPrimitive.content
+        assertEquals("the log", owner.get("/dev-tests/checks/$serverId").json().jsonObject["log"]!!.jsonPrimitive.content)
+        assertEquals(HttpStatusCode.NotFound, owner.get("/dev-tests/checks/%2e%2e%2fx").status)
+    }
+
+    @Test
+    fun `a guided result has a size limit, a known outcome, and only 200 are kept`() = withDevApi {
+        val (owner, _) = ownerAndKid()
+        val big = owner.postJson("/dev-tests/checks", check("a", log = "x".repeat(128 * 1024)))
+        assertEquals(HttpStatusCode.PayloadTooLarge, big.status)
+        for (bad in listOf("{}", check("", "pass"), check("a", "maybe"))) {
+            assertEquals(HttpStatusCode.BadRequest, owner.postJson("/dev-tests/checks", bad).status, bad)
+        }
+        repeat(201) { owner.postJson("/dev-tests/checks", check("n$it", log = "")) }
+        assertEquals(200, owner.get("/dev-tests/checks").jsonArray().size)
+        assertEquals(400, folder.resolve("checks").list()!!.size, "a .json and a .log each")
+    }
 
     @Test
     fun `only APP_ENV=dev turns it on`() {
