@@ -1,14 +1,17 @@
 import { defineConfig, devices } from '@playwright/test'
 
 const results = process.env.E2E_RESULTS ?? 'results'
+// The short run (after each update) leaves out the tests tagged @full; the nightly run has all
+const full = process.env.E2E_SET === 'full'
 
 export default defineConfig({
   testDir: 'tests',
   workers: 1,
   retries: 1,
   timeout: 120_000,
-  // Ends before the runner's 20 minute limit, so there is still a report to read
-  globalTimeout: 18 * 60_000,
+  grepInvert: full ? undefined : /@full/,
+  // Ends before the runner's limit (20 minutes, 30 for the full run), so there is still a report to read
+  globalTimeout: (full ? 28 : 18) * 60_000,
   expect: { timeout: 20_000 },
   outputDir: `${results}/artifacts`,
   reporter: [['list'], ['json', { outputFile: `${results}/report.json` }]],

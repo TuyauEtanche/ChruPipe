@@ -14,6 +14,12 @@ menu. When releasing, bump `version` in `frontend/package.json` and
 - The server now keeps what each device is playing, the first step towards
   syncing songs and podcasts between devices.
 
+## 2.76.16 — 2026-12-26
+
+- Fixed: while a video or Audio only plays, the lock screen shows that video,
+  and its buttons and time bar control it. Before, they controlled the last
+  song in the music queue (#258).
+
 ## 2.76.15 — 2026-12-26
 
 - Nothing changes in how the app works: the video screens moved into their own

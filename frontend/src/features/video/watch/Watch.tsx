@@ -55,6 +55,7 @@ import {
   Bell, BellOff, ListVideo, PictureInPicture2,
   Headphones, SkipForward, MonitorSpeaker,
 } from 'lucide-react'
+import { useVideoLockScreen } from './useVideoLockScreen'
 import { useWatchSource } from './useWatchSource'
 import { useSubtitles } from './useSubtitles'
 import { useRemotePlayback, useRemoteTarget } from './useRemotePlayback'
@@ -128,6 +129,8 @@ export default function Watch() {
     hlsFallbackNotice, mediaError, findingSound, backgroundAudioMode, pendingPlaybackPositionRef,
     handleError, handleVolumeChange, handleRateChange, handleBackgroundAudio,
   } = useWatchSource({ videoRef, stream, contentKey, reloadNonce, showRemote, movedAway })
+
+  useVideoLockScreen({ videoRef, videoElementKey, stream, elsewhere: showRemote || movedAway })
 
   const { selectedSubtitle, trackRef } = useSubtitles({ videoRef, stream, videoElementKey })
 

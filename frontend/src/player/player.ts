@@ -16,6 +16,7 @@
  * Songs and episodes saved on the phone (src/offline) play from there instead,
  * with no connection needed.
  */
+import { holdLockScreen, onLockScreenFree, releaseIfVideoGone, takeLockScreenForMusic, videoHoldsLockScreen } from './lockScreen'
 import { ALL_SESSION_ACTIONS, plannedActions, plannedMetadata, type SessionAction } from './mediaSessionPlan'
 import { extractorApi, musicApi } from '../api/client'
 import { fetchSponsorSegments } from '../api/sponsorblock'
@@ -214,6 +215,11 @@ function el(): HTMLAudioElement {
     finished = null
     interruption = intentChanged(interruption)
     set({ playing: true, needsTap: false })
+    if (videoHoldsLockScreen()) {
+      takeLockScreenForMusic()
+      const track = selectCurrentTrack(get())
+      if (track) setMetadata(track)
+    }
     registerLockScreenButtons()
     // One thing at a time: pause any video that's playing
     document.querySelectorAll('video:not([data-episode-picture])').forEach(v => { const video = v as HTMLVideoElement; if (!video.paused) video.pause() })
@@ -1039,14 +1045,23 @@ async function addRadio(seedId: string, replaceUpcoming = false): Promise<number
 // ── Lock screen and Control Center ──────────────────────────
 
 function setMetadata(track: MusicTrack) {
-  if (!('mediaSession' in navigator)) return
+  if (!('mediaSession' in navigator) || videoHoldsLockScreen()) return
   try {
     navigator.mediaSession.metadata = new MediaMetadata(plannedMetadata(track))
   } catch { /* old browsers */ }
 }
 
+/** A video let go of the lock screen: back to the song or episode, if one is loaded */
+function restoreLockScreen() {
+  const track = selectCurrentTrack(get())
+  if (!track || loadedId !== track.id) { clearMediaSession(); return }
+  setMetadata(track)
+  registerLockScreenButtons()
+  updatePositionState()
+}
+
 function resetPositionState(track: MusicTrack, position: number) {
-  if (!('mediaSession' in navigator) || !navigator.mediaSession.setPositionState) return
+  if (videoHoldsLockScreen() || !('mediaSession' in navigator) || !navigator.mediaSession.setPositionState) return
   try {
     if (track.duration > 0) {
       navigator.mediaSession.setPositionState({ duration: track.duration, position: Math.min(position, track.duration), playbackRate: effectiveRate(kindOf(track), get().rate) })
@@ -1071,7 +1086,7 @@ function realDuration(): number {
 }
 
 function updatePositionState() {
-  if (!audio || !('mediaSession' in navigator) || !navigator.mediaSession.setPositionState) return
+  if (!audio || videoHoldsLockScreen() || !('mediaSession' in navigator) || !navigator.mediaSession.setPositionState) return
   const duration = realDuration()
   if (!Number.isFinite(duration) || duration <= 0) return
   try {
@@ -1158,9 +1173,11 @@ export function initMusicPlayer() {
   if (initialized) return
   initialized = true
   onSavedSongRemoved(onCopyRemoved)
+  onLockScreenFree(restoreLockScreen)
   musicLog('start', { ua: navigator.userAgent.slice(0, 120) })
   document.addEventListener('visibilitychange', () => {
     musicLog(document.hidden ? 'screen hidden' : 'screen visible', audio ? state(audio) : undefined)
+    releaseIfVideoGone()
     if (document.hidden) {
       saveProgress(true)
       // The screen locked before the stream was fully buffered: it may starve in the background
@@ -1175,7 +1192,9 @@ export function initMusicPlayer() {
   document.addEventListener('play', e => {
     const video = e.target
     // The episode's own muted picture is this player, not another one
-    if (!audio || video === audio || !(video instanceof HTMLVideoElement) || video.hasAttribute('data-episode-picture')) return
+    if (!(video instanceof HTMLVideoElement) || video.hasAttribute('data-episode-picture')) return
+    holdLockScreen(video)
+    if (!audio) return
     // Sound that is still on its way (a lookup, a recovery) is held back too
     if (!audio.paused || loadingToken === loadToken || recoveryInFlight) pauseDeliberately()
   }, true)
@@ -1205,6 +1224,7 @@ function registerLockScreenButtons() {
     buttonsLogged = true
     return
   }
+  if (videoHoldsLockScreen()) return
   const wanted = plannedActions(selectCurrentTrack(get()), get().streamRanges)
   const handlers: Record<SessionAction, MediaSessionActionHandler> = {
     play: () => { void toggle(true) },
@@ -1444,7 +1464,7 @@ export function clearQueue() {
 
 /** Nothing is playing any more: no metadata, no buttons, no stale position */
 function clearMediaSession() {
-  if (!('mediaSession' in navigator)) return
+  if (!('mediaSession' in navigator) || videoHoldsLockScreen()) return
   const ms = navigator.mediaSession
   try { ms.metadata = null } catch { /* ignore */ }
   registerLockScreenButtons() // no current track: every action is removed
