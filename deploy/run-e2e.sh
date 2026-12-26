@@ -89,7 +89,7 @@ setup() {
   echo "Dev found at $api_url."
   read -r -p "Test profile name [Tests]: " username
   username="${username:-Tests}"
-  echo "Every run erases this profile's history, queue, Watch later, subscriptions, hidden videos, podcast progress and followed shows."
+  echo "Every run erases this profile's history, queue, Watch later, subscriptions, hidden videos, liked songs, saved albums, podcast progress and followed shows."
   read -r -s -p "Its temporary password: " password
   echo
   status="$(sign_in "$username" "$password")"
@@ -175,7 +175,7 @@ run() {
   fi
   # The full run is longer; Playwright's own limit (e2e/playwright.config.ts) is 2 minutes under this one
   local limit=20m
-  if [[ "$set_name" == full ]]; then limit=30m; fi
+  if [[ "$set_name" == full ]]; then limit=27m; fi
   [[ -f "$config_dir/env" ]] || die "not set up: run $repo_dir/deploy/run-e2e.sh --setup"
   api_url="$(env_value E2E_URL)"
   username="$(env_value E2E_USERNAME)"

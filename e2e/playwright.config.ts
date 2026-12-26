@@ -10,8 +10,8 @@ export default defineConfig({
   retries: 1,
   timeout: 120_000,
   grepInvert: full ? undefined : /@full/,
-  // Ends before the runner's limit (20 minutes, 30 for the full run), so there is still a report to read
-  globalTimeout: (full ? 28 : 18) * 60_000,
+  // Ends before the runner's limit (20 minutes, 27 for the full run), so there is still a report to read
+  globalTimeout: (full ? 25 : 18) * 60_000,
   expect: { timeout: 20_000 },
   outputDir: `${results}/artifacts`,
   reporter: [['list'], ['json', { outputFile: `${results}/report.json` }]],
