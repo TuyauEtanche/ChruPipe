@@ -1,4 +1,4 @@
-package com.chrupipe.services
+package com.chrupipe.connect
 
 import com.chrupipe.features.video.repository.QueueItem
 import com.chrupipe.features.video.repository.QueueRepository
@@ -13,11 +13,11 @@ import com.chrupipe.services.youtube.YouTubeIds
  * Spotify-style device playback ("Connect"), per profile.
  *
  * Each open ChruPipe tab with remote playback turned on is a device and keeps
- * a live event stream open (GET /connect/events). One device per profile is
- * the active device: the one playing. It reports its playback state, which
- * is shared with the profile's other devices, and any of them can send it
- * commands or move playback to another device (pausing it on the first and
- * resuming at the same spot on the second).
+ * a live event stream open (GET /connect/events). Every device reports what it
+ * is playing and has its own playback state, shared with the profile's other
+ * devices. One device per profile is the active device: the one started last.
+ * Any device can send commands to another or move playback to it (pausing it
+ * on the first and resuming at the same spot on the second).
  *
  * A device nobody has used for [IDLE_AFTER_MS], with nothing playing, is left
  * out of the other devices' lists until it is used again. It stays connected
@@ -40,14 +40,31 @@ object PlaybackHub {
         val events = Channel<String>(capacity = 64, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     }
 
-    private class Device(var name: String, var kind: String, val connection: Connection)
+    private class Device(var name: String, var kind: String, val connection: Connection) {
+        /** What this device last said it was playing */
+        var state: PlaybackState? = null
+    }
 
     private class Profile(val userId: Int) {
         val devices = LinkedHashMap<String, Device>()
         var activeDeviceId: String? = null
-        var state: PlaybackState? = null
+        /** What the active device was playing when it left, so it can still be moved elsewhere */
+        var leftover: PlaybackState? = null
+        /** The play queue, or null until it has been read (or needs reading again) */
+        var queue: List<QueueItem>? = null
         /** The devices left out as idle in the last broadcast */
         var hidden: Set<String> = emptySet()
+
+        /** The active device's state, or what the departed one left */
+        fun current(): PlaybackState? {
+            val id = activeDeviceId ?: return leftover
+            return devices[id]?.state
+        }
+
+        fun activate(deviceId: String) {
+            activeDeviceId = deviceId
+            leftover = null
+        }
     }
 
     private val profiles = HashMap<Int, Profile>()
@@ -79,7 +96,7 @@ object PlaybackHub {
         if (existing == null && profile.devices.size >= MAX_DEVICES_PER_PROFILE) return null
         existing?.connection?.events?.close()
         val connection = Connection(userId, deviceId)
-        profile.devices[deviceId] = Device(cleanName(name), cleanKind(kind), connection)
+        profile.devices[deviceId] = Device(cleanName(name), cleanKind(kind), connection).also { it.state = existing?.state }
         if (lastUsed[userId]?.containsKey(deviceId) != true) markUsed(userId, deviceId)
         broadcast(profile)
         connection
@@ -91,10 +108,10 @@ object PlaybackHub {
             connection.events.close()
             val profile = profiles[connection.userId] ?: return
             if (profile.devices[connection.deviceId]?.connection !== connection) return // already replaced
-            profile.devices.remove(connection.deviceId)
+            val gone = profile.devices.remove(connection.deviceId)
             if (profile.activeDeviceId == connection.deviceId) {
                 profile.activeDeviceId = null
-                profile.state = profile.state?.copy(playing = false)
+                profile.leftover = gone?.state?.copy(playing = false)
             }
             if (profile.devices.isEmpty()) profiles.remove(connection.userId) else broadcast(profile)
         }
@@ -127,35 +144,56 @@ object PlaybackHub {
 
     fun snapshot(userId: Int): ConnectSnapshot = synchronized(lock) {
         profiles[userId]?.let { snapshotFor(snapshotOf(it), idleDevices(it), viewer = null) }
-            ?: ConnectSnapshot(emptyList(), null, null, queue = queueOf(userId))
+            ?: ConnectSnapshot(emptyList(), null, null, queue = readQueue(userId).orEmpty())
     }
 
     /** The queue changed: show it on all of the profile's devices */
     fun queueChanged(userId: Int) {
-        synchronized(lock) { profiles[userId]?.let(::broadcast) }
+        synchronized(lock) {
+            val profile = profiles[userId] ?: return
+            profile.queue = null
+            broadcast(profile)
+        }
+    }
+
+    /** The profile was deleted: end its devices' streams and keep nothing of it */
+    fun forget(userId: Int) {
+        synchronized(lock) {
+            profiles.remove(userId)?.devices?.values?.forEach { it.connection.events.close() }
+            lastUsed.remove(userId)
+        }
     }
 
     // ── Playback ────────────────────────────────────────────────
 
     /**
-     * A device reports what it's playing. Reports from the active device
-     * update the shared state. [takeOver] means playback was started on that
-     * device itself: it becomes the active device and the previous one is
-     * paused, as in Spotify. Other reports are ignored.
+     * A device reports what it's playing, which always updates its own state.
+     * [takeOver] means playback was started on that device itself: it becomes
+     * the active device and the previous one is paused, as in Spotify. With no
+     * active device (it dropped and came back), a playing report also makes the
+     * device active, pausing nobody.
      */
     fun report(userId: Int, deviceId: String, state: PlaybackState, takeOver: Boolean): Result = synchronized(lock) {
         val profile = profiles[userId] ?: return Result.UNKNOWN_DEVICE
-        if (deviceId !in profile.devices) return Result.UNKNOWN_DEVICE
+        val device = profile.devices[deviceId] ?: return Result.UNKNOWN_DEVICE
         if (takeOver || state.playing) markUsed(userId, deviceId)
+        val reported = cleanState(state).copy(updatedAt = clock())
         val previous = profile.activeDeviceId
-        if (previous != deviceId) {
-            if (!takeOver) return Result.OK
-            previous?.let { send(profile, it, ConnectCommand(type = "pause")) }
-            profile.activeDeviceId = deviceId
+        val becomesActive = previous != deviceId && (takeOver || (previous == null && reported.playing))
+        if (previous != deviceId && !becomesActive) {
+            device.state = reported
+            broadcast(profile)
+            return Result.OK
         }
-        val previousVideo = profile.state?.video?.videoId
-        profile.state = state.copy(updatedAt = clock())
-        state.video?.videoId?.takeIf { it != previousVideo }?.let { dequeue(userId, it) }
+        val videoBefore = profile.current()?.video?.videoId
+        if (becomesActive) {
+            previous?.let { send(profile, it, ConnectCommand(type = "pause")) }
+            profile.activate(deviceId)
+        }
+        device.state = reported
+        // Coming back with nothing left to compare with carries on a video, it doesn't start one
+        val carryingOn = !takeOver && previous == null && videoBefore == null
+        reported.video?.videoId?.takeIf { it != videoBefore && !carryingOn }?.let { dequeue(profile, it) }
         broadcast(profile)
         Result.OK
     }
@@ -169,20 +207,27 @@ object PlaybackHub {
         if (command.playlist != null && !YouTubeIds.isListId(command.playlist.id)) return Result.BAD_COMMAND
         if (command.type == "load" && command.video == null) return Result.BAD_COMMAND
         markUsed(userId, target)
-        if (command.type == "load") {
-            // Playing a video on a device makes it the active one
-            val video = command.video!!
-            val previous = profile.activeDeviceId
-            if (previous != null && previous != target) send(profile, previous, ConnectCommand(type = "pause"))
-            profile.activeDeviceId = target
-            profile.state = PlaybackState(
-                video = video, position = command.position ?: 0.0,
-                playing = command.play ?: true, updatedAt = clock()
-            )
-            dequeue(userId, video.videoId)
-            broadcast(profile)
+        if (command.type != "load") {
+            send(profile, target, command)
+            return Result.OK
         }
-        send(profile, target, command)
+        // Playing a video on a device makes it the active one
+        val load = command.copy(
+            video = cleanVideo(command.video!!),
+            position = command.position?.let(::cleanPosition),
+            volume = command.volume?.let(::cleanVolume),
+        )
+        val video = load.video!!
+        val previous = profile.activeDeviceId
+        if (previous != null && previous != target) send(profile, previous, ConnectCommand(type = "pause"))
+        profile.activate(target)
+        profile.devices.getValue(target).state = PlaybackState(
+            video = video, position = load.position ?: 0.0,
+            playing = load.play ?: true, updatedAt = clock()
+        )
+        dequeue(profile, video.videoId)
+        broadcast(profile)
+        send(profile, target, load)
         Result.OK
     }
 
@@ -195,26 +240,27 @@ object PlaybackHub {
      */
     fun transfer(userId: Int, targetId: String, play: Boolean?): Result = synchronized(lock) {
         val profile = profiles[userId] ?: return Result.UNKNOWN_DEVICE
-        if (targetId !in profile.devices) return Result.UNKNOWN_DEVICE
+        val device = profile.devices[targetId] ?: return Result.UNKNOWN_DEVICE
         markUsed(userId, targetId)
         val previous = profile.activeDeviceId
         if (previous == targetId) {
             play?.let { send(profile, targetId, ConnectCommand(type = if (it) "play" else "pause")) }
             return Result.OK
         }
-        val state = profile.state
+        val state = profile.current()
         val video = state?.video
         if (state == null || video == null) {
             previous?.let { send(profile, it, ConnectCommand(type = "pause")) }
-            profile.activeDeviceId = targetId
+            profile.activate(targetId)
+            device.state = state // still nothing to show, whatever the target reported on its own
             broadcast(profile)
             return Result.OK
         }
         val position = currentPosition(state)
         previous?.let { send(profile, it, ConnectCommand(type = "pause")) }
         val playing = play ?: state.playing
-        profile.activeDeviceId = targetId
-        profile.state = state.copy(position = position, playing = playing, blocked = false, updatedAt = clock())
+        profile.activate(targetId)
+        device.state = state.copy(position = position, playing = playing, blocked = false, updatedAt = clock())
         send(profile, targetId, ConnectCommand(type = "load", video = video, position = position, play = playing))
         broadcast(profile)
         Result.OK
@@ -236,16 +282,24 @@ object PlaybackHub {
     }
 
     private fun snapshotOf(profile: Profile) = ConnectSnapshot(
-        devices = profile.devices.map { (id, d) -> ConnectDevice(id, d.name, d.kind, id == profile.activeDeviceId) },
+        devices = profile.devices.map { (id, d) -> ConnectDevice(id, d.name, d.kind, id == profile.activeDeviceId, d.state) },
         activeDeviceId = profile.activeDeviceId,
-        state = profile.state,
+        state = profile.current(),
         serverTime = clock(),
-        queue = queueOf(profile.userId),
+        queue = queueOf(profile),
     )
 
-    // The queue is stored in the database; without one (unit tests) it's just empty
-    private fun queueOf(userId: Int): List<QueueItem> = runCatching { QueueRepository.list(userId) }.getOrDefault(emptyList())
-    private fun dequeue(userId: Int, videoId: String) { runCatching { QueueRepository.removeVideo(userId, videoId) } }
+    // The queue is stored in the database; without one (unit tests) it's just empty.
+    // A failed read is never kept, so the next broadcast reads again.
+    private fun queueOf(profile: Profile): List<QueueItem> =
+        profile.queue ?: readQueue(profile.userId)?.also { profile.queue = it } ?: emptyList()
+
+    private fun readQueue(userId: Int): List<QueueItem>? = runCatching { QueueRepository.list(userId) }.getOrNull()
+
+    private fun dequeue(profile: Profile, videoId: String) {
+        val removed = runCatching { QueueRepository.removeVideo(profile.userId, videoId) }.getOrDefault(0)
+        if (removed > 0) profile.queue = null
+    }
 
     private fun markUsed(userId: Int, deviceId: String) {
         val devices = lastUsed.getOrPut(userId) { LinkedHashMap() }
@@ -276,8 +330,12 @@ object PlaybackHub {
         val all = snapshotOf(profile)
         val idle = idleDevices(profile)
         profile.hidden = idle
+        // Everyone who isn't idle sees the same thing: build that text once
+        val shared by lazy { sse("snapshot", json.encodeToString(snapshotFor(all, idle, viewer = null))) }
         profile.devices.forEach { (id, device) ->
-            device.connection.events.trySend(sse("snapshot", json.encodeToString(snapshotFor(all, idle, id))))
+            device.connection.events.trySend(
+                if (id in idle) sse("snapshot", json.encodeToString(snapshotFor(all, idle, id))) else shared
+            )
         }
     }
 
@@ -286,6 +344,24 @@ object PlaybackHub {
     }
 
     private fun sse(event: String, data: String) = "event: $event\ndata: $data\n\n"
+
+    // What a device says it plays is kept and sent to every device: cap it, as the queue does
+    private fun cleanVideo(video: ConnectVideo) = video.copy(
+        videoId = video.videoId.take(500),
+        url = video.url.take(2000),
+        title = video.title.take(500),
+        uploader = video.uploader.take(500),
+        thumbnailUrl = video.thumbnailUrl.take(2000),
+    )
+
+    private fun cleanPosition(value: Double) = if (value.isFinite() && value > 0) value else 0.0
+    private fun cleanVolume(value: Double) = cleanPosition(value).coerceAtMost(1.0)
+
+    private fun cleanState(state: PlaybackState) = state.copy(
+        video = state.video?.let(::cleanVideo),
+        position = cleanPosition(state.position),
+        volume = cleanVolume(state.volume),
+    )
 
     private fun cleanName(name: String) =
         name.filter { !it.isISOControl() }.trim().take(40).ifEmpty { "Device" }
@@ -318,7 +394,14 @@ data class PlaybackState(
 )
 
 @Serializable
-data class ConnectDevice(val id: String, val name: String, val kind: String, val isActive: Boolean)
+data class ConnectDevice(
+    val id: String,
+    val name: String,
+    val kind: String,
+    val isActive: Boolean,
+    /** What this device last reported */
+    val state: PlaybackState? = null,
+)
 
 @Serializable
 data class ConnectSnapshot(

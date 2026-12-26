@@ -73,12 +73,15 @@ import SideRoute     from './mode/SideRoute'
 import VideoMenu     from './videoMenu/VideoMenu'
 import Snackbar      from './components/ui/Snackbar'
 import { setPlaybackProgress } from './player/playbackProgress'
+import { setConnectionLogger } from './connect/connectionLog'
+import { musicLog } from './player/diagnostics'
 import { episodeProgress } from './features/podcast/episodeProgress'
 import LockSoundTest from './features/devTests/LockSoundTest'
 import { IS_DEV_ENV } from './version'
 
 // At module level, not in an effect: a child's effect could load a saved episode first and start it at 0
 setPlaybackProgress(episodeProgress)
+setConnectionLogger(musicLog)
 
 export default function App() {
   const theme = useAppStore(s => s.theme)

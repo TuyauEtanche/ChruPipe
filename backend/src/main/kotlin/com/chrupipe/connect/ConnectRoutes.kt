@@ -1,8 +1,6 @@
-package com.chrupipe.routes
+package com.chrupipe.connect
 
-import com.chrupipe.services.ConnectCommand
-import com.chrupipe.services.PlaybackHub
-import com.chrupipe.services.PlaybackState
+import com.chrupipe.routes.userId
 import io.ktor.http.*
 import io.ktor.server.application.*
 import io.ktor.server.request.*
