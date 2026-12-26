@@ -35,6 +35,16 @@ test('a video resumes on a second device from where it was', async ({ page, newD
   expect(there.time, 'resumed too far').toBeLessThan(360)
 })
 
+test('a jump keeps the picture', async ({ page }) => {
+  await openVideo(page, content.video)
+  // The 720p file of this video has a spot just after 16 s that Chromium can't decode (#271)
+  await page.getByRole('button', { name: '720p', exact: true }).click()
+  await expectPlaying(page, { video: true })
+  await jumpTo(page, 17)
+  await expectPlaying(page, { video: true })
+  await expect(page.getByText(/Adaptive playback is unavailable|Only the sound is playing/)).toBeHidden()
+})
+
 test('the playback speed is used, also for the next video', { tag: '@full' }, async ({ page }) => {
   await page.goto('/settings/playback')
   await page.getByLabel('Default playback speed').selectOption('1.5')
@@ -85,4 +95,5 @@ test('SponsorBlock skips a segment', { tag: '@full' }, async ({ page }) => {
   await jumpTo(page, 17)
   await expect.poll(async () => (await media(page))?.time ?? 0, { message: 'never skipped', timeout: 30_000 }).toBeGreaterThan(59)
   expect((await media(page))!.time).toBeLessThan(90)
+  await expectPlaying(page, { video: true })
 })

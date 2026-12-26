@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // A video's sound goes on when the phone is locked (#245). iPhone pauses the video and then hides the page.
 import {
-  OTHER_DEVICE, VIDEO_A, VIDEO_B, byTap, click, currentAddress, fire, goTo, hls, inSafari, manifestParsed, open, play,
+  OTHER_DEVICE, VIDEO_A, VIDEO_B, byTap, click, currentAddress, fire, goTo, hls, hlsEvent, inSafari, manifestParsed, open, play,
   playLikeIphone, playTo, requests, server, setHidden, setMedia, settle, setupWatchHarness, streamFor, text, tick,
   unmount, video, related,
 } from './watchHarness'
@@ -487,5 +487,18 @@ describe('locking the phone during a video', () => {
     // iPhone's lock screen can show this paused element instead of a song that plays, once it has a file (#279)
     expect(sound().hasAttribute('src')).toBe(false)
     expect(play).not.toHaveBeenCalled()
+  })
+})
+
+describe('a decoding error while the sound leads (#271)', () => {
+  it('starts nothing until the picture is wanted again', async () => {
+    await watching()
+    await lock()
+    const player = hls()
+    await hlsEvent('error', { fatal: true, type: 'media' })
+    expect(player.recoverMediaError).not.toHaveBeenCalled()
+    await unlock()
+    await settle()
+    expect(player.recoverMediaError).toHaveBeenCalledTimes(1)
   })
 })

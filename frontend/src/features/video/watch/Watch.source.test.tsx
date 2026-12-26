@@ -68,19 +68,21 @@ describe('source and quality', () => {
     expect(sourceOf()).toBe(proxied(P360))
   })
 
-  for (const [type, recovery] of [['network', 'startLoad'], ['media', 'recoverMediaError']] as const) {
-    it(`recovers from one fatal ${type} error, then falls back to a progressive stream`, async () => {
+  for (const [type, recovery, times] of [['network', 'startLoad', 1], ['media', 'recoverMediaError', 2]] as const) {
+    it(`recovers from fatal ${type} errors, then falls back to a progressive stream`, async () => {
       await open()
       await manifestParsed()
       await playTo(33)
       const player = hls()
 
-      await hlsEvent('error', { fatal: true, type })
-      expect(player[recovery]).toHaveBeenCalledTimes(1)
-      expect(text()).not.toContain('Adaptive playback is unavailable')
+      for (let i = 1; i <= times; i++) {
+        await hlsEvent('error', { fatal: true, type })
+        expect(player[recovery]).toHaveBeenCalledTimes(i)
+        expect(text()).not.toContain('Adaptive playback is unavailable')
+      }
 
       await hlsEvent('error', { fatal: true, type })
-      expect(player[recovery]).toHaveBeenCalledTimes(1)
+      expect(player[recovery]).toHaveBeenCalledTimes(times)
       expect(player.destroy).toHaveBeenCalled()
       expect(text()).toContain('Adaptive playback is unavailable. Using a progressive stream.')
       expect(sourceOf()).toBe(proxied(P720))
@@ -427,5 +429,104 @@ describe('Audio only of a YouTube video', () => {
     expect(sourceOf()).toBe(proxied(FILE))
     await fire('loadedmetadata')
     expect(video().currentTime).toBe(25)
+  })
+})
+
+describe('a picture that cannot be decoded (#271)', () => {
+  const broken = () => hlsEvent('error', { fatal: true, type: 'media' })
+  /** Playback moves on by [seconds], a second at a time */
+  const playOn = async (seconds: number) => {
+    const from = video().currentTime
+    for (let i = 0; i <= seconds; i++) await playTo(from + i)
+  }
+  /** Watching the chosen 720p, at 17 s */
+  const at720 = async (heights = [360, 720]) => {
+    useAppStore.setState({ preferredQuality: '720p' })
+    await open()
+    await manifestParsed(heights)
+    await playTo(17)
+  }
+
+  it('tries the next lower quality the second time, and comes back after 10 s of playing', async () => {
+    await at720()
+    await broken()
+    expect(hls().loadLevel).toBe(0) // untouched by the first rebuild
+    hls().loadLevel = 1
+    await broken()
+    expect(hls().loadLevel).toBe(0)
+    expect(hls().recoverMediaError).toHaveBeenCalledTimes(2)
+    expect(text()).not.toContain('unavailable')
+    expect(findButton('720p')).toBeTruthy()
+
+    await playOn(9)
+    expect(hls().nextLevel).toBe(1) // set when the quality was applied
+    hls().nextLevel = -5
+    await playOn(2)
+    expect(hls().nextLevel).toBe(1)
+  })
+
+  it('goes up when there is nothing lower, then gives up', async () => {
+    useAppStore.setState({ preferredQuality: '360p' })
+    await open()
+    await manifestParsed([360, 720])
+    await playTo(17)
+    await broken()
+    await broken()
+    expect(hls().loadLevel).toBe(1)
+    const player = hls()
+    await broken()
+    expect(player.destroy).toHaveBeenCalled()
+  })
+
+  it('keeps a quality picked by hand meanwhile', async () => {
+    await at720([360, 480, 720])
+    await broken()
+    await broken()
+    await click('480p')
+    hls().nextLevel = -5
+    await playOn(12)
+    expect(hls().nextLevel).toBe(-5)
+  })
+
+  it('counts again after 10 s of moving playback, not after 10 s paused', async () => {
+    await at720()
+    await broken()
+    await broken()
+    await playOn(11)
+    await broken()
+    expect(hls().recoverMediaError).toHaveBeenCalledTimes(3)
+    expect(text()).not.toContain('unavailable')
+
+    await act(async () => video().pause())
+    await playOn(20)
+    await broken()
+    const player = hls()
+    await broken()
+    expect(player.destroy).toHaveBeenCalled()
+  })
+
+  it('without a file with a picture, plays the sound, says so, and Try again brings the picture back', async () => {
+    server.streams[VIDEO_A] = streamFor(VIDEO_A, {
+      videoStreams: [source(P720, '720p', { isVideoOnly: true })],
+      audioStreams: [source('https://media/audio', '128', { format: 'M4A' })],
+      hlsUrl: MASTER,
+    })
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(
+      '#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="234",NAME="Default",URI="audio.m3u8"\n'
+      + '#EXT-X-STREAM-INF:BANDWIDTH=1000,AUDIO="234"\nvideo.m3u8\n')))
+    await at720()
+    const first = hls()
+    for (let i = 0; i < 3; i++) await broken()
+    expect(first.destroy).toHaveBeenCalled()
+    expect(text()).toContain("The picture can't be played right now. Only the sound is playing.")
+    expect(text()).not.toContain('Using a progressive stream')
+    expect(hls().loadSource).toHaveBeenCalledWith(proxied(`https://media/${VIDEO_A}/audio.m3u8`))
+
+    await click('Try again')
+    await manifestParsed()
+    expect(text()).not.toContain("The picture can't be played")
+    expect(hls().loadSource).toHaveBeenCalledWith(proxied(MASTER))
+    await fire('loadedmetadata')
+    expect(video().currentTime).toBe(17)
   })
 })
