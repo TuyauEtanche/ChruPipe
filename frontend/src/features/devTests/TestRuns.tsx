@@ -3,8 +3,8 @@
  * ten before it. Everything from the server is shown as text.
  */
 import { useQuery } from '@tanstack/react-query'
-import { APP_VERSION } from '../../version'
-import { runsApi, servedVersion, type Run, type RunSummary, type TestResult } from './runsApi'
+import { APP_VERSION, GIT_SHA } from '../../version'
+import { runsApi, servedBuild, tested, type Run, type RunSummary, type TestResult } from './runsApi'
 
 const SHOWN = [
   { status: 'failed', title: 'Failed' },
@@ -31,7 +31,7 @@ export function verdict(counts: Record<string, number>): string {
 
 export default function TestRuns() {
   const list = useQuery({ queryKey: ['dev-test-runs'], queryFn: runsApi.list })
-  const served = useQuery({ queryKey: ['dev-served-version'], queryFn: () => servedVersion(APP_VERSION) })
+  const served = useQuery({ queryKey: ['dev-served-build'], queryFn: () => servedBuild({ version: APP_VERSION, build: GIT_SHA }) })
   const newest = list.data?.[0]
   const detail = useQuery({
     queryKey: ['dev-test-run', newest?.id],
@@ -46,9 +46,10 @@ export default function TestRuns() {
   return (
     <div className="space-y-6">
       <section className="space-y-3" aria-label="Newest run">
-        {served.data && served.data !== newest.version && (
+        {served.data && !tested(newest, served.data) && (
           <p className="rounded-lg bg-amber-500/15 px-3 py-2 text-primary">
-            Not tested yet for this version ({served.data}). The newest run was for {newest.version || 'an unknown version'}.
+            Not tested yet for this version ({served.data.version}{served.data.build && ` · ${served.data.build}`}).
+            The newest run was for {newest.version || 'an unknown version'}{newest.commit && ` · ${newest.commit.slice(0, 7)}`}.
           </p>
         )}
         <p className="text-base font-medium text-primary">{verdict(newest.counts)}</p>

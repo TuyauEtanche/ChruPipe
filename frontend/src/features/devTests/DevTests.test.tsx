@@ -76,6 +76,12 @@ test('says so when the version Dev serves has no run yet', async () => {
   expect(host.textContent).toContain('Not tested yet for this version (3.1.0)')
 })
 
+test.each([['fffffff', true], ['abc', false]])('the same version built from commit %s: untested %s', async (build, untested) => {
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ version: '3.0.0', build }))))
+  await render()
+  expect(host.textContent!.includes('Not tested yet')).toBe(untested)
+})
+
 test('a normal profile gets one line and nothing is asked of the server', async () => {
   auth.user.isAdmin = false
   await render()

@@ -31,13 +31,21 @@ export const runsApi = {
   screenshotUrl: (id: string, n: number) => `/api/dev-tests/runs/${encodeURIComponent(id)}/screenshots/${n}`,
 }
 
-/** The version Dev serves now; the open page may be older */
-export async function servedVersion(fallback: string): Promise<string> {
+export interface Served { version: string; build: string }
+
+/** What Dev serves now; the open page may be older */
+export async function servedBuild(fallback: Served): Promise<Served> {
   try {
     const response = await fetch('/version.json', { cache: 'no-store' })
-    const body = await response.json() as { version?: unknown }
-    return typeof body.version === 'string' && body.version ? body.version : fallback
+    const body = await response.json() as { version?: unknown; build?: unknown }
+    if (typeof body.version !== 'string' || !body.version) return fallback
+    return { version: body.version, build: typeof body.build === 'string' ? body.build : '' }
   } catch {
     return fallback
   }
+}
+
+/** Merges that change only tests or docs keep the version, so the commit counts too */
+export function tested(run: { version: string; commit: string }, served: Served): boolean {
+  return run.version === served.version && (!served.build || run.commit.startsWith(served.build))
 }
