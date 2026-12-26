@@ -85,6 +85,7 @@ setConnectionLogger(musicLog)
 // The development copy's test pages: a production build doesn't contain them
 const DevTests = IS_DEV_ENV ? lazy(() => import('./features/devTests/DevTests')) : null
 const LockSoundTest = IS_DEV_ENV ? lazy(() => import('./features/devTests/LockSoundTest')) : null
+const CheckButton = IS_DEV_ENV ? lazy(() => import('./features/devTests/CheckButton')) : null
 
 export default function App() {
   const theme = useAppStore(s => s.theme)
@@ -197,6 +198,7 @@ export default function App() {
       <ConnectSheet />
       <PlaylistPicker />
       <VideoMenu />
+      {CheckButton && <Suspense><CheckButton /></Suspense>}
     </BrowserRouter>
     </AuthGate>
     </>

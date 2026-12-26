@@ -1,0 +1,76 @@
+/**
+ * The guided iPhone checks: only what the automatic tests can't check. A fix raises `revision`, which
+ * makes its check due again. Add new iPhone-only cases here.
+ */
+export type Where = 'home-screen app' | 'safari' | 'either'
+
+export interface Check {
+  id: string
+  revision: number
+  title: string
+  issue: number
+  where: Where
+  /** A path in the app that Start opens */
+  open?: string
+  steps: string[]
+  expect: string
+}
+
+/** Big Buck Bunny: long, with several qualities */
+const LONG_VIDEO = '/watch/aqz-KE-bpKQ'
+
+export const CHECKS: Check[] = [
+  {
+    id: 'audio-only-skip', revision: 1, issue: 239, where: 'home-screen app', open: LONG_VIDEO,
+    title: 'Audio only: skip ahead, then back to the picture',
+    steps: [
+      'Play the video and tap Audio only.',
+      'Skip ahead past 2 minutes and listen.',
+      'Turn Audio only off.',
+    ],
+    expect: 'The sound goes on after the skip. The picture comes back and the video goes on from there.',
+  },
+  {
+    id: 'audio-only-next', revision: 1, issue: 241, where: 'either', open: LONG_VIDEO,
+    title: 'Audio only: the next video starts by itself',
+    steps: [
+      'Play the video and tap Audio only.',
+      'Drag to a few seconds before the end and wait.',
+    ],
+    expect: 'The next video starts by itself, with sound.',
+  },
+  {
+    id: 'lock-screen-video', revision: 1, issue: 258, where: 'home-screen app', open: '/music',
+    title: 'Lock screen controls the video, not the last song',
+    steps: [
+      'Play a song, then open a video and turn Audio only on.',
+      'Lock the phone and look at the lock screen.',
+      'Skip ahead, drag the bar, then pause and play.',
+      'Unlock, play a song again and lock the phone.',
+    ],
+    expect: 'First the video\'s title shows, and sound and time follow every button. Then the song\'s title and buttons come back.',
+  },
+  {
+    id: 'sideways-rotation-lock', revision: 1, issue: 220, where: 'home-screen app', open: LONG_VIDEO,
+    title: 'Sideways fullscreen with the rotation lock on',
+    steps: [
+      'Turn the rotation lock on.',
+      'Play the video and tap fullscreen. Turn the phone sideways.',
+      'Drag the bar to another place.',
+      'Look at the notch side and the home bar side.',
+    ],
+    expect: 'The picture turns the right way, dragging goes where your finger goes, and no control is under the notch or home bar.',
+  },
+  {
+    id: 'pip-safari', revision: 1, issue: 221, where: 'safari', open: LONG_VIDEO,
+    title: 'Picture in picture buttons in Safari',
+    steps: ['Play the video and show its controls.', 'Tap the picture in picture button.'],
+    expect: 'The button is there, and the video goes into a small window.',
+  },
+  {
+    id: 'pip-home-screen', revision: 1, issue: 221, where: 'home-screen app', open: LONG_VIDEO,
+    title: 'No picture in picture button in the Home Screen app',
+    steps: ['Play the video and show its controls.'],
+    expect: 'No picture in picture button, neither in our controls nor in the player\'s own.',
+  },
+]

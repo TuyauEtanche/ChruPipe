@@ -55,5 +55,33 @@ data class RunDetail(val id: String, val result: RunResult)
 @Serializable
 data class CreatedRun(val id: String)
 
+/** One answer of the guided iPhone checks. `id` is made on the phone, so a resend adds no copy. */
+@Serializable
+data class CheckResult(
+    val id: String,
+    val checkId: String,
+    val revision: Int,
+    val outcome: String,
+    val note: String = "",
+    val version: String = "",
+    val build: String = "",
+    val browser: String = "",
+    val homeScreen: Boolean = false,
+    val screen: String = "",
+    val start: String = "",
+    val end: String = "",
+    val log: String = "",
+    /** The server's own id, set by the server */
+    val serverId: String = "",
+) {
+    fun valid() = id.isNotBlank() && checkId.isNotBlank() && outcome in listOf("pass", "fail", "skip")
+
+    fun capped() = copy(
+        id = id.take(64), checkId = checkId.take(64), note = note.take(1000), version = version.take(32),
+        build = build.take(64), browser = browser.take(300), screen = screen.take(32), start = start.take(32),
+        end = end.take(32), log = log.takeLast(100_000), serverId = "",
+    )
+}
+
 const val MAX_TESTS = 500
 const val MAX_SCREENSHOTS = 10

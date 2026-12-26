@@ -18,6 +18,7 @@ import java.io.File
 
 private const val MAX_RUN_BYTES = 256 * 1024
 private const val MAX_SCREENSHOT_BYTES = 500 * 1024
+private const val MAX_CHECK_BYTES = 128 * 1024
 private val json = Json { ignoreUnknownKeys = true }
 
 /** Where the results are kept, or null when this isn't the development copy */
@@ -26,6 +27,25 @@ fun devTestsFromEnvironment(appEnv: String? = System.getenv("APP_ENV")): (() -> 
 
 /** Inside `authenticated`: any signed-in profile posts a run (the runner uses a normal one), admins read */
 fun Route.devTestRoutes(store: DevTestStore) {
+    route("/dev-tests/checks") {
+        adminOnly {
+            post {
+                val bytes = call.receiveAtMost(MAX_CHECK_BYTES) ?: return@post
+                val result = runCatching { json.decodeFromString<CheckResult>(bytes.decodeToString()) }.getOrNull()
+                    ?.takeIf { it.valid() }
+                    ?: return@post call.error(HttpStatusCode.BadRequest, "Not a check result")
+                val added = store.addCheck(result.capped())
+                call.respond(if (added) HttpStatusCode.Created else HttpStatusCode.OK, emptyMap<String, String>())
+            }
+            // The list leaves the logs out: 200 of them are too much to load at once
+            get { call.respond(store.checks()) }
+            get("/{id}") {
+                val result = store.getCheck(call.parameters["id"].orEmpty())
+                    ?: return@get call.error(HttpStatusCode.NotFound, "No such result")
+                call.respond(result)
+            }
+        }
+    }
     route("/dev-tests/runs") {
         post {
             val bytes = call.receiveAtMost(MAX_RUN_BYTES) ?: return@post
