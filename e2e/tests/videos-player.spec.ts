@@ -61,7 +61,7 @@ test('subtitles show their text', async ({ page }) => {
   await expect(async () => {
     const box = (await video.boundingBox())!
     await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 3)
-    await page.getByRole('button', { name: 'Turn subtitles on' }).click({ timeout: 2000 })
+    await page.getByRole('button', { name: 'Turn subtitles on', exact: true }).click({ timeout: 2000 })
   }).toPass({ timeout: 20_000 })
   await expect.poll(shown, { message: 'no subtitle text' }).toContain('e2e subtitle line')
 })
