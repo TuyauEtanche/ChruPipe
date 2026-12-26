@@ -7,6 +7,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import ConnectProvider from './ConnectProvider'
 import { setConnectionLogger } from './connectionLog'
 import { useConnectStore } from './useConnectStore'
+import { syncedValues } from './syncedValues'
 
 vi.mock('./useDeviceActivity', () => ({ useDeviceActivity: () => {} }))
 
@@ -124,5 +125,16 @@ describe('connection lines in the diagnostics log', () => {
     })
     expect(log).toHaveBeenCalled()
     expect(JSON.stringify(log.mock.calls).toLowerCase()).not.toContain('secret')
+  })
+})
+
+describe('synced values', () => {
+  it('passes the revision in a snapshot on, and nothing from an older server', () => {
+    const noticed = vi.spyOn(syncedValues, 'noticed')
+    start()
+    act(() => source().emit('snapshot', { ...snapshot, valuesRevision: 4 }))
+    act(() => source().emit('snapshot', snapshot))
+    expect(noticed.mock.calls).toEqual([[4], [undefined]])
+    noticed.mockRestore()
   })
 })

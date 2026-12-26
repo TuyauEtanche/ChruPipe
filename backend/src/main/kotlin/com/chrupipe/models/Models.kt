@@ -294,7 +294,9 @@ data class CombinedExportEnvelope(
     val history: List<HistoryModel> = emptyList(),
     val watchlist: List<WatchlistModel> = emptyList(),
     /** Schema 2 (M5.1c). Absent in older exports, which still import. */
-    val podcasts: PodcastStateExport? = null
+    val podcasts: PodcastStateExport? = null,
+    /** Values that follow the profile (#162). Absent in older exports, which still import. */
+    val synced: Map<String, kotlinx.serialization.json.JsonElement> = emptyMap()
 )
 
 @Serializable
@@ -303,7 +305,8 @@ data class CombinedImportSummary(
     val playlists: CategoryImportSummary = CategoryImportSummary(),
     val history: CategoryImportSummary = CategoryImportSummary(),
     val watchlist: CategoryImportSummary = CategoryImportSummary(),
-    val podcasts: PodcastImportSummary? = null
+    val podcasts: PodcastImportSummary? = null,
+    val synced: Int = 0
 )
 
 // ─────────────────────────────────────────────

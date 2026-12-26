@@ -10,6 +10,7 @@ import { QUEUE_KEY } from '../features/video/queue/queue'
 import { useConnectStore } from './useConnectStore'
 import { useDeviceActivity } from './useDeviceActivity'
 import { logConnection, logConnectionEvent } from './connectionLog'
+import { syncedValues } from './syncedValues'
 import type { ConnectCommand, ConnectSnapshot } from './types'
 import { forgetContext, playlistWatchPath } from '../features/video/playlist/playlistContext'
 import { watchPath } from '../utils/playback'
@@ -66,6 +67,7 @@ export default function ConnectProvider() {
       logConnectionEvent('snapshot')
       const snapshot = JSON.parse((event as MessageEvent).data) as ConnectSnapshot
       store().applySnapshot(snapshot)
+      syncedValues.noticed(snapshot.valuesRevision)
       // The queue is shared: show changes made on other devices right away
       if (snapshot.queue) queryClient.setQueryData(QUEUE_KEY, snapshot.queue)
     })

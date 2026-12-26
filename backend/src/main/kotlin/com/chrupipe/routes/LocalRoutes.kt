@@ -7,6 +7,12 @@ import io.ktor.server.request.*
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
 import java.time.LocalDateTime
+import com.chrupipe.connect.PlaybackHub
+import com.chrupipe.connect.SyncedKeys
+import com.chrupipe.connect.SyncedValuesRepository
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -71,7 +77,8 @@ fun Route.dataRoutes() {
                     playlists = PlaylistRepository.getAllWithVideos(call.userId),
                     history = HistoryRepository.getAll(call.userId),
                     watchlist = WatchlistRepository.getAll(call.userId),
-                    podcasts = PodcastUserStateRepository.export(call.userId)
+                    podcasts = PodcastUserStateRepository.export(call.userId),
+                    synced = SyncedValuesRepository.list(call.userId).values
                 )
             )
         }
@@ -156,9 +163,24 @@ fun Route.dataRoutes() {
                 ),
                 podcasts = podcastSummary
             )
-            call.respond(summary)
+            call.respond(summary.copy(synced = importSyncedValues(call.userId, root["synced"])))
         }
     }
+}
+
+/** Restores a backup's synced values as changes made now. Unknown and invalid entries, or no section, import nothing. */
+private fun importSyncedValues(userId: Int, section: JsonElement?): Int {
+    var count = 0
+    var changed = false
+    (section as? JsonObject)?.forEach { (name, value) ->
+        val key = SyncedKeys[name] ?: return@forEach
+        if (value is JsonNull || value.toString().length > key.maxLength || !key.isValid(value)) return@forEach
+        val result = SyncedValuesRepository.put(userId, name, value, ageMs = 0)
+        count++
+        changed = changed || result.changed
+    }
+    if (changed) PlaybackHub.valuesChanged(userId)
+    return count
 }
 
 fun Route.docsRoutes() {

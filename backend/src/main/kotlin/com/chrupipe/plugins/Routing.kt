@@ -17,6 +17,7 @@ import com.chrupipe.features.devtests.devTestsFromEnvironment
 import com.chrupipe.features.download.downloadRoutes
 import com.chrupipe.features.podcast.podcastRoutes
 import com.chrupipe.connect.connectRoutes
+import com.chrupipe.connect.syncedValuesRoutes
 import com.chrupipe.routes.*
 import com.chrupipe.util.Sides
 import io.ktor.server.application.*
@@ -81,6 +82,7 @@ fun Application.configureRouting(devTests: (() -> File)? = devTestsFromEnvironme
             downloadRoutes()     // GET/POST/DELETE /downloads
             storageSettingsRoutes()   // GET/POST /settings/storage
             connectRoutes()      // /connect — control playback across devices
+            syncedValuesRoutes() // /synced — small settings that follow the profile
             queueRoutes()        // /queue — each profile's Up next
             playlistContextRoutes() // /playlist-context/{id} — Play all's order, so another device can carry on
             profileSideRoutes()  // PUT /profile/sides/{id} — turn an optional side on or off

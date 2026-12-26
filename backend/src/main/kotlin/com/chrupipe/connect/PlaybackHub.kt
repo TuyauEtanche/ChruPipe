@@ -52,6 +52,8 @@ object PlaybackHub {
         var leftover: PlaybackState? = null
         /** The play queue, or null until it has been read (or needs reading again) */
         var queue: List<QueueItem>? = null
+        /** The revision of the profile's synced values, or null until it has been read (or needs reading again) */
+        var valuesRevision: Long? = null
         /** The devices left out as idle in the last broadcast */
         var hidden: Set<String> = emptySet()
 
@@ -144,7 +146,9 @@ object PlaybackHub {
 
     fun snapshot(userId: Int): ConnectSnapshot = synchronized(lock) {
         profiles[userId]?.let { snapshotFor(snapshotOf(it), idleDevices(it), viewer = null) }
-            ?: ConnectSnapshot(emptyList(), null, null, queue = readQueue(userId).orEmpty())
+            ?: ConnectSnapshot(
+                emptyList(), null, null, queue = readQueue(userId).orEmpty(), valuesRevision = readValuesRevision(userId)
+            )
     }
 
     /** The queue changed: show it on all of the profile's devices */
@@ -152,6 +156,15 @@ object PlaybackHub {
         synchronized(lock) {
             val profile = profiles[userId] ?: return
             profile.queue = null
+            broadcast(profile)
+        }
+    }
+
+    /** A synced value changed: tell the profile's devices, which fetch it */
+    fun valuesChanged(userId: Int) {
+        synchronized(lock) {
+            val profile = profiles[userId] ?: return
+            profile.valuesRevision = null
             broadcast(profile)
         }
     }
@@ -287,6 +300,7 @@ object PlaybackHub {
         state = profile.current(),
         serverTime = clock(),
         queue = queueOf(profile),
+        valuesRevision = valuesRevisionOf(profile),
     )
 
     // The queue is stored in the database; without one (unit tests) it's just empty.
@@ -295,6 +309,13 @@ object PlaybackHub {
         profile.queue ?: readQueue(profile.userId)?.also { profile.queue = it } ?: emptyList()
 
     private fun readQueue(userId: Int): List<QueueItem>? = runCatching { QueueRepository.list(userId) }.getOrNull()
+
+    // Like the queue: a failed read sends null and isn't kept
+    private fun valuesRevisionOf(profile: Profile): Long? =
+        profile.valuesRevision ?: readValuesRevision(profile.userId)?.also { profile.valuesRevision = it }
+
+    private fun readValuesRevision(userId: Int): Long? =
+        runCatching { SyncedValuesRepository.revision(userId) }.getOrNull()
 
     private fun dequeue(profile: Profile, videoId: String) {
         val removed = runCatching { QueueRepository.removeVideo(profile.userId, videoId) }.getOrDefault(0)
@@ -411,6 +432,8 @@ data class ConnectSnapshot(
     val serverTime: Long = 0,
     /** The profile's play queue ("Up next") */
     val queue: List<QueueItem> = emptyList(),
+    /** Changes when a synced value of the profile does (GET /synced has the values); null if it couldn't be read */
+    val valuesRevision: Long? = null,
 )
 
 /**

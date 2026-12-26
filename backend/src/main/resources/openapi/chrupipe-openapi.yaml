@@ -1507,6 +1507,10 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/WatchlistModel'
+        synced:
+          type: object
+          description: Values that follow the profile, by name. Unknown and invalid entries are skipped on import.
+          additionalProperties: true
 
     CombinedImportSummary:
       type: object
@@ -1520,3 +1524,7 @@ components:
           $ref: '#/components/schemas/CategoryImportSummary'
         watchlist:
           $ref: '#/components/schemas/CategoryImportSummary'
+        synced:
+          type: integer
+          format: int32
+          description: Synced values restored
