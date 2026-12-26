@@ -33,13 +33,11 @@ import type { SponsorSegment } from '../../api/sponsorblock'
 import type { Chapter } from '../../types'
 import { chapterAt } from '../../utils/chapters'
 import { SPONSOR_COLORS } from './SponsorBlockTrack'
+import { usePictureInPicture } from '../../hooks/usePictureInPicture'
 import { enterFullscreen, exitFullscreen, fractionAcross, isTurned, wantsSideways } from '../../utils/rotateFullscreen'
 
 type WebKitVideo = HTMLVideoElement & {
   webkitShowPlaybackTargetPicker?: () => void
-  webkitSupportsPresentationMode?: (mode: string) => boolean
-  webkitSetPresentationMode?: (mode: string) => void
-  webkitPresentationMode?: string
 }
 
 interface Props {
@@ -105,6 +103,7 @@ export default function PlayerControls({
   const [scrubTime, setScrubTime] = useState<number | null>(null)
   const [canAirPlay, setCanAirPlay] = useState(false)
   const [seekFlash, setSeekFlash] = useState<'back' | 'forward' | null>(null)
+  const pip = usePictureInPicture(videoRef, videoKey)
   const hideTimer = useRef<number>()
   const lastTap = useRef<{ time: number; x: number } | null>(null)
   const singleTapTimer = useRef<number>()
@@ -247,23 +246,6 @@ export default function PlayerControls({
     document.body.style.overflow = 'hidden'
     return () => { document.body.style.overflow = previous }
   }, [fullscreen])
-
-  const canPiP = typeof document !== 'undefined' && (
-    document.pictureInPictureEnabled ||
-    Boolean((videoRef.current as WebKitVideo | null)?.webkitSupportsPresentationMode?.('picture-in-picture'))
-  )
-
-  const togglePiP = useCallback(async () => {
-    const video = videoRef.current as WebKitVideo | null
-    if (!video) return
-    try {
-      if (document.pictureInPictureElement) await document.exitPictureInPicture()
-      else if (video.requestPictureInPicture) await video.requestPictureInPicture()
-      else if (video.webkitSetPresentationMode) {
-        video.webkitSetPresentationMode(video.webkitPresentationMode === 'picture-in-picture' ? 'inline' : 'picture-in-picture')
-      }
-    } catch { /* not allowed right now */ }
-  }, [videoRef])
 
   const showAirPlay = () => (videoRef.current as WebKitVideo | null)?.webkitShowPlaybackTargetPicker?.()
 
@@ -536,8 +518,8 @@ export default function PlayerControls({
               <Airplay size={20} />
             </button>
           )}
-          {canPiP && (
-            <button type="button" onClick={() => void togglePiP()} className={button} aria-label="Picture in picture">
+          {pip.supported && (
+            <button type="button" onClick={() => void pip.toggle()} className={button} aria-label="Picture in picture">
               <PictureInPicture2 size={20} />
             </button>
           )}

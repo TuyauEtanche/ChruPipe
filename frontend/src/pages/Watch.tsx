@@ -18,7 +18,7 @@
 
 import { isVisible } from '../utils/visibleVideos'
 import { useParams, useSearchParams } from 'react-router-dom'
-import { useEffect, useRef, useState, useMemo } from 'react'
+import { useRef, useState, useMemo } from 'react'
 import {
   useStream, useComments,
   useSubscribe, useSubscriptions, useUnsubscribe,
@@ -34,6 +34,7 @@ import { SaveVideoButton } from '../offline/SaveButtons'
 import { useAuth } from '../components/auth/AuthGate'
 import { videoUnavailableReason } from '../api/client'
 import { useWatchProgress } from '../hooks/useWatchProgress'
+import { usePictureInPicture } from '../hooks/usePictureInPicture'
 import { useRotateFullscreen } from '../hooks/useRotateFullscreen'
 import { useAnimatedFullscreen } from '../hooks/useAnimatedFullscreen'
 import { startSecondsParam } from '../features/podcast/podcast'
@@ -98,7 +99,6 @@ export default function Watch() {
 
   const [showComments, setShowComments] = useState(false)
   const [showPlaylistModal, setShowPlaylistModal] = useState(false)
-  const [isPiP, setIsPiP] = useState(false)
   const [skippedCount, setSkippedCount] = useState(0) // how many segments skipped this session
 
   // ─── SponsorBlock ─────────────────────────────────────────
@@ -123,11 +123,11 @@ export default function Watch() {
 
   // ─── Source and quality ───────────────────────────────────
   const {
-    selectedStream, useHls, isYoutubeHls, playbackUrl, effectivePlaybackUrl, videoElementKey,
+    selectedStream, isYoutubeHls, playbackUrl, effectivePlaybackUrl, videoElementKey,
     hlsQualities, selectedHlsQuality, chooseHlsQuality, chooseStream,
-    hlsFallbackNotice, mediaError, backgroundAudioMode, pendingPlaybackPositionRef,
+    hlsFallbackNotice, mediaError, findingSound, backgroundAudioMode, pendingPlaybackPositionRef,
     handleError, handleVolumeChange, handleRateChange, handleBackgroundAudio,
-  } = useWatchSource({ videoRef, stream, contentKey, reloadNonce, showRemote })
+  } = useWatchSource({ videoRef, stream, contentKey, reloadNonce, showRemote, movedAway })
 
   const { selectedSubtitle, trackRef } = useSubtitles({ videoRef, stream, videoElementKey })
 
@@ -173,33 +173,7 @@ export default function Watch() {
     startAt: startSecondsParam(searchParams.get('t')),
   })
 
-  // ─────────────────────────────────────────────────────────
-  // Picture-in-Picture toggle
-  // ─────────────────────────────────────────────────────────
-  const handlePiP = async () => {
-    if (!videoRef.current) return
-
-    try {
-      if (document.pictureInPictureElement) {
-        // Exit PiP if already active
-        await document.exitPictureInPicture()
-        setIsPiP(false)
-      } else {
-        // Request PiP — browser shows a small floating window
-        await videoRef.current.requestPictureInPicture()
-        setIsPiP(true)
-      }
-    } catch (err) {
-      console.warn('[PiP] Not supported or denied:', err)
-    }
-  }
-
-  // Listen for PiP exit via browser controls (not our button)
-  useEffect(() => {
-    const onPiPLeave = () => setIsPiP(false)
-    document.addEventListener('leavepictureinpicture', onPiPLeave)
-    return () => document.removeEventListener('leavepictureinpicture', onPiPLeave)
-  }, [])
+  const pip = usePictureInPicture(videoRef, videoElementKey ?? '')
 
   // ─────────────────────────────────────────────────────────
   // Watchlist toggle
@@ -245,17 +219,24 @@ export default function Watch() {
   // ─────────────────────────────────────────────────────────
   // Render
   // ─────────────────────────────────────────────────────────
+  const shellClass = playerFullscreen ? 'fixed inset-0 z-[100] flex items-center justify-center bg-black' : 'relative'
+  const boxClass = playerFullscreen
+    ? 'relative h-full w-full bg-black'
+    // The remote card is taller than a 16:9 box on a phone, so the box may not get lower than the card
+    : `aspect-video bg-black rounded-xl overflow-hidden relative${remoteActive && (showRemote || movedAway) ? ' w-full min-h-80' : ''}`
   if (!contentUrl) {
     return <ErrorMessage message="No video URL provided." />
   }
-  if (isLoading && playerFullscreen) {
-    // Same element tree as the player below, so the fullscreen element survives the
-    // switch to the next video (a different tree would drop us out of fullscreen)
+  if (isLoading && (playerFullscreen || videoRef.current)) {
+    // Same element tree as the player below, so the fullscreen element and the <video> survive the switch to the
+    // next video. A different tree would drop us out of fullscreen, and iPhone doesn't let a new <video> start by
+    // itself (#241).
     return (
       <div className="flex flex-col lg:flex-row gap-6 p-6 max-w-screen-2xl mx-auto">
         <div className="flex-1 min-w-0">
-          <div ref={playerShellRef} className="fixed inset-0 z-[100] flex items-center justify-center bg-black">
-            <div className="relative h-full w-full bg-black">
+          <div ref={playerShellRef} className={shellClass}>
+            <div className={boxClass}>
+              <video ref={videoRef} key={reloadNonce} autoPlay playsInline className="absolute inset-0 w-full h-full" />
               <LoadingSpinner text="Loading video..." />
             </div>
           </div>
@@ -278,22 +259,15 @@ export default function Watch() {
         {/* ── Video player ──────────────────────────────── */}
         <div
           ref={playerShellRef}
-          className={playerFullscreen
-            ? 'fixed inset-0 z-[100] flex items-center justify-center bg-black'
-            : 'relative'}
+          className={shellClass}
         >
-        <div className={playerFullscreen
-          ? 'relative h-full w-full bg-black'
-          // The remote card is taller than a 16:9 box on a phone, so the box may not get lower than the card
-          : `aspect-video bg-black rounded-xl overflow-hidden relative${remoteActive && (showRemote || movedAway) ? ' w-full min-h-80' : ''}`}
-        >
+        <div className={boxClass}>
           {showRemote && remoteActive ? (
             <RemotePlayerCard device={remoteActive} onPickDevice={() => setShowDevicePicker(true)} />
-          ) : effectivePlaybackUrl ? (
+          ) : effectivePlaybackUrl || findingSound ? (
             <video
               ref={videoRef}
-              key={videoElementKey}
-              src={useHls ? undefined : effectivePlaybackUrl}
+              key={reloadNonce}
               autoPlay
               playsInline
               className="w-full h-full"
@@ -328,6 +302,11 @@ export default function Watch() {
             <div className="flex items-center justify-center h-full text-neutral-400">
               No playable stream found
             </div>
+          )}
+
+          {/* Over the <video>, not in its place: the next one has to play on the same element (#241) */}
+          {findingSound && !showRemote && (
+            <div className="absolute inset-0"><LoadingSpinner text="Loading audio..." /></div>
           )}
 
           {movedAway && remoteActive && (
@@ -384,12 +363,12 @@ export default function Watch() {
         <div className="mt-3 flex items-center gap-2 flex-wrap">
 
           {/* Picture-in-Picture */}
-          {document.pictureInPictureEnabled && (
+          {pip.supported && (
             <button
-              onClick={handlePiP}
+              onClick={() => void pip.toggle()}
               title="Picture in Picture"
               className={`p-2 rounded-lg transition-colors text-sm flex items-center gap-1.5
-                ${isPiP ? 'bg-red-600 text-white' : 'bg-neutral-800 text-neutral-300 hover:bg-neutral-700'}`}
+                ${pip.active ? 'bg-red-600 text-white' : 'bg-neutral-800 text-neutral-300 hover:bg-neutral-700'}`}
             >
               <PictureInPicture2 size={15} />
               <span className="hidden sm:inline">PiP</span>
