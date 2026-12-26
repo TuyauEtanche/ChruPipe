@@ -1000,7 +1000,18 @@ async function extendWithRadioIfLast() {
   if (!useAppStore.getState().autoplay || repeat !== 'off' || radioLoading) return
   if (index < 0 || index !== queue.length - 1) return
   if (kindOf(queue[index]) !== 'music') return // an episode is not followed by similar songs
-  await addRadio(queue[index].id)
+  await extendWithRadio(queue[index].id)
+}
+
+/** The request for similar songs after the last one, shared by everyone who waits for it */
+let extending: { seedId: string; job: Promise<number> } | null = null
+
+function extendWithRadio(seedId: string): Promise<number> {
+  if (extending?.seedId === seedId) return extending.job
+  const mine = { seedId, job: addRadio(seedId) }
+  extending = mine
+  void mine.job.finally(() => { if (extending === mine) extending = null })
+  return mine.job
 }
 
 async function addRadio(seedId: string, replaceUpcoming = false): Promise<number> {
@@ -1301,10 +1312,26 @@ export async function next(auto = false) {
     await stopAtBoundary(n, index)
     return
   }
-  if (n < 0 && auto && useAppStore.getState().autoplay && queue.length > 0 && kindOf(queue[queue.length - 1]) === 'music') {
-    // Out of songs: add similar ones and keep going (never songs after an episode)
-    const added = await addRadio(queue[queue.length - 1].id)
-    if (added > 0) n = index + 1
+  let waited = false
+  if (n < 0 && useAppStore.getState().autoplay && queue.length > 0 && kindOf(queue[queue.length - 1]) === 'music') {
+    // Out of songs: add similar ones and keep going (never songs after an episode). A tap waits for them too:
+    // quick taps reach the end before the last song has loaded and asked for them.
+    if (!auto) { prime(); wantPlay = true; set({ loading: true, error: null }) }
+    const last = queue[index]
+    const token = loadToken
+    await extendWithRadio(queue[queue.length - 1].id)
+    // Something else was started meanwhile: that is what plays now
+    if (get().index !== index || get().queue[index] !== last || (!auto && token !== loadToken)) return
+    n = nextIndex(get().queue.length, index, get().repeat, auto)
+    waited = true
+    if (!auto && n < 0) {
+      // Nowhere to go: the last song carries on, rather than be stopped for a request that found nothing
+      if (loadingToken !== loadToken) {
+        if (el().paused) wantPlay = false
+        set({ loading: false })
+      }
+      return
+    }
   }
   if (n < 0) {
     // End of the queue: stop at the start of the last song
@@ -1328,7 +1355,7 @@ export async function next(auto = false) {
     return
   }
   // Moving on by itself must not undo a pause made while similar songs were being fetched
-  await load(track, auto ? wantPlay : true)
+  await load(track, auto || waited ? wantPlay : true)
 }
 
 /**
