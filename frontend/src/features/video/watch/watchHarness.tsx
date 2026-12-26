@@ -40,6 +40,7 @@ vi.mock('hls.js', () => {
     stopLoad = vi.fn()
     recoverMediaError = vi.fn()
     options: unknown
+    config: Record<string, unknown> = {}
     constructor(options?: unknown) { this.options = options; hlsState.instances.push(this) }
     on(event: string, handler: HlsHandler) { this.handlers[event] = handler }
     emit(event: string, data: unknown = {}) { this.handlers[event]?.(event, data) }
@@ -50,7 +51,8 @@ vi.mock('hls.js', () => {
 vi.mock('../../../components/auth/AuthGate', () => ({ useAuth: () => ({ user: { canDownload: false } }) }))
 
 export interface FakeHls {
-  options: { xhrSetup: (xhr: { open: (...args: unknown[]) => void }, url: string) => void }
+  config: Record<string, unknown>
+  options: { autoStartLoad?: boolean; xhrSetup: (xhr: { open: (...args: unknown[]) => void }, url: string) => void }
   levels: { height: number }[]
   audioTracks: unknown[]
   audioTrack: number

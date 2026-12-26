@@ -5,14 +5,31 @@ import type { UpNext } from '../queue/queue'
 
 const COUNTDOWN = 5
 
-export default function UpNextOverlay({ next, onPlay, onCancel }: { next: UpNext; onPlay: () => void; onCancel: () => void }) {
+interface Props {
+  next: UpNext
+  onPlay: () => void
+  onCancel: () => void
+  /** No countdown while the page is hidden; it starts over on return. An iPhone would open a silent video (#245) */
+  waitWhileHidden: () => boolean
+}
+
+export default function UpNextOverlay({ next, onPlay, onCancel, waitWhileHidden }: Props) {
   const [left, setLeft] = useState(COUNTDOWN)
+  const [hidden, setHidden] = useState(() => document.visibilityState === 'hidden')
+  const waiting = hidden && waitWhileHidden()
 
   useEffect(() => {
+    const onVisibility = () => setHidden(document.visibilityState === 'hidden')
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => document.removeEventListener('visibilitychange', onVisibility)
+  }, [])
+
+  useEffect(() => {
+    if (waiting) { setLeft(COUNTDOWN); return }
     if (left <= 0) { onPlay(); return }
     const timer = setTimeout(() => setLeft(n => n - 1), 1000)
     return () => clearTimeout(timer)
-  }, [left, onPlay])
+  }, [left, onPlay, waiting])
 
   return (
     <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/75 p-4" role="dialog" aria-label="Up next">

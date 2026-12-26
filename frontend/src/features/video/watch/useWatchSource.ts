@@ -2,7 +2,7 @@
  * useWatchSource: what the watch page's <video> plays. The chosen stream and quality, the HLS player with its
  * recovery and fallbacks, the direct-link retry, Audio only, and the saved volume and speed.
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject, type RefObject } from 'react'
 import Hls from 'hls.js'
 import { useAppStore } from '../../../store/useAppStore'
 import { selectRemoteActive, useConnectStore } from '../../../connect/useConnectStore'
@@ -37,6 +37,16 @@ interface Options {
   showRemote: boolean
   /** The video moved to another device; its paused player is still here, under the card */
   movedAway: boolean
+  /** The sound-only element leads: this <video> neither plays nor downloads (#245) */
+  leadingRef: RefObject<boolean>
+  /** Paused from the lock screen: a source that only arrives after the return stays paused too */
+  stayPausedRef: MutableRefObject<boolean>
+}
+
+/** A play() the browser turned down. One cut short by the next source is not news. */
+function startRefused(error: unknown) {
+  const name = (error as DOMException)?.name ?? '?'
+  if (name !== 'AbortError') musicLog('video: start refused', { error: name, hidden: document.visibilityState === 'hidden' })
 }
 
 /** Plays [url] on the element, and empties the element again on clean-up so nothing of it is left for the next video */
@@ -45,7 +55,7 @@ function playAddress(video: HTMLVideoElement, url: string, start: boolean) {
   video.src = url
   // autoPlay would start it too, but only play() right after a tap lets iPhone start the videos after this one.
   // Not while another device plays: this page is about to become its remote, and starting here would take over.
-  if (start && !selectRemoteActive(useConnectStore.getState())) video.play().catch(() => { })
+  if (start && !selectRemoteActive(useConnectStore.getState())) video.play().catch(startRefused)
   return () => {
     // Taken off the page: left as it is, so the position can still be saved
     if (!video.isConnected) return
@@ -54,7 +64,7 @@ function playAddress(video: HTMLVideoElement, url: string, start: boolean) {
   }
 }
 
-export function useWatchSource({ videoRef, stream, contentKey, reloadNonce, showRemote, movedAway }: Options) {
+export function useWatchSource({ videoRef, stream, contentKey, reloadNonce, showRemote, movedAway, leadingRef, stayPausedRef }: Options) {
   const {
     volume, setVolume,
     playbackRate, setPlaybackRate,
@@ -67,6 +77,8 @@ export function useWatchSource({ videoRef, stream, contentKey, reloadNonce, show
   // Audio only can find its sound after the video moved to another device: the new source then stays paused
   const mayStartRef = useRef(true)
   mayStartRef.current = !movedAway
+  // Read at the time: the sound takes over between renders
+  const mayStart = () => mayStartRef.current && !leadingRef.current && !stayPausedRef.current
   /** Where the next <video> starts; applied once it has loaded its metadata */
   const pendingPlaybackPositionRef = useRef<number | null>(null)
 
@@ -194,6 +206,8 @@ export function useWatchSource({ videoRef, stream, contentKey, reloadNonce, show
   // ─────────────────────────────────────────────────────────
   useEffect(() => {
     if (!stream) return
+    // Another video: what was said about the last one doesn't count
+    if (!leadingRef.current) stayPausedRef.current = false
 
     // Read, not subscribed to: the Audio only button switches the stream itself and keeps the position
     const { backgroundAudioMode: soundOnly, audioLanguages: languages } = useAppStore.getState()
@@ -215,7 +229,7 @@ export function useWatchSource({ videoRef, stream, contentKey, reloadNonce, show
     if (!video || !playbackUrl || !useHls || !stream) return
 
     if (!isYoutubeHls && video.canPlayType('application/vnd.apple.mpegurl')) {
-      return playAddress(video, playbackUrl, mayStartRef.current)
+      return playAddress(video, playbackUrl, mayStart())
     }
 
     if (!Hls.isSupported()) {
@@ -224,6 +238,7 @@ export function useWatchSource({ videoRef, stream, contentKey, reloadNonce, show
     }
 
     const hls = new Hls({
+      ...(leadingRef.current ? { autoStartLoad: false } : {}),
       xhrSetup: (xhr, url) => {
         xhr.open('GET', proxyMediaUrl(url, stream?.title), true)
       },
@@ -265,7 +280,7 @@ export function useWatchSource({ videoRef, stream, contentKey, reloadNonce, show
 
     hls.on(Hls.Events.MANIFEST_PARSED, () => {
       if (soundPlaylist) { // one sound, no qualities to choose from
-        if (mayStartRef.current) video.play().catch(() => { })
+        if (mayStart()) video.play().catch(startRefused)
         return
       }
       updateAudioTracks(hls.audioTracks)
@@ -297,7 +312,7 @@ export function useWatchSource({ videoRef, stream, contentKey, reloadNonce, show
         }
       }
 
-      if (mayStartRef.current) video.play().catch(() => { })
+      if (mayStart()) video.play().catch(startRefused)
     })
     hls.on(Hls.Events.ERROR, (_event, data) => {
       if (!data.fatal) return
@@ -316,7 +331,7 @@ export function useWatchSource({ videoRef, stream, contentKey, reloadNonce, show
       fallbackFromHls()
     })
 
-    video.autoplay = mayStartRef.current
+    video.autoplay = mayStart()
     hls.loadSource(playbackUrl)
     hls.attachMedia(video)
 
@@ -333,7 +348,7 @@ export function useWatchSource({ videoRef, stream, contentKey, reloadNonce, show
   useEffect(() => {
     const video = videoRef.current
     if (!video || !effectivePlaybackUrl || useHls || !stream) return
-    return playAddress(video, effectivePlaybackUrl, mayStartRef.current)
+    return playAddress(video, effectivePlaybackUrl, mayStart())
   }, [effectivePlaybackUrl, useHls, videoElementKey])
 
   // ─────────────────────────────────────────────────────────
@@ -363,8 +378,21 @@ export function useWatchSource({ videoRef, stream, contentKey, reloadNonce, show
   const soundLanguages = currentTrack?.lang ? [currentTrack.lang, ...audioLanguages] : audioLanguages
 
   /** The adaptive stream stops and resumes downloading, while the video's sound plays on its own (#245) */
-  const stopLoad = useCallback(() => hlsRef.current?.stopLoad(), [])
-  const startLoad = useCallback(() => hlsRef.current?.startLoad(), [])
+  const stopLoad = useCallback(() => {
+    const hls = hlsRef.current
+    if (!hls) return
+    // Also one that hasn't read its playlist yet, and would start by itself when it has
+    hls.config.autoStartLoad = false
+    hls.stopLoad()
+  }, [])
+  const startLoad = useCallback((position?: number) => {
+    const hls = hlsRef.current
+    if (!hls) return
+    if (position === undefined) { hls.startLoad(); return }
+    // One that hasn't read its playlist yet ignores the argument and takes this
+    hls.config.startPosition = position
+    hls.startLoad(position)
+  }, [])
 
   // ─────────────────────────────────────────────────────────
   // Background audio mode — switch to audio-only stream

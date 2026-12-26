@@ -62,6 +62,28 @@ export const CHECKS: Check[] = [
     expect: 'The sound goes on without a long gap. The picture comes back at the same place and plays.',
   },
   {
+    id: 'locked-next-video', revision: 1, issue: 245, where: 'home-screen app', open: LONG_VIDEO,
+    title: 'The next video starts with the phone locked',
+    steps: [
+      'Play the video and check that Audio only is off.',
+      'Open the ⋮ of a suggested video and tap Play next.',
+      'Drag to about a minute before the end, then lock the phone.',
+      'Listen past the end, then unlock.',
+    ],
+    expect: 'The next video\'s sound starts within a few seconds, with the phone still locked. On return the picture is there, at the same place.',
+  },
+  {
+    id: 'locked-next-audio-only', revision: 1, issue: 245, where: 'home-screen app', open: LONG_VIDEO,
+    title: 'Audio only: the next video starts with the phone locked',
+    steps: [
+      'Play the video. Open the ⋮ of a suggested video and tap Play next.',
+      'Tap Audio only.',
+      'Drag to about a minute before the end, then lock the phone.',
+      'Listen past the end, then unlock.',
+    ],
+    expect: 'The next video\'s sound starts with the phone still locked, and goes on after unlocking.',
+  },
+  {
     id: 'queue-while-locked', revision: 1, issue: 162, where: 'home-screen app', open: '/music',
     title: 'Locked phone still hears from the computer',
     steps: [

@@ -63,6 +63,34 @@ export function useUpNext({
   const playlistPos = playlistPosition(playlistCtx, contentKey, listIndex, listResume)
   const upNextInputs = useRef({ queue, history, autoplay, hideShorts, hideMembersOnly, hiddenIds, stream, contentKey, listId, listIndex, listResume })
   upNextInputs.current = { queue, history, autoplay, hideShorts, hideMembersOnly, hiddenIds, stream, contentKey, listId, listIndex, listResume }
+  /** What would follow the video on the page right now */
+  const pickNext = useCallback((): UpNext | null => {
+    const { queue, history, autoplay, hideShorts, hideMembersOnly, hiddenIds, stream, contentKey, listId, listIndex, listResume } = upNextInputs.current
+    if (!stream) return null
+    return pickUpNext(queue, stream.relatedVideos, {
+      currentId: contentKey, autoplay, hideShorts, hideMembersOnly, hidden: hiddenIds,
+      playlistNext: listId ? playlistNext(loadContext(listId), contentKey, listIndex, listResume) : null,
+      isWatched: (id, duration) => isWatched(history?.find(h => h.videoId === id), duration),
+    })
+  }, [])
+  const removeQueuedRef = useRef(queueActions.remove.mutate)
+  removeQueuedRef.current = queueActions.remove.mutate
+  /** Takes [next] off the queue and opens it. [skipped] suggestions were already found unavailable. */
+  const openNext = useCallback((next: UpNext, skipped = 0) => {
+    const { contentKey, listId, listIndex, listResume } = upNextInputs.current
+    if (next.itemId != null) removeQueuedRef.current(next.itemId)
+    if (next.fallbacks) {
+      const [video, ...fallbacks] = [next.video, ...next.fallbacks].slice(skipped)
+      navigate(suggestionPath(video), { state: { suggested: { fallbacks, ...(skipped ? { skipped: true } : {}) } } })
+      return
+    }
+    navigate(next.playlistIndex != null && listId
+      ? playlistWatchPath(next.video, listId, next.playlistIndex)
+      // A queued video in the middle of a playlist: remember where the playlist was, so it carries on afterwards
+      : listId && next.fromQueue
+        ? playlistWatchPath(next.video, listId, playlistPosition(loadContext(listId), contentKey, listIndex, listResume), true)
+        : suggestionPath(next.video))
+  }, [navigate])
   useEffect(() => { setUpNext(null) }, [contentKey])
   // Hidden while it was counting down: don't play it. What was queued or is in a playlist still plays.
   useEffect(() => {
@@ -72,13 +100,7 @@ export function useUpNext({
     const video = videoRef.current
     if (!video) return
     const onEnded = () => {
-      const { queue, history, autoplay, hideShorts, hideMembersOnly, hiddenIds, stream, contentKey, listId, listIndex, listResume } = upNextInputs.current
-      if (!stream) return
-      setUpNext(pickUpNext(queue, stream.relatedVideos, {
-        currentId: contentKey, autoplay, hideShorts, hideMembersOnly, hidden: hiddenIds,
-        playlistNext: listId ? playlistNext(loadContext(listId), contentKey, listIndex, listResume) : null,
-        isWatched: (id, duration) => isWatched(history?.find(h => h.videoId === id), duration),
-      }))
+      if (upNextInputs.current.stream) setUpNext(pickNext())
     }
     const onTime = () => setPlayheadSecond(Math.floor(video.currentTime))
     // Playing again dismisses "Up next"; seeking back alone does not
@@ -103,20 +125,10 @@ export function useUpNext({
   const playUpNext = useCallback(() => {
     if (!upNext) return
     setUpNext(null)
-    if (upNext.itemId != null) queueActions.remove.mutate(upNext.itemId)
-    if (upNext.fallbacks) {
-      navigate(suggestionPath(upNext.video), { state: { suggested: { fallbacks: upNext.fallbacks } } })
-      return
-    }
-    navigate(upNext.playlistIndex != null && listId
-      ? playlistWatchPath(upNext.video, listId, upNext.playlistIndex)
-      // A queued video in the middle of a playlist: remember where the playlist was, so it carries on afterwards
-      : listId && upNext.fromQueue
-        ? playlistWatchPath(upNext.video, listId, playlistPosition(loadContext(listId), contentKey, listIndex, listResume), true)
-        : suggestionPath(upNext.video))
-  }, [upNext, navigate, queueActions.remove, listId, contentKey, listIndex, listResume])
+    openNext(upNext)
+  }, [upNext, openNext])
 
   const cancelUpNext = () => setUpNext(null)
 
-  return { upNext, playUpNext, cancelUpNext, skipping, skipped: !!suggested?.skipped, queue, playlistCtx, playlistPos, playheadSecond }
+  return { upNext, playUpNext, cancelUpNext, pickNext, openNext, skipping, skipped: !!suggested?.skipped, queue, playlistCtx, playlistPos, playheadSecond }
 }
