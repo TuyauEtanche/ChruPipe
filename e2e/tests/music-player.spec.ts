@@ -2,7 +2,7 @@
 import type { Page } from '@playwright/test'
 import { content } from '../content'
 import { test, expect } from '../lib/fixtures'
-import { jumpTo, openPlayer, openVideo, playSongList, side, songPlaying, toTheEnd } from '../lib/app'
+import { audioOnlyButton, jumpTo, openPlayer, pageTitle, playSongList, side, songPlaying, toTheEnd } from '../lib/app'
 import { expectPlaying, expectSound, media } from '../lib/media'
 
 const tag = { tag: '@full' }
@@ -53,26 +53,51 @@ const press = (page: Page, action: string, details: object = {}) => page.evaluat
   handler({ action: name as MediaSessionAction, ...more as object })
 }, [action, details] as const)
 
+/** Goes to another page as a tap on a link would: no reload, so the music player stays as it is */
+const goInApp = (page: Page, path: string) => page.evaluate(to => {
+  history.pushState({}, '', to)
+  dispatchEvent(new PopStateEvent('popstate'))
+}, path)
+
+const lockTitle = (page: Page) => page.evaluate(() => navigator.mediaSession.metadata?.title ?? '')
+
+/** Where the song's own player stands, playing or not */
+const songPlace = (page: Page) => page.evaluate(() => (window as unknown as { __song: HTMLMediaElement }).__song.currentTime)
+
 test("the lock screen's buttons move the video, then the music (#258)", tag, async ({ page }) => {
-  // An old song is left in the queue, which is what took the buttons from the video
+  // An old song is left paused in the queue, which is what took the buttons from the video
   await playSongList(page, 2)
-  await openVideo(page, content.video)
-  await jumpTo(page, 30)
+  await jumpTo(page, 40)
+  await page.evaluate(() => {
+    const w = window as unknown as { __song: HTMLMediaElement; __playing: () => HTMLMediaElement }
+    w.__song = w.__playing()
+  })
+  await press(page, 'pause')
+  await expect.poll(() => media(page), { message: 'the song did not pause' }).toBeNull()
+  const left = await songPlace(page)
+
+  await goInApp(page, `/watch/${content.video}`)
   await expectPlaying(page, { video: true })
+  await audioOnlyButton(page).click()
+  await expectPlaying(page)
+  const video = await pageTitle(page).innerText()
+  await expect.poll(() => lockTitle(page), { message: 'the lock screen does not show the video' }).toBe(video)
   await press(page, 'seekto', { seekTime: 200 })
   await expect.poll(async () => (await media(page))?.time ?? 0, { message: 'the video did not move' }).toBeGreaterThan(199)
   await press(page, 'pause')
-  await expect.poll(() => page.locator('video').evaluate((v: HTMLVideoElement) => v.paused), { message: 'the video did not pause' }).toBe(true)
+  await expect.poll(() => media(page), { message: 'the video did not pause' }).toBeNull()
   await press(page, 'play')
-  await expectPlaying(page, { video: true })
+  await expectPlaying(page)
+  expect(await songPlace(page), "the video's buttons moved the song").toBeCloseTo(left, 0)
 
   // Switch without reloading: leave the video and play the old song again
   await side(page, 'Music')
   const player = await openPlayer(page)
   await player.getByRole('button', { name: 'Play', exact: true }).click()
   await expectPlaying(page)
+  await expect.poll(() => lockTitle(page), { message: 'the lock screen does not show the song again' }).toBe(titles[0])
   await press(page, 'seekto', { seekTime: 100 })
-  await expect.poll(async () => (await media(page))?.time ?? 0, { message: 'the song did not move' }).toBeGreaterThan(99)
+  await expect.poll(() => songPlace(page), { message: 'the song did not move' }).toBeGreaterThan(99)
   await press(page, 'pause')
   await expect.poll(() => media(page), { message: 'the song did not pause' }).toBeNull()
 })

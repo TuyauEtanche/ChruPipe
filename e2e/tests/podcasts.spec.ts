@@ -48,9 +48,12 @@ test('an episode skips, changes speed, is marked, and shows in Continue listenin
     const before = (await media(page))!.time
     await button.click()
     const wanted = direction === 'Forward' ? seconds : -seconds
-    await expect.poll(async () => (await media(page))!.time - before, { message: `${direction} did not move` })
-      .toBeGreaterThan(wanted - 2)
-    expect((await media(page))!.time - before).toBeLessThan(wanted + 8)
+    // Both limits at once: it keeps playing, and a slow skip has not happened yet
+    await expect(async () => {
+      const moved = (await media(page))!.time - before
+      expect(moved, `${direction} did not move by ${seconds} s`).toBeGreaterThan(wanted - 2)
+      expect(moved, `${direction} moved too far`).toBeLessThan(wanted + 8)
+    }).toPass({ timeout: 20_000 })
   }
 
   await player.getByRole('button', { name: /^Speed / }).click()
