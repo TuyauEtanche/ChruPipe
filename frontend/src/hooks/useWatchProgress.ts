@@ -66,7 +66,7 @@ export function progressPayload(info: WatchProgressInfo, seconds: number) {
 }
 
 export function useWatchProgress(
-  videoRef: RefObject<HTMLVideoElement | null>,
+  videoRef: RefObject<HTMLMediaElement | null>,
   info: WatchProgressInfo | null,
   { pendingPositionRef, elementKey, sourceKey, resolveEntry, startAt }: WatchProgressOptions,
 ) {

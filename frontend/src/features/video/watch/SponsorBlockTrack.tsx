@@ -44,7 +44,7 @@ const WARN_SECONDS = 3
 const SKIPPED_NOTICE_MS = 5000
 
 interface Props {
-  videoRef: RefObject<HTMLVideoElement>
+  videoRef: RefObject<HTMLMediaElement>
   /** Changes whenever the <video> element is recreated, so listeners re-attach */
   videoKey: string
   segments: SponsorSegment[]
