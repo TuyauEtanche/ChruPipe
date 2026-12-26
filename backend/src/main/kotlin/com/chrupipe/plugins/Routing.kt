@@ -16,6 +16,7 @@ import com.chrupipe.features.devtests.devTestRoutes
 import com.chrupipe.features.devtests.devTestsFromEnvironment
 import com.chrupipe.features.download.downloadRoutes
 import com.chrupipe.features.podcast.podcastRoutes
+import com.chrupipe.connect.connectRoutes
 import com.chrupipe.routes.*
 import com.chrupipe.util.Sides
 import io.ktor.server.application.*

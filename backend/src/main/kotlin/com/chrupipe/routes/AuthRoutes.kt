@@ -1,6 +1,7 @@
 package com.chrupipe.routes
 
 import com.chrupipe.database.repositories.UserRepository
+import com.chrupipe.connect.PlaybackHub
 import com.chrupipe.models.*
 import io.ktor.http.*
 import io.ktor.server.application.*
@@ -379,6 +380,8 @@ fun Route.authRoutes() {
                 }
                 UserRepository.getById(id) ?: return@delete call.respond(HttpStatusCode.NotFound)
                 UserRepository.delete(id)
+                // After the delete's transaction: the hub reads the database while holding its own lock
+                PlaybackHub.forget(id)
                 call.respond(HttpStatusCode.NoContent)
             }
         }

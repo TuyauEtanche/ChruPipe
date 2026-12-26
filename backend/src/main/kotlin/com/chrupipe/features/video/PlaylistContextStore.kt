@@ -2,7 +2,7 @@ package com.chrupipe.features.video
 
 import kotlinx.serialization.Serializable
 import com.chrupipe.services.youtube.YouTubeIds
-import com.chrupipe.services.ConnectVideo
+import com.chrupipe.connect.ConnectVideo
 
 /** The play order of a YouTube playlist started with Play all, kept so another of the profile's devices can carry on with it */
 @Serializable
