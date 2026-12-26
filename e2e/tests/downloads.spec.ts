@@ -41,6 +41,8 @@ test('a saved song plays with no connection, and is removed', tag, async ({ offl
 
   await page.getByRole('button', { name: `More for ${title}` }).click()
   await page.getByRole('menuitem', { name: 'Remove from device' }).click()
+  // Removing takes a moment: reload only once it has left the screen
+  await expect(page.getByRole('button', { name: /^Songs · / })).toBeHidden()
   await page.reload()
   await expect(page.getByText('Nothing saved yet')).toBeVisible()
 })

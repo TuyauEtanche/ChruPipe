@@ -59,7 +59,8 @@ export const test = base.extend<{ offlineApp: OfflineApp }>({
         await context.setOffline(true)
         context.on('response', response => {
           const { pathname } = new URL(response.url())
-          if (pathname.startsWith('/api/')) answers.push(pathname)
+          // With the network cut only the browser's own cache can answer, and it keeps SponsorBlock's segments
+          if (pathname.startsWith('/api/') && !pathname.startsWith('/api/skipSegments')) answers.push(pathname)
         })
         await page.reload()
         return { answers: () => answers }
