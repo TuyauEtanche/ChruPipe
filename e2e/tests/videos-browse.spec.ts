@@ -47,6 +47,6 @@ test('comments show under a video', { tag: '@full' }, async ({ page }) => {
 
 test("a video that doesn't exist says so", { tag: '@full' }, async ({ page }) => {
   await page.goto('/watch/aaaaaaaaaaa')
-  await expect(page.getByText(/unavailable|not available|Could not load video/i).first()).toBeVisible({ timeout: 60_000 })
+  await expect(page.getByText(/unavailable|not available|isn't available|Could not load video/i).first()).toBeVisible({ timeout: 60_000 })
   await expect(page.getByText('Loading video...')).toBeHidden()
 })
