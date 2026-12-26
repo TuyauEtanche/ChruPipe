@@ -1,5 +1,6 @@
 import { content } from '../content'
 import { test, expect } from '../lib/fixtures'
+import { playableSuggestion } from '../lib/app'
 import { expectPlaying, expectSound, media } from '../lib/media'
 
 test('a video plays, changes quality and keeps its place', async ({ page }) => {
@@ -18,6 +19,8 @@ test('a video plays, changes quality and keeps its place', async ({ page }) => {
 
 test('Up next starts the next video', async ({ page }) => {
   await page.goto(`/watch/${content.video}`)
+  await expectPlaying(page, { video: true })
+  await playableSuggestion(page)
   await expectPlaying(page, { video: true })
   await page.evaluate(() => {
     const video = document.querySelector('video')!

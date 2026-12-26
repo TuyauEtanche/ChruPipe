@@ -51,6 +51,28 @@ export async function firstSuggestion(page: Page) {
   return { title, menu }
 }
 
+type Related = { id: string; title: string; uploader: string; thumbnailUrl: string }
+
+/**
+ * The first suggestion, once it is one that plays. A test that moves on to it can't use a video YouTube no longer
+ * offers, so such a suggestion is hidden (as a person would; reset() shows it again). Any other refusal is left to
+ * the test, which then fails on it.
+ */
+export async function playableSuggestion(page: Page) {
+  const request = page.context().request
+  for (let tries = 0; ; tries++) {
+    const suggestion = await firstSuggestion(page)
+    const { relatedVideos } = await api<{ relatedVideos: Related[] }>(request, 'GET', `/stream/${content.video}`)
+    const video = relatedVideos.find(v => v.title === suggestion.title)
+    if (!video || tries === 3) return suggestion
+    const answer = await request.get(`/api/stream/${video.id}`, { timeout: 120_000 })
+    if (answer.ok() || !/Failed to extract stream.*\b(not available|unavailable)\b/is.test(await answer.text())) return suggestion
+    const { id: videoId, title, uploader, thumbnailUrl } = video
+    await api(request, 'POST', '/videos/hidden', { videoId, title, uploader, thumbnailUrl })
+    await openVideo(page, content.video)
+  }
+}
+
 /** Opens a ⋮ menu and picks an entry */
 export async function choose(page: Page, menu: Locator, entry: string) {
   await menu.click()

@@ -1,12 +1,12 @@
 /** What a profile keeps: the ⋮ menu, Watch later, playlists, subscriptions */
 import { content } from '../content'
 import { test, expect, api } from '../lib/fixtures'
-import { choose, firstSuggestion, openVideo, pageTitle, toTheEnd } from '../lib/app'
+import { choose, firstSuggestion, openVideo, pageTitle, playableSuggestion, toTheEnd } from '../lib/app'
 import { expectPlaying } from '../lib/media'
 
 test('Play next queues a video and it plays next', async ({ page }) => {
   await openVideo(page, content.video)
-  const next = await firstSuggestion(page)
+  const next = await playableSuggestion(page)
   await choose(page, next.menu, 'Play next')
   await expect(page.getByRole('region', { name: 'Queue' })).toContainText(next.title)
   await toTheEnd(page)
@@ -39,7 +39,8 @@ test('hiding a suggestion removes its card, and Undo brings it back', { tag: '@f
   await page.reload()
   await expect(page.getByRole('button', { name: /^More for / }).first()).toBeVisible({ timeout: 40_000 })
   await expect(card).toBeHidden()
-  await api(page.context().request, 'DELETE', `/videos/hidden?id=${encodeURIComponent((await api<string[]>(page.context().request, 'GET', '/videos/hidden/ids'))[0])}`)
+  const hidden = await api<{ videoId: string; title: string }[]>(page.context().request, 'GET', '/videos/hidden')
+  await api(page.context().request, 'DELETE', `/videos/hidden?id=${encodeURIComponent(hidden.find(h => h.title === video.title)!.videoId)}`)
   await page.reload()
   await choose(page, card, 'Hide this video')
   await expect(card).toBeHidden()
@@ -58,6 +59,7 @@ test('a playlist is made, played in order, shortened and deleted', async ({ page
   await page.getByRole('button', { name: 'Create & add', exact: true }).click()
   await expect(page.getByRole('button', { name: /e2e .*Added/ })).toBeVisible()
   await page.getByRole('button', { name: 'Close', exact: true }).click()
+  await playableSuggestion(page)
   const second = await firstSuggestion(page)
   await choose(page, second.menu, 'Add to playlist')
   await page.getByRole('dialog').getByRole('button', { name: /e2e/ }).click()
