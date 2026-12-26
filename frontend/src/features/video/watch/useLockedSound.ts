@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObjec
 import { flushSync } from 'react-dom'
 import { useAppStore } from '../../../store/useAppStore'
 import { musicLog } from '../../../player/diagnostics'
+import { useMusicStore } from '../../../player/useMusicStore'
 import { forgetPause, pauseOnPurpose, wasPausedOnPurpose } from '../../../utils/pauseOnPurpose'
 import { lockedSound } from './lockedSound'
 import { findSoundPlaylist } from './soundPlaylist'
@@ -281,7 +282,7 @@ export function useLockedSound(options: Options) {
     if (!eligible || !played || soundLeads || !stream?.hlsUrl) return
     let current = true
     void findSoundPlaylist(stream.hlsUrl, languageList.split(',')).then(found => {
-      if (!current || leadingRef.current) return
+      if (!current || leadingRef.current || useMusicStore.getState().playing) return
       // No sound of its own: nothing takes over (the plain file is not reliable enough, #242)
       if (!found) { readyRef.current = false; return }
       const url = `/api/hls?url=${encodeURIComponent(found)}`
@@ -291,6 +292,17 @@ export function useLockedSound(options: Options) {
     })
     return () => { current = false }
   }, [eligible, played, soundLeads, stream, videoElementKey, languageList])
+
+  // A song starts while the page stays open: an element still holding a file takes the song's lock screen
+  // buttons (#279). It is looked up again when the video plays.
+  useEffect(() => useMusicStore.subscribe((now, before) => {
+    if (!now.playing || before.playing || leadingRef.current || !readyRef.current) return
+    readyRef.current = false
+    setPlayedKey(null)
+    const sound = lockedSound()
+    sound.removeAttribute('src')
+    sound.load()
+  }), [leadingRef])
 
   return { leaderRef, soundLeads, startNext }
 }

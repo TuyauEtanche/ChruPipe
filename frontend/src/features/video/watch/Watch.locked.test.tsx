@@ -53,7 +53,7 @@ beforeEach(() => {
   session.metadata = null
   session.position = undefined
   useMusicStore.setState({ queue: [song], index: 0, resumeAt: 12, position: 12 })
-  if (sound()) { sound().removeAttribute('src') }
+  if (sound()) { sound().removeAttribute('src'); setMedia(sound(), { paused: true }) }
 })
 
 /** The video plays, at 30 s */
@@ -357,6 +357,17 @@ describe('locking the phone during a video', () => {
     expect(sound().paused).toBe(true)
     await unlock()
     expect(video().paused).toBe(true)
+  })
+
+  it('empties the sound when a song starts, and fills it again when the video plays (#279)', async () => {
+    await watching()
+    expect(sound().getAttribute('src')).not.toBeNull()
+    await songFirst()
+    expect(sound().getAttribute('src')).toBeNull()
+    await act(async () => { toggle() })
+    await settle()
+    await fire('playing')
+    expect(sound().getAttribute('src')).toBe(`/api/hls?url=${encodeURIComponent(SOUND)}`)
   })
 
   it('pauses the music when the sound starts', async () => {

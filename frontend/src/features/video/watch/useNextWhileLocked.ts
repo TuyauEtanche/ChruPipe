@@ -10,6 +10,7 @@ import { apiStatus, videoUnavailableReason } from '../../../api/client'
 import { fetchStream, useHistory } from '../../../hooks'
 import { resumePosition } from '../../../hooks/useWatchProgress'
 import { musicLog } from '../../../player/diagnostics'
+import { useMusicStore } from '../../../player/useMusicStore'
 import { contentUrlOf } from '../../../utils/playback'
 import { wasPausedOnPurpose } from '../../../utils/pauseOnPurpose'
 import type { UpNext } from '../queue/queue'
@@ -105,6 +106,8 @@ export function useNextWhileLocked(options: Options) {
     const video = videoRef.current
     const leader = leaderRef.current
     if (!allowed || !isHidden() || !video || !leader || !stream || video.muted || isFloating(video)) return
+    // A song was started meanwhile: it is not to be talked over
+    if (useMusicStore.getState().playing) return
     const next = pickNext()
     const record = recordRef.current
     if (!next || !record || record.pickKey !== keyOf(next) || record.from !== contentUrl) {
@@ -255,7 +258,7 @@ export function useNextWhileLocked(options: Options) {
       // Locked after the next video opened and before it played
       const record = recordRef.current
       if (record?.contentUrl === contentUrl && !leadingRef.current) {
-        if (wasPausedOnPurpose(video) || video.muted) return
+        if (wasPausedOnPurpose(video) || video.muted || useMusicStore.getState().playing) return
         const position = pendingPositionRef.current ?? record.position
         musicLog('video next: start', { when: 'loading', position })
         startNext(record, position, () => {

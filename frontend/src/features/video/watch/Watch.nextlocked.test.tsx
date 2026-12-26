@@ -9,6 +9,7 @@ import { act } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAppStore } from '../../../store/useAppStore'
 import { useConnectStore } from '../../../connect/useConnectStore'
+import { useMusicStore } from '../../../player/useMusicStore'
 
 setupWatchHarness()
 
@@ -33,6 +34,7 @@ beforeEach(() => {
   vi.stubGlobal('fetch', vi.fn(async (url: string) => new Response(String(url).includes('skipSegments') ? '[]' : MASTER)))
   vi.stubGlobal('MediaMetadata', class { constructor(init: object) { Object.assign(this, init) } })
   handlers.clear()
+  useMusicStore.setState({ playing: false })
   session.metadata = null
   sound()?.removeAttribute('src')
 })
@@ -267,6 +269,18 @@ describe('the next video with the phone locked', () => {
       await server.release(`/stream/${VIDEO_B}`)
       expect(text()).toContain(`Title ${VIDEO_B}`)
       expect(text()).not.toContain('Could not load video.')
+    })
+
+    it('does not talk over a song started while the next video loads', async () => {
+      queued(VIDEO_B)
+      await watching()
+      await videoEnds()
+      await click('Play now')
+      await act(async () => useMusicStore.setState({ playing: true }))
+      play.mockClear()
+      await setHidden(true)
+      await settle()
+      expect(play.mock.contexts).not.toContain(sound())
     })
 
     it('starts nothing after Cancel', async () => {
