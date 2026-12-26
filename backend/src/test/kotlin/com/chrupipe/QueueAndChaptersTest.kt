@@ -1,8 +1,8 @@
 package com.chrupipe
 
-import com.chrupipe.services.PlaybackHub
-import com.chrupipe.services.PlaybackState
-import com.chrupipe.services.ConnectVideo
+import com.chrupipe.connect.PlaybackHub
+import com.chrupipe.connect.PlaybackState
+import com.chrupipe.connect.ConnectVideo
 import com.chrupipe.util.chaptersOf
 import io.ktor.client.request.*
 import io.ktor.client.statement.*

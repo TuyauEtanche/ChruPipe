@@ -100,13 +100,12 @@ Recommended (on a new branch, e.g. `redesign/m1-m5.1b`, not `main`): (1) portabi
 
 ## 16. Outstanding owner decisions
 
-Reconciled with GitHub on 2026-12-18. **Resolved:** O1 (the approved Git checkpoints and milestone work are merged); O2 (M5.1b approval); O5 (the `first_seen_at` semantics are recorded in `docs/PODCAST_USER_STATE.md`); O9 (S1 has been implemented on `main`). **Still unresolved:** O3 (the original D9 v4 source text is unavailable, although M5.1c was implemented from the binding summary); O6, O7 and O8 below. O4 was resolved on 2026-12-21: follow-only. M5.1c's implementation itself is merged; its accepted limitations are recorded in `docs/PODCAST_USER_STATE.md`.
+Reconciled with GitHub on 2026-12-18. **Resolved:** O1 (the approved Git checkpoints and milestone work are merged); O2 (M5.1b approval); O5 (the `first_seen_at` semantics are recorded in `docs/PODCAST_USER_STATE.md`); O9 (S1 has been implemented on `main`). **Still unresolved:** O3 (the original D9 v4 source text is unavailable, although M5.1c was implemented from the binding summary); O6 and O8 below. O7 was resolved on 2026-12-25: songs and podcast episodes join Connect ([decision 0018](agents/decisions/0018-connect-songs-and-episodes.md)). O4 was resolved on 2026-12-21: follow-only. M5.1c's implementation itself is merged; its accepted limitations are recorded in `docs/PODCAST_USER_STATE.md`.
 
 | Id | Decision | Blocks |
 |---|---|---|
 | O3 | Original D9 v4 source text has not been recovered. M5.1c is merged based on the binding owner-restated summary and the recorded interpretation. | Historical design comparison only; does not block merged M5.1c |
 | O6 | YouTube-only staging (Y1 now, Y2 later) and the legacy policy in §7.2. | Y1 |
-| O7 | Connect for music/podcasts: in or out (default out; podcast resume via server progress). | No immediate work |
 | O8 | Tauri: declare unsupported in docs or fund a real desktop target. | M7 |
 
 O1, O2, O5 and O9 are resolved as described above. Production deployment remains unauthorized.

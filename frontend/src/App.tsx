@@ -8,7 +8,7 @@
  */
 
 import clsx from 'clsx'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, lazy, Suspense } from 'react'
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import { useAppStore } from './store/useAppStore'
 import Navbar        from './components/layout/Navbar'
@@ -74,12 +74,18 @@ import SideRoute     from './mode/SideRoute'
 import VideoMenu     from './videoMenu/VideoMenu'
 import Snackbar      from './components/ui/Snackbar'
 import { setPlaybackProgress } from './player/playbackProgress'
+import { setConnectionLogger } from './connect/connectionLog'
+import { musicLog } from './player/diagnostics'
 import { episodeProgress } from './features/podcast/episodeProgress'
-import LockSoundTest from './features/devTests/LockSoundTest'
 import { IS_DEV_ENV } from './version'
 
 // At module level, not in an effect: a child's effect could load a saved episode first and start it at 0
 setPlaybackProgress(episodeProgress)
+setConnectionLogger(musicLog)
+
+// The development copy's test pages: a production build doesn't contain them
+const DevTests = IS_DEV_ENV ? lazy(() => import('./features/devTests/DevTests')) : null
+const LockSoundTest = IS_DEV_ENV ? lazy(() => import('./features/devTests/LockSoundTest')) : null
 
 export default function App() {
   const theme = useAppStore(s => s.theme)
@@ -165,7 +171,8 @@ export default function App() {
                 <Route path="/offline/list"   element={<OfflineListPage />} />
                 <Route path="/settings/*"     element={<Settings />}      />
                 <Route path="/admin/*"        element={<Admin />}         />
-                {IS_DEV_ENV && <Route path="/dev-tests/lock-sound" element={<LockSoundTest />} />}
+                {DevTests && <Route path="/dev-tests" element={<Suspense><DevTests /></Suspense>} />}
+                {LockSoundTest && <Route path="/dev-tests/lock-sound" element={<Suspense><LockSoundTest /></Suspense>} />}
               </Routes>
             </main>
 

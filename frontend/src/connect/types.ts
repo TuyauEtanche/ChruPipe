@@ -1,4 +1,4 @@
-/** Mirrors the backend's services/PlaybackHub.kt */
+/** Mirrors the backend's connect/PlaybackHub.kt */
 
 export interface ConnectVideo {
   videoId: string
