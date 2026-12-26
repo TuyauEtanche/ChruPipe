@@ -238,13 +238,19 @@ object PlaybackHub {
         }
     }
 
-    /** Part of the profile's library changed: each topic's number goes up by one and its devices fetch it */
-    fun libraryChanged(userId: Int, topics: Set<LibraryTopic>, by: String? = null) {
+    /**
+     * Part of the profile's library changed: each topic's number goes up by one and its devices fetch it.
+     * With [values], synced values changed too, told in the same message.
+     */
+    fun libraryChanged(userId: Int, topics: Set<LibraryTopic>, by: String? = null, values: Boolean = false) {
         if (topics.isEmpty()) return
         synchronized(lock) {
             val numbers = versions.getOrPut(userId) { HashMap() }
             topics.forEach { numbers[it] = TopicVersion((numbers[it]?.n ?: 0) + 1, by) }
-            profiles[userId]?.let(::broadcast)
+            profiles[userId]?.let {
+                if (values) it.valuesRevision = null
+                broadcast(it)
+            }
         }
     }
 

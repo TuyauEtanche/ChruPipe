@@ -10,6 +10,7 @@ import java.time.LocalDateTime
 import com.chrupipe.connect.PlaybackHub
 import com.chrupipe.connect.LibraryTopic
 import com.chrupipe.connect.libraryChanged
+import com.chrupipe.connect.deviceId
 import com.chrupipe.connect.SyncedKeys
 import com.chrupipe.connect.SyncedValuesRepository
 import kotlinx.serialization.json.JsonElement
@@ -170,8 +171,8 @@ fun Route.dataRoutes() {
                     ).also { written += LibraryTopic.WATCHLIST },
                     podcasts = podcastSummary
                 )
-                val synced = importSyncedValues(call.userId, root["synced"])
-                call.libraryChanged(*written.toTypedArray())
+                val (synced, valuesChanged) = importSyncedValues(call.userId, root["synced"])
+                PlaybackHub.libraryChanged(call.userId, written.toSet(), call.deviceId(), values = valuesChanged)
                 written.clear()
                 call.respond(summary.copy(synced = synced))
             } finally {
@@ -181,8 +182,11 @@ fun Route.dataRoutes() {
     }
 }
 
-/** Restores a backup's synced values as changes made now. Unknown and invalid entries, or no section, import nothing. */
-private fun importSyncedValues(userId: Int, section: JsonElement?): Int {
+/**
+ * Restores a backup's synced values as changes made now. Unknown and invalid entries, or no section, import nothing.
+ * Returns how many were taken and whether any value changed (the caller tells the devices).
+ */
+private fun importSyncedValues(userId: Int, section: JsonElement?): Pair<Int, Boolean> {
     var count = 0
     var changed = false
     (section as? JsonObject)?.forEach { (name, value) ->
@@ -192,8 +196,7 @@ private fun importSyncedValues(userId: Int, section: JsonElement?): Int {
         count++
         changed = changed || result.changed
     }
-    if (changed) PlaybackHub.valuesChanged(userId)
-    return count
+    return count to changed
 }
 
 fun Route.docsRoutes() {
