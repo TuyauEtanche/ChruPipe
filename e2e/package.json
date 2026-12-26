@@ -1,0 +1,14 @@
+{
+  "name": "chrupipe-e2e",
+  "private": true,
+  "description": "Phone-sized browser tests against a running Dev server. Run by deploy/run-e2e.sh; see README.md.",
+  "scripts": {
+    "test": "playwright test",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "@types/node": "22.15.0",
+    "typescript": "5.8.3"
+  }
+}

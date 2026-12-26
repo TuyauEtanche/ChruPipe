@@ -19,6 +19,7 @@ Navigation only. Each row names the authoritative document; read that one, not a
 | Coding rules by path | `.claude/rules/` (frontend, backend, podcast, deploy, testing) |
 | Workflows | `.claude/skills/`; agents in `.claude/agents/` |
 | Tooling scripts (check, repo-state, review-bundle, env-check, git-guard) | `scripts/`, usage in `CLAUDE.md` Commands |
+| Automatic browser tests against a running Dev | `e2e/` (see its `README.md`), `deploy/run-e2e.sh`, `deploy/e2e-result.py`, `deploy/install-e2e.sh` |
 
 ## Code map
 

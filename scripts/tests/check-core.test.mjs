@@ -42,6 +42,9 @@ test('deploy, ci scripts, scripts mapping', () => {
   assert.deepEqual(ids(planFromChanges(ch('.github/scripts/branch-cleanup.sh'))), ['ci-cleanup']);
   assert.deepEqual(ids(planFromChanges(ch('scripts/check.mjs'))), ['scripts-test']);
 });
+test('e2e/ has no suite of its own, like screenshots/', () => {
+  assert.equal(planFromChanges(ch('e2e/tests/pages.spec.ts', 'e2e/package.json')).suites.size, 0);
+});
 test('docs-only change runs nothing', () => {
   assert.equal(planFromChanges(ch('docs/X.md', 'README.md', '.claude/rules/a.md', 'CLAUDE.md')).suites.size, 0);
 });
