@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
 import { chipClass } from './chip'
-import HomeChips from '../video/HomeChips'
+import HomeChips from '../../features/video/home/HomeChips'
 import { FilterChips } from '../library/LibraryParts'
 
 describe('filter chips', () => {

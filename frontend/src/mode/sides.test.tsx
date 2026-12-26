@@ -8,7 +8,7 @@ import SideRoute from './SideRoute'
 import { enabledSides, SIDES, type Side } from './sides'
 import { modeForPath, useModeStore, type AppMode } from './appMode'
 import ShownSides, { applyProfile } from '../pages/settings/ShownSides'
-import History from '../pages/History'
+import History from '../features/video/library/History'
 import { confirmClear, HIDDEN_HISTORY_WARNING } from '../utils/clearHistory'
 
 const auth = vi.hoisted(() => ({

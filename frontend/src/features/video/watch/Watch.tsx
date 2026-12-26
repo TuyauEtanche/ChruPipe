@@ -1,0 +1,610 @@
+/**
+ * Watch.tsx
+ *
+ * The video watch page. Handles:
+ * - Video playback with quality selection
+ * - Subtitle track switching
+ * - Picture-in-Picture (PiP)
+ * - Background audio mode (audio-only stream)
+ * - SponsorBlock auto-skip (if enabled in Settings)
+ * - Resume position (restores where you left off)
+ * - Add to watchlist
+ * - Add to playlist (via modal)
+ * - Subscribe / unsubscribe to channel
+ * - Download video
+ * - Comments section
+ * - Related videos sidebar
+ */
+
+import { isVisible } from '../../../utils/visibleVideos'
+import { useParams, useSearchParams } from 'react-router-dom'
+import { useRef, useState, useMemo } from 'react'
+import {
+  useStream, useComments,
+  useSubscribe, useSubscriptions, useUnsubscribe,
+  useAddToWatchlist, useWatchlist,
+  useRemoveFromWatchlist,
+} from '../../../hooks'
+import { useSponsorBlock } from './useSponsorBlock'
+import VideoCard from '../../../components/video/VideoCard'
+import { useHiddenIds, withoutHidden } from '../../../videoMenu/hiddenVideos'
+import SponsorBlockTrack from './SponsorBlockTrack'
+import PlayerControls from './PlayerControls'
+import { SaveVideoButton } from '../../../offline/SaveButtons'
+import { useAuth } from '../../../components/auth/AuthGate'
+import { videoUnavailableReason } from '../../../api/client'
+import { useWatchProgress } from '../../../hooks/useWatchProgress'
+import { usePictureInPicture } from './usePictureInPicture'
+import { useRotateFullscreen } from './useRotateFullscreen'
+import { useAnimatedFullscreen } from './useAnimatedFullscreen'
+import { startSecondsParam } from '../../podcast/podcast'
+import RemotePlayerCard from '../../../connect/RemotePlayerCard'
+import DevicePicker from '../../../connect/DevicePicker'
+import TapForSound from '../../../connect/TapForSound'
+import UpNextOverlay from './UpNextOverlay'
+import QueuePanel from '../queue/QueuePanel'
+import ChapterList from './ChapterList'
+import PlaylistPanel from '../playlist/PlaylistPanel'
+import type { ConnectVideo } from '../../../connect/types'
+import { LoadingSpinner, ErrorMessage } from '../../../components/common'
+import AddToPlaylistModal from './AddToPlaylistModal'
+import { useAppStore } from '../../../store/useAppStore'
+import ChannelHeader from './ChannelHeader'
+import {
+  ThumbsUp, BookmarkPlus, BookmarkCheck,
+  Bell, BellOff, ListVideo, PictureInPicture2,
+  Headphones, SkipForward, MonitorSpeaker,
+} from 'lucide-react'
+import { useWatchSource } from './useWatchSource'
+import { useSubtitles } from './useSubtitles'
+import { useRemotePlayback, useRemoteTarget } from './useRemotePlayback'
+import { useUpNext } from './useUpNext'
+
+export default function Watch() {
+  const { id } = useParams<{ id: string }>()
+  const [searchParams] = useSearchParams()
+  // Support both /watch/:id (YouTube) and /watch?url= (any service)
+  const contentUrl = searchParams.get('url') ?? (id ? `https://www.youtube.com/watch?v=${id}` : '')
+  const youtubeVideoId =
+    id ??
+    contentUrl.match(/[?&]v=([^&]+)/)?.[1] ??
+    ''
+
+  // ─── Data fetching ────────────────────────────────────────
+  const { data: stream, isLoading, isError, error: streamError, refetch, dataUpdatedAt } = useStream(contentUrl)
+  const { data: comments } = useComments(contentUrl)
+  const { data: watchlist } = useWatchlist()
+  const { data: subscriptions } = useSubscriptions()
+
+  // ─── Mutations ────────────────────────────────────────────
+  const addToWatchlist = useAddToWatchlist()
+  const removeFromWatchlist = useRemoveFromWatchlist()
+  const subscribe = useSubscribe()
+  const unsubscribe = useUnsubscribe()
+  const { user } = useAuth()
+
+  // ─── Global preferences from store ────────────────────────
+  const {
+    subtitlesEnabled, setSubtitlesEnabled,
+    sponsorBlockEnabled,
+    hideShorts,
+    hideMembersOnly,
+  } = useAppStore()
+
+  // ─── Local UI state ───────────────────────────────────────
+  const videoRef = useRef<HTMLVideoElement>(null)
+  const playerShellRef = useRef<HTMLDivElement>(null)
+  const [playerFullscreen, setPlayerFullscreen] = useAnimatedFullscreen(playerShellRef)
+  useRotateFullscreen(videoRef, playerShellRef, playerFullscreen, setPlayerFullscreen)
+
+  const [showComments, setShowComments] = useState(false)
+  const [showPlaylistModal, setShowPlaylistModal] = useState(false)
+  const [skippedCount, setSkippedCount] = useState(0) // how many segments skipped this session
+
+  // ─── SponsorBlock ─────────────────────────────────────────
+  const isYoutube = stream?.service === 'youtube'
+  const { segments } = useSponsorBlock(
+    isYoutube ? youtubeVideoId : '',
+  )
+
+  const contentKey = stream?.id ?? id ?? contentUrl
+  // Play all on a YouTube playlist: /watch/:id?list=&index= (Watch page only; the shared queue is not used)
+  const listId = searchParams.get('list')
+  const listIndex = Number(searchParams.get('index') ?? 0) || 0
+  // A queued video played in the middle of the playlist: the playlist carries on after it
+  const listResume = searchParams.get('resume') === '1'
+
+  // ─── Playing on other devices: which one ──────────────────
+  const remoteTarget = useRemoteTarget({ contentKey, refetch })
+  const { remoteActive, showRemote, movedAway, reloadNonce } = remoteTarget
+
+  const dataUpdatedAtRef = useRef(dataUpdatedAt)
+  dataUpdatedAtRef.current = dataUpdatedAt
+
+  // ─── Source and quality ───────────────────────────────────
+  const {
+    selectedStream, isYoutubeHls, playbackUrl, effectivePlaybackUrl, videoElementKey,
+    hlsQualities, selectedHlsQuality, chooseHlsQuality, chooseStream,
+    hlsFallbackNotice, mediaError, findingSound, backgroundAudioMode, pendingPlaybackPositionRef,
+    handleError, handleVolumeChange, handleRateChange, handleBackgroundAudio,
+  } = useWatchSource({ videoRef, stream, contentKey, reloadNonce, showRemote, movedAway })
+
+  const { selectedSubtitle, trackRef } = useSubtitles({ videoRef, stream, videoElementKey })
+
+  // ─── Device playback (Spotify-style) ──────────────────────
+  const connectVideo = useMemo<ConnectVideo | null>(() => stream ? {
+    videoId: contentKey,
+    url: stream.service === 'youtube' ? '' : contentUrl,
+    title: stream.title,
+    uploader: stream.uploader,
+    thumbnailUrl: stream.thumbnailUrl,
+    duration: stream.duration,
+  } : null, [stream, contentKey, contentUrl])
+  const { applyPendingLoad, connectEnabled } = useRemotePlayback({
+    videoRef,
+    videoElementKey,
+    video: connectVideo,
+    captions: stream && stream.subtitles.length > 0 ? { on: subtitlesEnabled, set: setSubtitlesEnabled } : null,
+    streamAgeMs: () => Date.now() - dataUpdatedAtRef.current,
+    contentKey, listId, listIndex, listResume,
+    target: remoteTarget,
+  })
+  const [showDevicePicker, setShowDevicePicker] = useState(false)
+
+  // ─── Up next (queue, then autoplay) and chapters ──────────
+  // Videos hidden from suggestions: not in Related, never autoplayed
+  const { ids: hiddenIds, ready: hiddenReady } = useHiddenIds()
+  const { upNext, playUpNext, cancelUpNext, queue, playlistCtx, playlistPos, playheadSecond } = useUpNext({
+    videoRef, videoElementKey, stream, contentKey, listId, listIndex, listResume, hiddenIds,
+  })
+
+  // Resume position, saving progress and adding to History: see hooks/useWatchProgress
+  const progressInfo = stream && contentKey
+    ? {
+        key: contentKey, title: stream.title, uploader: stream.uploader, thumbnailUrl: stream.thumbnailUrl,
+        duration: stream.duration, service: stream.service,
+        url: contentUrl && contentUrl.startsWith('http') ? contentUrl : undefined,
+      }
+    : null
+  const { onTimeUpdate: handleTimeUpdate } = useWatchProgress(videoRef, progressInfo, {
+    pendingPositionRef: pendingPlaybackPositionRef,
+    elementKey: videoElementKey,
+    sourceKey: playbackUrl,
+    startAt: startSecondsParam(searchParams.get('t')),
+  })
+
+  const pip = usePictureInPicture(videoRef, videoElementKey ?? '')
+
+  // ─────────────────────────────────────────────────────────
+  // Watchlist toggle
+  // ─────────────────────────────────────────────────────────
+  const watchlistEntry = watchlist?.find(w => w.videoId === contentKey)
+
+  const handleWatchlistToggle = () => {
+    if (!stream || !contentKey) return
+    if (watchlistEntry) {
+      removeFromWatchlist.mutate(watchlistEntry.id)
+    } else {
+      addToWatchlist.mutate({
+        videoId: contentKey,
+        title: stream.title,
+        uploader: stream.uploader,
+        thumbnailUrl: stream.thumbnailUrl,
+        duration: stream.duration,
+      })
+    }
+  }
+
+  // ─────────────────────────────────────────────────────────
+  // Subscribe / unsubscribe
+  // ─────────────────────────────────────────────────────────
+  const sub = subscriptions?.find(s =>
+    s.channelId === stream?.uploaderUrl || s.channelUrl === stream?.uploaderUrl
+  )
+
+  const handleSubscribeToggle = () => {
+    if (!stream || !stream.uploaderUrl) return
+    if (sub) {
+      unsubscribe.mutate(sub.id)
+    } else {
+      subscribe.mutate({
+        channelId: stream.uploaderUrl,
+        channelName: stream.uploader,
+        channelUrl: stream.uploaderUrl,
+        avatarUrl: stream.uploaderAvatarUrl ?? '',
+      })
+    }
+  }
+
+  // ─────────────────────────────────────────────────────────
+  // Render
+  // ─────────────────────────────────────────────────────────
+  const shellClass = playerFullscreen ? 'fixed inset-0 z-[100] flex items-center justify-center bg-black' : 'relative'
+  const boxClass = playerFullscreen
+    ? 'relative h-full w-full bg-black'
+    // The remote card is taller than a 16:9 box on a phone, so the box may not get lower than the card
+    : `aspect-video bg-black rounded-xl overflow-hidden relative${remoteActive && (showRemote || movedAway) ? ' w-full min-h-80' : ''}`
+  if (!contentUrl) {
+    return <ErrorMessage message="No video URL provided." />
+  }
+  if (isLoading && (playerFullscreen || videoRef.current)) {
+    // Same element tree as the player below, so the fullscreen element and the <video> survive the switch to the
+    // next video. A different tree would drop us out of fullscreen, and iPhone doesn't let a new <video> start by
+    // itself (#241).
+    return (
+      <div className="flex flex-col lg:flex-row gap-6 p-6 max-w-screen-2xl mx-auto">
+        <div className="flex-1 min-w-0">
+          <div ref={playerShellRef} className={shellClass}>
+            <div className={boxClass}>
+              <video ref={videoRef} key={reloadNonce} autoPlay playsInline className="absolute inset-0 w-full h-full" />
+              <LoadingSpinner text="Loading video..." />
+            </div>
+          </div>
+        </div>
+      </div>
+    )
+  }
+  if (isLoading) return <LoadingSpinner text="Loading video..." />
+  if (isError || !stream) {
+    const reason = videoUnavailableReason(streamError)
+    return <ErrorMessage message={reason ?? 'Could not load video.'} onRetry={reason ? undefined : refetch} />
+  }
+
+  return (
+    <div className="flex flex-col lg:flex-row gap-6 p-6 max-w-screen-2xl mx-auto">
+
+      {/* ── Left column: player + info ────────────────────── */}
+      <div className="flex-1 min-w-0">
+
+        {/* ── Video player ──────────────────────────────── */}
+        <div
+          ref={playerShellRef}
+          className={shellClass}
+        >
+        <div className={boxClass}>
+          {showRemote && remoteActive ? (
+            <RemotePlayerCard device={remoteActive} onPickDevice={() => setShowDevicePicker(true)} />
+          ) : effectivePlaybackUrl || findingSound ? (
+            <video
+              ref={videoRef}
+              key={reloadNonce}
+              autoPlay
+              playsInline
+              className="w-full h-full"
+              onTimeUpdate={handleTimeUpdate}
+              onLoadedMetadata={() => {
+                const pendingPosition = pendingPlaybackPositionRef.current
+                const video = videoRef.current
+                if (pendingPosition === null || !video) return
+                video.currentTime = Number.isFinite(video.duration)
+                  ? Math.min(pendingPosition, video.duration)
+                  : pendingPosition
+                pendingPlaybackPositionRef.current = null
+              }}
+              onCanPlay={applyPendingLoad}
+              onVolumeChange={handleVolumeChange}
+              onRateChange={handleRateChange}
+              onError={handleError}
+            >
+              {selectedSubtitle && subtitlesEnabled && (
+                <track
+                  key={selectedSubtitle.url}
+                  ref={trackRef}
+                  kind="subtitles"
+                  src={`/api/subtitles?url=${encodeURIComponent(selectedSubtitle.url)}`}
+                  srcLang={selectedSubtitle.languageCode}
+                  label={selectedSubtitle.languageName}
+                  default
+                />
+              )}
+            </video>
+          ) : (
+            <div className="flex items-center justify-center h-full text-neutral-400">
+              No playable stream found
+            </div>
+          )}
+
+          {/* Over the <video>, not in its place: the next one has to play on the same element (#241) */}
+          {findingSound && !showRemote && (
+            <div className="absolute inset-0"><LoadingSpinner text="Loading audio..." /></div>
+          )}
+
+          {movedAway && remoteActive && (
+            <div className="absolute inset-0">
+              <RemotePlayerCard device={remoteActive} onPickDevice={() => setShowDevicePicker(true)} />
+            </div>
+          )}
+
+          {effectivePlaybackUrl && !showRemote && !movedAway && <TapForSound videoRef={videoRef} />}
+          {upNext && !showRemote && !movedAway && (
+            <UpNextOverlay next={upNext} onPlay={playUpNext} onCancel={cancelUpNext} />
+          )}
+          {effectivePlaybackUrl && !showRemote && !movedAway && (
+            <PlayerControls
+              videoRef={videoRef}
+              videoKey={videoElementKey ?? ''}
+              shellRef={playerShellRef}
+              fullscreen={playerFullscreen}
+              onFullscreenChange={setPlayerFullscreen}
+              segments={sponsorBlockEnabled && isYoutube ? segments : []}
+              captions={stream.subtitles.length > 0
+                ? { on: subtitlesEnabled, toggle: () => setSubtitlesEnabled(!subtitlesEnabled) }
+                : undefined}
+              chapters={stream.chapters}
+              live={stream.isLive}
+            />
+          )}
+
+          {mediaError && (
+            <div className="absolute inset-0 flex items-center justify-center bg-black/70 p-4 text-center text-sm text-white">
+              This video could not be played. Try selecting another quality or retrying the page.
+            </div>
+          )}
+
+        </div>
+
+        {sponsorBlockEnabled && isYoutube && !showRemote && !movedAway && (
+          <SponsorBlockTrack
+            videoRef={videoRef}
+            videoKey={videoElementKey ?? ''}
+            segments={segments}
+            onSkip={() => setSkippedCount(c => c + 1)}
+          />
+        )}
+        </div>
+
+        {hlsFallbackNotice && (
+          <div role="status" className="mt-2 text-xs text-amber-400">
+            Adaptive playback is unavailable. Using a progressive stream.
+          </div>
+        )}
+
+        {/* ── Player toolbar ─────────────────────────────── */}
+        <div className="mt-3 flex items-center gap-2 flex-wrap">
+
+          {/* Picture-in-Picture */}
+          {pip.supported && (
+            <button
+              onClick={() => void pip.toggle()}
+              title="Picture in Picture"
+              className={`p-2 rounded-lg transition-colors text-sm flex items-center gap-1.5
+                ${pip.active ? 'bg-red-600 text-white' : 'bg-neutral-800 text-neutral-300 hover:bg-neutral-700'}`}
+            >
+              <PictureInPicture2 size={15} />
+              <span className="hidden sm:inline">PiP</span>
+            </button>
+          )}
+
+          {/* Background audio mode */}
+          {connectEnabled && (
+            <button
+              onClick={() => setShowDevicePicker(true)}
+              title="Play on another device"
+              className="p-2 rounded-lg transition-colors text-sm flex items-center gap-1.5 bg-neutral-800 text-neutral-300 hover:bg-neutral-700"
+            >
+              <MonitorSpeaker size={15} />
+              <span className="hidden sm:inline">Devices</span>
+            </button>
+          )}
+          {showDevicePicker && <DevicePicker onClose={() => setShowDevicePicker(false)} />}
+          <button
+            onClick={handleBackgroundAudio}
+            title="Background audio only"
+            className={`p-2 rounded-lg transition-colors text-sm flex items-center gap-1.5
+              ${backgroundAudioMode ? 'bg-red-600 text-white' : 'bg-neutral-800 text-neutral-300 hover:bg-neutral-700'}`}
+          >
+            <Headphones size={15} />
+            <span className="hidden sm:inline">{backgroundAudioMode ? 'Audio' : 'Audio only'}</span>
+          </button>
+
+
+
+          {/* SponsorBlock indicator (read-only — configure in Settings) */}
+          {sponsorBlockEnabled && (
+            <div
+              title={`SponsorBlock active — ${skippedCount} segments skipped`}
+              className="p-2 rounded-lg bg-yellow-600/20 text-yellow-400 text-sm
+                         flex items-center gap-1.5 cursor-default"
+            >
+              <SkipForward size={15} />
+              <span className="hidden sm:inline">SponsorBlock {skippedCount > 0 ? `(${skippedCount})` : ''}</span>
+            </div>
+          )}
+        </div>
+
+        {/* ── Quality selector ───────────────────────────── */}
+        {isYoutubeHls && !backgroundAudioMode ? (
+          <div className="mt-3 flex items-center gap-2 flex-wrap">
+            <span className="text-xs text-neutral-400">Quality:</span>
+            <button
+              onClick={() => chooseHlsQuality('auto')}
+              className={`text-xs px-2.5 py-1 rounded-lg transition-colors
+                ${selectedHlsQuality === 'auto'
+                  ? 'bg-red-600 text-white'
+                  : 'bg-neutral-800 text-neutral-300 hover:bg-neutral-700'}`}
+            >
+              Auto
+            </button>
+            {hlsQualities.map(({ height, levelIndex }) => (
+              <button
+                key={height}
+                onClick={() => chooseHlsQuality({ height, levelIndex })}
+                className={`text-xs px-2.5 py-1 rounded-lg transition-colors
+                  ${selectedHlsQuality === height
+                    ? 'bg-red-600 text-white'
+                    : 'bg-neutral-800 text-neutral-300 hover:bg-neutral-700'}`}
+              >
+                {height}p
+              </button>
+            ))}
+          </div>
+        ) : stream.videoStreams.filter(s => !s.isVideoOnly).length > 0 && !backgroundAudioMode ? (
+          <div className="mt-3 flex items-center gap-2 flex-wrap">
+            <span className="text-xs text-neutral-400">Quality:</span>
+            {stream.videoStreams
+              .filter(s => !s.isVideoOnly)
+              .map(s => (
+                <button
+                  key={s.url}
+                  onClick={() => chooseStream(s)}
+                  className={`text-xs px-2.5 py-1 rounded-lg transition-colors
+                    ${selectedStream?.url === s.url
+                      ? 'bg-red-600 text-white'
+                      : 'bg-neutral-800 text-neutral-300 hover:bg-neutral-700'}`}
+                >
+                  {s.quality}
+                </button>
+              ))}
+          </div>
+        ) : null}
+
+        {/* ── Title and action buttons ───────────────────── */}
+        <div className="mt-4">
+          <h1 className="text-xl font-bold leading-snug">{stream.title}</h1>
+          <ChapterList
+            chapters={stream.chapters ?? []}
+            currentTime={playheadSecond}
+            onSeek={seconds => {
+              const video = videoRef.current
+              if (video) { video.currentTime = seconds; video.play().catch(() => {}) }
+            }}
+          />
+
+          <div className="flex items-center justify-between mt-3 flex-wrap gap-3">
+            {/* Channel: picture, name, subscribers and Subscribe, like YouTube */}
+            <ChannelHeader
+              name={stream.uploader}
+              url={stream.uploaderUrl}
+              avatarUrl={stream.uploaderAvatarUrl}
+              subscriberCount={stream.uploaderSubscriberCount}
+              verified={stream.uploaderVerified}
+            >
+              <button
+                onClick={handleSubscribeToggle}
+                className={sub ? 'btn-secondary' : 'btn-primary'}
+              >
+                {sub
+                  ? <><BellOff size={14} className="inline mr-1" />Subscribed</>
+                  : <><Bell size={14} className="inline mr-1" />Subscribe</>
+                }
+              </button>
+            </ChannelHeader>
+
+            {/* Action buttons */}
+            <div className="flex items-center gap-2 flex-wrap">
+
+              {/* Watchlist toggle */}
+              <button
+                onClick={handleWatchlistToggle}
+                title={watchlistEntry ? 'Remove from Watch later' : 'Save to Watch later'}
+                className="btn-secondary"
+              >
+                {watchlistEntry
+                  ? <BookmarkCheck size={14} className="inline mr-1 text-red-400" />
+                  : <BookmarkPlus size={14} className="inline mr-1" />
+                }
+                {watchlistEntry ? 'Saved' : 'Save'}
+              </button>
+
+              {/* Add to playlist */}
+              <button
+                onClick={() => setShowPlaylistModal(true)}
+                title="Add to playlist"
+                className="btn-secondary"
+              >
+                <ListVideo size={14} className="inline mr-1" />
+                Playlist
+              </button>
+
+              {/* Save on this device, to watch with no connection */}
+              {user.canDownload && stream.service === 'youtube' && (
+                <SaveVideoButton video={{
+                  id: stream.id, title: stream.title, uploader: stream.uploader,
+                  duration: stream.duration, thumbnailUrl: stream.thumbnailUrl,
+                }} />
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* ── Comments section ────────────────────────────── */}
+        <div className="mt-6">
+          <button
+            onClick={() => setShowComments(!showComments)}
+            className="btn-secondary"
+          >
+            <ThumbsUp size={14} className="inline mr-1.5" />
+            {showComments ? 'Hide' : 'Show'} Comments
+            {comments?.comments.length ? ` (${comments.comments.length})` : ''}
+          </button>
+
+          {showComments && (
+            <div className="mt-4 space-y-5">
+              {!comments?.comments.length && (
+                <p className="text-neutral-400 text-sm">No comments available.</p>
+              )}
+              {comments?.comments.map(comment => (
+                <div key={comment.id} className="flex gap-3">
+                  <img
+                    src={comment.authorAvatarUrl}
+                    alt={comment.author}
+                    className="w-8 h-8 rounded-full bg-neutral-800 shrink-0 object-cover"
+                    onError={e => { (e.target as HTMLImageElement).style.display = 'none' }}
+                  />
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-sm font-medium">{comment.author}</span>
+                      {comment.isPinned && (
+                        <span className="text-xs text-neutral-400 bg-neutral-800 px-1.5 py-0.5 rounded">
+                          📌 Pinned
+                        </span>
+                      )}
+                      {comment.isHeartedByUploader && (
+                        <span className="text-xs text-red-400">❤️ Creator</span>
+                      )}
+                    </div>
+                    <p className="text-sm text-neutral-300 mt-1 whitespace-pre-line">
+                      {comment.text}
+                    </p>
+                    <div className="flex items-center gap-2 mt-1.5 text-xs text-neutral-500">
+                      <ThumbsUp size={11} />
+                      <span>{comment.likeCount.toLocaleString()}</span>
+                      <span>· {comment.publishedDate}</span>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* ── Right column: related videos ──────────────────── */}
+      <div className="w-full lg:w-96 shrink-0">
+        <QueuePanel />
+        {playlistCtx && <PlaylistPanel ctx={playlistCtx} position={playlistPos} />}
+        <h3 className="text-sm font-semibold text-neutral-400 mb-3 uppercase tracking-wide">
+          {queue.length > 0 ? 'Related' : 'Up Next'}
+        </h3>
+        <div className="space-y-3">
+          {hiddenReady && withoutHidden(stream.relatedVideos.filter(video => isVisible(video, { hideShorts, hideMembersOnly })), hiddenIds).map(video => (
+            <VideoCard key={video.id} video={video} suggestion />
+          ))}
+        </div>
+      </div>
+
+      {/* ── Add to playlist modal (portal-style overlay) ──── */}
+      {showPlaylistModal && stream && contentKey && (
+        <AddToPlaylistModal
+          videoId={contentKey}
+          title={stream.title}
+          uploader={stream.uploader}
+          thumbnailUrl={stream.thumbnailUrl}
+          duration={stream.duration}
+          url={contentUrl}
+          onClose={() => setShowPlaylistModal(false)}
+        />
+      )}
+    </div>
+  )
+}
