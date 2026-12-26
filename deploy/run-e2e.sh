@@ -3,8 +3,10 @@
 # run-e2e.sh: runs the phone-sized browser tests (e2e/) against Dev. See e2e/README.md.
 #
 #   ./deploy/run-e2e.sh --setup   once: asks for the test profile's name and temporary password
-#   ./deploy/run-e2e.sh           runs only if Dev was updated since the last tested commit
-#   ./deploy/run-e2e.sh --now     runs regardless
+#   ./deploy/run-e2e.sh           the timer's tick: the short run if Dev was updated since the
+#                                 last tested commit, else once a night (03:00 to 06:00) the full run
+#   ./deploy/run-e2e.sh --now     the short run, regardless
+#   ./deploy/run-e2e.sh --now --full   all tests, regardless
 #
 # Exit 0 when the run happened, whatever the tests said. The password is never on a
 # command line, in the journal or in a result, and never enters the test container:
@@ -18,7 +20,7 @@
 
 image="chrupipe-e2e"
 keep_runs=10
-work="" api_url="" jar="" signed_in=false container=""
+work="" api_url="" jar="" signed_in=false container="" set_name=short
 
 die() { echo "run-e2e: $*" >&2; exit 1; }
 
@@ -113,23 +115,44 @@ env_value() { sed -n "s/^$1=//p" "$config_dir/env" | head -n 1; }
 # failed_run NAME REASON: a result for a run whose tests never produced one
 failed_run() {
   python3 -I "$repo_dir/deploy/e2e-result.py" --out "$run_dir" --commit "$commit" --version "$version" \
-    --start "$start" --failure "$1" "$2"
+    --start "$start" --set "$set_name" --failure "$1" "$2"
 }
 
 finish_run() {
   # Another checkout tests with its own tests: the automatic run with the merged ones must still happen
-  if [[ "$repo_dir" -ef "$dev_dir" ]]; then echo "$commit" >"$state_dir/last-tested"; fi
+  if [[ "$repo_dir" -ef "$dev_dir" ]]; then
+    echo "$commit" >"$state_dir/last-tested"
+    if [[ "$set_name" == full ]]; then clock +%F >"$state_dir/last-full"; fi
+  fi
   # Run folders start with a UTC time, so names sort by age
   local old
   while IFS= read -r old; do rm -rf "${state_dir:?}/$old"; done < <(
     cd "$state_dir" && printf '%s\n' 2*Z-* | sort -r | tail -n "+$((keep_runs + 1))")
 }
 
+# The server's own time; CHRUPIPE_E2E_CLOCK stands in for it in the unit tests
+clock() {
+  if [[ -n "${CHRUPIPE_E2E_CLOCK:-}" ]]; then date -d "$CHRUPIPE_E2E_CLOCK" "$@"; else date "$@"; fi
+}
+
+# YouTube changes without us, so everything runs once a night even when Dev didn't change
+full_due() {
+  local hour
+  hour="$(clock +%H)"
+  [[ "$hour" == 0[345] && "$(cat "$state_dir/last-full" 2>/dev/null)" != "$(clock +%F)" ]]
+}
+
 run() {
   local force="$1" username password status waited=0 wait_max="${CHRUPIPE_E2E_WAIT_SECONDS:-300}"
   local commit version="" start run_dir
   commit="$(cat "$dev_dir/.git/chrupipe-deployed-commit" 2>/dev/null)" || die "no deployed commit in $dev_dir/.git"
-  if [[ "$force" == false && "$commit" == "$(cat "$state_dir/last-tested" 2>/dev/null)" ]]; then return 0; fi
+  if [[ "$force" == false && "$commit" == "$(cat "$state_dir/last-tested" 2>/dev/null)" ]]; then
+    if ! full_due; then return 0; fi
+    set_name=full
+  fi
+  # The full run is longer; Playwright's own limit (e2e/playwright.config.ts) is 2 minutes under this one
+  local limit=20m
+  if [[ "$set_name" == full ]]; then limit=30m; fi
   [[ -f "$config_dir/env" ]] || die "not set up: run $repo_dir/deploy/run-e2e.sh --setup"
   api_url="$(env_value E2E_URL)"
   username="$(env_value E2E_USERNAME)"
@@ -202,8 +225,8 @@ PY
   # The container can write to this folder only; nothing the host writes goes in it
   mkdir -p "$run_dir/files"
   set +e
-  timeout -k 30 20m docker run --name "$container" --rm --init --shm-size=1g --memory 2g --cpus 2 \
-    --cap-drop ALL --security-opt no-new-privileges --user "$(id -u):$(id -g)" -e HOME=/tmp \
+  timeout -k 30 "$limit" docker run --name "$container" --rm --init --shm-size=1g --memory 2g --cpus 2 \
+    --cap-drop ALL --security-opt no-new-privileges --user "$(id -u):$(id -g)" -e HOME=/tmp -e "E2E_SET=$set_name" \
     -v "$work/session.json:/session/session.json:ro" -v "$run_dir/files:/results" \
     "$image" 2>&1 |
     python3 -I "$repo_dir/deploy/e2e-result.py" --redact "$work/session.json" >"$run_dir/tests.log"
@@ -229,7 +252,7 @@ PY
   fi
 
   python3 -I "$repo_dir/deploy/e2e-result.py" --out "$run_dir" --commit "$commit" --version "$version" \
-    --start "$start" --session "$work/session.json" --exit-code "$exit_code"
+    --start "$start" --set "$set_name" --session "$work/session.json" --exit-code "$exit_code"
   finish_run
 }
 
@@ -237,9 +260,10 @@ main() {
   set -euo pipefail
   umask 077
   local mode="${1:-}"
-  case "$mode" in
+  case "$*" in
     "" | --now | --setup) ;;
-    *) die "usage: run-e2e.sh [--setup|--now]" ;;
+    "--now --full") set_name=full ;;
+    *) die "usage: run-e2e.sh [--setup|--now [--full]]" ;;
   esac
   repo_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
   dev_dir="${CHRUPIPE_E2E_DEV_DIR:-$repo_dir}"

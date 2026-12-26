@@ -93,14 +93,14 @@ def entry(name, test, out, secrets):
             "reason": reason, "screenshot": screenshot}
 
 
-def from_report(out, exit_code, secrets):
+def from_report(out, exit_code, secrets, limit_min=20):
     try:
         file = inside(out, "report.json")
         if not file:
             raise OSError("no report")
         report = json.loads(file.read_text())
     except (OSError, ValueError):
-        why = "the run hit its 20 minute limit" if exit_code == 124 else f"the test container ended with code {exit_code}"
+        why = f"the run hit its {limit_min} minute limit" if exit_code == 124 else f"the test container ended with code {exit_code}"
         return [failure("No result from the tests", why + "; see tests.log")]
     tests = [entry(name, test, out, secrets) for suite in report.get("suites", []) for name, test in tests_in(suite)]
     for error in report.get("errors", []):
@@ -119,7 +119,7 @@ def failure(name, reason):
 def summary(result):
     tests = result["tests"]
     counts = ", ".join(f"{sum(t['status'] == s for t in tests)} {s}" for s in OUTCOMES)
-    lines = [f"e2e {result['version']} ({result['commit'][:7]}) {result['start']} to {result['end']}: {counts}"]
+    lines = [f"e2e {result['set']} {result['version']} ({result['commit'][:7]}) {result['start']} to {result['end']}: {counts}"]
     for test in tests:
         if test["status"] != PASSED or test["reason"]:
             first = test["reason"].splitlines()[0] if test["reason"] else ""
@@ -150,12 +150,14 @@ def main(argv=None):
     parser.add_argument("--version", default="")
     parser.add_argument("--start", required=True)
     parser.add_argument("--session")
+    parser.add_argument("--set", choices=("short", "full"), default="short")
     parser.add_argument("--exit-code", type=int, default=0)
     parser.add_argument("--failure", nargs=2, metavar=("NAME", "REASON"))
     args = parser.parse_args(argv)
     out = Path(args.out)
-    tests = [failure(*args.failure)] if args.failure else from_report(out, args.exit_code, session_secrets(args.session))
-    result = {"version": args.version, "commit": args.commit, "start": args.start,
+    tests = [failure(*args.failure)] if args.failure else from_report(
+        out, args.exit_code, session_secrets(args.session), 30 if args.set == "full" else 20)
+    result = {"set": args.set, "version": args.version, "commit": args.commit, "start": args.start,
               "end": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "tests": tests}
     (out / "result.json").write_text(json.dumps(result, indent=1) + "\n")
     # The raw report holds more than result.json does; it is only needed to build it

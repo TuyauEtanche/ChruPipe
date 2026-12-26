@@ -6,7 +6,7 @@ import { expectPlaying } from '../lib/media'
 
 const cards = /^More for /
 
-test('search suggests while typing, and a result opens and plays', async ({ page }) => {
+test('search suggests while typing, and a result opens and plays', { tag: '@full' }, async ({ page }) => {
   await page.goto('/search')
   await page.getByRole('textbox', { name: 'Search videos' }).pressSequentially(content.search.slice(0, -4), { delay: 50 })
   const suggestions = page.getByRole('listbox', { name: 'Search suggestions' }).getByRole('option')
@@ -21,7 +21,7 @@ test('search suggests while typing, and a result opens and plays', async ({ page
   await expectPlaying(page, { video: true })
 })
 
-test('a channel switches tabs and loads more videos on scroll', async ({ page }) => {
+test('a channel switches tabs and loads more videos on scroll', { tag: '@full' }, async ({ page }) => {
   await page.goto(`/channel?url=${encodeURIComponent(content.channelUrl)}`)
   const videos = page.getByRole('button', { name: cards })
   await expect(videos.first()).toBeVisible({ timeout: 40_000 })
@@ -38,14 +38,14 @@ test('a channel switches tabs and loads more videos on scroll', async ({ page })
   await expect(videos.first()).toBeVisible({ timeout: 40_000 })
 })
 
-test('comments show under a video', async ({ page }) => {
+test('comments show under a video', { tag: '@full' }, async ({ page }) => {
   await openVideo(page, content.video)
   await page.getByRole('button', { name: /^Show Comments/ }).click()
   await expect(page.getByRole('button', { name: /^Hide Comments \(\d+\)/ })).toBeVisible({ timeout: 40_000 })
   await expect(page.getByText('No comments available.')).toBeHidden()
 })
 
-test("a video that doesn't exist says so", async ({ page }) => {
+test("a video that doesn't exist says so", { tag: '@full' }, async ({ page }) => {
   await page.goto('/watch/aaaaaaaaaaa')
   await expect(page.getByText(/unavailable|not available|Could not load video/i).first()).toBeVisible({ timeout: 60_000 })
   await expect(page.getByText('Loading video...')).toBeHidden()

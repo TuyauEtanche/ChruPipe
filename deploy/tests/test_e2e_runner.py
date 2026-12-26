@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -106,7 +107,8 @@ class RunnerTest(unittest.TestCase):
         self.world(build=COMMIT[:7], report=report())
         self.env = dict(os.environ, PATH=f"{bin_dir}:{os.environ['PATH']}", FAKE_WORLD=str(self.world_file),
                         XDG_CONFIG_HOME=str(self.root / "config"), XDG_STATE_HOME=str(self.root / "state"),
-                        CHRUPIPE_E2E_DEV_DIR=str(self.root / "dev"), CHRUPIPE_E2E_WAIT_SECONDS="0")
+                        CHRUPIPE_E2E_DEV_DIR=str(self.root / "dev"), CHRUPIPE_E2E_WAIT_SECONDS="0",
+                        CHRUPIPE_E2E_CLOCK="2026-03-01 12:00")
 
     def world(self, **values):
         values["log"] = str(self.log)
@@ -124,6 +126,54 @@ class RunnerTest(unittest.TestCase):
 
     def statuses(self):
         return [t["status"] for r in self.results() for t in r["tests"]]
+
+    def at(self, clock):
+        self.env["CHRUPIPE_E2E_CLOCK"] = clock
+
+    def sets(self):
+        return [r["set"] for r in self.results()]
+
+    def test_full_run_once_a_night(self):
+        self.at("2026-03-01 04:00")
+        self.run_runner()  # Dev was updated: the short run comes first
+        self.assertEqual(self.sets(), ["short"])
+        time.sleep(1)  # run folders are named by the second
+        done = self.run_runner()
+        self.assertEqual(self.sets(), ["short", "full"])
+        self.assertIn("e2e full", done.stdout)
+        self.assertIn("-e E2E_SET=full", self.calls())
+        self.assertEqual((self.state / "last-full").read_text().strip(), "2026-03-01")
+        self.log.unlink()
+        self.run_runner()
+        self.assertEqual(self.calls(), "")
+        self.at("2026-03-02 05:59")
+        self.run_runner()
+        self.assertIn("-e E2E_SET=full", self.calls())
+
+    def test_full_run_is_not_due_outside_the_night(self):
+        (self.state).mkdir(parents=True, exist_ok=True)
+        (self.state / "last-tested").write_text(COMMIT + "\n")
+        for clock in ("2026-03-01 02:59", "2026-03-01 06:00", "2026-03-01 15:00"):
+            self.at(clock)
+            self.run_runner()
+        self.assertEqual(self.calls(), "")
+
+    def test_a_thrown_away_full_run_is_tried_again(self):
+        (self.state).mkdir(parents=True, exist_ok=True)
+        (self.state / "last-tested").write_text(COMMIT + "\n")
+        self.at("2026-03-01 04:00")
+        self.world(build=COMMIT[:7], report=report(), redeploy=True)
+        self.run_runner()
+        self.assertFalse((self.state / "last-full").exists())
+        self.world(build=COMMIT[:7], report=report())
+        self.run_runner()
+        self.assertEqual(self.sets(), ["full"])
+
+    def test_now_full_from_another_checkout_writes_no_last_full(self):
+        self.runner = DEPLOY / "run-e2e.sh"
+        self.run_runner("--now", "--full")
+        self.assertEqual(self.sets(), ["full"])
+        self.assertFalse((self.state / "last-full").exists())
 
     def test_runs_once_per_deployed_commit(self):
         done = self.run_runner()
