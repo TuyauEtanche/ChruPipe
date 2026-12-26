@@ -17,6 +17,8 @@ import type { StreamModel } from '../../../types'
 const TOGETHER_MS = 2000
 /** A sound still this close to where it was asked to start has not run */
 const SAME_PLACE_S = 0.5
+/** A sound further than this from its start has begun to play */
+const MOVED_S = 0.1
 
 const PIP_EVENTS = ['enterpictureinpicture', 'leavepictureinpicture', 'webkitpresentationmodechanged']
 
@@ -66,6 +68,8 @@ export function useLockedSound(options: Options) {
   const floatedAtRef = useRef<number | null>(null)
   /** Where and when the sound took over, and whether it has been heard since */
   const handOverRef = useRef({ position: 0, at: 0, heard: false })
+  /** The <video> this page muted, not the viewer */
+  const mutedVideoRef = useRef<HTMLVideoElement | null>(null)
 
   const eligible = options.allowed && keepPlayingLocked && !audioOnly && !elsewhere
     && stream?.service === 'youtube' && Boolean(stream.hlsUrl) && !stream.isLive
@@ -74,6 +78,30 @@ export function useLockedSound(options: Options) {
   const leaderRef = useMemo<RefObject<HTMLMediaElement>>(() => ({
     get current() { return leadingRef.current ? lockedSound() : videoRef.current },
   }), [videoRef, leadingRef])
+
+  /**
+   * iPhone's lock screen shows one element: the last one used during a tap, playing or not, but never a muted one.
+   * So the paused <video> is muted while the sound plays, or it would show Play (#279).
+   */
+  const muteVideo = useCallback(() => {
+    const video = videoRef.current
+    if (!video || video.muted) return
+    video.muted = true
+    mutedVideoRef.current = video
+  }, [videoRef])
+  const unmuteVideo = useCallback(() => {
+    if (mutedVideoRef.current) mutedVideoRef.current.muted = false
+    mutedVideoRef.current = null
+  }, [])
+  const mutedByViewer = useCallback(() => {
+    const video = videoRef.current
+    return Boolean(video?.muted) && mutedVideoRef.current !== video
+  }, [videoRef])
+
+  /** The sound leads and still stands where it was asked to start */
+  const soundWaits = useCallback(() =>
+    Boolean(leadingRef.current) && Math.abs(lockedSound().currentTime - handOverRef.current.position) < MOVED_S,
+  [leadingRef])
 
   /** Starts the sound of [owner]'s video at [position]. No await before play(): iOS may freeze the page at any moment. */
   const startSound = useCallback(({ owner, url, position }: { owner: string; url: string; position: number }) => {
@@ -94,13 +122,15 @@ export function useLockedSound(options: Options) {
     sound.currentTime = position
     sound.addEventListener('playing', () => {
       handOverRef.current.heard = true
+      // Not before: with nothing to show, iPhone would clear the lock screen. Not after a return either.
+      if (leadingRef.current) muteVideo()
       musicLog('video lock: sound playing', { ms: Date.now() - at, position: sound.currentTime })
     }, { once: true })
     sound.play().catch((error: unknown) => {
       musicLog('video lock: start refused', { error: (error as DOMException)?.name ?? '?' })
     })
     leadingRef.current = true
-  }, [videoRef, leadingRef])
+  }, [videoRef, leadingRef, muteVideo])
 
   /** Starts another video's sound before the page shows that video; [open] moves the page there, in the same commit */
   const startNext = useCallback((next: { contentKey: string; soundUrl: string }, position: number, open?: () => void) => {
@@ -145,6 +175,8 @@ export function useLockedSound(options: Options) {
       // The picture failed for good while away: nothing on the page could stop the sound
       if (!video) {
         lockedSound().pause()
+        lockedSound().muted = true
+        mutedVideoRef.current = null
         leadingRef.current = false
         optionsRef.current.placedKeyRef.current = null
         flushSync(() => setSoundLeads(false))
@@ -167,6 +199,8 @@ export function useLockedSound(options: Options) {
       })
 
       sound.pause()
+      sound.muted = true
+      unmuteVideo()
       // Before play(), so that a source that only arrives now may start
       leadingRef.current = false
       optionsRef.current.stayPausedRef.current = !wanted
@@ -204,7 +238,7 @@ export function useLockedSound(options: Options) {
     }
 
     return { onVisibility, onPause }
-  }, [videoRef, leadingRef, startSound])
+  }, [videoRef, leadingRef, startSound, unmuteVideo])
 
   useEffect(() => {
     document.addEventListener('visibilitychange', handlers.onVisibility)
@@ -246,6 +280,7 @@ export function useLockedSound(options: Options) {
     const wasReady = readyRef.current
     readyRef.current = false
     optionsRef.current.placedKeyRef.current = null
+    unmuteVideo()
     if (leadingRef.current) {
       leadingRef.current = false
       optionsRef.current.startLoad()
@@ -255,13 +290,14 @@ export function useLockedSound(options: Options) {
     const sound = lockedSound()
     const url = sound.getAttribute('src')
     sound.pause()
+    sound.muted = true
     // Emptied a moment later, so that what follows the sound can still read its position
     queueMicrotask(() => {
       if (readyRef.current || sound.getAttribute('src') !== url) return
       sound.removeAttribute('src')
       sound.load()
     })
-  }, [leadingRef])
+  }, [leadingRef, unmuteVideo])
 
   // Another video or source, Audio only or the setting changed, or moved to another device
   useEffect(() => () => {
@@ -274,6 +310,13 @@ export function useLockedSound(options: Options) {
 
   // The page closed
   useEffect(() => stopSound, [stopSound])
+  // Its <video> can stay the one the lock screen shows until it is cleaned up. By now its position is saved.
+  const lastVideoRef = useRef<HTMLVideoElement | null>(null)
+  useEffect(() => { if (videoRef.current) lastVideoRef.current = videoRef.current })
+  useEffect(() => () => {
+    const video = lastVideoRef.current
+    if (video && !video.isConnected) video.muted = true
+  }, [])
 
   // Looked up while the video plays, so that nothing has to be at the lock
   const played = playedKey === videoElementKey
@@ -306,5 +349,5 @@ export function useLockedSound(options: Options) {
     sound.load()
   }), [leadingRef])
 
-  return { leaderRef, soundLeads, startNext }
+  return { leaderRef, soundLeads, startNext, mutedByViewer, soundWaits }
 }

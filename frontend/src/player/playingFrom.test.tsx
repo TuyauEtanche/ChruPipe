@@ -141,6 +141,12 @@ describe('cover tint', () => {
     expect(h).toContain('pointer-events-none')
   })
 
+  it('paints no blur filter, which a phone would do while the player opens (#282)', () => {
+    const h = renderToStaticMarkup(<CoverTint src="https://i.example/c.jpg" />)
+    expect(h).not.toMatch(/blur|filter/)
+    expect(h).toContain('<canvas width="8" height="8"')
+  })
+
   it('is absent without a cover or after that cover failed, and back for the next one', () => {
     expect(renderToStaticMarkup(<CoverTint src="" />)).toBe('')
     expect(tintSrc('a.jpg', 'a.jpg')).toBeNull()

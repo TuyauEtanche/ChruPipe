@@ -356,13 +356,20 @@ function reloadSong(track: MusicTrack) {
 
 /** Call at the very start of a tap that should start sound (see the iPhone notes) */
 function prime() {
-  if (primed) return
-  primed = true
   const a = el()
-  if (!a.src) {
-    a.src = SILENT
-    a.play().catch(() => {})
+  if (!primed) {
+    primed = true
+    if (!a.src) {
+      a.src = SILENT
+      a.play().catch(() => {})
+    }
   }
+  // iPhone's lock screen shows the element last used during a tap, playing or not. The song itself starts after
+  // its lookup, so after the tap: without this, a video tapped before it is shown, as paused (#279).
+  // Asking for what it already does changes nothing and sends no event.
+  if (!a.src || a.src === SILENT) return
+  if (a.paused) a.pause()
+  else void a.play().catch(() => {})
 }
 
 function onTimeUpdate() {
@@ -1545,6 +1552,7 @@ export function jumpTo(i: number) {
 export function removeFromQueue(i: number) {
   const { queue, index, playing } = get()
   const removingCurrent = i === index
+  if (removingCurrent && playing) prime()
   const result = removeAt(queue, index, i)
   set({ queue: result.queue, index: result.index })
   if (!removingCurrent) return
