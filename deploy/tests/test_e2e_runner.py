@@ -91,6 +91,11 @@ class RunnerTest(unittest.TestCase):
             (bin_dir / name).write_text(f"#!{sys.executable}\n{code}")
             (bin_dir / name).chmod(0o755)
         (self.root / "dev/.git").mkdir(parents=True)
+        # The runner runs from the Dev checkout, as the timer does
+        (self.root / "dev/deploy").mkdir()
+        for name in ("run-e2e.sh", "e2e-result.py"):
+            shutil.copy(DEPLOY / name, self.root / "dev/deploy" / name)
+        self.runner = self.root / "dev/deploy/run-e2e.sh"
         (self.root / "dev/.git/chrupipe-deployed-commit").write_text(COMMIT + "\n")
         config = self.root / "config/chrupipe-e2e"
         config.mkdir(parents=True)
@@ -108,7 +113,7 @@ class RunnerTest(unittest.TestCase):
         self.world_file.write_text(json.dumps(values))
 
     def run_runner(self, *args):
-        return subprocess.run(["bash", str(DEPLOY / "run-e2e.sh"), *args], env=self.env,
+        return subprocess.run(["bash", str(self.runner), *args], env=self.env,
                               capture_output=True, text=True, timeout=60)
 
     def calls(self):
@@ -131,6 +136,12 @@ class RunnerTest(unittest.TestCase):
         self.assertEqual(self.calls(), "")
         self.run_runner("--now")
         self.assertIn("docker run", self.calls())
+
+    def test_a_run_from_another_checkout_does_not_mark_the_commit_tested(self):
+        self.runner = DEPLOY / "run-e2e.sh"
+        self.run_runner("--now")
+        self.assertEqual(self.statuses(), ["passed"])
+        self.assertFalse((self.state / "last-tested").exists())
 
     def test_secrets_stay_off_command_lines_and_results(self):
         self.world(build=COMMIT[:7], report=report("unexpected", message="cookie SECRETCOOKIE refused"), exit=1)
@@ -200,7 +211,7 @@ class RunnerTest(unittest.TestCase):
 
     def setup_profile(self, typed="Tests\nTemporary-Pass-1\n"):
         env = dict(self.env, CHRUPIPE_E2E_URL="http://dev:3001")
-        return subprocess.run(["bash", str(DEPLOY / "run-e2e.sh"), "--setup"], env=env, input=typed,
+        return subprocess.run(["bash", str(self.runner), "--setup"], env=env, input=typed,
                               capture_output=True, text=True, timeout=60)
 
     def test_setup_stores_a_new_password_only_the_owner_can_read(self):

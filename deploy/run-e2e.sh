@@ -117,7 +117,8 @@ failed_run() {
 }
 
 finish_run() {
-  echo "$commit" >"$state_dir/last-tested"
+  # Another checkout tests with its own tests: the automatic run with the merged ones must still happen
+  if [[ "$repo_dir" -ef "$dev_dir" ]]; then echo "$commit" >"$state_dir/last-tested"; fi
   # Run folders start with a UTC time, so names sort by age
   local old
   while IFS= read -r old; do rm -rf "${state_dir:?}/$old"; done < <(
