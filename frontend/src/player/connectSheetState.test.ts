@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { hasOtherDevices, otherDevices, thisDeviceLabel } from './connectSheetState'
 import { selectBarMode } from '../connect/useConnectStore'
-import { showsConnectBar } from '../connect/ConnectBar'
+import { showsConnectBar } from '../components/layout/ConnectBar'
 import type { ConnectDevice, PlaybackState } from '../connect/types'
 
 const dev = (id: string, name: string, kind: ConnectDevice['kind'] = 'computer'): ConnectDevice =>

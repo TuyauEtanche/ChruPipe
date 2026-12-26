@@ -35,7 +35,7 @@ import { chapterAt } from './chapters'
 import { SPONSOR_COLORS } from './SponsorBlockTrack'
 import { usePictureInPicture } from './usePictureInPicture'
 import { enterFullscreen, exitFullscreen, fractionAcross, isTurned, wantsSideways } from './rotateFullscreen'
-import { pauseOnPurpose } from '../../../player/pauseOnPurpose'
+import { pauseOnPurpose } from '../../../utils/pauseOnPurpose'
 
 type WebKitVideo = HTMLVideoElement & {
   webkitShowPlaybackTargetPicker?: () => void

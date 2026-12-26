@@ -3,7 +3,7 @@
  * Music tabs), under open sheets. It has no height of its own, so it sits on top of whichever of them is there.
  * While the Now Playing screen covers the app, that screen shows the message instead and this one leaves the page.
  */
-import { useBottomBanner } from '../../connect/bottomBanner'
+import { useBottomBanner } from '../layout/bottomBanner'
 import { useModeStore } from '../../mode/appMode'
 import { hasTabs } from '../../mode/sides'
 import { useMediaQuery } from '../../hooks/useMediaQuery'

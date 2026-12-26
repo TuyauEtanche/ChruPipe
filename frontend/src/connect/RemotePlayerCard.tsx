@@ -3,7 +3,7 @@ import { MonitorSpeaker, Smartphone } from 'lucide-react'
 import { connectApi } from '../api/client'
 import { useConnectStore } from './useConnectStore'
 import RemoteControls from './RemoteControls'
-import { BlockedNotice } from './ConnectBar'
+import BlockedNotice from './BlockedNotice'
 import { DeviceIcon } from './DevicePicker'
 import type { ConnectDevice } from './types'
 

@@ -7,23 +7,16 @@
 import { useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { ChevronDown, MonitorSpeaker, Pause, Play } from 'lucide-react'
-import { connectApi } from '../api/client'
-import { selectBarMode, selectRemoteActive, useConnectStore, type BarMode } from './useConnectStore'
-import { useModeStore, type AppMode } from '../mode/appMode'
-import { hasTabs } from '../mode/sides'
-import RemoteControls from './RemoteControls'
-import QueuePanel from '../features/video/queue/QueuePanel'
+import { connectApi } from '../../api/client'
+import { selectBarMode, selectRemoteActive, useConnectStore, type BarMode } from '../../connect/useConnectStore'
+import { useModeStore, type AppMode } from '../../mode/appMode'
+import { hasTabs } from '../../mode/sides'
+import RemoteControls from '../../connect/RemoteControls'
+import BlockedNotice from '../../connect/BlockedNotice'
+import QueuePanel from '../../features/video/queue/QueuePanel'
 import { useBottomBanner } from './bottomBanner'
-import DevicePicker, { DeviceIcon } from './DevicePicker'
-import BottomSheet from '../components/ui/BottomSheet'
-
-export function BlockedNotice({ deviceName }: { deviceName: string }) {
-  return (
-    <p className="text-xs text-amber-400">
-      {deviceName} needs one click on its StaveCast page before it can play sound. Click anywhere on it, then press play here.
-    </p>
-  )
-}
+import DevicePicker, { DeviceIcon } from '../../connect/DevicePicker'
+import BottomSheet from '../ui/BottomSheet'
 
 /** ChruPipe Music has no bar: its devices button opens the Connect sheet */
 export function showsConnectBar(appMode: AppMode, barMode: BarMode | null): boolean {

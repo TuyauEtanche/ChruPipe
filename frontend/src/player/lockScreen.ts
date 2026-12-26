@@ -5,7 +5,7 @@
  */
 import { musicLog } from './diagnostics'
 import { ALL_SESSION_ACTIONS, type SessionAction } from './mediaSessionPlan'
-import { pauseOnPurpose } from './pauseOnPurpose'
+import { pauseOnPurpose } from '../utils/pauseOnPurpose'
 
 export interface VideoInfo {
   title: string

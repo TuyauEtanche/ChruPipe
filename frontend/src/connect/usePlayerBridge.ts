@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useRef, type RefObject } from 'react'
 import { connectApi } from '../api/client'
 import { useConnectStore } from './useConnectStore'
-import { pauseOnPurpose } from '../player/pauseOnPurpose'
+import { pauseOnPurpose } from '../utils/pauseOnPurpose'
 import type { ConnectCommand, ConnectVideo } from './types'
 
 const REPORT_EVERY_MS = 5_000

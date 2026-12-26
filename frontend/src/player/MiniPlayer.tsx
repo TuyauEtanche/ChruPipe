@@ -15,7 +15,7 @@ import { selectCurrentTrack, useMusicStore } from './useMusicStore'
 import { useIsLiked, useToggleLike } from '../features/music/library'
 import { useModeStore } from '../mode/appMode'
 import { hasTabs } from '../mode/sides'
-import { useBottomBanner } from '../connect/bottomBanner'
+import { useBottomBanner } from '../components/layout/bottomBanner'
 
 /** How far through the song, 0–100 */
 export function progressPercent(position: number, duration: number): number {

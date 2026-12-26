@@ -17,7 +17,7 @@ import { initMusicPlayer, toggle } from '../../../player/player'
 import { useMusicStore } from '../../../player/useMusicStore'
 import { useAppStore } from '../../../store/useAppStore'
 import { useConnectStore } from '../../../connect/useConnectStore'
-import { pauseOnPurpose } from '../../../player/pauseOnPurpose'
+import { pauseOnPurpose } from '../../../utils/pauseOnPurpose'
 import { unlockOnFirstTap } from './lockedSound'
 
 setupWatchHarness()
