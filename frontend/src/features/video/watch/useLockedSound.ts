@@ -296,9 +296,11 @@ export function useLockedSound(options: Options) {
   // A song starts while the page stays open: an element still holding a file takes the song's lock screen
   // buttons (#279). It is looked up again when the video plays.
   useEffect(() => useMusicStore.subscribe((now, before) => {
-    if (!now.playing || before.playing || leadingRef.current || !readyRef.current) return
-    readyRef.current = false
+    if (!now.playing || before.playing || leadingRef.current) return
+    // Also with a lookup still running, which the song makes come to nothing
     setPlayedKey(null)
+    if (!readyRef.current) return
+    readyRef.current = false
     const sound = lockedSound()
     sound.removeAttribute('src')
     sound.load()
