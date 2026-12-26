@@ -9,6 +9,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { QUEUE_KEY } from '../features/video/queue/queue'
 import { useConnectStore } from './useConnectStore'
 import { useDeviceActivity } from './useDeviceActivity'
+import { logConnection, logConnectionEvent } from './connectionLog'
 import type { ConnectCommand, ConnectSnapshot } from './types'
 import { forgetContext, playlistWatchPath } from '../features/video/playlist/playlistContext'
 import { watchPath } from '../utils/playback'
@@ -37,16 +38,23 @@ export default function ConnectProvider() {
     let retry: ReturnType<typeof setTimeout> | undefined
     let offline: ReturnType<typeof setTimeout> | undefined
 
+    const reconnect = () => {
+      logConnection('connect retry')
+      setAttempt(n => n + 1)
+    }
+
     source.onopen = () => {
       clearTimeout(offline)
+      logConnection('connect open')
       store().setConnected(true)
     }
     source.onerror = () => {
+      logConnection('connect error', { readyState: source.readyState })
       // The browser retries by itself after a dropped connection, but not
       // after an error answer (e.g. the server restarting): try again later
       if (source.readyState === EventSource.CLOSED) {
         store().setConnected(false)
-        retry = setTimeout(() => setAttempt(n => n + 1), RETRY_MS)
+        retry = setTimeout(reconnect, RETRY_MS)
         return
       }
       // A short blip shouldn't make the "Playing on…" bar flicker: only
@@ -55,12 +63,14 @@ export default function ConnectProvider() {
       offline = setTimeout(() => store().setConnected(false), OFFLINE_AFTER_MS)
     }
     source.addEventListener('snapshot', event => {
+      logConnectionEvent('snapshot')
       const snapshot = JSON.parse((event as MessageEvent).data) as ConnectSnapshot
       store().applySnapshot(snapshot)
       // The queue is shared: show changes made on other devices right away
       if (snapshot.queue) queryClient.setQueryData(QUEUE_KEY, snapshot.queue)
     })
     source.addEventListener('command', event => {
+      logConnectionEvent('command')
       handleCommand(JSON.parse((event as MessageEvent).data) as ConnectCommand)
     })
 
@@ -83,7 +93,7 @@ export default function ConnectProvider() {
 
     // iPhones close the connection when you switch away; reconnect on return
     const onVisible = () => {
-      if (document.visibilityState === 'visible' && source.readyState === EventSource.CLOSED) setAttempt(n => n + 1)
+      if (document.visibilityState === 'visible' && source.readyState === EventSource.CLOSED) reconnect()
     }
     document.addEventListener('visibilitychange', onVisible)
 

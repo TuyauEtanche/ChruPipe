@@ -64,9 +64,8 @@ All issues below were returned as **open** by GitHub on 2026-12-18. Issue state 
 |---|---|---|
 | O3 | Original D9 v4 design text remains unrecovered. M5.1c was implemented from the binding summary and the interpretation in `docs/PODCAST_USER_STATE.md`; compare against the original if it becomes available. This no longer blocks the merged implementation. | Historical design comparison |
 | O6 | YouTube-only staging (Y1 now, Y2 later) and the legacy policy in the archived plan. | Y1 |
-| O7 | Connect for music/podcasts: in or out (current default out; podcast resume uses server progress). | No immediate work |
 | O8 | Tauri: declare unsupported in docs or fund a real desktop target. | M7 |
 
-O4 is resolved (owner, 2026-12-21): follow-only, a show's episodes are listed only after following it. O1 (Git checkpoint), O2 (M5.1b approval), and O9 (S1 priority) are historical decisions now resolved by the merged work. O5's `first_seen_at` semantics are recorded in `docs/PODCAST_USER_STATE.md`: it is first seen by this server, never a publication date; the later "new for you" rule is based on the follow's `subscribedAt`.
+O7 is resolved (owner, 2026-12-25): songs and podcast episodes join Connect ([decision 0018](agents/decisions/0018-connect-songs-and-episodes.md), issue #162). O4 is resolved (owner, 2026-12-21): follow-only, a show's episodes are listed only after following it. O1 (Git checkpoint), O2 (M5.1b approval), and O9 (S1 priority) are historical decisions now resolved by the merged work. O5's `first_seen_at` semantics are recorded in `docs/PODCAST_USER_STATE.md`: it is first seen by this server, never a publication date; the later "new for you" rule is based on the follow's `subscribedAt`.
 
 The podcast authorization (decision 0010) does not cover dependency upgrades, live/authenticated tests (G5/G6 need an explicit owner go-ahead), or production deployment. The owner must separately authorize those scopes.
