@@ -91,7 +91,6 @@ addActivity(() => useMusicStore.getState().playing)
 
 // The development copy's test pages: a production build doesn't contain them
 const DevTests = IS_DEV_ENV ? lazy(() => import('./features/devTests/DevTests')) : null
-const LockButtonTest = IS_DEV_ENV ? lazy(() => import('./features/devTests/LockButtonTest')) : null
 const LockSoundTest = IS_DEV_ENV ? lazy(() => import('./features/devTests/LockSoundTest')) : null
 const CheckButton = IS_DEV_ENV ? lazy(() => import('./features/devTests/CheckButton')) : null
 
@@ -183,7 +182,6 @@ export default function App() {
                 <Route path="/settings/*"     element={<Settings />}      />
                 <Route path="/admin/*"        element={<Admin />}         />
                 {DevTests && <Route path="/dev-tests" element={<Suspense><DevTests /></Suspense>} />}
-                {LockButtonTest && <Route path="/dev-tests/lock-button" element={<Suspense><LockButtonTest /></Suspense>} />}
                 {LockSoundTest && <Route path="/dev-tests/lock-sound" element={<Suspense><LockSoundTest /></Suspense>} />}
               </Routes>
             </main>

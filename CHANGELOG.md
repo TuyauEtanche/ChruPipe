@@ -8,8 +8,9 @@ menu. When releasing, bump `version` in `frontend/package.json` and
 
 ## 2.82.6 — 2026-12-27
 
-- Dev only: a test page to find out why the iPhone's lock screen shows Play
-  while a song plays (#279).
+- Fix: starting a song also paused the silent player used for locked videos.
+  Safari then took the whole page for paused, the likely reason the iPhone's
+  lock screen and a car showed Play while a song played (#279).
 
 ## 2.82.5 — 2026-12-26
 
