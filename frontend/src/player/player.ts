@@ -28,7 +28,7 @@ import type { MusicTrack } from '../types'
 import { selectCurrentTrack, useMusicStore, type SidePanel } from './useMusicStore'
 import { clampVolume, nextPanel } from './desktop'
 import { musicLog } from './diagnostics'
-import { pauseOnPurpose as pauseMediaOnPurpose } from '../utils/pauseOnPurpose'
+import { keepPaused, pauseOnPurpose as pauseMediaOnPurpose } from '../utils/pauseOnPurpose'
 import { savedSegments, savedSongFile } from '../offline/files'
 import { onSavedSongRemoved } from '../offline/removed'
 import {
@@ -234,7 +234,8 @@ function el(): HTMLAudioElement {
     // One thing at a time: pause any video that's playing, or a locked video's sound. That sound is marked even when
     // it hasn't started, so that coming back doesn't start the video over the song.
     document.querySelectorAll<HTMLMediaElement>('video:not([data-episode-picture]), audio[data-video-sound]').forEach(media => {
-      if (!media.paused || media.hasAttribute('data-video-sound')) pauseMediaOnPurpose(media)
+      if (!media.paused) pauseMediaOnPurpose(media)
+      else if (media.hasAttribute('data-video-sound')) keepPaused(media)
     })
     updatePositionState()
   })

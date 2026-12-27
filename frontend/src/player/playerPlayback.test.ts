@@ -144,6 +144,20 @@ describe('every tap that starts a song uses its element at once', () => {
   })
 })
 
+// Safari keeps one play or pause state for the whole page, and pause() on any element sets it (#279)
+describe("a song that starts leaves a locked video's silent sound alone", () => {
+  it.each([[true, 0], [false, 1]])('sound paused %s: pause() called %i times, and it stays stopped', async (paused, calls) => {
+    const { wasPausedOnPurpose } = await import('../utils/pauseOnPurpose')
+    const sound = Object.assign(new FakeAudio(), { paused, hasAttribute: (name: string) => name === 'data-video-sound' })
+    vi.stubGlobal('document', { hidden: false, querySelectorAll: () => [sound], addEventListener() {} })
+    const pause = vi.spyOn(sound, 'pause')
+    await startPlaying([ep('a', 'music')])
+    expect(store.getState().playing).toBe(true)
+    expect(pause).toHaveBeenCalledTimes(calls)
+    expect(wasPausedOnPurpose(sound as unknown as HTMLMediaElement)).toBe(true)
+  })
+})
+
 describe('speed', () => {
   it('applies the chosen speed to podcasts and re-applies it after a new source', async () => {
     const a = await startPlaying([ep('a'), ep('b')])

@@ -6,6 +6,12 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.82.6 — 2026-12-27
+
+- Fix: starting a song also paused the silent player used for locked videos.
+  Safari then took the whole page for paused, the likely reason the iPhone's
+  lock screen and a car showed Play while a song played (#279).
+
 ## 2.82.5 — 2026-12-26
 
 - Fix: skipping in a video can no longer cost you the picture. When the browser
