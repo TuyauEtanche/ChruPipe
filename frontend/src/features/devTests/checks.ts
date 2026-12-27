@@ -62,6 +62,16 @@ export const CHECKS: Check[] = [
     expect: 'The sound goes on without a long gap. The lock screen shows Pause while you hear sound. The picture comes back at the same place and plays.',
   },
   {
+    id: 'lock-button-ways', revision: 1, issue: 279, where: 'home-screen app', open: '/dev-tests/lock-button',
+    title: 'Find out why the lock screen shows Play',
+    steps: [
+      'Close the app completely and open it again. Come back here and tap Start, without playing anything first.',
+      'Do the five tests on the page. Each takes about 10 seconds.',
+      'Then play a song, lock the phone and look at the button once more.',
+    ],
+    expect: 'There is no right answer: tap Pass when all five are done. In the note, write what the button showed for the song.',
+  },
+  {
     id: 'song-lock-screen', revision: 1, issue: 279, where: 'home-screen app', open: '/music',
     title: 'The lock screen shows Pause while a song plays',
     steps: [
