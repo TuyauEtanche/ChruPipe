@@ -8,18 +8,22 @@
  * languages, recent searches, …) are kept separately per profile too: the
  * preference store is switched to a per-user storage key on sign-in.
  *
+ * A device on Tailscale can be signed in by its Tailscale account (#290), unless someone
+ * signed out on it.
+ *
  * With no connection to the server (airplane mode, out of range), the last
  * profile signed in on this device opens in offline mode, so what's saved on
  * the phone (src/offline) can still be played.
  */
 
-import { createContext, useCallback, useContext, useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { authApi, apiErrorMessage, SIGNED_OUT_EVENT } from '../../api/client'
 import { bindEpisodeProgress, startEpisodeProgressSync } from '../../features/podcast/episodeProgressSync'
 import { syncedValues } from '../../connect/syncedValues'
 import { useAppStore } from '../../store/useAppStore'
-import type { UserModel } from '../../types'
+import type { AuthStatus, TailscaleStatus, UserModel } from '../../types'
+import { markTailscaleSignedOut, signedOutOfTailscale } from './tailscaleSignedOut'
 import PasswordChecklist from './PasswordChecklist'
 import { passwordLooksOk } from '../../utils/password'
 import { setOfflineProfile } from '../../offline/downloader'
@@ -31,6 +35,8 @@ interface AuthContextValue {
   signOut: () => Promise<void>
   /** No connection to the server: only what's saved on this device works */
   offline: boolean
+  /** Set when this device reaches the server through Tailscale sign-in */
+  tailscale?: TailscaleStatus | null
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
@@ -137,11 +143,14 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   }, [user?.id])
 
   const signedIn = useCallback(async () => {
+    markTailscaleSignedOut(false)
     queryClient.removeQueries({ predicate: q => q.queryKey[0] !== 'auth-status' })
     await refetch()
   }, [queryClient, refetch])
 
   const signOut = useCallback(async () => {
+    // Marked first: a request refused while this runs mustn't sign back in
+    markTailscaleSignedOut(true)
     try { await authApi.logout() } catch { /* already signed out */ }
     rememberUser(null)
     queryClient.clear()
@@ -159,6 +168,35 @@ export default function AuthGate({ children }: { children: ReactNode }) {
     window.addEventListener(SIGNED_OUT_EVENT, onSignedOut)
     return () => window.removeEventListener(SIGNED_OUT_EVENT, onSignedOut)
   }, [queryClient, refetch])
+
+  // Sign in by the Tailscale account, once per page load and account: again only after
+  // that sign-in has worked and later ended, so an error can never loop
+  const tailscale = status?.tailscale ?? null
+  const signsIn = !offline && !!status && !status.needsSetup && !status.user && !!tailscale &&
+    (tailscale.linked || tailscale.canCreate) && !signedOutOfTailscale()
+  const tried = useRef<string | null>(null)
+  const [failure, setFailure] = useState<{ name: string; message: string } | null>(null)
+  const failed = failure !== null && failure.name === tailscale?.name ? failure.message : null
+
+  useEffect(() => {
+    if (!status?.user) return
+    tried.current = null
+    setFailure(null)
+  }, [status?.user?.id])
+
+  useEffect(() => {
+    if (!signsIn || !tailscale || tried.current === tailscale.name) return
+    const name = tailscale.name
+    tried.current = name
+    const fail = (message: string) => setFailure({ name, message })
+    authApi.tailscaleSignIn()
+      .then(async () => {
+        await signedIn()
+        // Still signed out, e.g. the browser refused the cookie. Cleared again if it worked.
+        if (!queryClient.getQueryData<AuthStatus>(['auth-status'])?.user) fail("Couldn't sign in with Tailscale.")
+      })
+      .catch(e => fail(apiErrorMessage(e, "Couldn't sign in with Tailscale.")))
+  }, [signsIn, tailscale?.name, signedIn, queryClient])
 
   if (isLoading) return <Splash />
   if (offline && user) {
@@ -178,12 +216,15 @@ export default function AuthGate({ children }: { children: ReactNode }) {
     )
   }
   if (status.needsSetup) return <AuthForm mode="setup" onDone={signedIn} />
-  if (!user) return <AuthForm mode="login" onDone={signedIn} />
+  if (!user) {
+    if (signsIn && !failed) return <Splash />
+    return <AuthForm mode="login" onDone={signedIn} tailscale={tailscale} notice={failed} />
+  }
   if (user.passwordChangeRequired) return <ChooseNewPassword user={user} onDone={signedIn} onSignOut={signOut} />
   if (prefsFor !== user.id) return <Splash />
 
   return (
-    <AuthContext.Provider value={{ user, signOut, offline: false }}>
+    <AuthContext.Provider value={{ user, signOut, offline: false, tailscale }}>
       {children}
     </AuthContext.Provider>
   )
@@ -198,13 +239,33 @@ function Splash({ children }: { children?: ReactNode }) {
   )
 }
 
-function AuthForm({ mode, onDone }: { mode: 'setup' | 'login'; onDone: () => Promise<void> }) {
+function AuthForm({ mode, onDone, tailscale = null, notice = null }: {
+  mode: 'setup' | 'login'
+  onDone: () => Promise<void>
+  tailscale?: TailscaleStatus | null
+  /** Why signing in by Tailscale didn't work */
+  notice?: string | null
+}) {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(notice)
   const [busy, setBusy] = useState(false)
   const setup = mode === 'setup'
+  // Offered after signing out; otherwise signing in by Tailscale happens by itself
+  const canContinue = !!tailscale && (tailscale.linked || tailscale.canCreate) && signedOutOfTailscale()
+
+  const continueAs = async () => {
+    setError(null)
+    setBusy(true)
+    try {
+      await authApi.tailscaleSignIn()
+      await onDone()
+    } catch (e) {
+      setError(apiErrorMessage(e, "Couldn't sign in. Try again."))
+      setBusy(false)
+    }
+  }
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
@@ -239,6 +300,18 @@ function AuthForm({ mode, onDone }: { mode: 'setup' | 'login'; onDone: () => Pro
             </p>
           )}
         </div>
+
+        {canContinue && (
+          <button type="button" disabled={busy} onClick={() => void continueAs()}
+            className="btn-secondary w-full break-words py-2.5 disabled:opacity-60">
+            Continue as {tailscale.name}
+          </button>
+        )}
+        {tailscale && !tailscale.linked && !tailscale.canCreate && (
+          <p className="text-center text-sm text-neutral-400">
+            Ask whoever runs this StaveCast server to link your Tailscale account.
+          </p>
+        )}
 
         <label className="block space-y-1.5">
           <span className="text-sm font-medium">Name</span>

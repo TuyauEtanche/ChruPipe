@@ -16,6 +16,7 @@ import { passwordLooksOk } from '../../utils/password'
 import type { UserModel } from '../../types'
 import { gbToMb, mbToGb, removalConfirmed } from './profileUtils'
 import { accessSaver, type Access } from './accessSaver'
+import { TailscaleLogins, useTailscaleSettings } from './TailscaleAdmin'
 
 const input = 'w-full rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-sm text-primary outline-none focus:border-red-500'
 const danger = 'rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-40'
@@ -54,6 +55,7 @@ export function ManageProfile({ user, onChanged, onRemoved }: { user: UserModel;
   return (
     <>
       <DownloadAccess user={user} onChanged={onChanged} />
+      <TailscaleLogins user={user} onChanged={onChanged} />
       {!isMe && (
         <>
           <ResetPassword user={user} />
@@ -79,7 +81,7 @@ function DownloadAccess({ user, onChanged }: { user: UserModel; onChanged: () =>
       saver.saved(next)
       setError(null)
       // Reopening the sheet shows the new values without waiting for the reload
-      queryClient.setQueryData<UserModel[]>(['users'], list => list?.map(u => (u.id === updated.id ? updated : u)))
+      queryClient.setQueryData<UserModel[]>(['users'], list => list?.map(u => (u.id === updated.id ? { ...updated, tailscaleLogins: u.tailscaleLogins } : u)))
       onChanged()
       // Changing your own access updates your Downloads tab right away
       if (user.id === me.id) void queryClient.invalidateQueries({ queryKey: ['auth-status'] })
@@ -189,6 +191,7 @@ export function RemoveConfirm({ user, onRemoved, onCancel }: { user: UserModel; 
     onSuccess: onRemoved,
   })
   const confirmed = removalConfirmed(typed, user.username)
+  const tailscale = useTailscaleSettings()
 
   return (
     <form className="space-y-3" noValidate
@@ -201,6 +204,12 @@ export function RemoveConfirm({ user, onRemoved, onCancel }: { user: UserModel; 
           <li>playlists</li>
           <li>downloads</li>
         </ul>
+        {tailscale?.serverEnabled && tailscale.autoCreate && (
+          <p className="mt-2 text-amber-400">
+            If they can still open the Tailscale address, they get a new, empty profile on their next visit.
+            Removing them from Tailscale is what keeps them out.
+          </p>
+        )}
       </div>
       <label className="block space-y-1 text-sm text-neutral-300">
         <span className="block break-words">Type <strong className="whitespace-pre-wrap text-primary">{user.username}</strong> to confirm</span>

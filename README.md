@@ -407,7 +407,8 @@ point Tailscale Serve at that port, not at the normal one:
 ```bash
 sudo tailscale serve --bg --https=<https port> http://127.0.0.1:<TAILSCALE_PORT>
 ```
-Never use `tailscale funnel` for it. Link your own profile first, then an admin can turn on automatic profiles: from then on anyone who
+Never use `tailscale funnel` for it. Link your own profile first (Settings >
+Account), then an admin can turn on automatic profiles: from then on anyone who
 can open that Tailscale address gets in, with a profile that isn't an admin and
 can't download. A paired TV stays signed in until it is signed out, also after
 its owner is removed from your Tailscale network. To undo, remove

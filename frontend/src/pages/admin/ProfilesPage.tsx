@@ -8,6 +8,7 @@ import { useMediaQuery } from '../../hooks/useMediaQuery'
 import type { UserModel } from '../../types'
 import { AddProfileSheet, ManageProfileSheet } from './ProfileSheets'
 import { mbToGb } from './profileUtils'
+import { AutoProfiles } from './TailscaleAdmin'
 
 const downloads = (u: UserModel) => (u.canDownload ? 'On' : 'Off')
 const limit = (u: UserModel) => (!u.canDownload ? '—' : u.downloadQuotaMb ? `${mbToGb(u.downloadQuotaMb)} GB` : 'No limit')
@@ -55,6 +56,7 @@ export default function ProfilesPage() {
         </button>
       </div>
       {message && <p role="status" className="text-sm text-green-400">{message}</p>}
+      <AutoProfiles />
 
       {!users ? (
         error ? (
