@@ -110,6 +110,8 @@ object DatabaseFactory {
                 QueueTable,
                 UsersTable,
                 SessionsTable,
+                TailscaleLoginsTable,
+                ServerSettingsTable,
                 HistoryTable,
                 WatchlistTable,
                 PlaylistsTable,

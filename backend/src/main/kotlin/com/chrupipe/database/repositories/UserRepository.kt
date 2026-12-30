@@ -45,6 +45,8 @@ object UserRepository {
     private const val PBKDF2_ROUNDS = 210_000
     const val SESSION_DAYS = 180L
     private val dayMs = 24L * 3600 * 1000
+    /** Stored instead of a hash for a profile without a password; no password matches it */
+    const val NO_PASSWORD = "none"
 
     // ── Passwords ──────────────────────────────────────────────────────────
 
@@ -109,10 +111,23 @@ object UserRepository {
         canDownload: Boolean = false,
         downloadQuotaMb: Long? = null,
         mustChangePassword: Boolean = false,
+    ): UserModel = insertUser(username, hashPassword(password), isAdmin, canDownload, downloadQuotaMb, mustChangePassword)
+
+    /** A profile that can only be opened through Tailscale until it sets a password: never an admin, no downloads */
+    fun createWithoutPassword(username: String): UserModel =
+        insertUser(username, NO_PASSWORD, isAdmin = false, canDownload = false, downloadQuotaMb = null, mustChangePassword = false)
+
+    private fun insertUser(
+        username: String,
+        storedPassword: String,
+        isAdmin: Boolean,
+        canDownload: Boolean,
+        downloadQuotaMb: Long?,
+        mustChangePassword: Boolean,
     ): UserModel = transaction {
         val id = UsersTable.insert {
             it[UsersTable.username] = java.text.Normalizer.normalize(username.trim(), java.text.Normalizer.Form.NFC)
-            it[passwordHash] = hashPassword(password)
+            it[passwordHash] = storedPassword
             it[UsersTable.isAdmin] = isAdmin
             it[UsersTable.canDownload] = canDownload
             it[UsersTable.downloadQuotaMb] = downloadQuotaMb
@@ -194,19 +209,24 @@ object UserRepository {
         HiddenVideosRepository.deleteAll(userId)
         SyncedValuesRepository.deleteAll(userId)
         SessionsTable.deleteWhere { SessionsTable.userId eq userId }
+        TailscaleLoginsTable.deleteWhere { TailscaleLoginsTable.userId eq userId }
         UsersTable.deleteWhere { UsersTable.id eq userId }
     }
 
     // ── Sessions ───────────────────────────────────────────────────────────
 
-    /** Creates a session and returns its token (to put in the cookie) */
-    fun createSession(userId: Int): String = transaction {
+    /**
+     * Creates a session and returns its token (to put in the cookie).
+     * With [tailscaleLogin], it only works on requests carrying that login.
+     */
+    fun createSession(userId: Int, tailscaleLogin: String? = null): String = transaction {
         val token = ByteArray(32).also(random::nextBytes)
             .let { Base64.getUrlEncoder().withoutPadding().encodeToString(it) }
         val now = System.currentTimeMillis()
         SessionsTable.insert {
             it[tokenHash] = sha256(token)
             it[SessionsTable.userId] = userId
+            it[SessionsTable.tailscaleLogin] = tailscaleLogin
             it[createdAt] = now
             it[expiresAt] = now + SESSION_DAYS * dayMs
         }
@@ -219,9 +239,12 @@ object UserRepository {
      * The user for a session token, extending the session while it's in use. This runs on every request,
      * so it only takes the write lock when the session has expired or is due for renewal.
      */
-    fun userForSession(token: String): UserModel? {
+    fun userForSession(token: String, tailscaleLogin: String? = null): UserModel? {
         val hash = sha256(token)
         val (user, needsWrite) = readTransaction {
+            // Another Tailscale user (or none): not signed in, and the session is left as it is
+            val boundTo = sessionLogin(hash)
+            if (boundTo != null && boundTo != tailscaleLogin) return@readTransaction null to false
             val expiresAt = sessionExpiry(hash) ?: return@readTransaction null to false
             val now = System.currentTimeMillis()
             if (expiresAt <= now || renewalDue(expiresAt, now)) null to true else sessionUser(hash) to false
@@ -241,6 +264,12 @@ object UserRepository {
             sessionUser(hash)
         }
     }
+
+    fun isTailscaleSession(token: String): Boolean = readTransaction { sessionLogin(sha256(token)) != null }
+
+    private fun sessionLogin(hash: String): String? =
+        SessionsTable.select(SessionsTable.tailscaleLogin).where { SessionsTable.tokenHash eq hash }
+            .firstOrNull()?.get(SessionsTable.tailscaleLogin)
 
     private fun sessionExpiry(hash: String): Long? =
         SessionsTable.select(SessionsTable.expiresAt).where { SessionsTable.tokenHash eq hash }
@@ -291,6 +320,7 @@ object UserRepository {
         username = this[UsersTable.username],
         isAdmin = this[UsersTable.isAdmin],
         createdAt = this[UsersTable.createdAt].format(DateTimeFormatter.ISO_LOCAL_DATE_TIME),
+        hasPassword = this[UsersTable.passwordHash] != NO_PASSWORD,
         canDownload = this[UsersTable.canDownload] ?: this[UsersTable.isAdmin],
         downloadQuotaMb = this[UsersTable.downloadQuotaMb],
         passwordChangeRequired = this[UsersTable.passwordChangeRequired],

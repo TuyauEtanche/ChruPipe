@@ -386,7 +386,9 @@ data class UserModel(
     val canDownload: Boolean = false,
     val downloadQuotaMb: Long? = null,  // null = no limit
     val passwordChangeRequired: Boolean = false,
-    val enabledSides: List<String> = emptyList()  // optional sides this profile turned on
+    val enabledSides: List<String> = emptyList(),  // optional sides this profile turned on
+    val hasPassword: Boolean = true,  // false for a profile made by Tailscale sign-in that hasn't set one
+    val tailscaleLogins: List<String> = emptyList()  // only filled in the admin's list (GET /users)
 )
 
 /** PUT /profile/sides/{id} */
@@ -401,8 +403,33 @@ data class DownloadAccessRequest(val canDownload: Boolean, val downloadQuotaMb: 
 @Serializable
 data class AuthStatus(
     val needsSetup: Boolean,
-    val user: UserModel? = null
+    val user: UserModel? = null,
+    val tailscale: TailscaleStatus? = null  // null unless this request came in through Tailscale sign-in
 )
+
+@Serializable
+data class TailscaleStatus(
+    val name: String,
+    val linked: Boolean,      // this Tailscale login opens a profile
+    val canCreate: Boolean,   // signing in would make a profile
+    val login: String? = null,  // only when signed in
+    val linkedHere: Boolean = false  // it opens the signed-in profile
+)
+
+/** POST /auth/tailscale/link */
+@Serializable
+data class TailscaleLinkRequest(val currentPassword: String)
+
+/** PUT /users/{id}/tailscale (admins) */
+@Serializable
+data class TailscaleLoginsRequest(val logins: List<String>)
+
+/** GET/PUT /users/tailscale-settings (admins) */
+@Serializable
+data class TailscaleSettings(val serverEnabled: Boolean, val autoCreate: Boolean)
+
+@Serializable
+data class TailscaleSettingsRequest(val autoCreate: Boolean)
 
 @Serializable
 data class LoginRequest(val username: String, val password: String)
@@ -417,7 +444,7 @@ data class CreateUserRequest(
 )
 
 @Serializable
-data class ChangePasswordRequest(val currentPassword: String, val newPassword: String)
+data class ChangePasswordRequest(val currentPassword: String = "", val newPassword: String)
 
 @Serializable
 data class SetPasswordRequest(val password: String)
