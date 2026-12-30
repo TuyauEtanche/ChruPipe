@@ -40,8 +40,15 @@ import com.chrupipe.features.video.streamRoutes
 import com.chrupipe.features.video.trendingRoutes
 import com.chrupipe.features.video.youtubePlaylistRoutes
 
-/** @param devTests where the development copy keeps test results; null leaves those routes out */
-fun Application.configureRouting(devTests: (() -> File)? = devTestsFromEnvironment()) {
+/**
+ * @param devTests where the development copy keeps test results; null leaves those routes out
+ * @param tailscaleSignIn whether to read Tailscale's identity headers (`TAILSCALE_SIGN_IN=on`)
+ */
+fun Application.configureRouting(
+    devTests: (() -> File)? = devTestsFromEnvironment(),
+    tailscaleSignIn: Boolean = System.getenv("TAILSCALE_SIGN_IN") == "on",
+) {
+    attributes.put(TailscaleSignInKey, tailscaleSignIn)
     routing {
         // Refuse state-changing requests that didn't come from the app itself
         requireCsrfHeader()

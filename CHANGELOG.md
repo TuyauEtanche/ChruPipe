@@ -6,11 +6,22 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
-## 2.82.7 — 2026-12-30
+## 2.84.1 — 2026-12-30
 
 - Fix: the lock screen's Play and Pause buttons could get mixed up between
   songs, videos and a locked video's sound. One part of the app now decides
   which of them plays, and the lock screen follows that one only (#279).
+
+## 2.84.0 — 2026-12-30
+
+- Sign in with your Tailscale account (#290), where the server has it on:
+  you're signed in by yourself, can link or unlink your account under
+  Settings > Account, and admins can manage logins and automatic profiles.
+
+## 2.83.0 — 2026-12-30
+
+- Server side of signing in with a Tailscale account (#290), off unless the
+  server sets `TAILSCALE_SIGN_IN=on`. The app's screens for it follow.
 
 ## 2.82.6 — 2026-12-27
 

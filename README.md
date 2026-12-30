@@ -396,6 +396,25 @@ APP_ENV=dev
 - Give the dev timer its own name:
   `sudo deploy/install-autoupdate.sh 2 --name chrupipe-dev-autoupdate`
 
+**Sign in with Tailscale accounts (optional):** people who reach the server
+through Tailscale can be signed in by their Tailscale account. In the copy's `.env`:
+```env
+TAILSCALE_PORT=8444
+TAILSCALE_SIGN_IN=on
+```
+Pick a free port, a different one for each copy. Run `docker compose up -d`, then
+point Tailscale Serve at that port, not at the normal one:
+```bash
+sudo tailscale serve --bg --https=<https port> http://127.0.0.1:<TAILSCALE_PORT>
+```
+Never use `tailscale funnel` for it. Link your own profile first (Settings >
+Account), then an admin can turn on automatic profiles: from then on anyone who
+can open that Tailscale address gets in, with a profile that isn't an admin and
+can't download. A paired TV stays signed in until it is signed out, also after
+its owner is removed from your Tailscale network. To undo, remove
+`TAILSCALE_SIGN_IN` from `.env`, run `docker compose up -d`, and point Serve back
+at the normal port. See [SECURITY.md](./SECURITY.md) for the risk this accepts.
+
 **Releasing to production:** open a pull request from `main` to `stable` after the Dev build has been verified and the owner approves the release. The `Protect stable` ruleset requires a pull request, resolved review threads, and the `scripts`, `backend`, and `frontend` checks; merge commits are the only allowed merge method. Do not promote production with a direct branch push.
 
 After the promotion PR merges, verify that its exact merge commit has the required check runs before expecting the server updater to deploy it. Pushes to `stable` start these checks automatically; the deployment gate fails closed when required checks are missing. Keep the application version and changelog consistent as described above, and tag the release commit using the project's release version.
@@ -442,6 +461,8 @@ so re-run `docker compose up -d` after changing it (a plain `restart` will not p
 | `SESSION_COOKIE_NAME` | No | Name of the sign-in cookie (default `chrupipe_session`). Use a different one for each copy on the same machine. |
 | `APP_ENV` | No | `dev` marks the development copy (DEV badge, `[DEV]` tab title). |
 | `HTTP_PUBLISH` | No | Where the web app is served (default `3000`; e.g. `192.168.1.43:3001`). |
+| `TAILSCALE_SIGN_IN` | No | `on` lets people sign in with their Tailscale account. Anything else: the identity headers are ignored. |
+| `TAILSCALE_PORT` | No | Local-only port for Tailscale Serve (default: a free one picked by Docker). |
 | `BACKEND_PORT` | No | Local-only backend port on the host (default `8080`). |
 | `CONTAINER_PREFIX` | No | Container name prefix (default `chrupipe`). |
 
