@@ -48,6 +48,8 @@ services:
       - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-}
       # A different name per copy, so dev and production sign-ins don't clash
       - SESSION_COOKIE_NAME=${SESSION_COOKIE_NAME:-chrupipe_session}
+      # "on" lets people sign in with their Tailscale account (see the README)
+      - TAILSCALE_SIGN_IN=${TAILSCALE_SIGN_IN:-}
 
     # Automatically restart unless explicitly stopped.
     restart: unless-stopped
@@ -89,6 +91,10 @@ services:
     #     3000  :      80 (Nginx)
     ports:
       - "${HTTP_PUBLISH:-3000}:80"
+      # The entrance for Tailscale Serve, this machine only: the only one where
+      # Tailscale's identity headers are passed on (issue #290). Unset, Docker
+      # picks a free port that nothing points at.
+      - "127.0.0.1:${TAILSCALE_PORT:-0}:8081"
 
     # Start the frontend after the backend container.
     #

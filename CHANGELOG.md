@@ -6,6 +6,11 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.83.0 — 2026-12-30
+
+- Server side of signing in with a Tailscale account (#290), off unless the
+  server sets `TAILSCALE_SIGN_IN=on`. The app's screens for it follow.
+
 ## 2.82.6 — 2026-12-27
 
 - Fix: starting a song also paused the silent player used for locked videos.
