@@ -46,7 +46,8 @@ fun ApplicationCall.tailscaleIdentity(): TailscaleIdentity? {
 
 /** The form logins are stored and compared in, or null if it can't be one */
 internal fun normalizeTailscaleLogin(login: String): String? =
-    login.takeIf { value -> value.none { it.isISOControl() } }
+    // A comma means two headers joined into one (nginx does that), so it names nobody
+    login.takeIf { value -> value.none { it.isISOControl() || it == ',' } }
         ?.trim()?.lowercase(Locale.ROOT)
         ?.takeIf { it.isNotEmpty() && it.length <= MAX_TAILSCALE_LOGIN }
 

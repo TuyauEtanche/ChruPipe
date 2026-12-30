@@ -192,7 +192,7 @@ class TailscaleSignInTest {
     @Test
     fun `unusable identity headers are ignored`() = withTailscale {
         owner().autoCreate()
-        for (bad in listOf("", "   ", "a".repeat(321), "some\tone@example.com", "=?utf-8?q?broken", "=?utf-8?q?=FF?=")) {
+        for (bad in listOf("", "   ", "a".repeat(321), "some\tone@example.com", "$SOMEONE, $OTHER", "=?utf-8?q?broken", "=?utf-8?q?=FF?=")) {
             assertEquals(HttpStatusCode.NotFound, device(bad).client.signIn().status, "'$bad'")
         }
         val twice = person().post("/auth/tailscale") {
