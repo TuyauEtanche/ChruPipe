@@ -12,6 +12,7 @@ class FakeMedia extends EventTarget {
   paused = true
   ended = false
   muted = false
+  isConnected = true
   volume = 1
   currentTime = 0
   playbackRate = 1
@@ -195,6 +196,17 @@ describe('commands from other devices', () => {
     expect(media.volume).toBe(0)
   })
 
+  it("doesn't report or undo a mute the app made itself", async () => {
+    render()
+    const { silence } = await import('../utils/leader')
+    silence(media as unknown as HTMLMediaElement)
+    settle()
+    act(() => media.emit('pause'))
+    expect(lastReport()[1]).toMatchObject({ muted: false })
+    send({ type: 'volume', volume: 0.4 })
+    expect(media.muted).toBe(true)
+  })
+
   it('stays muted while a tap is still needed', () => {
     render()
     media.muted = true
@@ -236,6 +248,7 @@ describe('a load on the open page', () => {
 
   it('stays paused when asked to', () => {
     render()
+    media.paused = false
     send({ type: 'load', video, position: 30, play: false })
     expect(media.currentTime).toBe(30)
     expect(media.play).not.toHaveBeenCalled()
@@ -339,6 +352,7 @@ describe('applyPendingLoad', () => {
 
   it('keeps the current position when it has none, and can stay paused', () => {
     render()
+    media.paused = false
     media.currentTime = 7
     pending('abc', null, false)
     act(() => bridge.applyPendingLoad())

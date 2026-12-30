@@ -3,6 +3,7 @@
  * page so that whatever looks for playing media there finds it.
  */
 import { wantsAudioPlaylist } from '../../../player/audioPlaylist'
+import { register, silence } from '../../../utils/leader'
 
 /** Safari's engine, which stops videos at a lock and plays the sound's playlist itself */
 export const isSafariEngine = () => wantsAudioPlaylist(document.createElement('video'))
@@ -15,10 +16,11 @@ export function lockedSound(): HTMLAudioElement {
     element = document.createElement('audio')
     element.preload = 'metadata'
     // Sound only while it leads: iPhone's lock screen never shows a muted element (#279)
-    element.muted = true
+    silence(element)
     element.setAttribute('data-video-sound', '')
   }
   if (!element.isConnected) document.body.appendChild(element)
+  register(element)
   return element
 }
 

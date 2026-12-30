@@ -83,7 +83,7 @@ export default function LocalPlayer() {
       </Link>
 
       {download.isAudioOnly ? (
-        <audio ref={mediaRef} src={src} controls autoPlay onError={onError} className="w-full" />
+        <audio ref={mediaRef} data-local-player src={src} controls autoPlay onError={onError} className="w-full" />
       ) : (
         <video
           ref={mediaRef}

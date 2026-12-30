@@ -179,7 +179,7 @@ export default function LockSoundTest() {
         <li>Unlock, come back here and answer the question.</li>
       </ol>
 
-      <video ref={videoRef} src="/dev-tests/lock-video.mp4" playsInline preload="auto" className="w-full rounded-lg bg-black"
+      <video ref={videoRef} data-dev-test src="/dev-tests/lock-video.mp4" playsInline preload="auto" className="w-full rounded-lg bg-black"
         data-testid="video"
         onPlay={() => note('video: play')} onPause={() => note('video: pause')} onPlaying={() => note('video: playing')} />
       {(['A', 'B'] as const).map(method => (

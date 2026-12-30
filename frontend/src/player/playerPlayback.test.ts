@@ -100,8 +100,9 @@ async function startPlaying(tracks: ReturnType<typeof ep>[], start = 0) {
   return a
 }
 
-// iPhone's lock screen shows the element last used during a tap, and a song starts only after its lookup (#279)
-describe('every tap that starts a song uses its element at once', () => {
+// Safari keeps one play or pause state for the whole page: a tap that only asks for another song leaves the
+// element alone, and utils/leader.ts sees to the lock screen once it plays (#279)
+describe('a tap that starts a song', () => {
   /** What the element is asked during [tap] itself, before anything asynchronous */
   function askedDuring(a: FakeAudio, tap: () => unknown) {
     const play = vi.spyOn(a, 'play'), pause = vi.spyOn(a, 'pause')
@@ -119,26 +120,26 @@ describe('every tap that starts a song uses its element at once', () => {
     ['next', () => p.next()],
     ['a song in the queue', () => p.jumpTo(1)],
     ['the playing one removed', () => p.removeFromQueue(0)],
-  ])('%s, while one plays: play(), without an event', async (_, tap) => {
+  ])('%s, while one plays: nothing is asked of it yet', async (_, tap) => {
     const a = await startPlaying([ep('a'), ep('b')])
-    expect(askedDuring(a, tap)).toMatchObject({ play: 1, events: 0 })
+    expect(askedDuring(a, tap)).toEqual({ play: 0, pause: 0, events: 0 })
     await flush()
   })
 
-  it('while paused: pause(), and what was wanted stays as it was', async () => {
+  it('while paused: no pause(), and it plays once loaded', async () => {
     const a = await startPlaying([ep('a'), ep('b')])
     await p.toggle()
-    expect(askedDuring(a, () => p.jumpTo(1))).toMatchObject({ play: 0, pause: 1, events: 0 })
+    expect(askedDuring(a, () => p.jumpTo(1))).toEqual({ play: 0, pause: 0, events: 0 })
     await flush()
     a.loaded(3600)
     await flush()
     expect(store.getState()).toMatchObject({ index: 1, playing: true })
   })
 
-  it('a paused song resumed: pause() first, then it plays', async () => {
+  it('a paused song resumed plays at once, without a pause() first', async () => {
     const a = await startPlaying([ep('a')])
     await p.toggle()
-    expect(askedDuring(a, () => p.toggle())).toEqual({ play: 1, pause: 1, events: 1 })
+    expect(askedDuring(a, () => p.toggle())).toEqual({ play: 1, pause: 0, events: 1 })
     await flush()
     expect(a.paused).toBe(false)
   })
@@ -151,6 +152,7 @@ describe("a song that starts leaves a locked video's silent sound alone", () => 
     const sound = Object.assign(new FakeAudio(), { paused, hasAttribute: (name: string) => name === 'data-video-sound' })
     vi.stubGlobal('document', { hidden: false, querySelectorAll: () => [sound], addEventListener() {} })
     const pause = vi.spyOn(sound, 'pause')
+    ;(await import('../utils/leader')).register(sound as unknown as HTMLMediaElement)
     await startPlaying([ep('a', 'music')])
     expect(store.getState().playing).toBe(true)
     expect(pause).toHaveBeenCalledTimes(calls)
@@ -1558,14 +1560,57 @@ describe.each(['music', 'podcast'] as const)('a pause always holds (#153): %s', 
 
   /** The app's own listener for any video starting */
   const videoStarts = () => {
-    class Video { constructor(readonly picture = false) {} hasAttribute() { return this.picture } }
+    class Video extends EventTarget {
+      paused = false
+      muted = false
+      isConnected = true
+      constructor(readonly picture = false) { super() }
+      hasAttribute(name: string) { return this.picture && name === 'data-episode-picture' }
+      pause() { this.paused = true }
+    }
     vi.stubGlobal('HTMLVideoElement', Video)
     vi.stubGlobal('window', { addEventListener() {} })
     let listener!: (e: { target: unknown }) => void
     vi.stubGlobal('document', { hidden: false, querySelectorAll: () => [], addEventListener: (name: string, l: typeof listener) => { if (name === 'play') listener = l } })
     p.initMusicPlayer()
-    return (picture = false) => listener({ target: new Video(picture) })
+    return Object.assign((picture = false) => listener({ target: new Video(picture) }),
+      { other: (target: unknown) => listener({ target }) })
   }
+
+  it("the Downloads page's own sound player takes over from the song", async () => {
+    const { leaderIs } = await import('../utils/leader')
+    const start = videoStarts()
+    const a = await startPlaying(list())
+    class Sound extends EventTarget {
+      paused = false
+      muted = false
+      isConnected = true
+      hasAttribute(name: string) { return name === 'data-local-player' }
+      pause() { this.paused = true }
+    }
+    vi.stubGlobal('HTMLAudioElement', Sound)
+    const local = new Sound()
+    start.other(local)
+    expect(a.paused).toBe(true)
+    expect(leaderIs(local as unknown as HTMLMediaElement)).toBe(true)
+  })
+
+  it.each<[string, () => unknown]>([
+    ['the sleep timer running out', () => vi.advanceTimersByTime(10 * 60_000)],
+    ['clearing the queue', () => p.clearQueue()],
+  ])('%s while a video plays leaves the page at playing', async (_, stop) => {
+    const session = { playbackState: 'none', setActionHandler() {}, setPositionState() {}, metadata: null }
+    vi.stubGlobal('navigator', { onLine: true, userAgent: 'test', mediaSession: session })
+    const start = videoStarts()
+    const a = await startPlaying(list())
+    p.startSleepTimer(10)
+    start()
+    expect(session.playbackState).toBe('playing')
+    const pause = vi.spyOn(a, 'pause')
+    stop()
+    expect(pause).not.toHaveBeenCalled()
+    expect(session.playbackState).toBe('playing')
+  })
 
   it('a page video starting while a track loads holds it back', async () => {
     const start = videoStarts()

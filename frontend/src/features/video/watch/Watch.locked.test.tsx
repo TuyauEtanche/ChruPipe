@@ -17,7 +17,7 @@ import { initMusicPlayer, toggle } from '../../../player/player'
 import { useMusicStore } from '../../../player/useMusicStore'
 import { useAppStore } from '../../../store/useAppStore'
 import { useConnectStore } from '../../../connect/useConnectStore'
-import { pauseOnPurpose } from '../../../utils/pauseOnPurpose'
+import { mutedByApp, stopPlaying } from '../../../utils/leader'
 import { unlockOnFirstTap } from './lockedSound'
 
 setupWatchHarness()
@@ -141,7 +141,7 @@ describe('locking the phone during a video', () => {
 
     it('paused by the viewer', async () => {
       await watching()
-      await act(async () => pauseOnPurpose(video()))
+      await act(async () => stopPlaying(video(), { meant: true }))
       await setHidden(true)
       await stays()
     })
@@ -403,7 +403,8 @@ describe('locking the phone during a video', () => {
       await settle()
       expect(sound().paused).toBe(true)
       expect(sound().muted).toBe(true)
-      expect(before.muted).toBe(false)
+      // Muted by the app until it plays again, never as the viewer's own mute
+      expect(!before.muted || mutedByApp(before)).toBe(true)
     })
 
     it('both when the page closes, with the position saved', async () => {

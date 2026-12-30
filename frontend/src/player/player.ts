@@ -28,7 +28,8 @@ import type { MusicTrack } from '../types'
 import { selectCurrentTrack, useMusicStore, type SidePanel } from './useMusicStore'
 import { clampVolume, nextPanel } from './desktop'
 import { musicLog } from './diagnostics'
-import { keepPaused, pauseOnPurpose as pauseMediaOnPurpose } from '../utils/pauseOnPurpose'
+import { keepPaused } from '../utils/pauseOnPurpose'
+import { clear, onStateSent, register, startPlaying, stopPlaying, tookOver, unlock } from '../utils/leader'
 import { savedSegments, savedSongFile } from '../offline/files'
 import { onSavedSongRemoved } from '../offline/removed'
 import {
@@ -191,14 +192,22 @@ function pauseDeliberately() {
   interruption = intentChanged(interruption)
   wantPlay = false
   if (!a.paused) pauseOnPurpose = true
-  a.pause()
+  stopPlaying(a, { meant: false })
 }
+
+/** Another player is about to start: also holds back sound still on its way (a lookup, a recovery) */
+function yieldToAnother() {
+  if (audio && (!audio.paused || loadingToken === loadToken || recoveryInFlight)) pauseDeliberately()
+}
+
+onStateSent(() => { if (audio && !videoHoldsLockScreen()) updatePositionState() })
 
 function el(): HTMLAudioElement {
   if (audio) return audio
   const a = new Audio()
   a.preload = 'auto'
   a.setAttribute('playsinline', '')
+  register(a, { onYield: yieldToAnother })
   for (const name of ['play', 'playing', 'pause', 'waiting', 'stalled', 'seeking', 'seeked', 'ended',
     'emptied', 'loadedmetadata', 'canplaythrough', 'abort'] as const) {
     a.addEventListener(name, () => musicLog(name, state(a)))
@@ -219,6 +228,7 @@ function el(): HTMLAudioElement {
   a.addEventListener('error', () => musicLog('error', { code: a.error?.code ?? '?', message: a.error?.message ?? '', ...state(a) }))
   a.addEventListener('play', () => {
     if (a.src === SILENT) return
+    tookOver(a) // a start from outside the app; after our own, nothing is left to do
     pauseOnPurpose = false
     // Started from outside the app. Not when a pause has already followed: this event arrives late.
     if (!a.paused) wantPlay = true
@@ -231,11 +241,9 @@ function el(): HTMLAudioElement {
       if (track) setMetadata(track)
     }
     registerLockScreenButtons()
-    // One thing at a time: pause any video that's playing, or a locked video's sound. That sound is marked even when
-    // it hasn't started, so that coming back doesn't start the video over the song.
-    document.querySelectorAll<HTMLMediaElement>('video:not([data-episode-picture]), audio[data-video-sound]').forEach(media => {
-      if (!media.paused) pauseMediaOnPurpose(media)
-      else if (media.hasAttribute('data-video-sound')) keepPaused(media)
+    // A locked video's sound that hasn't started is marked too, so coming back doesn't start the video over the song
+    document.querySelectorAll<HTMLMediaElement>('audio[data-video-sound]').forEach(media => {
+      if (media.paused) keepPaused(media)
     })
     updatePositionState()
   })
@@ -328,7 +336,7 @@ function startAgain() {
   if (streamMusic && downloaded.has(track.id)) { swapToMemory('not moving'); return }
   if (tried === 0) {
     pauseOnPurpose = true // not the system's pause
-    a.pause()
+    stopPlaying(a, { meant: false })
     set({ loading: true }) // the pause may have taken the circle away
     void tryPlay()
     watchMoving() // in case no 'playing' follows
@@ -358,19 +366,12 @@ function reloadSong(track: MusicTrack) {
 /** Call at the very start of a tap that should start sound (see the iPhone notes) */
 function prime() {
   const a = el()
-  if (!primed) {
-    primed = true
-    if (!a.src) {
-      a.src = SILENT
-      a.play().catch(() => {})
-    }
+  if (primed) return
+  primed = true
+  if (!a.src) {
+    a.src = SILENT
+    unlock(a)
   }
-  // iPhone's lock screen shows the element last used during a tap, playing or not. The song itself starts after
-  // its lookup, so after the tap: without this, a video tapped before it is shown, as paused (#279).
-  // Asking for what it already does changes nothing and sends no event.
-  if (!a.src || a.src === SILENT) return
-  if (a.paused) a.pause()
-  else void a.play().catch(() => {})
 }
 
 function onTimeUpdate() {
@@ -1051,7 +1052,7 @@ async function load(track: MusicTrack, play: boolean, startAt = 0, isRetry = fal
 
 async function tryPlay() {
   try {
-    await el().play()
+    await startPlaying(el())
   } catch (e) {
     musicLog('play refused', { name: (e as DOMException)?.name ?? '?', message: (e as Error)?.message ?? '', hidden: document.hidden })
     // iPhone: no tap behind this play; wait for one
@@ -1309,13 +1310,12 @@ export function initMusicPlayer() {
   // A video (or its sound, when locked) started playing: pause the music
   document.addEventListener('play', e => {
     const media = e.target
-    const isVideo = media instanceof HTMLVideoElement || (media instanceof HTMLAudioElement && media.hasAttribute('data-video-sound'))
-    // The episode's own muted picture is this player, not another one
-    if (!isVideo || media.hasAttribute('data-episode-picture')) return
+    const isVideo = media instanceof HTMLVideoElement || (media instanceof HTMLAudioElement
+      && (media.hasAttribute('data-video-sound') || media.hasAttribute('data-local-player')))
+    // The episode's own muted picture is this player, not another one; the dev test page runs by itself
+    if (!isVideo || media.hasAttribute('data-episode-picture') || media.hasAttribute('data-dev-test')) return
+    tookOver(media)
     holdLockScreen(media)
-    if (!audio) return
-    // Sound that is still on its way (a lookup, a recovery) is held back too
-    if (!audio.paused || loadingToken === loadToken || recoveryInFlight) pauseDeliberately()
   }, true)
   const session = (navigator as Navigator & { audioSession?: EventTarget }).audioSession
   // Safari has navigator.audioSession but may lack `state`/`statechange`: only listen when state is really there
@@ -1590,7 +1590,7 @@ function clearMediaSession() {
   try { ms.metadata = null } catch { /* ignore */ }
   registerLockScreenButtons() // no current track: every action is removed
   try { ms.setPositionState?.() } catch { /* ignore */ }
-  try { ms.playbackState = 'none' } catch { /* ignore */ }
+  clear()
 }
 
 export function seek(seconds: number) {

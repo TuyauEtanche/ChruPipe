@@ -35,7 +35,7 @@ import { chapterAt } from './chapters'
 import { SPONSOR_COLORS } from './SponsorBlockTrack'
 import { usePictureInPicture } from './usePictureInPicture'
 import { enterFullscreen, exitFullscreen, fractionAcross, isTurned, wantsSideways } from './rotateFullscreen'
-import { pauseOnPurpose } from '../../../utils/pauseOnPurpose'
+import { mutedByApp, startPlaying, stopPlaying, viewerOwnsMute } from '../../../utils/leader'
 
 type WebKitVideo = HTMLVideoElement & {
   webkitShowPlaybackTargetPicker?: () => void
@@ -119,7 +119,7 @@ export default function PlayerControls({
       setTime(video.currentTime)
       setDuration(Number.isFinite(video.duration) ? video.duration : 0)
       setRawDuration(video.duration)
-      setMuted(video.muted)
+      setMuted(video.muted && !mutedByApp(video))
       setVolume(video.volume)
       if (video.buffered.length) {
         // The buffered range containing the playhead (or the last one)
@@ -179,8 +179,8 @@ export default function PlayerControls({
   const togglePlay = useCallback(() => {
     const video = videoRef.current
     if (!video) return
-    if (video.paused || video.ended) void video.play().catch(() => {})
-    else pauseOnPurpose(video)
+    if (video.paused || video.ended) void startPlaying(video).catch(() => {})
+    else stopPlaying(video, { meant: true })
   }, [videoRef])
 
   const seekBy = useCallback((delta: number) => {
@@ -195,7 +195,9 @@ export default function PlayerControls({
   const toggleMute = useCallback(() => {
     const video = videoRef.current
     if (!video) return
-    video.muted = !video.muted
+    const muted = video.muted && !mutedByApp(video)
+    viewerOwnsMute(video)
+    video.muted = !muted
     if (!video.muted && video.volume === 0) video.volume = 0.5
   }, [videoRef])
 
@@ -482,6 +484,7 @@ export default function PlayerControls({
                 const video = videoRef.current
                 if (!video) return
                 video.volume = Number(e.target.value)
+                viewerOwnsMute(video)
                 video.muted = video.volume === 0
               }}
               aria-label="Volume"

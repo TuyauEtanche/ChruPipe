@@ -4,16 +4,8 @@
  */
 const meant = new WeakSet<HTMLMediaElement>()
 
-export function pauseOnPurpose(element: HTMLMediaElement) {
-  keepPaused(element)
-  element.pause()
-}
-
-/**
- * The same for an element that doesn't play. Without pause(): Safari keeps one play or pause state for the whole
- * page, and pause() sets it even on an element that is paused already, while another one plays (#279).
- */
 export function keepPaused(element: HTMLMediaElement) {
+  if (meant.has(element)) return
   meant.add(element)
   element.addEventListener('play', () => meant.delete(element), { once: true })
 }

@@ -1,0 +1,15 @@
+{
+  "what": "The players called directly, as native controls would",
+  "steps": [
+    {"open": "/music/liked", "ms": 2200},
+    {"js": "__ids()", "ms": 100},
+    {"name": "song", "js": "document.querySelector('#r0').click()", "ms": 5000, "expect": "sound"},
+    {"name": "video opens", "js": "__go('/watch?url='+encodeURIComponent('https://www.youtube.com/watch?v=vidA'))", "ms": 2200},
+    {"name": "video, tapped Play", "js": "document.querySelector('video').play()", "ms": 3500, "expect": "sound"},
+    {"name": "locked: sound leads", "js": "__later(__lock)", "ms": 5500, "expect": "sound"},
+    {"name": "back: video again", "js": "__later(__unlock)", "ms": 4000},
+    {"name": "song resumed over video", "js": "document.querySelector('video').play();window.__song.play()", "ms": 3500, "expect": "sound"},
+    {"name": "video resumed over song", "js": "document.querySelector('video').play()", "ms": 3500, "expect": "sound"},
+    {"name": "end", "js": "", "ms": 100}
+  ]
+}

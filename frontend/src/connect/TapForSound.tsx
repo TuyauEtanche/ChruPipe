@@ -1,4 +1,5 @@
 /** "Tap for sound" over the player when a video handed over from another device had to start muted */
+import { startPlaying, tookOver, viewerOwnsMute } from '../utils/leader'
 import { Volume2 } from 'lucide-react'
 import type { RefObject } from 'react'
 import { useConnectStore } from './useConnectStore'
@@ -12,9 +13,11 @@ export default function TapForSound({ videoRef }: { videoRef: RefObject<HTMLVide
         e.stopPropagation()
         const video = videoRef.current
         if (video) {
+          viewerOwnsMute(video)
           video.muted = false
           if (video.volume === 0) video.volume = 1
-          if (video.paused) video.play().catch(() => {})
+          if (video.paused) startPlaying(video).catch(() => {})
+          else tookOver(video)
         }
         useConnectStore.getState().setNeedsTapForSound(false)
       }}

@@ -5,7 +5,7 @@
  */
 import { musicLog } from './diagnostics'
 import { ALL_SESSION_ACTIONS, type SessionAction } from './mediaSessionPlan'
-import { pauseOnPurpose } from '../utils/pauseOnPurpose'
+import { onStateSent, startPlaying, stopPlaying } from '../utils/leader'
 
 export interface VideoInfo {
   title: string
@@ -20,8 +20,12 @@ const JUMP_S = 10
 
 let holder: HTMLMediaElement | null = null
 let onFree: (() => void) | null = null
+/** Sends the described video's position again */
+let shown: (() => void) | null = null
 
 const session = () => ('mediaSession' in navigator ? navigator.mediaSession : null)
+
+onStateSent(() => { if (holder) shown?.() })
 
 /** While true, the music player leaves the lock screen alone */
 export const videoHoldsLockScreen = () => holder !== null
@@ -51,6 +55,7 @@ export function holdLockScreen(video: HTMLMediaElement, info?: VideoInfo) {
   const ms = session()
   if (!ms) return
   holder = video
+  shown = info ? () => showVideoPosition(video, info) : null
   try {
     ms.metadata = info
       ? new MediaMetadata({ title: info.title, artist: info.artist, artwork: info.artworkUrl ? [{ src: info.artworkUrl }] : [] })
@@ -67,8 +72,8 @@ export function holdLockScreen(video: HTMLMediaElement, info?: VideoInfo) {
     video.currentTime = at
   }
   setHandlers({
-    play: () => { video.play().catch(() => {}) },
-    pause: () => pauseOnPurpose(video),
+    play: () => { startPlaying(video).catch(() => {}) },
+    pause: () => stopPlaying(video, { meant: true }),
     ...(info.live ? {} : {
       seekto: d => { if (d.seekTime != null) seekTo(d.seekTime) },
       seekforward: d => seekTo(video.currentTime + (d.seekOffset || JUMP_S)),
