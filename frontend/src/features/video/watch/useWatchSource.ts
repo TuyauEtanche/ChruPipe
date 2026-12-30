@@ -2,6 +2,7 @@
  * useWatchSource: what the watch page's <video> plays. The chosen stream and quality, the HLS player with its
  * recovery and fallbacks, the direct-link retry, Audio only, and the saved volume and speed.
  */
+import { startPlaying } from '../../../utils/leader'
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject, type RefObject } from 'react'
 import Hls from 'hls.js'
 import { useAppStore } from '../../../store/useAppStore'
@@ -73,7 +74,7 @@ function playAddress(video: HTMLVideoElement, url: string, start: boolean) {
   video.src = url
   // autoPlay would start it too, but only play() right after a tap lets iPhone start the videos after this one.
   // Not while another device plays: this page is about to become its remote, and starting here would take over.
-  if (start && !selectRemoteActive(useConnectStore.getState())) video.play().catch(startRefused)
+  if (start && !selectRemoteActive(useConnectStore.getState())) startPlaying(video).catch(startRefused)
   return () => {
     // Taken off the page: left as it is, so the position can still be saved
     if (!video.isConnected) return
@@ -360,7 +361,7 @@ export function useWatchSource({ videoRef, stream, contentKey, reloadNonce, show
 
     hls.on(Hls.Events.MANIFEST_PARSED, () => {
       if (soundPlaylist) { // one sound, no qualities to choose from
-        if (mayStart()) video.play().catch(startRefused)
+        if (mayStart()) startPlaying(video).catch(startRefused)
         return
       }
       updateAudioTracks(hls.audioTracks)
@@ -393,7 +394,7 @@ export function useWatchSource({ videoRef, stream, contentKey, reloadNonce, show
         }
       }
 
-      if (mayStart()) video.play().catch(startRefused)
+      if (mayStart()) startPlaying(video).catch(startRefused)
     })
     hls.on(Hls.Events.ERROR, (_event, data) => {
       if (!data.fatal) return

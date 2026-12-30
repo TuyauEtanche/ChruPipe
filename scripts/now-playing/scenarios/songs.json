@@ -1,0 +1,14 @@
+{
+  "what": "Songs: paused and resumed in the app and from the lock screen, next",
+  "steps": [
+    {"open": "/music/liked", "ms": 2500},
+    {"js": "__ids()", "ms": 100},
+    {"name": "first song", "js": "document.querySelector('#r0').click()", "ms": 6000, "expect": "sound"},
+    {"name": "pause", "js": "document.querySelector('[data-testid=mini-player] button[aria-label=Pause]').click()", "ms": 1200, "expect": "quiet-after"},
+    {"name": "play again", "js": "document.querySelector('[data-testid=mini-player] button[aria-label=Play]').click()", "ms": 4000, "expect": "sound"},
+    {"name": "second song", "js": "document.querySelector('#r2').click()", "ms": 6000, "expect": "sound"},
+    {"name": "lock screen pause", "js": "__h.pause({})", "ms": 1200},
+    {"name": "lock screen play", "js": "__h.play({})", "ms": 4000, "expect": "sound"},
+    {"name": "lock screen next", "js": "__h.nexttrack({})", "ms": 5000, "expect": "sound"}
+  ]
+}

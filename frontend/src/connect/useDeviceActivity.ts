@@ -3,6 +3,7 @@
  * offering it: the server leaves out one that has had no action and played
  * nothing for 2 hours.
  */
+import { mutedByApp } from '../utils/leader'
 import { useEffect } from 'react'
 import { connectApi } from '../api/client'
 import { anyActivity } from './registry'
@@ -15,7 +16,7 @@ const ACTIONS = ['pointerdown', 'keydown', 'wheel', 'touchstart'] as const
 function somethingPlaying(): boolean {
   if (anyActivity()) return true
   return Array.from(document.querySelectorAll<HTMLMediaElement>('video, audio'))
-    .some(element => !element.paused && !element.ended && !element.muted)
+    .some(element => !element.paused && !element.ended && !(element.muted && !mutedByApp(element)))
 }
 
 /** Watches for use of this device until the returned function is called */
