@@ -15,7 +15,7 @@ import type {
   SearchModel, PopularPage, VideoModel, StreamModel, ChannelModel, ChannelVideosPage, ChannelPlaylistsPage, YoutubePlaylistPage,
   CommentsModel, HistoryModel, WatchlistModel, PlaylistModel, PlaylistMembership, HiddenVideo,
   PlaylistWithVideos, SubscriptionModel, DownloadModel, ServiceInfo,
-  UserModel, AuthStatus, DownloadUsage,
+  UserModel, AuthStatus, TailscaleSettings, DownloadUsage,
   MusicSearchResult, MusicSearchType, MusicCollectionDetails, MusicTrack,
   MusicArtistPage, MusicPlaylistSummary, MusicPlaylistDetails, FollowedArtist, MusicCollection, MusicArtist,
 } from '../types'
@@ -92,6 +92,9 @@ export const authApi = {
   logout: () => api.post('/auth/logout'),
   changePassword: (currentPassword: string, newPassword: string) =>
     api.post('/auth/password', { currentPassword, newPassword }),
+  tailscaleSignIn: () => api.post<UserModel>('/auth/tailscale').then(r => r.data),
+  linkTailscale: (currentPassword: string) => api.post('/auth/tailscale/link', { currentPassword }),
+  unlinkTailscale: () => api.delete('/auth/tailscale/link'),
 }
 
 export const usersApi = {
@@ -102,6 +105,11 @@ export const usersApi = {
     api.put<UserModel>(`/users/${id}/downloads`, { canDownload, downloadQuotaMb }).then(r => r.data),
   setPassword: (id: number, password: string) => api.post(`/users/${id}/password`, { password }),
   delete: (id: number) => api.delete(`/users/${id}`),
+  tailscaleSettings: () => api.get<TailscaleSettings>('/users/tailscale-settings').then(r => r.data),
+  setTailscaleAutoCreate: (autoCreate: boolean) =>
+    api.put<TailscaleSettings>('/users/tailscale-settings', { autoCreate }).then(r => r.data),
+  setTailscaleLogins: (id: number, logins: string[]) =>
+    api.put<UserModel>(`/users/${id}/tailscale`, { logins }).then(r => r.data),
 }
 
 type JsonEnvelope<T> = {

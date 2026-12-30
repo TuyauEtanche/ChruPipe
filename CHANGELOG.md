@@ -6,6 +6,12 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.84.0 — 2026-12-30
+
+- Sign in with your Tailscale account (#290), where the server has it on:
+  you're signed in by yourself, can link or unlink your account under
+  Settings > Account, and admins can manage logins and automatic profiles.
+
 ## 2.83.0 — 2026-12-30
 
 - Server side of signing in with a Tailscale account (#290), off unless the

@@ -319,6 +319,10 @@ export interface UserModel {
   passwordChangeRequired: boolean  // must pick a new password before using the app
   /** Optional sides turned on (mode/sides); missing on a profile remembered from before */
   enabledSides?: string[]
+  /** False for a profile made by Tailscale sign-in that hasn't set a password */
+  hasPassword?: boolean
+  /** Only filled in the admin's list of profiles */
+  tailscaleLogins?: string[]
 }
 
 export interface DownloadUsage {
@@ -330,6 +334,21 @@ export interface DownloadUsage {
 export interface AuthStatus {
   needsSetup: boolean
   user: UserModel | null
+  /** Set when this request came in through Tailscale sign-in (#290) */
+  tailscale?: TailscaleStatus | null
+}
+
+export interface TailscaleStatus {
+  name: string
+  linked: boolean       // this Tailscale account opens a profile
+  canCreate: boolean    // signing in would make one
+  login?: string | null // only when signed in
+  linkedHere?: boolean  // it opens the signed-in profile
+}
+
+export interface TailscaleSettings {
+  serverEnabled: boolean
+  autoCreate: boolean
 }
 
 // ─────────────────────────────────────────────
