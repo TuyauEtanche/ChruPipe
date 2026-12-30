@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useRef, type RefObject } from 'react'
 import { connectApi } from '../api/client'
 import { useConnectStore } from './useConnectStore'
-import { mutedByApp, register, startPlaying, stopPlaying } from '../utils/leader'
+import { mutedByApp, startPlaying, stopPlaying } from '../utils/leader'
 import type { ConnectCommand, ConnectVideo } from './types'
 
 const REPORT_EVERY_MS = 5_000
@@ -104,12 +104,6 @@ export function usePlayerBridge({ videoRef, videoElementKey, video, captions, re
         })
     })
   }, [report])
-
-  // Native controls can start a player this app muted, which the phone may refuse to unmute
-  useEffect(() => {
-    const element = videoRef.current
-    if (element) register(element, { onBlocked: () => useConnectStore.getState().setNeedsTapForSound(true) })
-  }, [videoElementKey, videoRef])
 
   // Report on every change, and every 5 s while playing
   useEffect(() => {

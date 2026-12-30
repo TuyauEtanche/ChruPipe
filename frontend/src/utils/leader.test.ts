@@ -123,17 +123,17 @@ describe('only the leader is unmuted', () => {
     song.muted = true
     expect(leader.mutedByApp(song)).toBe(false)
   })
+})
 
-  it('reports a start the browser stopped by unmuting', async () => {
-    const song = player('song'), video = player('video')
-    const onBlocked = vi.fn()
-    leader.register(video, { onBlocked })
-    await leader.startPlaying(song)
-    leader.silence(video)
-    await video.play()
-    video.addEventListener('volumechange', () => { video.paused = true })
-    leader.tookOver(video)
-    expect(onBlocked).toHaveBeenCalled()
+describe('a meant pause', () => {
+  it('listens once, however often the same player is marked', async () => {
+    const song = player('song')
+    const add = vi.spyOn(song, 'addEventListener')
+    leader.register(song)
+    add.mockClear()
+    leader.stopPlaying(song, { meant: true })
+    leader.stopPlaying(song, { meant: true })
+    expect(add.mock.calls.filter(([name]) => name === 'play')).toHaveLength(1)
   })
 })
 

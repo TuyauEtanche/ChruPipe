@@ -12,8 +12,6 @@ import { keepPaused } from './pauseOnPurpose'
 interface Options {
   /** Runs before another player starts */
   onYield?: () => void
-  /** A start from outside the app was stopped by the browser when we unmuted it */
-  onBlocked?: () => void
 }
 
 const players = new Map<HTMLMediaElement, Options>()
@@ -118,8 +116,8 @@ export function tookOver(media: HTMLMediaElement) {
   // A late event: something else has stopped it since
   if (media.paused) return
   takeLead(media)
-  // iPhone pauses a player that is unmuted outside a tap
-  if (unmute(media) && media.paused) players.get(media)?.onBlocked?.()
+  // If iPhone pauses it for being unmuted outside a tap, its own Play button starts it with sound
+  unmute(media)
   sync()
 }
 

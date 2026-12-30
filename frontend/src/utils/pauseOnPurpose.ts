@@ -5,6 +5,7 @@
 const meant = new WeakSet<HTMLMediaElement>()
 
 export function keepPaused(element: HTMLMediaElement) {
+  if (meant.has(element)) return
   meant.add(element)
   element.addEventListener('play', () => meant.delete(element), { once: true })
 }
