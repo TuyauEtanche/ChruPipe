@@ -33,14 +33,14 @@ class StreamProxyStreamingTest {
         // the level production runs at (logback.xml: root INFO); at DEBUG/TRACE the Ktor client itself logs request URLs
         root.level = Level.INFO; root.addAppender(appender)
         val up = MediaUpstream()
-        // the upstream body breaks after 1000 bytes with a message that holds the signed link
+        // the upstream body breaks after 100 000 bytes with a message that holds the signed link
         val breaking = newProxyHttpClient(configure = { b ->
             b.addInterceptor { chain ->
                 val r = chain.proceed(chain.request())
                 val source = object : okio.Source {
-                    var first = true
+                    var left = 100_000L   // more than the 64 KB the engine collects before it sends a big answer's first bytes
                     override fun read(sink: okio.Buffer, byteCount: Long): Long {
-                        if (first) { first = false; sink.write(ByteArray(1000)); return 1000 }
+                        if (left > 0) { val n = minOf(left, byteCount, 8192L); left -= n; sink.write(ByteArray(n.toInt())); return n }
                         Thread.sleep(400)   // the first bytes are on their way to the browser before the break
                         throw java.io.IOException("synthetic break reading $secret user:pass@internal.host")
                     }
@@ -60,7 +60,7 @@ class StreamProxyStreamingTest {
             allowLoopbackProxy(client = breaking) {
                 val r = rawProxyGet(app, "http://127.0.0.1:${up.port}/ok?sig=SECRETSIG123", 10_000)
                 assertTrue(r.status.contains("200"), "${r.status} ended=${r.ended} wire=${r.everything.take(300)}")
-                assertTrue(r.bodyBytes in 1..1_000, "only what arrived before the break: ${r.bodyBytes}")
+                assertTrue(r.bodyBytes in 1..100_000, "only what arrived before the break: ${r.bodyBytes}")
                 assertTrue(r.ended == "eof" || r.ended.startsWith("io:"), "the transfer is visibly cut: ${r.ended}")
                 val seen = r.everything
                 for (leak in listOf("SECRETSIG", "TOPSECRET", "9.9.9.9", "synthetic", "internal.host", "cdn.example.test", "interrupted"))
