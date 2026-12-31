@@ -1,6 +1,8 @@
 package com.chrupipe.routes
 
+import com.chrupipe.database.repositories.TailscaleRepository
 import com.chrupipe.database.repositories.UserRepository
+import com.chrupipe.connect.PlaybackHub
 import com.chrupipe.models.*
 import io.ktor.http.*
 import io.ktor.server.application.*
@@ -19,7 +21,8 @@ import java.util.concurrent.ConcurrentHashMap
  *   POST /auth/setup           → create the first (admin) profile; only while none exist
  *   POST /auth/login           → sign in, sets the session cookie
  *   POST /auth/logout
- *   POST /auth/password        → change your own password
+ *   POST /auth/password        → change your own password (or set the first one)
+ *   POST /auth/tailscale…      → sign in with a Tailscale account, see TailscaleRoutes
  *   GET/POST /users, POST /users/{id}/password, DELETE /users/{id}   (admins)
  *
  * Everything else in the API is wrapped in [authenticated], which rejects
@@ -78,7 +81,7 @@ private const val LOCKOUT_MS = 5 * 60 * 1000L
  */
 private fun lockoutKey(username: String) = UserRepository.normalizeName(username.take(64))
 
-private fun isLockedOut(username: String): Boolean {
+internal fun isLockedOut(username: String): Boolean {
     val key = lockoutKey(username)
     val f = loginFailures[key] ?: return false
     if (System.currentTimeMillis() - f.since > LOCKOUT_MS) {
@@ -89,13 +92,30 @@ private fun isLockedOut(username: String): Boolean {
 }
 
 /** Counts a failed attempt; returns how many there have been in a row */
-private fun recordFailure(username: String): Int {
+internal fun recordFailure(username: String): Int {
     val now = System.currentTimeMillis()
     // Made-up names would otherwise pile up in memory forever
     if (loginFailures.size > 10_000) loginFailures.entries.removeIf { now - it.value.since > LOCKOUT_MS }
     return loginFailures.compute(lockoutKey(username)) { _, f ->
         if (f == null || now - f.since > LOCKOUT_MS) Failures(1, now) else f.copy(count = f.count + 1)
     }!!.count
+}
+
+internal fun clearFailures(username: String) {
+    loginFailures.remove(lockoutKey(username))
+}
+
+/**
+ * Checks a password against a profile's, taking as long whether or not the name exists
+ * or the profile has a password at all.
+ */
+internal suspend fun passwordMatches(username: String, password: String): Boolean {
+    if (password.length > MAX_PASSWORD_LENGTH) return false
+    val stored = UserRepository.findForLogin(username)?.second?.takeIf { it != UserRepository.NO_PASSWORD }
+    val matches = hashingSlots.withPermit {
+        UserRepository.verifyPassword(password, stored ?: dummyPasswordHash)
+    }
+    return matches && stored != null
 }
 
 // ── Sign-in log ─────────────────────────────────────────────
@@ -116,7 +136,7 @@ internal fun clientAddressForLog(forwardedFor: String?, realIp: String?, remote:
 internal fun safeForLog(value: String): String =
     value.take(64).map { if (it.isISOControl() || it == '"') '?' else it }.joinToString("")
 
-private fun ApplicationCall.logSignIn(event: String, username: String, extra: String = "") {
+internal fun ApplicationCall.logSignIn(event: String, username: String, extra: String = "") {
     val from = clientAddressForLog(
         request.header("X-Forwarded-For"), request.header("X-Real-IP"), request.local.remoteAddress,
     )
@@ -128,7 +148,7 @@ internal fun resetLoginFailures() = loginFailures.clear()
 
 private fun ApplicationCall.sessionToken(): String? = request.cookies[SESSION_COOKIE]
 
-private fun ApplicationCall.setSessionCookie(token: String) {
+internal fun ApplicationCall.setSessionCookie(token: String) {
     // Mark the cookie Secure (HTTPS only) whenever the page was loaded over
     // HTTPS, e.g. through Tailscale. Behind the proxies the backend itself
     // sees plain HTTP, so the browser's Origin header is the reliable signal.
@@ -154,8 +174,24 @@ private fun ApplicationCall.clearSessionCookie() {
     )
 }
 
-private fun ApplicationCall.currentUserOrNull(): UserModel? =
-    sessionToken()?.let { UserRepository.userForSession(it) }
+/**
+ * Who the request is signed in as. A session made through Tailscale only counts on a request
+ * carrying the same login, and isn't asked to change the profile's password.
+ */
+private fun ApplicationCall.currentUserOrNull(): UserModel? {
+    val token = sessionToken() ?: return null
+    val login = tailscaleIdentity()?.login
+    val user = UserRepository.userForSession(token, login) ?: return null
+    val viaTailscale = login != null && UserRepository.isTailscaleSession(token)
+    attributes.put(TailscaleSessionKey, viaTailscale)
+    return if (viaTailscale) user.copy(passwordChangeRequired = false) else user
+}
+
+private val TailscaleSessionKey = AttributeKey<Boolean>("ChruPipeTailscaleSession")
+
+/** Whether the signed-in request uses a session made through Tailscale */
+private val ApplicationCall.signedInViaTailscale: Boolean
+    get() = attributes.getOrNull(TailscaleSessionKey) == true
 
 /**
  * Cross-site request forgery guard. Every request that changes something
@@ -222,13 +258,17 @@ fun Route.adminOnly(build: Route.() -> Unit): Route {
 fun Route.authRoutes() {
     route("/auth") {
         get("/status") {
+            val user = call.currentUserOrNull()
             call.respond(
                 AuthStatus(
                     needsSetup = UserRepository.count() == 0L,
-                    user = call.currentUserOrNull()
+                    user = user,
+                    tailscale = call.tailscaleStatus(user)
                 )
             )
         }
+
+        tailscaleSignInRoutes()
 
         post("/setup") {
             val request = call.receive<CreateUserRequest>()
@@ -262,9 +302,7 @@ fun Route.authRoutes() {
                 return@post call.respond(HttpStatusCode.Unauthorized, mapOf("error" to "Wrong username or password"))
             }
             val found = UserRepository.findForLogin(request.username)
-            val passwordOk = hashingSlots.withPermit {
-                UserRepository.verifyPassword(request.password, found?.second ?: dummyPasswordHash)
-            }
+            val passwordOk = passwordMatches(request.username, request.password)
             if (found == null || !passwordOk) {
                 val count = recordFailure(request.username)
                 val reason = if (found == null) " (no such profile)" else ""
@@ -289,16 +327,21 @@ fun Route.authRoutes() {
         }
 
         authenticated {
+            tailscaleLinkRoutes()
+
             post("/password") {
                 val request = call.receive<ChangePasswordRequest>()
+                // A profile made by Tailscale sign-in has no password yet: it sets its first one
+                // without a current one, but only from a Tailscale session
+                val first = !call.user.hasPassword && call.signedInViaTailscale
                 val found = UserRepository.findForLogin(call.user.username)
-                if (found == null || !UserRepository.verifyPassword(request.currentPassword, found.second)) {
+                if (!first && (found == null || !UserRepository.verifyPassword(request.currentPassword, found.second))) {
                     return@post call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Current password is wrong"))
                 }
                 passwordProblem(request.newPassword, call.user.username)?.let {
                     return@post call.respond(HttpStatusCode.BadRequest, mapOf("error" to it))
                 }
-                if (request.newPassword == request.currentPassword) {
+                if (!first && request.newPassword == request.currentPassword) {
                     return@post call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Choose a different password from your current one"))
                 }
                 UserRepository.setPassword(call.userId, request.newPassword, mustChange = false)
@@ -319,7 +362,12 @@ fun Route.authRoutes() {
                 }
             }
 
-            get { call.respond(UserRepository.getAll()) }
+            get {
+                val logins = TailscaleRepository.allLogins()
+                call.respond(UserRepository.getAll().map { it.copy(tailscaleLogins = logins[it.id].orEmpty()) })
+            }
+
+            tailscaleAdminRoutes()
 
             post {
                 val request = call.receive<CreateUserRequest>()
@@ -379,6 +427,8 @@ fun Route.authRoutes() {
                 }
                 UserRepository.getById(id) ?: return@delete call.respond(HttpStatusCode.NotFound)
                 UserRepository.delete(id)
+                // After the delete's transaction: the hub reads the database while holding its own lock
+                PlaybackHub.forget(id)
                 call.respond(HttpStatusCode.NoContent)
             }
         }

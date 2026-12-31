@@ -1,7 +1,8 @@
 package com.chrupipe.podcast
 
 import com.chrupipe.NewPipeDownloader
-import com.chrupipe.services.podcast.*
+import com.chrupipe.features.podcast.source.*
+import com.chrupipe.services.youtube.*
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.*

@@ -82,8 +82,8 @@ for (const [label, vp, touch] of [['desktop 1280x800', { width: 1280, height: 80
   check('no horizontal overflow', !(await overflow(page)))
 
   // header Play / Shuffle follow what is shown
-  const queueNow = () => page.evaluate(async () => { const { useMusicStore } = await import('/src/music/useMusicStore.ts'); const x = useMusicStore.getState(); return { titles: x.queue.map(t => t.title), index: x.index } })
-  const stopAll = () => page.evaluate(async () => { const m = await import('/src/music/player.ts'); m.clearQueue() })
+  const queueNow = () => page.evaluate(async () => { const { useMusicStore } = await import('/src/player/useMusicStore.ts'); const x = useMusicStore.getState(); return { titles: x.queue.map(t => t.title), index: x.index } })
+  const stopAll = () => page.evaluate(async () => { const m = await import('/src/player/player.ts'); m.clearQueue() })
   const play = () => page.getByRole('button', { name: 'Play', exact: true }).first()
   const shuffle = () => page.getByRole('button', { name: 'Shuffle', exact: true }).first()
   await play().click()
@@ -150,7 +150,7 @@ for (const [label, vp, touch] of [['desktop 1280x800', { width: 1280, height: 80
   await page.goto(APP + '/music/playlist/7', { waitUntil: 'networkidle' })
   await page.getByLabel('Sort this playlist').selectOption('title')
   await page.locator('[data-testid=track-row] button').filter({ hasText: 'Banana' }).first().click()
-  const q = await until(async () => page.evaluate(async () => { const { useMusicStore } = await import('/src/music/useMusicStore.ts'); const s = useMusicStore.getState(); return s.queue.length ? { titles: s.queue.map(t => t.title), index: s.index } : null }), 5000)
+  const q = await until(async () => page.evaluate(async () => { const { useMusicStore } = await import('/src/player/useMusicStore.ts'); const s = useMusicStore.getState(); return s.queue.length ? { titles: s.queue.map(t => t.title), index: s.index } : null }), 5000)
   check('playing from a sorted list queues what you see, from the tapped song', q && eq(q.titles, ['Apple Pie', 'apple tree', 'Banana', 'Mango', 'Zebra Song']) && q.index === 2, JSON.stringify(q))
   if (touch) {
     check('mini-player shows the song', (await page.getByTestId('mini-player').getByText('Banana').count()) > 0)
@@ -159,7 +159,7 @@ for (const [label, vp, touch] of [['desktop 1280x800', { width: 1280, height: 80
     await page.getByRole('button', { name: 'Show the queue' }).click()
     check('Now Playing queue lists the upcoming songs', (await page.getByText('Mango').count()) > 0 && (await page.getByText('Zebra Song').count()) > 0)
   } else {
-    await page.evaluate(async () => { const m = await import('/src/music/player.ts'); m.showPanel('queue') })
+    await page.evaluate(async () => { const m = await import('/src/player/player.ts'); m.showPanel('queue') })
     const panel = page.locator('aside[aria-label="Queue"]')
     check('desktop queue panel lists the upcoming songs', (await panel.getByText('Mango').count()) > 0 && (await panel.getByText('Zebra Song').count()) > 0)
     check('desktop player bar shows the song', (await page.getByText('Banana').count()) > 0)

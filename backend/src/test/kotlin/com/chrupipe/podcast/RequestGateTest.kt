@@ -1,6 +1,6 @@
 package com.chrupipe.podcast
 
-import com.chrupipe.services.podcast.*
+import com.chrupipe.services.youtube.*
 import kotlinx.coroutines.*
 import java.util.Collections
 import java.util.concurrent.atomic.AtomicInteger

@@ -9,11 +9,46 @@
 
 package com.chrupipe.plugins
 
+import com.chrupipe.features.archive.archiveHlsRoutes
+import com.chrupipe.features.archive.archiveRoutes
+import com.chrupipe.features.devtests.DevTestStore
+import com.chrupipe.features.devtests.devTestRoutes
+import com.chrupipe.features.devtests.devTestsFromEnvironment
+import com.chrupipe.features.download.downloadRoutes
+import com.chrupipe.features.podcast.podcastRoutes
+import com.chrupipe.connect.connectRoutes
+import com.chrupipe.connect.syncedValuesRoutes
 import com.chrupipe.routes.*
+import com.chrupipe.util.Sides
 import io.ktor.server.application.*
 import io.ktor.server.routing.*
+import java.io.File
+import com.chrupipe.features.music.musicRoutes
+import com.chrupipe.features.library.historyRoutes
+import com.chrupipe.features.library.playlistRoutes
+import com.chrupipe.features.library.watchlistRoutes
+import com.chrupipe.features.subscription.feedRoutes
+import com.chrupipe.features.subscription.subscriptionRoutes
+import com.chrupipe.features.search.searchRoutes
+import com.chrupipe.features.video.channelRoutes
+import com.chrupipe.features.video.commentRoutes
+import com.chrupipe.features.video.hiddenVideoRoutes
+import com.chrupipe.features.video.playlistContextRoutes
+import com.chrupipe.features.video.queueRoutes
+import com.chrupipe.features.video.servicesRoutes
+import com.chrupipe.features.video.streamRoutes
+import com.chrupipe.features.video.trendingRoutes
+import com.chrupipe.features.video.youtubePlaylistRoutes
 
-fun Application.configureRouting() {
+/**
+ * @param devTests where the development copy keeps test results; null leaves those routes out
+ * @param tailscaleSignIn whether to read Tailscale's identity headers (`TAILSCALE_SIGN_IN=on`)
+ */
+fun Application.configureRouting(
+    devTests: (() -> File)? = devTestsFromEnvironment(),
+    tailscaleSignIn: Boolean = System.getenv("TAILSCALE_SIGN_IN") == "on",
+) {
+    attributes.put(TailscaleSignInKey, tailscaleSignIn)
     routing {
         // Refuse state-changing requests that didn't come from the app itself
         requireCsrfHeader()
@@ -45,6 +80,7 @@ fun Application.configureRouting() {
 
             // Local database routes (each user's own data)
             historyRoutes()      // GET/POST/DELETE /history
+            hiddenVideoRoutes()  // /videos/hidden — hidden from suggestions
             watchlistRoutes()    // GET/POST/DELETE /watchlist
             playlistRoutes()     // GET/POST/DELETE /playlists
             subscriptionRoutes() // GET/POST/DELETE /subscriptions
@@ -53,10 +89,15 @@ fun Application.configureRouting() {
             downloadRoutes()     // GET/POST/DELETE /downloads
             storageSettingsRoutes()   // GET/POST /settings/storage
             connectRoutes()      // /connect — control playback across devices
+            syncedValuesRoutes() // /synced — small settings that follow the profile
             queueRoutes()        // /queue — each profile's Up next
             playlistContextRoutes() // /playlist-context/{id} — Play all's order, so another device can carry on
-            archiveRoutes()      // /archive — streamer VOD archives
+            profileSideRoutes()  // PUT /profile/sides/{id} — turn an optional side on or off
+            sideEnabled(Sides.ARCHIVE) {
+                archiveRoutes()  // /archive — streamer VOD archives, only for profiles that turned it on
+            }
             pairingApproveRoutes() // POST /pair/approve — sign a TV or console in by its code
+            if (devTests != null) devTestRoutes(DevTestStore(devTests)) // /dev-tests — Dev only
         }
     }
 }

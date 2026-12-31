@@ -1,7 +1,7 @@
 package com.chrupipe.podcast
 
 import com.chrupipe.*
-import com.chrupipe.database.repositories.PodcastUserStateRepository
+import com.chrupipe.features.podcast.repository.PodcastUserStateRepository
 import io.ktor.client.HttpClient
 import io.ktor.client.request.*
 import io.ktor.client.statement.*
@@ -288,16 +288,16 @@ class UserStateRoutesTest {
     @Test
     fun `episode lists show when the server first saw an episode, and no date when none could be read`() {
         val source = ListSource(5)
-        val r = com.chrupipe.services.podcast.PodcastRefresher(
-            source = { source }, gate = com.chrupipe.services.podcast.RequestGate(minGapMs = 0),
-            limits = com.chrupipe.services.podcast.WalkLimits(retryDelayMs = 5), startupDelayMs = 0,
+        val r = com.chrupipe.features.podcast.source.PodcastRefresher(
+            source = { source }, gate = com.chrupipe.services.youtube.RequestGate(minGapMs = 0),
+            limits = com.chrupipe.features.podcast.source.WalkLimits(retryDelayMs = 5), startupDelayMs = 0,
         )
-        com.chrupipe.services.podcast.PodcastRefresh.override = r
+        com.chrupipe.features.podcast.source.PodcastRefresh.override = r
         try {
             withApi {
                 val (me, _) = ownerAndKid()
-                val show = com.chrupipe.database.repositories.PodcastCatalogRepository.upsertFlagged(
-                    com.chrupipe.services.podcast.ParsedLockup(com.chrupipe.services.podcast.LockupType.PODCAST, null, Fixtures.SOLVED, "S", "P", "", "", "", null)).id
+                val show = com.chrupipe.features.podcast.repository.PodcastCatalogRepository.upsertFlagged(
+                    com.chrupipe.features.podcast.source.ParsedLockup(com.chrupipe.features.podcast.source.LockupType.PODCAST, null, Fixtures.SOLVED, "S", "P", "", "", "", null)).id
                 me.postJson("/podcasts/subscriptions", """{"showId":$show}""")
                 r.processAll()
                 val episodes = me.get("/podcasts/shows/$show/episodes").json().jsonObject["episodes"]!!.jsonArray
@@ -307,7 +307,7 @@ class UserStateRoutesTest {
                 assertTrue(episodes.all { (it.jsonObject["publishedAt"] ?: kotlinx.serialization.json.JsonNull) is kotlinx.serialization.json.JsonNull })
             }
         } finally {
-            com.chrupipe.services.podcast.PodcastRefresh.override = null
+            com.chrupipe.features.podcast.source.PodcastRefresh.override = null
         }
     }
 }

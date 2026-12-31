@@ -20,7 +20,13 @@ data class PairStartResponse(val pairId: String, val code: String, val expiresIn
 data class PairPollRequest(val pairId: String)
 
 @Serializable
-data class PairPollResponse(val status: String, val token: String? = null, val user: UserModel? = null)
+data class PairPollResponse(
+    val status: String,
+    val token: String? = null,
+    val user: UserModel? = null,
+    /** The cookie to send the token in: servers can name it themselves (SESSION_COOKIE_NAME), as Dev does */
+    val cookieName: String? = null,
+)
 
 @Serializable
 data class PairApproveRequest(val code: String)
@@ -28,7 +34,7 @@ data class PairApproveRequest(val code: String)
 /**
  * Pairing a TV or console by code (see [PairingHub]):
  *   POST /auth/pair/start  { deviceName }  → { pairId, code, expiresIn }   (the device; no session)
- *   POST /auth/pair/poll   { pairId }      → { status: waiting | approved (+ token, user) | expired }
+ *   POST /auth/pair/poll   { pairId }      → { status: waiting | approved (+ token, user, cookieName) | expired }
  *   POST /pair/approve     { code }        → { deviceName }               (you, signed in)
  */
 fun Route.pairingDeviceRoutes() {
@@ -45,7 +51,7 @@ fun Route.pairingDeviceRoutes() {
                 PairingHub.PollResult.Waiting -> call.respond(PairPollResponse("waiting"))
                 PairingHub.PollResult.Expired -> call.respond(HttpStatusCode.Gone, PairPollResponse("expired"))
                 is PairingHub.PollResult.Approved ->
-                    call.respond(PairPollResponse("approved", result.token, UserRepository.getById(result.userId)))
+                    call.respond(PairPollResponse("approved", result.token, UserRepository.getById(result.userId), SESSION_COOKIE))
             }
         }
     }

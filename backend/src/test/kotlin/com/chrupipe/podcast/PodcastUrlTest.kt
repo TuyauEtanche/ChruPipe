@@ -1,7 +1,7 @@
 package com.chrupipe.podcast
 
-import com.chrupipe.services.podcast.PodcastUrl
-import com.chrupipe.services.podcast.PodcastUrlTarget.*
+import com.chrupipe.features.podcast.source.PodcastUrl
+import com.chrupipe.features.podcast.source.PodcastUrlTarget.*
 import kotlin.test.*
 
 class PodcastUrlTest {

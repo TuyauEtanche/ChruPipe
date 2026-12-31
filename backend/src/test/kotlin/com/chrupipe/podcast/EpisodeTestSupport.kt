@@ -1,6 +1,7 @@
 package com.chrupipe.podcast
 
-import com.chrupipe.services.podcast.*
+import com.chrupipe.features.podcast.source.*
+import com.chrupipe.services.youtube.*
 
 /** Hand-built episode pages and sources for walker, refresher and route tests (synthetic, never from YouTube) */
 object Eps {

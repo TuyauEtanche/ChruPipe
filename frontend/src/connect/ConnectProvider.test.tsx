@@ -1,0 +1,75 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { act } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import ConnectProvider from './ConnectProvider'
+import { libraryNotices } from './libraryNotices'
+import { onSnapshot } from './registry'
+import { useConnectStore } from './useConnectStore'
+
+vi.mock('./useDeviceActivity', () => ({ useDeviceActivity: () => {} }))
+vi.mock('./syncedValues', () => ({ syncedValues: { noticed: vi.fn() } }))
+
+class FakeEventSource {
+  static CLOSED = 2
+  static last: FakeEventSource
+  readyState = 0
+  onopen?: () => void
+  listeners: Record<string, (event: { data: string }) => void> = {}
+  constructor(public url: string) { FakeEventSource.last = this }
+  addEventListener(type: string, listener: (event: { data: string }) => void) { this.listeners[type] = listener }
+  close() {}
+  emit(type: string, data: unknown) { this.listeners[type]({ data: JSON.stringify(data) }) }
+}
+
+let root: Root
+
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+
+beforeEach(() => {
+  vi.stubGlobal('EventSource', FakeEventSource)
+  root = createRoot(document.createElement('div'))
+})
+
+afterEach(() => {
+  act(() => root.unmount())
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+const library = { start: 1, topics: {} }
+const snapshot = { devices: [], activeDeviceId: null, state: null, serverTime: 1, queue: [], library }
+
+describe('ConnectProvider with remote playback off', () => {
+  it('stays connected, hidden, for the queue and library only', () => {
+    useConnectStore.setState({ enabled: false, connected: false })
+    const noticed = vi.spyOn(libraryNotices, 'noticed')
+    const published = vi.fn()
+    const undo = onSnapshot(published)
+    const player = vi.fn()
+    useConnectStore.getState().setPlayer(player)
+    const applySnapshot = vi.spyOn(useConnectStore.getState(), 'applySnapshot')
+    act(() => root.render(<ConnectProvider />))
+
+    const source = FakeEventSource.last
+    expect(source.url).toContain('playback=off')
+    act(() => {
+      source.onopen?.()
+      source.emit('snapshot', snapshot)
+      source.emit('command', { type: 'pause' })
+    })
+    expect(noticed).toHaveBeenCalledWith(library)
+    expect(published).toHaveBeenCalled()
+    expect(player).not.toHaveBeenCalled()
+    expect(applySnapshot).not.toHaveBeenCalled()
+    expect(useConnectStore.getState().connected).toBe(false)
+    undo()
+    useConnectStore.getState().setPlayer(null)
+  })
+
+  it('connects without the parameter when it is on', () => {
+    useConnectStore.setState({ enabled: true })
+    act(() => root.render(<ConnectProvider />))
+    expect(FakeEventSource.last.url).not.toContain('playback=')
+  })
+})

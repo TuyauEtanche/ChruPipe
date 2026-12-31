@@ -21,11 +21,11 @@ describe('apiErrorMessage', () => {
     expect(apiErrorMessage({ response: { status: 400, data: { error: 'y'.repeat(500) } } }, 'Nope')).toBe('Nope')
   })
 
-  it("says it can't reach ChruPipe for network errors and 502, 503 and 504", () => {
-    expect(apiErrorMessage(new Error('Network Error'))).toBe("Can't reach ChruPipe right now.")
-    expect(apiErrorMessage({ code: 'ERR_NETWORK' }, 'Nope')).toBe("Can't reach ChruPipe right now.")
+  it("says it can't reach StaveCast for network errors and 502, 503 and 504", () => {
+    expect(apiErrorMessage(new Error('Network Error'))).toBe("Can't reach StaveCast right now.")
+    expect(apiErrorMessage({ code: 'ERR_NETWORK' }, 'Nope')).toBe("Can't reach StaveCast right now.")
     for (const status of [502, 503, 504]) {
-      expect(apiErrorMessage({ response: { status, data: '<html>nginx</html>' } }, 'Nope')).toBe("Can't reach ChruPipe right now.")
+      expect(apiErrorMessage({ response: { status, data: '<html>nginx</html>' } }, 'Nope')).toBe("Can't reach StaveCast right now.")
     }
     expect(isUnreachable({ response: { status: 500 } })).toBe(false)
     expect(isUnreachable({ response: { status: 404, data: 'x' } })).toBe(false)
@@ -34,7 +34,7 @@ describe('apiErrorMessage', () => {
 
 describe('videoUnavailableReason', () => {
   it("gives the server's reason for a restricted video", () => {
-    const message = "This video is only for members of its channel, so ChruPipe can't play it."
+    const message = "This video is only for members of its channel, so StaveCast can't play it."
     expect(videoUnavailableReason({ response: { status: 400, data: { error: 'video_unavailable', message } } })).toBe(message)
   })
 

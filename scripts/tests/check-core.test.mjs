@@ -23,11 +23,11 @@ test('podcast subset only when every change is under backend/src/test/**/podcast
   assert.deepEqual(ids(p), ['be-podcast']);
 });
 test('any backend/src/main change -> full backend, even in a podcast package', () => {
-  assert.deepEqual(ids(planFromChanges(ch('backend/src/main/kotlin/com/chrupipe/services/podcast/RequestGate.kt'))), ['be-full']);
+  assert.deepEqual(ids(planFromChanges(ch('backend/src/main/kotlin/com/chrupipe/services/youtube/RequestGate.kt'))), ['be-full']);
   assert.deepEqual(ids(planFromChanges(ch('backend/src/main/kotlin/com/chrupipe/podcast/X.kt'))), ['be-full']);
 });
 test('podcast test + main change -> full backend', () => {
-  const p = planFromChanges(ch('backend/src/test/kotlin/com/chrupipe/podcast/YTest.kt', 'backend/src/main/kotlin/com/chrupipe/services/podcast/RequestGate.kt'));
+  const p = planFromChanges(ch('backend/src/test/kotlin/com/chrupipe/podcast/YTest.kt', 'backend/src/main/kotlin/com/chrupipe/services/youtube/RequestGate.kt'));
   assert.deepEqual(ids(p), ['be-full']);
 });
 test('non-podcast backend test -> full backend', () => {
@@ -41,6 +41,9 @@ test('deploy, ci scripts, scripts mapping', () => {
   assert.deepEqual(ids(planFromChanges(ch('deploy/chrupipe-webhook.py'))), ['deploy-bashn', 'deploy-py', 'deploy-sh']);
   assert.deepEqual(ids(planFromChanges(ch('.github/scripts/branch-cleanup.sh'))), ['ci-cleanup']);
   assert.deepEqual(ids(planFromChanges(ch('scripts/check.mjs'))), ['scripts-test']);
+});
+test('e2e/ has no suite of its own, like screenshots/', () => {
+  assert.equal(planFromChanges(ch('e2e/tests/pages.spec.ts', 'e2e/package.json')).suites.size, 0);
 });
 test('docs-only change runs nothing', () => {
   assert.equal(planFromChanges(ch('docs/X.md', 'README.md', '.claude/rules/a.md', 'CLAUDE.md')).suites.size, 0);

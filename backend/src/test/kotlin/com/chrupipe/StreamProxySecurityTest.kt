@@ -17,7 +17,7 @@ import com.chrupipe.routes.proxyAddressAllowed
 import com.chrupipe.routes.proxyCalls
 import com.chrupipe.routes.proxyResolveHost
 import com.chrupipe.routes.proxyUrlGuard
-import com.chrupipe.services.ExtractorService
+import com.chrupipe.services.youtube.VideoLookup
 import com.sun.net.httpserver.HttpsConfigurator
 import com.sun.net.httpserver.HttpsServer
 import io.ktor.client.HttpClient
@@ -634,10 +634,10 @@ class StreamProxySecurityTest {
                     val link = "http://127.0.0.1:${up.port}/gone410?expire=${System.currentTimeMillis() / 1000 + 3600}"
                     val model = StreamModel(id = "v2", title = "t", uploader = "u", duration = 10, subtitles = emptyList(), relatedVideos = emptyList(),
                         videoStreams = emptyList(), audioStreams = listOf(StreamUrl(url = link, quality = "128kbps", format = "M4A", isVideoOnly = false)))
-                    ExtractorService.streamCache.clear()
-                    ExtractorService.streamCache.put("https://www.youtube.com/watch?v=v2", model)
+                    VideoLookup.streamCache.clear()
+                    VideoLookup.streamCache.put("https://www.youtube.com/watch?v=v2", model)
                     assertEquals(HttpStatusCode.Gone, signedIn().get(proxied(link)).status, "the status is passed on so the player asks for a fresh link")
-                    assertNull(ExtractorService.streamCache.get("https://www.youtube.com/watch?v=v2"))
+                    assertNull(VideoLookup.streamCache.get("https://www.youtube.com/watch?v=v2"))
                 }
             }
         } finally { up.stop() }

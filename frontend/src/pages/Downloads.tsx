@@ -110,7 +110,7 @@ export default function Downloads() {
 
   if (!user.canDownload) return (
     <EmptyState icon="💾" title="Downloads are off for your profile"
-      subtitle="Ask whoever runs this ChruPipe server to turn them on in Settings → Profiles." />
+      subtitle="Ask whoever runs this StaveCast server to turn them on in Settings → Profiles." />
   )
   if (isLoading) return <LoadingSpinner />
   if (!data?.length) return (

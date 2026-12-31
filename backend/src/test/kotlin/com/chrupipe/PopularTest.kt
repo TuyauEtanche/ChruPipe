@@ -1,7 +1,7 @@
 package com.chrupipe
 
 import com.chrupipe.models.VideoModel
-import com.chrupipe.util.Popular
+import com.chrupipe.features.video.Popular
 import io.ktor.client.request.*
 import io.ktor.client.statement.*
 import io.ktor.http.*

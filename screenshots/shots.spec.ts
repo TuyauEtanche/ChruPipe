@@ -75,7 +75,7 @@ test('menu and version check', async ({ page }) => {
   await closeup(page, version, '09b-version-up-to-date')
 })
 
-test('switching between ChruPipe and ChruPipe Music', async ({ page }) => {
+test('switching between StaveCast and StaveCast Music', async ({ page }) => {
   await mockApi(page)
   await page.goto('/')
   // The Videos | Music switch is in the top bar, on every screen
@@ -120,7 +120,7 @@ test('profile menu on both sides', async ({ page }) => {
 test('update banner', async ({ page }) => {
   await mockApi(page, { deployedBuild: 'fffffff' })
   await page.goto('/')
-  await expect(page.getByText('ChruPipe v9.9.9 is available')).toBeVisible()
+  await expect(page.getByText('StaveCast v9.9.9 is available')).toBeVisible()
   await shot(page, '10-update-banner')
 
   await page.getByRole('button', { name: 'Dismiss' }).click()

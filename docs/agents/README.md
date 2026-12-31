@@ -53,3 +53,7 @@ Naming caution: in `docs/agents/`, `M1`-`M5.5` are **agent-coordination mileston
 | [0011](decisions/0011-chatgpt-suspended.md) | ChatGPT is suspended from the process until the owner says otherwise | Approved 2026-12-21 (issue #4) |
 | [0012](decisions/0012-native-issue-auto-close.md) | PRs use `Closes #N`; merging into `main` closes the issue (`Refs #N` for partial work) | Approved 2026-12-21 (issue #4) |
 | [0013](decisions/0013-sonnet-opus-5-6.md) | New sessions use Sonnet 5.6 and Opus 5.6; roles unchanged | Approved 2026-12-23 |
+| [0014](decisions/0014-podcast-publisher-audio.md) | Podcasts may play the publisher's audio for episodes that aren't on YouTube, clearly marked (narrows D1 for podcasts only) | Approved 2026-12-24 (issue #157) |
+| [0016](decisions/0016-new-packages.md) | New packages: test and build tools need an Opus review; packages in the app or on the server need the owner's OK | Approved 2026-12-25 (issue #224) |
+| [0017](decisions/0017-default-issue-labels.md) | Issue labels go back to GitHub's defaults; priority and status move into the issue body | Approved 2026-12-25 (issue #231) |
+| [0018](decisions/0018-connect-songs-and-episodes.md) | Connect covers songs and podcast episodes, and the user chooses what happens when two devices play (resolves O7) | Approved 2026-12-25 (issue #162) |

@@ -2,12 +2,16 @@
 import { MonitorSpeaker, Smartphone } from 'lucide-react'
 import { connectApi } from '../api/client'
 import { useConnectStore } from './useConnectStore'
-import RemoteControls from './RemoteControls'
-import { BlockedNotice } from './ConnectBar'
+import RemoteControls, { type RemoteNext } from './RemoteControls'
+import BlockedNotice from './BlockedNotice'
 import { DeviceIcon } from './DevicePicker'
 import type { ConnectDevice } from './types'
 
-export default function RemotePlayerCard({ device, onPickDevice }: { device: ConnectDevice; onPickDevice: () => void }) {
+export default function RemotePlayerCard({ device, onPickDevice, next }: {
+  device: ConnectDevice
+  onPickDevice: () => void
+  next?: RemoteNext | null
+}) {
   const playback = useConnectStore(s => s.playback)
   const myId = useConnectStore(s => s.deviceId)
   const video = playback?.video
@@ -22,7 +26,7 @@ export default function RemotePlayerCard({ device, onPickDevice }: { device: Con
           <DeviceIcon kind={device.kind} size={16} /> Playing on {device.name}
         </p>
         {playback?.blocked && <BlockedNotice deviceName={device.name} />}
-        <RemoteControls compact />
+        <RemoteControls compact next={next} />
         <div className="flex justify-center gap-2">
           <button
             onClick={() => connectApi.transfer(myId).catch(() => {})}

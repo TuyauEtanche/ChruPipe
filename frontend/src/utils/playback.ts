@@ -2,6 +2,9 @@ import type { StreamModel, StreamUrl, SubtitleTrack } from '../types'
 import { useAppStore } from '../store/useAppStore'
 import { ORIGINAL, pickByLanguage } from './languages'
 
+/** The address a video's stream is asked for by, and cached under */
+export const contentUrlOf = (videoId: string, url?: string) => url || `https://www.youtube.com/watch?v=${videoId}`
+
 /** Build the watch page path for any service. */
 export function watchPath(video: { id: string; url?: string; service?: string }): string {
   // Archive VODs: id is "<source>:<key>" and the key has slashes ("dec_2026/14_….mp4")

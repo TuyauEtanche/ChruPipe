@@ -19,3 +19,7 @@ the whole API with `page.route`, so only the Vite dev server is needed:
 `PLAYWRIGHT_CORE=<path> node smoke/m3.mjs` (desktop 1280x800 and phone 390x844).
 
 `m4a.mjs` (M4a: find/sort inside one music playlist, reorder disabled while filtered, remove/move/rename/delete regression, queue / mini-player / Now Playing after playing from a sorted list) is also fully mocked: `PLAYWRIGHT_CORE=<path> node smoke/m4a.mjs`.
+
+`home.mjs` (Home keeps its place: feed refresh, reload, back from a video, a failing page, profile switch; issue #125) is also fully mocked: `EDGE=<browser> PLAYWRIGHT_CORE=<path> node smoke/home.mjs`.
+
+`autoplay.mjs` ("Up next" after several videos in a row, in the page and in fullscreen) is also fully mocked: `PLAYWRIGHT_CORE=<path> node smoke/autoplay.mjs`.

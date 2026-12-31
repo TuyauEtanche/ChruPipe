@@ -2,7 +2,7 @@ package com.chrupipe.podcast
 
 import com.chrupipe.database.DatabaseFactory
 import com.chrupipe.database.repositories.*
-import com.chrupipe.database.repositories.PodcastUserStateRepository as Repo
+import com.chrupipe.features.podcast.repository.PodcastUserStateRepository as Repo
 import com.chrupipe.database.tables.*
 import com.chrupipe.models.*
 import com.chrupipe.tempDatabase
@@ -14,6 +14,19 @@ import java.util.concurrent.TimeUnit
 import kotlin.test.*
 import com.chrupipe.podcast.UserState.item
 import com.chrupipe.podcast.UserState.ep
+import com.chrupipe.features.podcast.PodcastEpisodesTable
+import com.chrupipe.features.podcast.PodcastHistoryItem
+import com.chrupipe.features.podcast.PodcastHistoryTable
+import com.chrupipe.features.podcast.PodcastImportSummary
+import com.chrupipe.features.podcast.PodcastProgressItem
+import com.chrupipe.features.podcast.PodcastProgressTable
+import com.chrupipe.features.podcast.PodcastResetItem
+import com.chrupipe.features.podcast.PodcastResetTombstonesTable
+import com.chrupipe.features.podcast.PodcastSavedItem
+import com.chrupipe.features.podcast.PodcastSavedTable
+import com.chrupipe.features.podcast.PodcastStateExport
+import com.chrupipe.features.podcast.PodcastUserStateTable
+import com.chrupipe.features.podcast.repository.PodcastCatalogRepository
 
 /** D9 at the repository level: gates, LWW, per-episode resets, clear-all, caps, isolation, import */
 class UserStateRepositoryTest {
@@ -379,8 +392,8 @@ class UserStateRepositoryTest {
             put(u, item(ep(1), 5.0, T0 + 1)); Repo.resetEpisodes(u, epoch(u), listOf(ep(2)))
             Repo.save(u, ep(3)); Repo.putHistory(u, Repo.state(u).historyEpoch, listOf(PodcastHistoryItem(ep(4), T0 + 1)))
         }
-        val show = PodcastCatalogRepository.upsertFlagged(com.chrupipe.services.podcast.ParsedLockup(
-            com.chrupipe.services.podcast.LockupType.PODCAST, null, "PL0000000001", "Show", "", "", "", "", null)).id
+        val show = PodcastCatalogRepository.upsertFlagged(com.chrupipe.features.podcast.source.ParsedLockup(
+            com.chrupipe.features.podcast.source.LockupType.PODCAST, null, "PL0000000001", "Show", "", "", "", "", null)).id
         val episodesBefore = transaction { PodcastEpisodesTable.selectAll().count() }
 
         UserRepository.delete(b)

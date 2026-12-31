@@ -1,8 +1,8 @@
 package com.chrupipe.plugins
 
 import com.chrupipe.services.VideoUnavailableException
-import com.chrupipe.services.podcast.YouTubeCooldownException
-import com.chrupipe.services.podcast.YouTubeGateBusyException
+import com.chrupipe.services.youtube.YouTubeCooldownException
+import com.chrupipe.services.youtube.YouTubeGateBusyException
 import io.ktor.http.*
 import io.ktor.server.application.*
 import io.ktor.server.plugins.statuspages.*

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { modeForPath, openingRedirect, savedModeState, switchTarget, useModeStore } from './appMode'
-import { musicNavItems, videoNavItems } from '../components/layout/Sidebar'
+import { SIDES } from './sides'
 
 const initial = useModeStore.getState()
 beforeEach(() => useModeStore.setState(initial, true))
@@ -84,8 +84,9 @@ describe('mode store', () => {
 
 describe('menus', () => {
   it('Videos has no Music link and Music has no video pages', () => {
-    expect(videoNavItems.some(i => i.to.startsWith('/music'))).toBe(false)
-    expect(musicNavItems.every(i => i.to.startsWith('/music') || i.to === '/offline')).toBe(true)
+    const paths = (id: string) => SIDES.find(s => s.id === id)!.tabs.flatMap(t => t.path ?? [])
+    expect(paths('videos').some(p => p.startsWith('/music'))).toBe(false)
+    expect(paths('music').every(p => p.startsWith('/music'))).toBe(true)
   })
 })
 

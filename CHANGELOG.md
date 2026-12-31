@@ -6,6 +6,635 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.85.5 — 2026-12-31
+
+- Fix: the picture could still freeze on the Switch app. YouTube hangs up
+  when a piece of video is read slowly, and the server read it only as fast
+  as the player did. It now fetches each piece at full speed, keeps it for
+  the player, and asks again when one breaks off.
+
+## 2.85.4 — 2026-12-31
+
+- Dev only: the guided iPhone checks have plainer titles and shorter steps,
+  the two Audio only next-video checks are one, and the automatic results are
+  folded away below them.
+
+## 2.85.3 — 2026-12-31
+
+- Tapping the player on an iPhone's lock screen could open another web app
+  instead of StaveCast (#295). StaveCast now has an id of its own, as the Dev
+  copy got in 2.85.1. It only counts for icons added to the Home Screen from
+  this version on: add a second one, and keep the old one for as long as you
+  need what's saved in it.
+
+## 2.85.2 — 2026-12-31
+
+- Fix: the picture could freeze for a few seconds while the sound went on,
+  on the Switch app. The server cut a video off when the player had buffered
+  enough and stopped reading for 10 seconds; it now waits up to 15 minutes.
+  This also helps long pauses in other players.
+
+## 2.85.1 — 2026-12-31
+
+- Dev copy only: the app now has an id of its own, so that tapping the player
+  on an iPhone's lock screen opens StaveCast and not another web app (#295).
+  It only counts for icons added to the Home Screen from this version on.
+
+## 2.85.0 — 2026-12-31
+
+For the Switch app (build 4):
+- Videos can be asked for in one quality with its own sound. Given every
+  quality, the Switch opened them all first (about half a minute on a long
+  video) and could end up with a 240p picture and no sound.
+- Pairing also works with servers that name their sign-in cookie themselves,
+  such as Dev.
+
+## 2.84.1 — 2026-12-30
+
+- Fix: the lock screen's Play and Pause buttons could get mixed up between
+  songs, videos and a locked video's sound. One part of the app now decides
+  which of them plays, and the lock screen follows that one only (#279).
+
+## 2.84.0 — 2026-12-30
+
+- Sign in with your Tailscale account (#290), where the server has it on:
+  you're signed in by yourself, can link or unlink your account under
+  Settings > Account, and admins can manage logins and automatic profiles.
+
+## 2.83.0 — 2026-12-30
+
+- Server side of signing in with a Tailscale account (#290), off unless the
+  server sets `TAILSCALE_SIGN_IN=on`. The app's screens for it follow.
+
+## 2.82.6 — 2026-12-27
+
+- Fix: starting a song also paused the silent player used for locked videos.
+  Safari then took the whole page for paused, the likely reason the iPhone's
+  lock screen and a car showed Play while a song played (#279).
+
+## 2.82.5 — 2026-12-26
+
+- Fix: skipping in a video can no longer cost you the picture. When the browser
+  can't decode one spot, the video switches to another quality for a moment
+  (#271, #255).
+- Fix: when only the sound can be played, the video page now says so and offers
+  Try again.
+
+## 2.82.4 — 2026-12-26
+
+- Fix: the iPhone's lock screen now shows Pause while a song plays after a
+  video, and while a locked video's sound plays. Between two videos it can still
+  show Play for a few seconds (#279, #245).
+- Fix: the big music player should open faster while a song loads. The player log
+  now shows where any delay is left (#282).
+
+## 2.82.3 — 2026-12-26
+
+- Fix: a song that shows Pause but doesn't start is now started again by the
+  app, without a second tap. The loading circle stays until the song really
+  moves (#281).
+- Fix: the iPhone's lock screen should no longer show Play while a song plays
+  (#279).
+
+## 2.82.2 — 2026-12-26
+
+- Fix: a video added with Play next could turn the whole screen black instead of
+  starting, when the phone was busy at that moment (#284).
+- If the app ever fails that way again, it says so and offers to reload, instead
+  of leaving a black screen. The error is kept in the player log.
+
+## 2.82.0 — 2026-12-26
+
+- On iPhone, when a video ends with the phone locked, the next one now starts as
+  sound, and its picture is there when you unlock, also with Audio only (#245).
+
+## 2.81.2 — 2026-12-26
+
+- Tapping a text field on iPhone no longer zooms the app in (#277).
+
+## 2.81.1 — 2026-12-26
+
+- When autoplay reaches a suggested video that isn't available, it now goes on
+  to the next suggestion, trying up to three, instead of stopping there (#267).
+
+## 2.81.0 — 2026-12-26
+
+- Videos Home no longer has the "Last 24 hours" and "Last 7 days" filters.
+  "All" and "Popular" stay.
+
+## 2.80.0 — 2026-12-26
+
+- Likes, follows, playlists, Watch later, hidden videos and watched marks now
+  update on your other open devices within a few seconds, without reloading,
+  also when remote playback is turned off (#162).
+- Fix: a video left paused on one device no longer undoes how far you watched
+  it on another.
+
+## 2.79.3 — 2026-12-26
+
+- Dev copy only: one guided iPhone check now has you choose the next video
+  first, so an unavailable suggestion can't make it fail (#234).
+
+## 2.79.2 — 2026-12-26
+
+- Fix: a video played faster or slower now shows the right spot on your other
+  devices, and moves there without jumping (#162).
+
+## 2.79.1 — 2026-12-26
+
+- The server can now keep small choices per profile and share them with all of
+  its devices, and backups include them. This prepares for settings and choices
+  that follow your profile. Nothing you can see changes yet (#162).
+
+## 2.79.0 — 2026-12-26
+
+- New, in the Dev copy only: guided iPhone checks on the Tests page, for the
+  things the automatic tests can't check (#234).
+
+## 2.78.0 — 2026-12-26
+
+- New: on iPhone, a video's sound goes on when you lock the phone or switch
+  apps, and the picture comes back when you return. Settings > Playback >
+  Keep playing when locked, on by default (#245).
+
+## 2.77.0 — 2026-12-26
+
+- New, in the Dev copy only: the results of the automatic tests, under
+  Settings > About > Tests, for admins (#234).
+
+## 2.76.17 — 2026-12-26
+
+- A device whose connection drops while it plays, and comes back, shows on your
+  other devices as playing again. Before, they didn't see it until you pressed
+  play again (#162).
+- The server now keeps what each device is playing, the first step towards
+  syncing songs and podcasts between devices.
+
+## 2.76.16 — 2026-12-26
+
+- Fixed: while a video or Audio only plays, the lock screen shows that video,
+  and its buttons and time bar control it. Before, they controlled the last
+  song in the music queue (#258).
+
+## 2.76.15 — 2026-12-26
+
+- Nothing changes in how the app works: the video screens moved into their own
+  folder in the code (#108).
+
+## 2.76.14 — 2026-12-26
+
+- With autoplay on, tapping Next quickly past the last song goes on to similar
+  songs. Before, the music could stop at 0:00 without a message (#227).
+
+## 2.76.13 — 2026-12-26
+
+- Fixed: songs, episodes, saving and downloads check each sound link with
+  YouTube before using it, and get a new one when YouTube would cut it off
+  after about a minute (#242).
+
+## 2.76.12 — 2026-12-25
+
+- Dev copy only: a test page to find out whether an iPhone lets sound go on
+  when it is locked during a video (#245). Nothing changes in the app itself.
+
+## 2.76.11 — 2026-12-25
+
+- Fixed: on a phone, the "Playing on…" card over a video is no longer cut off,
+  so "Play here instead" can be reached (#237).
+
+## 2.76.10 — 2026-12-26
+
+- Fixed: on iPhone, the video after "Up next" loaded but stayed paused. The
+  player is now kept from one video to the next, because an iPhone only lets a
+  player start by itself once you have tapped it (#241). Mute carries over to
+  the next video too.
+
+## 2.76.9 — 2026-12-26
+
+- The iPhone Home Screen app no longer shows picture in picture buttons that do
+  nothing. Safari keeps them.
+
+## 2.76.8 — 2026-12-25
+
+- Fixed: Audio only could stay silent, or stop after about a minute, while the
+  timer kept moving. YouTube refuses some of its plain sound files after the
+  first megabyte, so Audio only now plays the same sound as the video does (#239).
+
+## 2.76.7 — 2026-12-25
+
+- Fixed: after you send a video to another device, this one now shows where it
+  is playing, with "Play here instead", instead of keeping its paused player
+  (#237).
+
+## 2.76.6 — 2026-12-25
+
+- Internal: the music screens now live in their own folder. Nothing changes in
+  how the app works.
+
+## 2.76.5 — 2026-12-25
+
+- Internal: the watch page is split into smaller parts. No visible change.
+
+## 2.76.4 — 2026-12-25
+
+- Internal: the player code now lives in its own folder. Nothing changes in
+  how the app works.
+
+## 2.76.3 — 2026-12-25
+
+- Fixed: an episode that starts from the beginning although you had listened to
+  part of it is moved to your place again, and your saved place is no longer
+  overwritten while it isn't there yet (#223).
+
+## 2.76.2 — 2026-12-25
+
+- Shuffle or Play on a list no longer runs through every song when you were
+  further into the last track than the new songs are long (#227).
+- Songs you skip stop downloading, so they no longer hold back the next one.
+
+## 2.76.0 — 2026-12-25
+
+- Prototype: on a phone held upright, the fullscreen button turns a wide video
+  sideways so it fills the screen, also with the rotation lock on (#220). It
+  always turns the same way: the top of the phone goes to your left.
+
+## 2.75.1 — 2026-12-25
+
+- No visible change: the server code for videos and search moved into its own
+  folders (#108).
+
+## 2.75.0 — 2026-12-25
+
+- A device nobody has used for 2 hours, with nothing playing, no longer shows
+  in the other devices' list of players. It comes back as soon as it is used
+  again. The Switch app is always listed (#217).
+
+## 2.74.0 — 2026-12-25
+
+- Your own video playlists have Play all and Shuffle, like YouTube playlists
+  (#214). Archive videos are left out.
+
+## 2.73.2 — 2026-12-25
+
+- Internal: the server code that reads YouTube is split into one file per job
+  (videos, channels, search, popular videos, comments). Nothing changes in how
+  the app behaves (#108).
+
+## 2.73.1 — 2026-12-25
+
+- Internal: the music player no longer depends on the podcast code. Nothing
+  changes in how the app works.
+
+## 2.73.0 — 2026-12-25
+
+- Prototype: the video player now grows into fullscreen and shrinks back out
+  instead of jumping, on rotation and with the fullscreen button (#137). The
+  rotation itself is still animated by the phone. Off when the system asks for
+  reduced motion.
+
+## 2.72.3 — 2026-12-25
+
+- Fixed: saving to the phone on a slow or poor connection no longer loses what
+  had arrived when the connection drops, the phone sleeps or you switch apps. A
+  download that goes silent is asked for again, pieces get smaller when it's
+  slow, and the MB count moves while a piece is arriving (#210).
+
+## 2.72.2 — 2026-12-25
+
+- Fixed: "Export your data" now includes the podcasts you follow, and importing
+  the file follows them again. On a new server, import the same file a second
+  time once the episodes have arrived, to get your progress back too (#177).
+
+## 2.72.1 — 2026-12-25
+
+- Internal: the server's library (history, watchlist, playlists) and
+  subscription code now live in their own folders. Nothing changes in how the
+  app behaves (#108).
+
+## 2.72.0 — 2026-12-25
+
+- Music Home has three filters: All, Music and Podcasts. Podcasts shows the
+  episodes you started, the new ones from shows you follow, and those shows.
+  All also lists up to three new episodes. The greeting is gone (#184).
+- A podcast tile no longer has a play button that did nothing.
+
+## 2.71.7 — 2026-12-25
+
+- Internal: the server's music code now lives in one folder. Nothing changes in
+  how the app behaves (#108).
+
+## 2.71.6 — 2026-12-25
+
+- Internal: a folder of the server's podcast code is renamed so search tools no
+  longer skip it. Nothing changes in how the app behaves (#108).
+
+## 2.71.5 — 2026-12-25
+
+- Internal: the app's podcast screens and code now live in one folder. Nothing
+  changes in how the app behaves (#108).
+
+## 2.71.4 — 2026-12-25
+
+- Internal: the server's downloads code now lives in one folder. Nothing changes
+  in how the app behaves (#108).
+
+## 2.71.3 — 2026-12-24
+
+- Removing the download of the song or episode that is playing no longer
+  leaves the player running silently: it carries on from the stream, or says
+  why when you're offline (#182).
+
+## 2.71.2 — 2026-12-24
+
+- Internal: the server's podcast code now lives in one folder. Nothing changes
+  in how the app behaves (#108).
+
+## 2.71.1 — 2026-12-24
+
+- Podcast search puts the original show ahead of copies that have more episodes
+  ("Crime Junkie" by Audiochuck comes first), and publisher names no longer show
+  "&amp;" (#157).
+
+## 2.71.0 — 2026-12-24
+
+- On computers, every side now has the same frame: back and forward, a Home
+  button and a search box at the top, and your library in a panel on the left
+  (#184).
+- **Videos' panel** has your playlists and channels with a link to
+  Subscriptions; **Archive's** has your unfinished VODs and a link to Streamers.
+- **Popular** is a chip on Home on computers too.
+
+## 2.70.0 — 2026-12-24
+
+- A picked filter now looks the same on every page: the text colour on the page
+  colour, instead of red on some pages and white on others (#184).
+
+## 2.69.0 — 2026-12-24
+
+- Videos' **Library** is now one list, like Music's: Watch later, History and
+  On this device first, then your playlists and channels, with filters, sorting,
+  list or grid and a search box (#184).
+- Export, import and delete moved into a **⋮** on each page, so buttons are no
+  longer cut off on phones. Deleting a playlist now asks first, from its page.
+
+## 2.68.0 — 2026-12-24
+
+- On phones, **Archive** now has tabs at the bottom: **Home, Search, Library**
+  and **Streamers** (#184).
+- Archive **Home** shows what you were watching, then the newest VODs of every
+  streamer. **Search** looks through all of them, and **Library** lists your
+  unfinished and watched VODs.
+- Videos and Music offer **Same search in Archive** when Archive is on.
+- Search suggestions are easier to tap, and closing the keyboard brings the
+  results back.
+
+## 2.67.0 — 2026-12-24
+
+- On phones, Videos now has tabs at the bottom like Music: **Home, Search,
+  Library** and **Subscriptions** (#184).
+- **Search** is its own page, with recent searches and suggestions; the box left
+  the top bar on phones.
+- **Popular** is a chip on Home. Playlists, Watch later, History and Channels
+  are a row at the top of **Library**.
+- After a search, **Same search in Music** (or in Videos) looks up the same words
+  there.
+- The phone menu now holds only your account items on Videos and Music.
+
+## 2.66.0 — 2026-12-24
+
+- On the phone, the player's background now takes its colour from the cover, and the header
+  says which list a song is playing from, such as **Liked songs**; tap the name to open it (#153).
+- The artist name, the seek bar and a song row's **⋮** in the player are easier to tap.
+
+## 2.65.1 — 2026-12-24
+
+- Archive videos under **Continue watching** show up again, and tapping one in
+  History opens it in the Archive at its saved position (#190).
+
+## 2.65.0 — 2026-12-24
+
+- Skipped parts are now shown. The player's bar marks where they are and how long they take,
+  a message says what was just skipped, with **Undo** to hear it, and **Back 15** right
+  after a skipped part goes to before it (#153).
+
+## 2.64.0 — 2026-12-24
+
+- The same menu on every side (#184). On phones, tap your circle at the top left:
+  the side's pages, then On this device, Settings, Admin, the light or dark theme
+  and the version. The ☰ button, the circle at the right and the theme button are
+  gone from the top bar.
+- On computers the circle at the top right holds the same items, and the theme
+  button moved into it.
+- The switch at the top now shows every name, on phones too.
+
+## 2.63.0 — 2026-12-24
+
+- On the phone, the player now scrolls to cards under it: chapters you can tap, the
+  episode's description, about the artist and what's next in the queue (#153).
+
+## 2.62.0 — 2026-12-24
+
+- **Archive is now off until you turn it on.** After this update the Archive
+  side (recordings of past streams) disappears from the top of the app; turn it
+  back on in Settings > Content, under "Shown at the top of the app". Each
+  person has their own switch, and it follows their profile to every device.
+  Nothing is deleted: positions, watched marks and history come back with it.
+  While it's off, Archive history is hidden, and "Clear All" asks first because
+  it clears that too.
+
+## 2.61.3 — 2026-12-24
+
+- No visible change. The app code for streamer archives now lives in one folder
+  (#108).
+
+## 2.61.2 — 2026-12-24
+
+- A pause now always holds. Music or a podcast no longer starts by itself when you pause,
+  or the sleep timer runs out, while the next one is loading or a broken stream is being
+  reloaded. Tapping pause during loading pauses too (#153).
+
+## 2.61.1 — 2026-12-24
+
+- No visible change. The server code for streamer archives now lives in one folder
+  (#108).
+
+## 2.61.0 — 2026-12-24
+
+- A new music player on the phone: a **⋯** menu for songs (Add to playlist,
+  Start radio, download, sleep timer, Go to artist), and only the heart beside
+  the title (#153).
+- Liking a song now shows a message with **Add to playlist**. Messages appear on
+  top of the player.
+- Songs have a sleep timer. The queue button turns red while it runs.
+- Start radio no longer empties the queue when no similar songs are found.
+- A player waiting to recover a broken stream no longer starts again after the
+  sleep timer or Mark as played stopped it.
+
+## 2.60.0 — 2026-12-24
+
+- Rows in **Watch later**, **History** and your playlists have the **⋮** menu too. It
+  replaces the eye button; the bin stays (#150).
+
+## 2.59.0 — 2026-12-24
+
+- Podcast search shows each show once, with its publisher, from the public list;
+  other YouTube results are folded below it (#157).
+- Episodes that aren't on YouTube are listed, play and download, and carry a
+  "Publisher audio" badge. Their ads aren't skipped.
+
+## 2.58.0 — 2026-12-24
+
+- Groundwork for complete podcast episode lists (#157); the screens come next.
+  A show followed from the public list gets its episodes from its own feed,
+  matched with its YouTube videos where they exist. An episode that isn't on
+  YouTube can be played from the publisher's audio, which the server fetches
+  for you from the publisher's host.
+
+## 2.57.0 — 2026-12-24
+
+- Groundwork for finding each podcast once, with its publisher (#157); nothing
+  changes on screen yet. The server now keeps its own copy of Podcast Index's
+  public show list, refreshed weekly. To get it, it contacts
+  public.podcastindex.org and names itself there as StaveCast with its version.
+  A refresh needs 15 GB of free disk. The list is left out of update backups.
+
+## 2.56.0 — 2026-12-24
+
+- **Hide this video** in the **⋮** menu takes a video out of Home, Subscriptions,
+  Popular, Related and autoplay, with **Undo**. Search, channel pages and playlists
+  still show it. Settings → Content lists hidden videos, each with **Show again**. The
+  list belongs to your profile (#150).
+
+## 2.55.0 — 2026-12-24
+
+- A new podcast player on the phone: large Back 15, Play and Forward 30 buttons,
+  with speed and the sleep timer beside them. All speeds are in one sheet, the
+  title has two lines, a download button sits next to it, and **Watch video** is
+  under the cover (#153).
+- A **⋯** menu in the podcast player: Open in Videos, **Mark as played**, download
+  and Go to show.
+- For songs and episodes, the device's name is bottom left and the queue bottom
+  right. The queue button turns red when an episode has shuffle or repeat on.
+- Podcast episodes are no longer offered Like, radio or playlists in track menus
+  and the side panel.
+
+## 2.54.1 — 2026-12-24
+
+- The trending country list on the Admin page now has every country YouTube offers.
+- Clearing all recent searches asks first. The backup buttons are now called "Export your
+  data" and "Import your data", since the data is kept on the server (#92).
+
+## 2.54.0 — 2026-12-24
+
+- The **⋮** menu has **Add to playlist**: your playlists with a check on those that
+  already hold the video, and a way to make a new one. Tapping a checked playlist
+  takes the video out, on the Watch page too, and a video is never added twice (#150).
+
+## 2.53.0 — 2026-12-24
+
+- On the phone, the queue is now a sheet you pull up from the player and push down
+  to close. Shuffle, Repeat and Sleep timer are at its bottom, songs have an
+  **Add similar songs** button, and tracks that already played are listed under
+  **Earlier in the queue** (#153).
+
+## 2.52.1 — 2026-12-24
+
+- Requests no longer fail with "database is locked" while the server refreshes feeds
+  or saves a video. The database now uses SQLite's WAL mode, so reading doesn't wait
+  for writing, and writers wait their turn (#156).
+
+## 2.52.0 — 2026-12-24
+
+- Server settings and profiles moved to a new Admin area, in the profile menu for admins
+  (Refs #92). Removing a profile now asks you to type its name.
+
+## 2.51.0 — 2026-12-24
+
+- Every suggested video now has a **⋮** menu: Play next, Add to queue, Watch later,
+  Download to this device (720p or 480p), Share, Mark as watched and, on Popular,
+  Don't show this channel. It replaces the small buttons on the card. A short message
+  confirms what happened, with **Undo** for watched; undoing also brings back where
+  you had stopped (#150).
+
+## 2.50.1 — 2026-12-24
+
+- The mini player no longer lets you like a podcast episode as a song. Episodes get
+  a "Back 15 seconds" button there instead. An episode you already liked stays in
+  Liked songs until you remove it (#153).
+- In the light theme the player's seek bar and play button were nearly invisible.
+  The phone's Now Playing screen is now always dark, and the computer's player bar
+  follows the theme (#153).
+
+## 2.50.0 — 2026-12-24
+
+- Settings are split into categories; on desktop they use the full width. On a phone you
+  pick a category from a list that shows what is set now (Refs #92).
+- Background audio is now also in Settings → Video playback, and song download quality in
+  Music & podcasts. Music diagnostics moved to About.
+
+## 2.49.1 — 2026-12-24
+
+- Home no longer jumps back to the first 40 videos when your subscriptions are
+  refreshed in the background. What you've loaded stays where it is; if there is
+  something new while you're further down, a **New videos** button appears. At
+  the top of the page new videos simply show up.
+- Reloading Home, or going back to it from a video, brings you back to the video
+  you were looking at.
+
+## 2.49.0 — 2026-12-24
+
+- Podcast episode cards show the episode's story instead of ads (#87). Some shows,
+  like CreepCast, put only sponsors in their YouTube descriptions, so the server
+  now reads the text from the show's own podcast feed, the one podcast apps use.
+  It finds the feed through the Apple Podcasts link in the YouTube descriptions,
+  so for followed shows it contacts Apple's directory and the feed's host. A card
+  with nothing but ads to show has no description.
+
+## 2.48.0 — 2026-12-24
+
+- Pop-up sheets (show settings, Connect, Create, Sort by, Add to playlist, device
+  list and remote) slide up when they open and down when they close, and on a phone
+  you can pull them down by the handle. A computer gets a short fade instead. With
+  "Reduce motion" turned on, nothing moves.
+- Podcasts: a downloaded episode showed two green marks. The small checkmark is gone;
+  the green download button says it.
+
+## 2.47.0 — 2026-12-24
+
+- Every category under **On this device** (albums and playlists, songs, podcasts,
+  videos and downloads in progress) now folds to its heading, so saved songs no
+  longer take the whole screen. Sections start folded and remember what you left
+  open. Songs keep their Play and Shuffle buttons while folded (#141).
+
+## 2.46.0 — 2026-12-24
+
+- Saving a video to your device now shows two progress bars in turn: first the
+  server fetching it from YouTube, then the copy from the server to your device
+  (#132).
+
+## 2.45.1 — 2026-12-24
+
+- ChruPipe is now called **StaveCast**, with a new logo (#160). Saved
+  downloads, sign-in and settings are unchanged.
+- An icon already on a Home Screen keeps its old name and picture and still
+  works. There is nothing to do.
+
+## 2.45.0 — 2026-12-24
+
+- New setting "Hide members-only videos", on by default: videos reserved for a
+  channel's paying members no longer show in Home, Subscriptions, channels,
+  playlists, search, Popular, suggestions or autoplay (#131). History, Watch
+  later and your own playlists are unchanged. Videos already in your feed are
+  checked at the next feed refresh.
+- "Play all" on a YouTube playlist now skips Shorts when "Hide Shorts" is on,
+  matching what the page shows.
+
+## 2.44.8 — 2026-12-24
+
+- The "Up next" suggestion shows after every video, not only the first one, in
+  the page and in fullscreen (#139). From the second video in a row, progress is
+  also saved again when you pause or reach the end.
+
 ## 2.44.7 — 2026-12-24
 
 - Podcast episodes that aren't downloaded should now start right away on an iPhone and
@@ -175,7 +804,6 @@ menu. When releasing, bump `version` in `frontend/package.json` and
   page now always shows Videos, Shorts, Live and Playlists, in YouTube's order,
   even when one is empty, and Shorts and Live open their own lists that load as
   you scroll (Refs #95).
-
 
 ## 2.37.0 — 2026-12-21
 

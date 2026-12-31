@@ -28,18 +28,18 @@ export async function open(browser, url = '/music') {
 /** Helpers evaluated inside the page against the app's own modules */
 export const engine = page => ({
   call: (fn, ...args) => page.evaluate(async ([fn, args]) => {
-    const m = await import('/src/music/player.ts')
+    const m = await import('/src/player/player.ts')
     return m[fn](...args)
   }, [fn, args]),
   state: () => page.evaluate(async () => {
-    const { useMusicStore } = await import('/src/music/useMusicStore.ts')
+    const { useMusicStore } = await import('/src/player/useMusicStore.ts')
     const s = useMusicStore.getState()
     const a = window.__audio
     return { index: s.index, playing: s.playing, loading: s.loading, error: s.error, sleep: s.sleep, rate: s.rate, streamRanges: s.streamRanges,
       t: a?.currentTime ?? null, paused: a?.paused ?? null, pr: a?.playbackRate ?? null, src: a?.src?.slice(0, 40) ?? null, ready: a?.readyState ?? null }
   }),
   play: (tracks, start = 0) => page.evaluate(async ([tracks, start]) => {
-    const m = await import('/src/music/player.ts')
+    const m = await import('/src/player/player.ts')
     m.playTracks(tracks, start)
   }, [tracks, start]),
 })

@@ -72,6 +72,8 @@ class BackupRollbackTest(unittest.TestCase):
         self.write("archive-hls/secret.key", "key")
         self.write("archive-hls/abc/moov.bin", "video")
         self.write("other/archive-hls/keep.txt", "not the cache")
+        self.write("podcast-directory/directory.db", "show list")
+        self.write("other/podcast-directory/keep.txt", "not the list")
 
     def git(self, cwd, *args):
         return subprocess.run(["git", *args], cwd=cwd, env=self.env, check=True,
@@ -118,6 +120,7 @@ class BackupRollbackTest(unittest.TestCase):
             files = {m.name for m in tar.getmembers() if m.isfile()}
         self.assertEqual(files, {
             "./newpipe.db", "./newpipe.db-wal", "./subtitle-cache/1.vtt", "./other/archive-hls/keep.txt",
+            "./other/podcast-directory/keep.txt",
         })
         self.assertEqual(self.data(), before)
         calls = [c.split()[1] for c in self.log.read_text().splitlines() if c.startswith("compose ")]
@@ -132,12 +135,15 @@ class BackupRollbackTest(unittest.TestCase):
         self.write("added-later/file", "x")
         self.write(".hidden", "x")
         self.write("archive-hls/new/seg-1.ts", "cached after the update")
+        self.write("podcast-directory/directory.db", "newer list")
         result = self.script("chrupipe-rollback.sh", "--yes")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(self.data(), {
             "newpipe.db": "before",
             "subtitle-cache/1.vtt": "subtitles",
             "other/archive-hls/keep.txt": "not the cache",
+            "other/podcast-directory/keep.txt": "not the list",
+            "podcast-directory/directory.db": "newer list",
             "archive-hls/secret.key": "key",
             "archive-hls/abc/moov.bin": "video",
             "archive-hls/new/seg-1.ts": "cached after the update",

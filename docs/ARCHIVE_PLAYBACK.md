@@ -9,7 +9,7 @@ iOS hang on them, even as a direct link. So:
   H.264/AAC into MPEG-TS). No hls.js. If HLS errors, the player falls back to the MP4 at the same position.
 - "Open in VLC" (iOS) and "Copy video link" stay under the player as a manual way out.
 
-## Server (`services/archive/hls/`, `routes/ArchiveHlsRoutes.kt`)
+## Server (`features/archive/hls/`, `features/archive/ArchiveHlsRoutes.kt`)
 
 1. **Moov cache.** On first use of a VOD, `Mp4Boxes.locate` reads the top-level box headers by Range request (16 bytes each), then
    downloads the head (ftyp) and moov once into `<data dir>/archive-hls/<hash of id>/` (`head.bin`, `moov.bin`, `layout.json`).

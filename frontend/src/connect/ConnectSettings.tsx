@@ -5,7 +5,11 @@ import { useConnectStore } from './useConnectStore'
 import PairDevice from './PairDevice'
 import ScopeLabel from '../components/settings/ui/ScopeLabel'
 
-export default function ConnectSettings({ Toggle }: { Toggle: (p: { checked: boolean; onChange: () => void }) => ReactElement }) {
+export default function ConnectSettings({ Toggle, heading = true }: {
+  Toggle: (p: { checked: boolean; onChange: () => void }) => ReactElement
+  /** Off where the page already has this title */
+  heading?: boolean
+}) {
   const enabled = useConnectStore(s => s.enabled)
   const setEnabled = useConnectStore(s => s.setEnabled)
   const deviceName = useConnectStore(s => s.deviceName)
@@ -15,10 +19,12 @@ export default function ConnectSettings({ Toggle }: { Toggle: (p: { checked: boo
 
   return (
     <section>
-      <h2 className="text-lg font-semibold mb-1 text-neutral-200 flex items-center gap-2">
-        <MonitorSpeaker size={18} className="text-red-400" />
-        Remote playback <ScopeLabel scope="device" />
-      </h2>
+      {heading && (
+        <h2 className="text-lg font-semibold mb-1 text-neutral-200 flex items-center gap-2">
+          <MonitorSpeaker size={18} className="text-red-400" />
+          Remote playback <ScopeLabel scope="device" />
+        </h2>
+      )}
       <p className="text-xs text-neutral-400 mb-4">
         Like Spotify: control what plays on your other devices, or move a video between them.
         Only devices signed in to your profile appear.
@@ -34,7 +40,7 @@ export default function ConnectSettings({ Toggle }: { Toggle: (p: { checked: boo
           <Toggle checked={enabled} onChange={() => setEnabled(!enabled)} />
         </div>
         {enabled && (
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2 lg:gap-4">
             <div>
               <label htmlFor="device-name" className="text-sm font-medium">This device's name</label>
               <p className="text-xs text-neutral-400 mt-0.5">
@@ -48,7 +54,7 @@ export default function ConnectSettings({ Toggle }: { Toggle: (p: { checked: boo
               onChange={e => setDraft(e.target.value)}
               onBlur={() => { setDeviceName(draft); setDraft(useConnectStore.getState().deviceName) }}
               onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }}
-              className="w-full sm:w-52 rounded-lg bg-neutral-800 border border-neutral-700 px-3 py-1.5 text-sm text-neutral-100 outline-none focus:border-red-500"
+              className="w-full lg:w-52 rounded-lg bg-neutral-800 border border-neutral-700 px-3 py-1.5 text-sm text-neutral-100 outline-none focus:border-red-500"
             />
           </div>
         )}

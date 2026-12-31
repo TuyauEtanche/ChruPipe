@@ -1,6 +1,7 @@
 package com.chrupipe.podcast
 
-import com.chrupipe.services.podcast.*
+import com.chrupipe.features.podcast.source.*
+import com.chrupipe.services.youtube.*
 import kotlinx.coroutines.*
 import kotlin.test.*
 

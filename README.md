@@ -1,16 +1,16 @@
-# ChruPipe
+# StaveCast
 
-> **ChruPipe** is pronounced **"CHROO-pipe"**: "Chru" rhymes with *true* and *blue*, and "pipe" is just *pipe*. 🔊 /tʃruː paɪp/
+> StaveCast was called ChruPipe until December 2026. The repository, folders, containers and stored data keep the old name.
 
 A full-featured, self-hosted frontend for YouTube, SoundCloud, PeerTube and more, built on top of [NewPipeExtractor](https://github.com/TeamNewPipe/NewPipeExtractor).
 
 Licensed under [GPL-3.0](LICENSE) - the same license as NewPipeExtractor.
 No Google account required. No ads. No tracking.
 
-> **Note:** ChruPipe is an independent project and is not affiliated with or endorsed by TeamNewPipe or NewPipe e.V.
+> **Note:** StaveCast is an independent project and is not affiliated with or endorsed by TeamNewPipe or NewPipe e.V.
 > It uses [NewPipeExtractor](https://github.com/TeamNewPipe/NewPipeExtractor) where applicable, and credits the upstream developers and contributors for their work.
 >
-> ChruPipe exists to make the same private, ad-free viewing experience accessible from
+> StaveCast exists to make the same private, ad-free viewing experience accessible from
 > any device with a browser, desktop, mobile, or otherwise, rather than being tied to a
 > single platform. This matters more as Google increasingly locks down what can be
 > sideloaded and run on Android, a web-based, self-hosted frontend isn't subject to
@@ -139,7 +139,7 @@ Switch services using the dropdown in the search bar. The service selector only 
 **Extraction & Parsing:**
 | Library | Version | Purpose |
 |---|---|---|
-| NewPipeExtractor | 0.26.4 (JitPack) | YouTube/SoundCloud/PeerTube extractor |
+| NewPipeExtractor | 0.27.1 (JitPack) | YouTube/SoundCloud/PeerTube extractor |
 | Kotlinx Serialization | 1.6.3 | JSON serialization |
 
 **Database:**
@@ -396,9 +396,28 @@ APP_ENV=dev
 - Give the dev timer its own name:
   `sudo deploy/install-autoupdate.sh 2 --name chrupipe-dev-autoupdate`
 
+**Sign in with Tailscale accounts (optional):** people who reach the server
+through Tailscale can be signed in by their Tailscale account. In the copy's `.env`:
+```env
+TAILSCALE_PORT=8444
+TAILSCALE_SIGN_IN=on
+```
+Pick a free port, a different one for each copy. Run `docker compose up -d`, then
+point Tailscale Serve at that port, not at the normal one:
+```bash
+sudo tailscale serve --bg --https=<https port> http://127.0.0.1:<TAILSCALE_PORT>
+```
+Never use `tailscale funnel` for it. Link your own profile first (Settings >
+Account), then an admin can turn on automatic profiles: from then on anyone who
+can open that Tailscale address gets in, with a profile that isn't an admin and
+can't download. A paired TV stays signed in until it is signed out, also after
+its owner is removed from your Tailscale network. To undo, remove
+`TAILSCALE_SIGN_IN` from `.env`, run `docker compose up -d`, and point Serve back
+at the normal port. See [SECURITY.md](./SECURITY.md) for the risk this accepts.
+
 **Releasing to production:** open a pull request from `main` to `stable` after the Dev build has been verified and the owner approves the release. The `Protect stable` ruleset requires a pull request, resolved review threads, and the `scripts`, `backend`, and `frontend` checks; merge commits are the only allowed merge method. Do not promote production with a direct branch push.
 
-After the promotion PR merges, verify that its exact merge commit has the required check runs before expecting the server updater to deploy it. The stable push-trigger gap is tracked in [issue #19](https://github.com/TuyauEtanche/ChruPipe/issues/19); the deployment gate fails closed when required checks are missing. Keep the application version and changelog consistent as described above, and tag the release commit using the project's release version.
+After the promotion PR merges, verify that its exact merge commit has the required check runs before expecting the server updater to deploy it. Pushes to `stable` start these checks automatically; the deployment gate fails closed when required checks are missing. Keep the application version and changelog consistent as described above, and tag the release commit using the project's release version.
 
 **Instant updates (optional):** the timers check every few minutes. To update
 as soon as GitHub has news (checks finished on `main`, or `stable` moved), add
@@ -417,7 +436,8 @@ Logs: `journalctl -u chrupipe-webhook -f`. Undo: `sudo tailscale funnel
 
 **Backups and rollback:** before switching to a new commit, the update script
 saves `data/` to `backups/` (newest 10 kept), without the archive video cache
-(`data/archive-hls`), which the app rebuilds. If a release goes wrong:
+(`data/archive-hls`) or the podcast show list (`data/podcast-directory`), which
+the app rebuilds. If a release goes wrong:
 ```bash
 ./deploy/chrupipe-rollback.sh              # previous version + its data backup
 ./deploy/chrupipe-rollback.sh --keep-data  # previous version, keep current data
@@ -441,6 +461,8 @@ so re-run `docker compose up -d` after changing it (a plain `restart` will not p
 | `SESSION_COOKIE_NAME` | No | Name of the sign-in cookie (default `chrupipe_session`). Use a different one for each copy on the same machine. |
 | `APP_ENV` | No | `dev` marks the development copy (DEV badge, `[DEV]` tab title). |
 | `HTTP_PUBLISH` | No | Where the web app is served (default `3000`; e.g. `192.168.1.43:3001`). |
+| `TAILSCALE_SIGN_IN` | No | `on` lets people sign in with their Tailscale account. Anything else: the identity headers are ignored. |
+| `TAILSCALE_PORT` | No | Local-only port for Tailscale Serve (default: a free one picked by Docker). |
 | `BACKEND_PORT` | No | Local-only backend port on the host (default `8080`). |
 | `CONTAINER_PREFIX` | No | Container name prefix (default `chrupipe`). |
 
@@ -692,6 +714,10 @@ See [SponsorBlock categories](https://wiki.sponsor.ajay.app/w/Segment_Categories
 | Clear history | Deletes all watch history from the database |
 | Clear recent searches | Clears the local search history shown in the search bar |
 
+**Podcast episode texts:** for shows a profile follows, the server reads the show's own podcast feed. It asks
+Apple's public directory (`itunes.apple.com`) for the feed's address, using the show's Apple Podcasts id, and then
+the feed's host. No account, profile or listening data is sent, and your browser never contacts them.
+
 ### Export / Import All
 
 | Action | Description |
@@ -706,7 +732,7 @@ See [SponsorBlock categories](https://wiki.sponsor.ajay.app/w/Segment_Categories
 SponsorBlock is a community-driven project that crowdsources timestamps for
 skippable segments in YouTube videos.
 
-### How it works in ChruPipe
+### How it works in StaveCast
 
 1. Go to **Settings** and enable **SponsorBlock**.
 2. Choose which segment categories you want to skip.
@@ -853,7 +879,7 @@ ChruPipe/
 │       ├── plugins/                 Ktor plugin configs (CORS, routing, etc.)
 │       ├── routes/                  API route handlers
 │       ├── services/
-│       │   └── YouTubeService.kt    All NewPipeExtractor calls
+│       │   └── youtube/             Shared YouTube reading (videos, channels, ids)
 │       ├── database/
 │       │   ├── tables/              SQLite table definitions
 │       │   └── repositories/       Database CRUD operations
@@ -869,11 +895,12 @@ ChruPipe/
 │   │   ├── components/
 │   │   │   ├── layout/              Navbar, Sidebar
 │   │   │   ├── video/               VideoCard, VideoGrid
-│   │   │   ├── playlist/            AddToPlaylistModal
+│   │   │   ├── playlist/            Playlist choices
 │   │   │   └── common/              LoadingSpinner, ErrorMessage, EmptyState
+│   │   ├── features/video/          The video screens (watch, home, channels, library...)
 │   │   ├── hooks/
 │   │   │   ├── index.ts             All TanStack Query hooks
-│   │   │   └── useSponsorBlock.ts   SponsorBlock segment hook
+│   │   │   └── useWatchProgress.ts  Watch position and history
 │   │   ├── pages/                   One file per route
 │   │   ├── store/
 │   │   │   └── useAppStore.ts       Zustand global state + user preferences

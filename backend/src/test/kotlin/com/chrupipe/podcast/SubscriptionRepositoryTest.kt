@@ -1,13 +1,13 @@
 package com.chrupipe.podcast
 
 import com.chrupipe.database.DatabaseFactory
-import com.chrupipe.database.repositories.PodcastCatalogRepository
-import com.chrupipe.database.repositories.PodcastSubscriptionRepository
-import com.chrupipe.database.repositories.PodcastSubscriptionRepository.Result
+import com.chrupipe.features.podcast.repository.PodcastCatalogRepository
+import com.chrupipe.features.podcast.repository.PodcastSubscriptionRepository
+import com.chrupipe.features.podcast.repository.PodcastSubscriptionRepository.Result
 import com.chrupipe.database.repositories.UserRepository
-import com.chrupipe.database.tables.PodcastShowsTable
-import com.chrupipe.database.tables.PodcastSubscriptionsTable
-import com.chrupipe.services.podcast.*
+import com.chrupipe.features.podcast.PodcastShowsTable
+import com.chrupipe.features.podcast.PodcastSubscriptionsTable
+import com.chrupipe.features.podcast.source.*
 import com.chrupipe.tempDatabase
 import org.jetbrains.exposed.sql.insert
 import org.jetbrains.exposed.sql.selectAll

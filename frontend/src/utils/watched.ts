@@ -15,3 +15,30 @@ export function isWatched(
   const length = entry.duration > 0 ? entry.duration : videoDuration
   return length <= 0 || entry.watchedSeconds >= length * WATCHED_THRESHOLD
 }
+
+export interface WatchableVideo {
+  id: string             // the video id History uses (YouTube id, or URL for other services)
+  title: string
+  uploader: string
+  thumbnailUrl: string
+  duration: number
+  url?: string
+  service?: string
+}
+
+/** The History entry that marks a video as fully watched; `entry` supplies the length when the video has none */
+export function historyPayload(video: WatchableVideo, entry?: { duration: number }) {
+  const duration = video.duration > 0 ? video.duration : entry?.duration ?? 0
+  return {
+    videoId: video.id,
+    title: video.title,
+    uploader: video.uploader,
+    thumbnailUrl: video.thumbnailUrl,
+    duration,
+    watchedSeconds: Math.max(0, duration),
+    service: video.service,
+    url: video.url,
+  }
+}
+
+export type HistoryPayload = ReturnType<typeof historyPayload>

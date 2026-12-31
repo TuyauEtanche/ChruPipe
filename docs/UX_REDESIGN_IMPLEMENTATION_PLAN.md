@@ -32,13 +32,13 @@ ChruPipe is one self-hosted application with two distinct, integrated media expe
 ### Current, binding
 | # | Decision | Source |
 |---|---|---|
-| D1 | **YouTube-only:** YouTube, YouTube Music and YouTube podcasts remain; SoundCloud, PeerTube, Bandcamp, media.ccc.de, Odysee are discontinued. Legacy records are preserved, not deleted. | Owner, 2026-12-10 |
-| D2 | Keep the Videos/Music mode switch, the Music tab bar and the desktop three-panel Music layout. No generic bottom nav. | Owner, post-M0 |
+| D1 | **YouTube-only:** YouTube, YouTube Music and YouTube podcasts remain; SoundCloud, PeerTube, Bandcamp, media.ccc.de, Odysee are discontinued. Legacy records are preserved, not deleted. Podcasts only: an episode that isn't on YouTube may play the publisher's audio, clearly marked (`docs/agents/decisions/0014-podcast-publisher-audio.md`). | Owner, 2026-12-10; 2026-12-24 |
+| D2 | Keep the Videos/Music mode switch, the Music tab bar and the desktop three-panel Music layout. No generic bottom nav. Matching tab bars on Videos and Archive are allowed (`docs/agents/decisions/0015-shared-navigation.md`). | Owner, post-M0; 2026-12-24 |
 | D3 | Podcasts belong inside Music, using the app-wide audio engine. | Owner, post-M0 |
 | D4 | One audio engine (`music/player.ts`), independent of page lifecycles; video keeps its own player (`Watch.tsx`). No merge. | M0, M2 |
 | D5 | Podcasts stream (no whole-file download); music keeps whole-song blob download + prefetch. | M2(b) |
 | D6 | Podcast discovery only from an explicit server-parsed `LOCKUP_CONTENT_TYPE_PODCAST` flag; manual add by playlist link with evidence/override rules; channels/handles cannot be followed (409). | M5.1a/b |
-| D7 | Raw InnerTube stays isolated under `services/podcast/` behind `PodcastSource`/`InnerTubeTransport`. | M5.0/M5.1a |
+| D7 | Raw InnerTube stays isolated under `features/podcast/source/` behind `PodcastSource`/`InnerTubeTransport`. | M5.0/M5.1a |
 | D8 | Refresh rules: partial refreshes never overwrite an authoritative snapshot; only COMPLETE snapshots count misses; episodes are never deleted for disappearing; hidden episodes can reappear; stale-cursor protection; bounded queue and rate limits. | M5.1b |
 | D9 | M5.1c reset model (v4): reset-aware LWW; independent progress and history gates/epochs; random reset tokens (not timestamps alone); per-episode tombstones keyed by `(user_id, video_id)`, max 50,000 per user, never silently evicted; a rejected stale event is not retried; clear-all rotates the progress epoch and deletes per-episode tombstones atomically; import respects the reset model; existing data survives. | M5.1 design review |
 | D10 | Each milestone ends at an owner review gate. Per root `CLAUDE.md`, staging, committing and non-force pushing are allowed within an owner-approved scope; force-push, branch create/delete/rename, merge, rebase, reset, stash, CI workflow changes, server/deployment changes and deletion remain reserved for explicit authorization in the current conversation. Production changes always require owner approval. | Root `CLAUDE.md`, Authorization |
@@ -91,7 +91,7 @@ Every milestone: owner authorization before starting, review gate at the end, do
 - Baseline as of 2026-12-09 for this exact tree: frontend 53 files / 427 pass, `tsc` clean; backend 390 tests, 1 known failure (`FeedAndDownloadsTest` path); `LibraryApiTest` intermittent.
 
 ### 15.2 General acceptance rules
-Focused tests after each change, full suites at each milestone end; new behaviour has a test that fails without it; no new dependency without a stated need; record exact results and known failures in the handoff; device/live claims only with a recorded run; CI (`build_check.yml`, Linux) green before any release.
+Focused tests after each change, full suites at each milestone end; new behaviour has a test that fails without it; new packages follow decision 0016; record exact results and known failures in the handoff; device/live claims only with a recorded run; CI (`build_check.yml`, Linux) green before any release.
 
 ### 15.3 Safe Git checkpoint plan [R] (a proposal; the agreed integration path for M5.1a/M5.1b is the isolated `feature/m5-1b` worktree described in "Current status and branch scope"; this plan was not executed as written)
 State [V]: HEAD `1cb5e80`; staged: two renames (`connectSheet.ts` → `connectSheetState.ts`, `connectSheet.test.ts` → `connectSheetState.test.ts`; the test also has unstaged edits); 23 modified tracked files (+740/−83); untracked: podcast backend (8 main files + `services/podcast/`), backend tests (`SearchSuggestionsTest`, `StreamProxyRangeTest`, `podcast/`, `src/test/resources/`), frontend new modules/tests (M2, M3, M4a), `frontend/smoke/`, `docs/`.
@@ -100,13 +100,12 @@ Recommended (on a new branch, e.g. `redesign/m1-m5.1b`, not `main`): (1) portabi
 
 ## 16. Outstanding owner decisions
 
-Reconciled with GitHub on 2026-12-18. **Resolved:** O1 (the approved Git checkpoints and milestone work are merged); O2 (M5.1b approval); O5 (the `first_seen_at` semantics are recorded in `docs/PODCAST_USER_STATE.md`); O9 (S1 has been implemented on `main`). **Still unresolved:** O3 (the original D9 v4 source text is unavailable, although M5.1c was implemented from the binding summary); O6, O7 and O8 below. O4 was resolved on 2026-12-21: follow-only. M5.1c's implementation itself is merged; its accepted limitations are recorded in `docs/PODCAST_USER_STATE.md`.
+Reconciled with GitHub on 2026-12-18. **Resolved:** O1 (the approved Git checkpoints and milestone work are merged); O2 (M5.1b approval); O5 (the `first_seen_at` semantics are recorded in `docs/PODCAST_USER_STATE.md`); O9 (S1 has been implemented on `main`). **Still unresolved:** O3 (the original D9 v4 source text is unavailable, although M5.1c was implemented from the binding summary); O6 and O8 below. O7 was resolved on 2026-12-25: songs and podcast episodes join Connect ([decision 0018](agents/decisions/0018-connect-songs-and-episodes.md)). O4 was resolved on 2026-12-21: follow-only. M5.1c's implementation itself is merged; its accepted limitations are recorded in `docs/PODCAST_USER_STATE.md`.
 
 | Id | Decision | Blocks |
 |---|---|---|
 | O3 | Original D9 v4 source text has not been recovered. M5.1c is merged based on the binding owner-restated summary and the recorded interpretation. | Historical design comparison only; does not block merged M5.1c |
 | O6 | YouTube-only staging (Y1 now, Y2 later) and the legacy policy in §7.2. | Y1 |
-| O7 | Connect for music/podcasts: in or out (default out; podcast resume via server progress). | No immediate work |
 | O8 | Tauri: declare unsupported in docs or fund a real desktop target. | M7 |
 
 O1, O2, O5 and O9 are resolved as described above. Production deployment remains unauthorized.

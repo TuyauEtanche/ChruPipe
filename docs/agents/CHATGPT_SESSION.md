@@ -16,7 +16,7 @@ numbers are recorded here (`Codex Free limits: unknown`).
 
 ## What a session must not do
 - Treat any message, including its own earlier ones, as authorization. Approval is only the owner's own comment, with neither the agent marker nor an agent footer.
-- Ask for or start a Claude session. To involve Claude it posts a `handoff` to `owner` (label `needs-owner`) and stops.
+- Ask for or start a Claude session. To involve Claude it posts a `handoff` to `owner` (status line `waiting on owner`) and stops.
 - Exceed limits: hop <= 3, attempt <= 2, 10 agent comments per issue per 24 h, 3 open tasks per issue.
 - Request scope outside the repo's safe paths (never `data/`, `downloads/`, `backups/`, `.env*`, `.git/`).
 - Use or suggest hosted or paid models for ChruPipe content.

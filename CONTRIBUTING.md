@@ -1,4 +1,4 @@
-ChruPipe contribution guidelines
+StaveCast contribution guidelines
 =================================
 
 ## AI policy

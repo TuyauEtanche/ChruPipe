@@ -1,6 +1,6 @@
 package com.chrupipe.podcast
 
-import com.chrupipe.services.podcast.RequestGate
+import com.chrupipe.services.youtube.RequestGate
 import kotlin.test.*
 
 /** The measurement of where a lookup's time goes (P1): gate wait and request time are counted per call, on that thread only */

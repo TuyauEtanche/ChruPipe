@@ -1,7 +1,7 @@
 package com.chrupipe.podcast
 
 import com.chrupipe.podcast.Fixtures.read
-import com.chrupipe.services.podcast.*
+import com.chrupipe.features.podcast.source.*
 import kotlin.test.*
 
 /** The parser on captured (fixture) replies and on hostile input. No network. */

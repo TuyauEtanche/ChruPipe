@@ -1,25 +1,29 @@
 import type { VideoModel } from '../../types'
 import VideoCard from './VideoCard'
+import { isVisible } from '../../utils/visibleVideos'
 import { useAppStore } from '../../store/useAppStore'
 
-/** Removes YouTube Shorts from a list when the "Hide Shorts" setting is on. */
-export function useWithoutShorts(videos: VideoModel[] | undefined): VideoModel[] {
+/** Removes the kinds of video switched off in Settings (Shorts, members-only) from a list. */
+export function useVisibleVideos(videos: VideoModel[] | undefined): VideoModel[] {
   const hideShorts = useAppStore(s => s.hideShorts)
+  const hideMembersOnly = useAppStore(s => s.hideMembersOnly)
   if (!videos) return []
-  return hideShorts ? videos.filter(v => !v.isShort) : videos
+  return videos.filter(v => isVisible(v, { hideShorts, hideMembersOnly }))
 }
 
 interface VideoGridProps {
   videos: VideoModel[]
   title?: string
-  /** Adds a "Don't show this channel" button to each card */
+  /** Adds "Don't show this channel" to each card's menu */
   onHideChannel?: (video: VideoModel) => void
+  /** A screen that suggests videos; filter the list with useSuggestedVideos */
+  suggestion?: boolean
   /** Extra card details for items that have them (archive VODs) */
   cardExtras?: (video: VideoModel) => { originalTitle?: string | null; avatarUrl?: string; notOnArchive?: boolean; parts?: number }
 }
 
-export default function VideoGrid({ videos, title, onHideChannel, cardExtras }: VideoGridProps) {
-  const visible = useWithoutShorts(videos)
+export default function VideoGrid({ videos, title, onHideChannel, suggestion, cardExtras }: VideoGridProps) {
+  const visible = useVisibleVideos(videos)
   return (
     <div>
       {title && (
@@ -28,7 +32,7 @@ export default function VideoGrid({ videos, title, onHideChannel, cardExtras }: 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3
                       xl:grid-cols-4 gap-4">
         {visible.map((video, idx) => (
-          <VideoCard key={`${video.id}-${idx}`} video={video} onHideChannel={onHideChannel} {...cardExtras?.(video)} />
+          <VideoCard key={`${video.id}-${idx}`} video={video} onHideChannel={onHideChannel} suggestion={suggestion} {...cardExtras?.(video)} />
         ))}
       </div>
     </div>

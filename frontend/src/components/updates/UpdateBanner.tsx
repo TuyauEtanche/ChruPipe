@@ -39,7 +39,7 @@ export default function UpdateBanner() {
                  flex items-center gap-3 rounded-full bg-neutral-800 border border-neutral-700
                  shadow-lg pl-4 pr-2 py-2 text-sm text-white max-w-[calc(100vw-2rem)]"
     >
-      <span className="truncate">ChruPipe v{available.version} is available</span>
+      <span className="truncate">StaveCast v{available.version} is available</span>
       <button
         onClick={() => window.location.reload()}
         className="flex items-center gap-1.5 rounded-full bg-red-600 hover:bg-red-500 px-3 py-1 font-medium shrink-0"

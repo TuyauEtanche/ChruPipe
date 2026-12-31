@@ -3,7 +3,8 @@ package com.chrupipe.podcast
 import com.chrupipe.database.DatabaseFactory
 import com.chrupipe.database.repositories.*
 import com.chrupipe.database.tables.*
-import com.chrupipe.services.podcast.*
+import com.chrupipe.features.podcast.source.*
+import com.chrupipe.services.youtube.*
 import com.chrupipe.tempDatabase
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.exposed.sql.selectAll
@@ -11,6 +12,12 @@ import org.jetbrains.exposed.sql.transactions.transaction
 import java.time.LocalDateTime
 import kotlin.random.Random
 import kotlin.test.*
+import com.chrupipe.features.podcast.PodcastShowEpisodesTable
+import com.chrupipe.features.podcast.PodcastShowsTable
+import com.chrupipe.features.podcast.PodcastSubscriptionsTable
+import com.chrupipe.features.podcast.repository.PodcastCatalogRepository
+import com.chrupipe.features.podcast.repository.PodcastEpisodeRepository
+import com.chrupipe.features.podcast.repository.PodcastSubscriptionRepository
 
 /** Deleting a profile takes its podcast follows with it, and only those */
 class ProfileDeletionPodcastTest {

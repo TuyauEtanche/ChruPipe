@@ -1,4 +1,4 @@
-/** Mirrors the backend's services/PlaybackHub.kt */
+/** Mirrors the backend's connect/PlaybackHub.kt */
 
 export interface ConnectVideo {
   videoId: string
@@ -19,6 +19,8 @@ export interface PlaybackState {
   /** The browser on that device wouldn't start sound until someone clicks it */
   blocked: boolean
   updatedAt: number
+  /** Playback speed on that device. Absent from an older server or device. */
+  speed?: number
 }
 
 export interface ConnectDevice {
@@ -40,9 +42,13 @@ export interface ConnectSnapshot {
   serverTime: number
   /** The profile's play queue ("Up next"), shared by its devices */
   queue?: QueueItem[]
+  /** Changes when a synced value does (see syncedValues.ts). Absent from an older server. */
+  valuesRevision?: number | null
+  /** How often each part of the library changed since the server started; older servers send none */
+  library?: LibraryVersions | null
 }
 
-/** A YouTube playlist being played with Play all (see playlist/playlistContext.ts) */
+/** A YouTube playlist being played with Play all (see features/video/playlist/playlistContext.ts) */
 export interface PlaylistRef {
   id: string
   index: number
@@ -56,3 +62,10 @@ export type ConnectCommand =
   | { type: 'skip'; delta: number }
   | { type: 'volume'; volume: number }
   | { type: 'captions'; captions: boolean }
+
+export interface LibraryVersions {
+  /** Changes when the server restarts: the numbers began again */
+  start: number
+  /** A topic that's absent is at 0; `by` is the device that made the latest change */
+  topics: Record<string, { n: number; by?: string | null }>
+}

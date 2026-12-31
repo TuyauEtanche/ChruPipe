@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useRef, type RefObject } from 'react'
 import { connectApi } from '../api/client'
 import { useConnectStore } from './useConnectStore'
+import { mutedByApp, startPlaying, stopPlaying } from '../utils/leader'
 import type { ConnectCommand, ConnectVideo } from './types'
 
 const REPORT_EVERY_MS = 5_000
@@ -17,7 +18,7 @@ const STALE_STREAM_MS = 10 * 60_000
 const RELOAD_SPACING_MS = 60_000
 
 interface Options {
-  videoRef: RefObject<HTMLVideoElement>
+  videoRef: RefObject<HTMLMediaElement>
   /** Changes when the <video> element is replaced (quality/audio switch) */
   videoElementKey: string | number | undefined
   /** What's on this page, or null until it's loaded */
@@ -76,9 +77,10 @@ export function usePlayerBridge({ videoRef, videoElementKey, video, captions, re
       position: Number.isFinite(element.currentTime) ? element.currentTime : 0,
       playing: !element.paused && !element.ended,
       volume: element.volume,
-      muted: element.muted,
+      muted: element.muted && !mutedByApp(element),
       captions: captionsRef.current?.on ?? false,
       blocked: blockedRef.current,
+      speed: element.playbackRate,
     }, takeOver).catch(() => { /* offline: the next report catches up */ })
   }, [enabled, deviceId, videoRef])
 
@@ -89,12 +91,12 @@ export function usePlayerBridge({ videoRef, videoElementKey, video, captions, re
    * sound is refused, play muted (always allowed) and ask for one tap, so
    * the video still continues instead of sitting paused.
    */
-  const tryPlay = useCallback((element: HTMLVideoElement) => {
+  const tryPlay = useCallback((element: HTMLMediaElement) => {
     const notAllowed = (error: unknown) => (error as { name?: string })?.name === 'NotAllowedError'
-    element.play().catch((error: unknown) => {
+    startPlaying(element).catch((error: unknown) => {
       if (!notAllowed(error)) return
       element.muted = true
-      element.play()
+      startPlaying(element)
         .then(() => useConnectStore.getState().setNeedsTapForSound(true))
         .catch(() => {
           blockedRef.current = true
@@ -119,6 +121,7 @@ export function usePlayerBridge({ videoRef, videoElementKey, video, captions, re
     element.addEventListener('pause', onChange)
     element.addEventListener('seeked', onChange)
     element.addEventListener('ended', onChange)
+    element.addEventListener('ratechange', onChange)
     element.addEventListener('volumechange', onVolume)
     const timer = setInterval(() => { if (!element.paused) report(false) }, REPORT_EVERY_MS)
     if (!element.paused) report(true)
@@ -129,6 +132,7 @@ export function usePlayerBridge({ videoRef, videoElementKey, video, captions, re
       element.removeEventListener('pause', onChange)
       element.removeEventListener('seeked', onChange)
       element.removeEventListener('ended', onChange)
+      element.removeEventListener('ratechange', onChange)
       element.removeEventListener('volumechange', onVolume)
     }
   }, [enabled, videoElementKey, report, videoRef])
@@ -146,7 +150,7 @@ export function usePlayerBridge({ videoRef, videoElementKey, video, captions, re
         // This page has been open a while: its links may have expired
         if ((ageRef.current?.() ?? 0) > STALE_STREAM_MS && reloadAt(target, command.play !== false)) return true
         element.currentTime = target
-        if (command.play === false) element.pause()
+        if (command.play === false) stopPlaying(element, { meant: true })
         else { tryPlay(element); watchProgress(target) }
         return true
       }
@@ -154,13 +158,13 @@ export function usePlayerBridge({ videoRef, videoElementKey, video, captions, re
       switch (command.type) {
         case 'play': tryPlay(element); watchProgress(element.currentTime); break
         case 'pause':
-        case 'stop': element.pause(); break
+        case 'stop': stopPlaying(element, { meant: true }); break
         case 'seek': element.currentTime = Math.max(0, command.position); break
         case 'skip': element.currentTime = Math.max(0, element.currentTime + command.delta); break
         case 'volume':
           element.volume = Math.min(1, Math.max(0, command.volume))
           // Unmuting without a tap here would make the browser pause it
-          if (!useConnectStore.getState().needsTapForSound) element.muted = false
+          if (!useConnectStore.getState().needsTapForSound && !mutedByApp(element)) element.muted = false
           break
         case 'captions': captionsRef.current?.set(command.captions); break
       }
@@ -185,7 +189,7 @@ export function usePlayerBridge({ videoRef, videoElementKey, video, captions, re
     if (pendingLoad.play) {
       tryPlay(element)
       watchProgress(pendingLoad.position ?? element.currentTime)
-    } else element.pause()
+    } else stopPlaying(element, { meant: true })
   }, [tryPlay, videoRef, watchProgress])
 
   return { applyPendingLoad }

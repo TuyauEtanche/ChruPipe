@@ -32,7 +32,7 @@ test('archive HLS playlists and segments reach the backend with the /api prefix 
 })
 
 test('the backend gives out the HLS link under /api (the page cannot reach /archive/...)', () => {
-  const routes = readFileSync(join(root, 'backend/src/main/kotlin/com/chrupipe/routes/ArchiveRoutes.kt'), 'utf8')
+  const routes = readFileSync(join(root, 'backend/src/main/kotlin/com/chrupipe/features/archive/ArchiveRoutes.kt'), 'utf8')
   assert.match(routes, /val hlsUrl = "\/api\/archive\/hls\//)
 })
 
@@ -45,4 +45,22 @@ test('the admin YouTube import accepts a large body on its own location, the glo
   // the only client_max_body_size in the file is the one inside that block
   assert.equal(conf.match(/client_max_body_size/g).length, 1)
   assert.match('/api/archive/wubby/youtube-import', new RegExp(header.replace('location ~ ', '')))
+})
+
+// Issue #290: the backend trusts Tailscale's identity headers, so a location that forwards a
+// visitor's own copy of them would let anyone sign in as anyone.
+test('every proxied location passes on only the mapped Tailscale identity', () => {
+  const code = conf.replace(/^\s*#.*$/gm, '')
+  const locations = [...code.matchAll(/^ {4}location [^\n]*\{\n([\s\S]*?)\n {4}\}/gm)].map((m) => m[0])
+  const proxied = locations.filter((b) => /\bproxy_pass\s/.test(b))
+  assert.equal(proxied.length, code.match(/\bproxy_pass\s/g).length, 'a proxy_pass sits where this test cannot see it')
+  for (const location of proxied) {
+    assert.match(location, /proxy_set_header Tailscale-User-Login \$tailscale_login;/, location)
+    assert.match(location, /proxy_set_header Tailscale-User-Name \$tailscale_name;/, location)
+  }
+  // The raw request headers appear only in the two maps, and only for the private entrance
+  assert.deepEqual(code.match(/\$http_tailscale_\w+/g), ['$http_tailscale_user_login', '$http_tailscale_user_name'])
+  assert.match(code, /map \$server_port \$tailscale_login \{\s*default "";\s*8081 \$http_tailscale_user_login;\s*\}/)
+  assert.match(code, /map \$server_port \$tailscale_name \{\s*default "";\s*8081 \$http_tailscale_user_name;\s*\}/)
+  assert.doesNotMatch(code, /underscores_in_headers/)
 })

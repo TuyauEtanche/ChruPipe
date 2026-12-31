@@ -25,13 +25,17 @@ fun tempDatabase(): File = Files.createTempDirectory("chrupipe-test").toFile()
  * Runs the real API (all routes, auth included) against [dbFile].
  * The background feed refresher isn't started, so nothing touches the network.
  */
-fun withApi(dbFile: File = tempDatabase(), block: suspend ApplicationTestBuilder.() -> Unit) = testApplication {
+fun withApi(
+    dbFile: File = tempDatabase(),
+    tailscaleSignIn: Boolean = false,
+    block: suspend ApplicationTestBuilder.() -> Unit,
+) = testApplication {
     DatabaseFactory.init(dbFile)
     com.chrupipe.routes.resetLoginFailures() // each test starts with no failed sign-ins
     application {
         configureSerialization()
         configureStatusPages()
-        configureRouting()
+        configureRouting(tailscaleSignIn = tailscaleSignIn)
     }
     block()
 }
@@ -93,6 +97,15 @@ suspend fun ApplicationTestBuilder.ownerAndKid(): Pair<HttpClient, HttpClient> {
     owner.postJson("/auth/setup", """{"username":"Parent","password":"$ADMIN_PASSWORD"}""")
     owner.postJson("/users", """{"username":"Kid","password":"$TEMP_PASSWORD"}""")
     return owner to firstSignIn("Kid")
+}
+
+/** Turns the Archive side on for this profile (off by default) */
+suspend fun HttpClient.enableArchive(on: Boolean = true) {
+    val response = put("/profile/sides/archive") {
+        contentType(ContentType.Application.Json)
+        setBody("""{"enabled":$on}""")
+    }
+    check(response.status == HttpStatusCode.OK) { "switching Archive failed: ${response.status}" }
 }
 
 /** The signed-in profile's id */

@@ -54,6 +54,12 @@ describe('live position', () => {
     expect(livePosition(state(), 50_000 + 500_000, 0)).toBe(100)
     expect(livePosition(null, 0, 0)).toBe(0)
   })
+  it('moves at the speed of the device that plays', () => {
+    expect(livePosition(state({ speed: 2 }), 53_000, 0)).toBe(16)
+    expect(livePosition(state({ speed: 0.5 }), 53_000, 0)).toBe(11.5)
+    expect(livePosition(state({ speed: undefined }), 53_000, 0)).toBe(13)
+    expect(livePosition(state({ speed: 2 }), 50_000 + 500_000, 0)).toBe(100)
+  })
   it('skips within the video', () => {
     expect(skipTo(5, -10, 100)).toBe(0)
     expect(skipTo(95, 10, 100)).toBe(100)

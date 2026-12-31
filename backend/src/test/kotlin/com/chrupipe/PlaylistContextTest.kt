@@ -1,12 +1,14 @@
 package com.chrupipe
 
-import com.chrupipe.services.*
-import com.chrupipe.services.PlaybackHub.Result
+import com.chrupipe.connect.*
+import com.chrupipe.connect.PlaybackHub.Result
 import io.ktor.client.request.*
 import io.ktor.client.statement.*
 import io.ktor.http.*
 import kotlinx.serialization.json.*
 import kotlin.test.*
+import com.chrupipe.features.video.PlaylistContextDto
+import com.chrupipe.features.video.PlaylistContextStore
 
 /** Play all's order kept per profile, and a playlist handed from one device to another */
 class PlaylistContextTest {

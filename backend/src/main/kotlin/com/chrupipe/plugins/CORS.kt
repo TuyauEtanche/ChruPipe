@@ -27,6 +27,7 @@ fun Application.configureCORS() {
         // Allow all headers and methods needed by the frontend
         allowHeader(HttpHeaders.ContentType)
         allowHeader(HttpHeaders.Authorization)
+        allowHeader("X-Device-Id")
         allowMethod(HttpMethod.Get)
         allowMethod(HttpMethod.Post)
         allowMethod(HttpMethod.Delete)

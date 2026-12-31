@@ -1,0 +1,15 @@
+{
+  "what": "A podcast episode, then a video, then the episode again",
+  "steps": [
+    {"open": "/music/liked", "ms": 3000},
+    {"js": "__ids()", "ms": 100},
+    {"name": "episode", "js": "document.querySelector('#r4').click()", "ms": 6000, "expect": "sound"},
+    {"name": "pause", "js": "document.querySelector('[data-testid=mini-player] button[aria-label=Pause]').click()", "ms": 1500},
+    {"name": "play again", "js": "document.querySelector('[data-testid=mini-player] button[aria-label=Play]').click()", "ms": 4000, "expect": "sound"},
+    {"name": "lock screen pause", "js": "__h.pause({})", "ms": 1500},
+    {"name": "lock screen play", "js": "__h.play({})", "ms": 4000, "expect": "sound"},
+    {"name": "video opens", "js": "__go('/watch?url='+encodeURIComponent('https://www.youtube.com/watch?v=vidA'))", "ms": 2500},
+    {"name": "video, tapped Play", "js": "document.querySelector('video').play()", "ms": 4000, "expect": "sound"},
+    {"name": "episode from the list", "js": "__go('/music/liked');setTimeout(()=>{__ids();document.querySelector('#r4').click()},900)", "ms": 6500, "expect": "sound"}
+  ]
+}

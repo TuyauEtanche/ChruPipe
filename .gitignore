@@ -125,3 +125,8 @@ CLAUDE.local.md
 # Agent coordination: local halt switch
 .claude/agents.halt
 .claude/ets.local.json
+
+# Tests against Dev (e2e/)
+e2e/node_modules/
+e2e/results/
+e2e/session.json

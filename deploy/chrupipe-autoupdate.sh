@@ -16,7 +16,8 @@
 #   - Backs up data/ (the database) to backups/ before switching to a new
 #     commit, keeping the newest 10. deploy/chrupipe-rollback.sh goes back to
 #     the previous commit and its backup. The archive video cache
-#     (data/archive-hls) is left out: the app rebuilds it.
+#     (data/archive-hls) and the podcast show list (data/podcast-directory)
+#     are left out: the app rebuilds them.
 #   - Builds the new images before replacing containers, so a failed build
 #     leaves the running version untouched. A failed build is retried on the
 #     next run, and logged to the journal (journalctl -u chrupipe-autoupdate).
@@ -144,7 +145,7 @@ backup_data() {
   mkdir -p "$repo_dir/backups"
   "${compose[@]}" stop backend >/dev/null 2>&1 || true
   "${compose[@]}" run --rm --no-deps -T -v "$repo_dir/backups:/backups" \
-    --entrypoint tar backend czf "/backups/$name" --anchored --exclude=./archive-hls -C /app/data . || return 1
+    --entrypoint tar backend czf "/backups/$name" --anchored --exclude=./archive-hls --exclude=./podcast-directory -C /app/data . || return 1
   # Keep the newest 10 backups
   ls -1t "$repo_dir"/backups/data-*.tar.gz 2>/dev/null | tail -n +11 | xargs -r rm -f
 }

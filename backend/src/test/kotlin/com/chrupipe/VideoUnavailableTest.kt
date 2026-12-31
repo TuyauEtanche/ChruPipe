@@ -25,11 +25,24 @@ class VideoUnavailableTest {
 
     @Test
     fun `restricted videos get a reason, other failures do not`() {
-        assertEquals("This video is only for members of its channel, so ChruPipe can't play it.", videoUnavailable(membersOnly)?.message)
-        assertEquals("This video has to be paid for on YouTube, so ChruPipe can't play it.", videoUnavailable(PaidContentException("This video is a paid video"))?.message)
+        assertEquals("This video is only for members of its channel, so StaveCast can't play it.", videoUnavailable(membersOnly)?.message)
+        assertEquals("This video has to be paid for on YouTube, so StaveCast can't play it.", videoUnavailable(PaidContentException("This video is a paid video"))?.message)
         assertEquals("This video is private.", videoUnavailable(PrivateContentException("private"))?.message)
         assertNull(videoUnavailable(ContentNotAvailableException("Video unavailable")))
         assertNull(videoUnavailable(java.io.IOException("timeout")))
+    }
+
+    @Test
+    fun `a video YouTube calls gone is unavailable, a refusal of the server is not`() {
+        fun reason(message: String) = videoUnavailable(ContentNotAvailableException(message))?.message
+        assertEquals("This video isn't available.", reason("Got error UNPLAYABLE: \"This video is not available\""))
+        assertEquals("This video isn't available.", reason("Got error ERROR: \"This video is unavailable\""))
+        // Also the first half of YouTube's rate limit ("Video unavailable. This content isn't available, try again
+        // later"), and the extractor passes on only that half
+        assertNull(reason("Got error ERROR: \"Video unavailable\""))
+        assertNull(reason("Got error UNPLAYABLE: \"This content isn't available, try again later.\""))
+        assertNull(reason("Got error UNPLAYABLE: \"The following content is not available on this app.\""))
+        assertNull(reason("Got error LOGIN_REQUIRED: \"This video is unavailable\""))
     }
 
     @Test

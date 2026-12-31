@@ -5,7 +5,9 @@ import com.chrupipe.models.ChannelPlaylistsPageModel
 import com.chrupipe.models.ChannelVideosPageModel
 import com.chrupipe.models.VideoModel
 import com.chrupipe.models.YoutubePlaylistModel
-import com.chrupipe.services.podcast.rethrowGateRefusal
+import com.chrupipe.services.youtube.YouTubeIds
+import com.chrupipe.services.youtube.rethrowGateRefusal
+import com.chrupipe.util.isMembersOnlyVideo
 import com.chrupipe.util.looksLikeShort
 import org.schabi.newpipe.extractor.InfoItem
 import org.schabi.newpipe.extractor.NewPipe
@@ -102,6 +104,8 @@ internal interface ChannelSource {
         val service: String,
         val items: List<InfoItem>,
         val next: Page?,
+        /** The tab exists but couldn't be loaded ([items] is empty for that reason) */
+        val unreadable: Boolean = false,
     )
 
     class FirstPlaylist(
@@ -156,6 +160,7 @@ private object NewPipeChannelSource : ChannelSource {
             service = service.serviceInfo.name.lowercase(),
             items = first?.relatedItems?.filterNotNull() ?: emptyList(),
             next = first?.nextPage,
+            unreadable = wanted != null && first == null,
         )
     }
 
@@ -218,7 +223,7 @@ object ChannelBrowse {
     }
 
     fun playlistUrl(id: String): String {
-        require(MusicService.isListId(id)) { "Invalid playlist id" }
+        require(YouTubeIds.isListId(id)) { "Invalid playlist id" }
         return "https://www.youtube.com/playlist?list=$id"
     }
 
@@ -226,7 +231,7 @@ object ChannelBrowse {
 
     internal fun toVideo(item: StreamInfoItem, uploader: String, uploaderUrl: String, service: String): VideoModel? = try {
         VideoModel(
-            id = ExtractorService.extractId(item.url),
+            id = YouTubeIds.extractId(item.url),
             title = item.name ?: "Unknown",
             uploader = uploader,
             uploaderUrl = uploaderUrl,
@@ -237,6 +242,7 @@ object ChannelBrowse {
             thumbnailUrl = item.thumbnails.lastOrNull()?.url ?: "",
             isLive = item.streamType == StreamType.LIVE_STREAM || item.streamType == StreamType.AUDIO_LIVE_STREAM,
             isShort = item.looksLikeShort(),
+            isMembersOnly = item.isMembersOnlyVideo(),
             url = item.url ?: "",
             service = service,
         )
@@ -249,7 +255,7 @@ object ChannelBrowse {
         items.filterIsInstance<StreamInfoItem>().mapNotNull { toVideo(it, uploader, uploaderUrl, service) }
 
     internal fun toPlaylistItem(item: PlaylistInfoItem): ChannelPlaylistItem? {
-        val id = MusicService.playlistIdOf(item.url ?: return null) ?: return null
+        val id = YouTubeIds.playlistIdOf(item.url ?: return null) ?: return null
         return ChannelPlaylistItem(
             id = id,
             title = item.name ?: "",
@@ -305,6 +311,17 @@ object ChannelBrowse {
         val more = source.moreTab(url, cursor.handler, cursor.page)
         val next = more.next?.let { tokens.put(owner, PageCursor.ChannelTab(cursor.tabId, cursor.handler, it, cursor.channelName, cursor.channelUrl, cursor.service)) }
         return ChannelVideosPageModel(videos(more.items, cursor.channelName, cursor.channelUrl, cursor.service), next)
+    }
+
+    /**
+     * The first page of a channel's Live tab (empty when it has none); the feed checks past streams with it.
+     * Throws when the tab is there but couldn't be loaded, which says nothing about its videos.
+     */
+    fun liveVideos(url: String): List<VideoModel> {
+        if (!isYouTubeHttps(url)) return emptyList()
+        val first = source.firstTab(url, ChannelTabs.LIVESTREAMS)
+        check(!first.unreadable) { "Couldn't load the Live tab" }
+        return videos(first.items, first.channelName, first.channelUrl, first.service)
     }
 
     // ── /channel/playlists ───────────────────────────────────

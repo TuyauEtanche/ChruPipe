@@ -1,0 +1,14 @@
+{
+  "what": "The sleep timer runs out while a video plays",
+  "steps": [
+    {"open": "/music/liked", "ms": 3000},
+    {"js": "__ids()", "ms": 100},
+    {"name": "episode", "js": "document.querySelector('#r4').click()", "ms": 6000},
+    {"js": "document.querySelector('[data-testid=mini-player] button[aria-label*=\"Open the player\"]').click()", "ms": 1500},
+    {"js": "__tap(/sleep timer/i)", "ms": 1000},
+    {"name": "timer set", "js": "__tap(/^ *(5 min)/)", "ms": 1500},
+    {"name": "video opens", "js": "__go('/watch?url='+encodeURIComponent('https://www.youtube.com/watch?v=vidA'))", "ms": 2500},
+    {"name": "video, tapped Play", "js": "document.querySelector('video').play()", "ms": 4000, "expect": "sound"},
+    {"name": "timer runs out", "js": "__skipSleep()", "ms": 4000, "expect": "sound"}
+  ]
+}

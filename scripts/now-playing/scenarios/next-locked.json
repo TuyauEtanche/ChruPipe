@@ -1,0 +1,13 @@
+{
+  "what": "The video ends while locked and the next one starts",
+  "steps": [
+    {"open": "/music/liked", "ms": 3000},
+    {"js": "__ids()", "ms": 100},
+    {"name": "song", "js": "document.querySelector('#r0').click()", "ms": 5000},
+    {"name": "video opens", "js": "__go('/watch?url='+encodeURIComponent('https://www.youtube.com/watch?v=vidA'))", "ms": 2500},
+    {"name": "video, tapped Play", "js": "document.querySelector('video').play()", "ms": 4000, "expect": "sound"},
+    {"name": "near the end", "js": "document.querySelector('video').currentTime=78", "ms": 2500},
+    {"name": "locked over the end", "js": "__later(__lock)", "ms": 24000, "expect": "sound"},
+    {"name": "back on the next video", "js": "__later(__unlock)", "ms": 4500, "expect": "sound"}
+  ]
+}

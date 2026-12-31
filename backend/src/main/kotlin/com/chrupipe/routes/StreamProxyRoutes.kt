@@ -1,6 +1,6 @@
 package com.chrupipe.routes
 
-import com.chrupipe.services.ExtractorService
+import com.chrupipe.services.youtube.VideoLookup
 import io.ktor.client.*
 import io.ktor.client.engine.okhttp.*
 import io.ktor.client.request.*
@@ -12,10 +12,15 @@ import io.ktor.server.response.*
 import io.ktor.server.routing.*
 import io.ktor.utils.io.*
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
 import okhttp3.Dns
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
@@ -237,6 +242,41 @@ internal class SentRange(val first: Long, val last: Long, val total: Long) {
     }
 }
 
+/**
+ * A video segment is fetched at full speed and handed to the player at the player's own pace. Passing a player's slow
+ * reading on to YouTube made it close the connection after about 30 s, and the rest of the segment was lost: the
+ * picture froze. Up to [PER_STREAM_BYTES] wait here for the player; a bigger answer is read on as that empties.
+ * For small answers and those that don't say their length, as YouTube's segments; whole files stream straight through.
+ */
+internal object ReadAhead {
+    const val PER_STREAM_BYTES = 16 * 1024 * 1024
+    /** How many streams at once: the memory they can take together. The next one streams straight through. */
+    val maxStreams: Int = (minOf(192L * 1024 * 1024, Runtime.getRuntime().maxMemory() / 6) / PER_STREAM_BYTES).toInt().coerceAtLeast(1)
+    private val streams = java.util.concurrent.atomic.AtomicInteger()
+
+    fun wants(length: Long?) = length == null || length in 1..PER_STREAM_BYTES
+
+    fun tryAcquire(): Boolean {
+        if (streams.incrementAndGet() <= maxStreams) return true
+        streams.decrementAndGet()
+        return false
+    }
+
+    fun release() { streams.decrementAndGet() }
+    fun inUse(): Int = streams.get()
+}
+
+/** How often an answer that breaks off is picked up where it stopped */
+private const val RESUME_ATTEMPTS = 3
+
+/**
+ * Links whose answer is the same bytes every time even when it doesn't say its length, so a broken one can be asked
+ * for again: YouTube's segments, not a radio stream. Tests swap it to reach a local upstream.
+ */
+internal var proxyRepeatable: (String) -> Boolean = { url ->
+    runCatching { URI(url).host }.getOrNull()?.lowercase()?.endsWith(".googlevideo.com") == true
+}
+
 private const val PROXY_USER_AGENT =
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
         "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
@@ -244,7 +284,7 @@ private const val PROXY_USER_AGENT =
 /** Log and error text carry the host only, never the path or query (signed links) */
 private fun hostOf(url: String): String? = runCatching { URI(url).host }.getOrNull()
 
-private fun Throwable.isBlockedAddress(): Boolean =
+internal fun Throwable.isBlockedAddress(): Boolean =
     generateSequence(this) { it.cause }.take(8).any { it is BlockedAddressException }
 
 private fun HeadersBuilder.baseProxyHeaders() {
@@ -267,7 +307,7 @@ fun Route.streamProxyRoutes() {
      * TTML, YouTube's XML formats or SRT), since that's all browsers can show.
      */
     /**
-     * GET /hls?url=https://…m3u8[&skipAv1=1][&maxHeight=1080]
+     * GET /hls?url=https://…m3u8[&skipAv1=1][&maxHeight=1080][&single=1]
      * An HLS playlist with every link in it routed through ChruPipe (see
      * HlsRewriter), for players that can't reach YouTube's links themselves.
      */
@@ -277,6 +317,7 @@ fun Route.streamProxyRoutes() {
         if (!isAllowedProxyUrl(rawUrl)) return@get call.respond(HttpStatusCode.Forbidden, "URL not allowed")
         val skipAv1 = call.parameters["skipAv1"] == "1"
         val maxHeight = call.parameters["maxHeight"]?.toIntOrNull()?.takeIf { it in 144..4320 }
+        val single = call.parameters["single"] == "1"
         val forward = buildString {
             if (skipAv1) append("&skipAv1=1")
             if (maxHeight != null) append("&maxHeight=").append(maxHeight)
@@ -294,7 +335,7 @@ fun Route.streamProxyRoutes() {
             }
             val rewritten = com.chrupipe.util.HlsRewriter.rewrite(
                 text, upstream.finalUrl,
-                com.chrupipe.util.HlsRewriter.Options(skipAv1, maxHeight, forward)
+                com.chrupipe.util.HlsRewriter.Options(skipAv1, maxHeight, single, forward)
             )
             call.response.headers.append("X-Content-Type-Options", "nosniff")
             call.response.headers.append(HttpHeaders.CacheControl, "no-store")
@@ -327,7 +368,7 @@ fun Route.streamProxyRoutes() {
                 status = upstream.status
                 if (!status.isSuccess()) {
                     // A refused link must not be handed out again from the lookup cache
-                    if (status.value == 403 || status.value == 410) ExtractorService.streamCache.dropByStreamUrl(rawUrl)
+                    if (status.value == 403 || status.value == 410) VideoLookup.streamCache.dropByStreamUrl(rawUrl)
                     ByteArray(0)
                 } else {
                     // Never more than asked for, also from a host that ignores the range
@@ -437,7 +478,7 @@ fun Route.streamProxyRoutes() {
                 val headersAt = System.nanoTime()
                 // A refused link (expired or revoked) must not be handed out again from the lookup cache
                 if (upstream.status.value == 403 || upstream.status.value == 410) {
-                    val dropped = ExtractorService.streamCache.dropByStreamUrl(rawUrl)
+                    val dropped = VideoLookup.streamCache.dropByStreamUrl(rawUrl)
                     proxyLog.info("proxy host={} status={} dropped {} cached lookup(s)", host, upstream.status.value, dropped)
                 }
                 val body = upstream.bodyAsChannel()
@@ -522,7 +563,30 @@ fun Route.streamProxyRoutes() {
                                     channel.flush()
                                 }
                             }
-                            forward(body)
+                            if (whole == null && upstream.status.isSuccess() && ReadAhead.wants(declared) && ReadAhead.tryAcquire()) {
+                                try {
+                                    // Where this answer lies in the file, to pick it up again after a break
+                                    val part = SentRange.parse(upstream.headers[HttpHeaders.ContentRange])
+                                        ?.takeIf { upstream.status == HttpStatusCode.PartialContent }
+                                    val repeatable = (upstream.status == HttpStatusCode.OK && (declared != null || proxyRepeatable(rawUrl))) || part != null
+                                    readAhead(
+                                        url = rawUrl, body = body,
+                                        // A part without a length still ends where its Content-Range says
+                                        size = declared ?: part?.let { it.last - it.first + 1 },
+                                        start = part?.first ?: 0L, total = part?.total ?: declared,
+                                        attempts = if (repeatable) RESUME_ATTEMPTS else 0, gone = gone::get,
+                                        started = { morePieces.set(it) },
+                                        firstByte = { if (firstByteAt == 0L) firstByteAt = System.nanoTime() },
+                                    ) { bytes ->
+                                        sent += bytes.size
+                                        if (declared != null && sent >= declared) slot.release()   // before the last write, as in forward
+                                        channel.writeFully(bytes, 0, bytes.size)
+                                        channel.flush()
+                                    }
+                                } finally {
+                                    ReadAhead.release()
+                                }
+                            } else forward(body)
                             if (whole != null) coroutineScope {
                                 // Cancelled as a whole when the browser leaves, also while a piece's answer is still awaited
                                 morePieces.set(coroutineContext.job)
@@ -540,7 +604,7 @@ fun Route.streamProxyRoutes() {
                                         if (next.status != HttpStatusCode.PartialContent || got == null ||
                                             got.first != from || got.last > to || got.total != whole.total
                                         ) {
-                                            if (next.status.value == 403 || next.status.value == 410) ExtractorService.streamCache.dropByStreamUrl(rawUrl)
+                                            if (next.status.value == 403 || next.status.value == 410) VideoLookup.streamCache.dropByStreamUrl(rawUrl)
                                             throw IOException("next piece refused (${next.status.value})")
                                         }
                                         forward(next.bodyAsChannel())
@@ -603,7 +667,88 @@ fun Route.streamProxyRoutes() {
 }
 
 /**
- * Fetches [url], following up to [MAX_REDIRECTS] redirects by hand. Every hop passes [proxyUrlGuard] and then
+ * Reads [body] as fast as it comes while [write] passes it on at the player's pace, with at most
+ * [ReadAhead.PER_STREAM_BYTES] waiting in between. When it breaks off, the rest is asked for again, up to [attempts]
+ * times. Throws when the answer can't be completed, so the caller ends the connection and the player sees a failed
+ * transfer. [size] is the answer's length and [total] the file's, null when unknown; [start] is where it begins.
+ */
+private suspend fun readAhead(
+    url: String, body: ByteReadChannel, size: Long?, start: Long, total: Long?, attempts: Int, gone: () -> Boolean,
+    started: (kotlinx.coroutines.Job) -> Unit, firstByte: () -> Unit, write: suspend (ByteArray) -> Unit,
+) = coroutineScope {
+    // Cancelled as a whole when the browser leaves
+    started(coroutineContext.job)
+    val chunks = Channel<ByteArray>(Channel.UNLIMITED)   // bounded by [waiting]
+    val waiting = MutableStateFlow(0)
+    var read = 0L
+
+    /** True when [from] ended as it should */
+    suspend fun fill(from: ByteReadChannel): Boolean {
+        val buffer = ByteArray(65536)
+        while (size == null || read < size) {
+            waiting.first { it < ReadAhead.PER_STREAM_BYTES }
+            val n = from.readAvailable(buffer, 0, if (size == null) buffer.size else minOf(buffer.size.toLong(), size - read).toInt())
+            if (n < 0) return size == null
+            if (n == 0) continue
+            firstByte()
+            read += n
+            waiting.update { it + n }
+            chunks.send(buffer.copyOf(n))
+        }
+        return true
+    }
+
+    launch {
+        var left = attempts
+        var broke: Exception? = null
+        var complete = false
+        try { complete = fill(body) } catch (e: Exception) { currentCoroutineContext().ensureActive(); broke = e }
+        while (!complete) {
+            if (gone() || left-- <= 0) {
+                // Not thrown: what has arrived still goes to the player, then its connection ends
+                chunks.close(IOException("answer broke off", broke))
+                return@launch
+            }
+            val at = start + read
+            val rest: HeadersBuilder.() -> Unit = {
+                baseProxyHeaders()
+                append(HttpHeaders.Range, if (size == null) "bytes=$at-" else "bytes=$at-${start + size - 1}")
+            }
+            try {
+                complete = fetchChecked(url, rest, rest) { next ->
+                    val got = SentRange.parse(next.headers[HttpHeaders.ContentRange])
+                    val from = next.bodyAsChannel()
+                    when {
+                        next.status == HttpStatusCode.PartialContent && got != null && got.first == at &&
+                            (total == null || got.total == total) -> fill(from)
+                        // A source that ignores ranges, as YouTube for segments, sends it all again: skip what is here already
+                        next.status == HttpStatusCode.OK && next.contentLength() == total -> from.discard(at) == at && fill(from)
+                        else -> {
+                            // A refused link stays refused: forget the lookup that gave it, and don't ask again
+                            if (next.status.value == 403 || next.status.value == 410) {
+                                VideoLookup.streamCache.dropByStreamUrl(url)
+                                left = 0
+                            }
+                            throw IOException("the rest was refused (${next.status.value})")
+                        }
+                    }
+                } ?: throw IOException("the rest was refused")
+            } catch (e: Exception) {
+                currentCoroutineContext().ensureActive()
+                broke = e
+            }
+        }
+        chunks.close()
+    }
+
+    for (chunk in chunks) {
+        write(chunk)
+        waiting.update { it - chunk.size }
+    }
+}
+
+/**
+ * Fetches [url], following up to [MAX_REDIRECTS] redirects by hand. Every redirect passes [guard] ([proxyUrlGuard]) and then
  * the same client, so [ProxyDns] and [PeerGuard] apply to each of them. The final response is handed to
  * [block] INSIDE the engine's execute { } block, so its body streams. Intermediate 3xx answers are never
  * read. The upstream body is cancelled on every exit path (normal, exception, cancellation).
@@ -613,6 +758,9 @@ internal suspend fun <T> fetchChecked(
     url: String,
     firstHeaders: HeadersBuilder.() -> Unit,
     hopHeaders: HeadersBuilder.() -> Unit,
+    guard: (String) -> Boolean = { proxyUrlGuard(it) },
+    method: HttpMethod = HttpMethod.Get,
+    maxRedirects: Int = MAX_REDIRECTS,
     block: suspend (HttpResponse) -> T,
 ): T? {
     var current = url
@@ -621,7 +769,8 @@ internal suspend fun <T> fetchChecked(
         val hopNumber = hops
         val callId = java.util.UUID.randomUUID().toString()
         val step: Hop<T> = try {
-            proxyClient.prepareGet(current) {
+            proxyClient.prepareRequest(current) {
+                this.method = method
                 headers {
                     if (hopNumber == 0) firstHeaders() else hopHeaders()
                     append(CALL_ID_HEADER, callId)
@@ -631,7 +780,7 @@ internal suspend fun <T> fetchChecked(
                 val location = response.headers[HttpHeaders.Location]
                 if (response.status.value in 300..399 && location != null) {
                     // The limit is reached: fail, never hand a 3xx (or its Location) to the browser
-                    if (hopNumber >= MAX_REDIRECTS) throw TooManyRedirectsException()
+                    if (hopNumber >= maxRedirects) throw TooManyRedirectsException()
                     Hop.Redirect(URI(response.request.url.toString()).resolve(location).toString())
                 } else {
                     Hop.Done(block(response))
@@ -648,7 +797,7 @@ internal suspend fun <T> fetchChecked(
         when (step) {
             is Hop.Done -> return step.value
             is Hop.Redirect -> {
-                if (!proxyUrlGuard(step.url)) return null
+                if (!guard(step.url)) return null
                 hops++
                 current = step.url
             }
