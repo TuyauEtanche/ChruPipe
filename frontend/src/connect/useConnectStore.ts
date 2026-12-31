@@ -89,6 +89,29 @@ export function selectRemoteActive(s: ConnectState): ConnectDevice | null {
   return s.devices.find(d => d.id === s.activeDeviceId) ?? null
 }
 
+/** A paused song or episode on another device is offered for this long */
+export const PAUSED_AUDIO_MS = 10 * 60_000
+
+/**
+ * The other device whose song or episode to show: one that plays, the last reported first, else one paused a short
+ * while ago, else null.
+ */
+export function selectRemoteAudio(
+  s: Pick<ConnectState, 'enabled' | 'connected' | 'devices' | 'deviceId' | 'serverOffset'>, now = Date.now(),
+): ConnectDevice | null {
+  if (!s.enabled || !s.connected) return null
+  let best: ConnectDevice | null = null
+  for (const device of s.devices) {
+    const audio = device.audio
+    if (device.id === s.deviceId || !audio) continue
+    if (!audio.playing && now + s.serverOffset - audio.updatedAt >= PAUSED_AUDIO_MS) continue
+    const held = best?.audio
+    if (!held || Number(audio.playing) - Number(held.playing) > 0 ||
+        (audio.playing === held.playing && audio.updatedAt > held.updatedAt)) best = device
+  }
+  return best
+}
+
 /**
  * What the connection bar shows. Nothing while this device is alone (or
  * remote playback is off); with two or more devices connected, always one of:

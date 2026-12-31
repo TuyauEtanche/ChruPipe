@@ -4,14 +4,14 @@
  * this device). With remote playback off in Settings the connection stays,
  * hidden from other devices, so that the queue and library stay live.
  */
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useConnectStore } from './useConnectStore'
 import { useDeviceActivity } from './useDeviceActivity'
 import { logConnection, logConnectionEvent } from './connectionLog'
 import { syncedValues } from './syncedValues'
-import { openLoad, publishSnapshot } from './registry'
+import { onReconnectRequest, openLoad, publishAudioCommands, publishSnapshot, publishStreamOpen } from './registry'
 import { libraryNotices } from './libraryNotices'
-import type { ConnectCommand, ConnectSnapshot } from './types'
+import type { AudioCommand, ConnectCommand, ConnectSnapshot } from './types'
 
 const RETRY_MS = 10_000
 const OFFLINE_AFTER_MS = 15_000
@@ -23,6 +23,8 @@ export default function ConnectProvider() {
   const deviceKind = useConnectStore(s => s.deviceKind)
   // Bumped to open a new connection after the browser gave up on one
   const [attempt, setAttempt] = useState(0)
+  // A connection replaced on request isn't shown as offline unless the new one stays shut
+  const replacing = useRef(false)
   useDeviceActivity(enabled, deviceId)
   // Apart from the connection, which is remade on every reconnect and rename
   useEffect(() => libraryNotices.start(), [])
@@ -43,10 +45,20 @@ export default function ConnectProvider() {
       setAttempt(n => n + 1)
     }
 
+    if (replacing.current) {
+      replacing.current = false
+      offline = setTimeout(() => setConnected(false), OFFLINE_AFTER_MS)
+    }
+    const undoReconnect = onReconnectRequest(() => {
+      replacing.current = true
+      reconnect()
+    })
+
     source.onopen = () => {
       clearTimeout(offline)
       logConnection('connect open')
       setConnected(true)
+      publishStreamOpen()
     }
     source.onerror = () => {
       logConnection('connect error', { readyState: source.readyState })
@@ -75,6 +87,11 @@ export default function ConnectProvider() {
       if (enabled) handleCommand(JSON.parse((event as MessageEvent).data) as ConnectCommand)
     })
 
+    source.addEventListener('audio', event => {
+      logConnectionEvent('command')
+      if (enabled) publishAudioCommands((JSON.parse((event as MessageEvent).data) as { commands: AudioCommand[] }).commands)
+    })
+
     function handleCommand(command: ConnectCommand) {
       const { player, setPendingLoad } = store()
       if (command.type === 'load') {
@@ -97,8 +114,9 @@ export default function ConnectProvider() {
       clearTimeout(retry)
       clearTimeout(offline)
       document.removeEventListener('visibilitychange', onVisible)
+      undoReconnect()
       source.close()
-      setConnected(false)
+      if (!replacing.current) setConnected(false)
     }
   }, [enabled, deviceId, deviceName, deviceKind, attempt])
 

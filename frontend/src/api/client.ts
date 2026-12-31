@@ -482,6 +482,12 @@ export const connectApi = {
     api.post('/connect/transfer', { deviceId, play }),
   rename: (deviceId: string, name: string) =>
     api.post('/connect/rename', { deviceId, name }),
+  /** This device's song or episode. Given up on after 10 s: one report is out at a time. */
+  audio: (deviceId: string, audio: Omit<import('../connect/types').AudioState, 'updatedAt'> | null, done: number) =>
+    api.post<import('../connect/types').AudioAnswer>('/connect/audio', { deviceId, audio, done }, { timeout: 10_000 })
+      .then(r => r.data),
+  audioCommand: (deviceId: string, command: Omit<import('../connect/types').AudioCommand, 'n'>) =>
+    api.post('/connect/audio/command', { deviceId, command }),
   /** Sign in a TV or console (the Switch app) by the code it shows */
   pair: (code: string) =>
     api.post<{ deviceName: string }>('/pair/approve', { code }).then(r => r.data),

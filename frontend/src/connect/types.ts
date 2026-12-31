@@ -28,6 +28,40 @@ export interface ConnectDevice {
   name: string
   kind: 'computer' | 'phone' | 'tablet' | 'tv'
   isActive: boolean
+  /** Its song or episode. An older server sends neither this nor `away`. */
+  audio?: AudioState | null
+  /** Its live connection is gone while its sound plays: it can't be sent videos */
+  away?: boolean
+}
+
+export interface AudioItem {
+  kind: 'song' | 'episode'
+  id: string
+  title: string
+  artist: string
+  thumbnailUrl: string
+  duration: number
+}
+
+export interface AudioState {
+  item: AudioItem
+  position: number
+  playing: boolean
+  speed: number
+  blocked: boolean
+  updatedAt: number
+}
+
+/** `n` is given by the server */
+export interface AudioCommand {
+  type: 'play' | 'pause' | 'seek'
+  position?: number | null
+  n: number
+}
+
+export interface AudioAnswer {
+  connected: boolean
+  commands: AudioCommand[]
 }
 
 export interface QueueItem {

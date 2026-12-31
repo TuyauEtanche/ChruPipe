@@ -164,6 +164,9 @@ let interruption: InterruptionState = idleInterruption()
 let pauseOnPurpose = false
 let resuming = false
 let interruptionSession: EventTarget | null = null
+/** Something was really heard since the page opened: a queue left from an earlier visit is nobody else's business */
+let heardSinceOpen = false
+const playerListeners = new Set<(event: PlayerEvent) => void>()
 
 /** A seek happened while the page was hidden (screen locked) */
 let seekedWhileHidden = false
@@ -214,6 +217,7 @@ function el(): HTMLAudioElement {
   }
   a.addEventListener('playing', () => {
     if (a.src === SILENT) return
+    heardSinceOpen = true
     // Sound is back: a switch that waited only for a stall before anything was heard is no longer needed.
     // Hidden-screen and seek reasons stay; a new stall asks again.
     if (streamMusic?.want === 'stream stalled' && streamMusic.token === loadToken) {
@@ -283,6 +287,10 @@ function el(): HTMLAudioElement {
   a.addEventListener('waiting', watchStall)
   for (const name of ['playing', 'canplay', 'pause', 'emptied'] as const) a.addEventListener(name, clearStall)
   a.addEventListener('error', onError)
+  // Last, so that who listens finds the store already updated
+  for (const name of PLAYER_EVENTS) a.addEventListener(name, () => {
+    if (a.src !== SILENT) playerListeners.forEach(listener => listener(name))
+  })
   a.volume = clampVolume(get().volume)
   audio = a
   return a
@@ -1418,9 +1426,14 @@ export function addToQueue(track: MusicTrack) {
 
 /** Play/pause; `forcePlay` only plays */
 export async function toggle(forcePlay = false) {
+  if (!selectCurrentTrack(get())) return
+  prime()
+  await playOrPause(forcePlay)
+}
+
+async function playOrPause(forcePlay: boolean) {
   const track = selectCurrentTrack(get())
   if (!track) return
-  prime()
   const a = el()
   // Nothing to play or pause yet: the tap says what to do when the source arrives
   if (loadedId === track.id && (loadingToken === loadToken || recoveryInFlight)) {
@@ -1440,6 +1453,55 @@ export async function toggle(forcePlay = false) {
   } else {
     pauseDeliberately()
   }
+}
+
+// ── Seen and controlled from your other devices (audioConnect.ts) ──
+
+const PLAYER_EVENTS = ['play', 'pause', 'seeked', 'ratechange', 'ended', 'timeupdate'] as const
+export type PlayerEvent = typeof PLAYER_EVENTS[number]
+
+export function onPlayerEvent(listener: (event: PlayerEvent) => void): () => void {
+  playerListeners.add(listener)
+  return () => { playerListeners.delete(listener) }
+}
+
+export interface PlayingHere {
+  track: MusicTrack
+  position: number
+  duration: number
+  playing: boolean
+  rate: number
+  /** The browser wouldn't start sound without a tap here */
+  blocked: boolean
+}
+
+/** The song or episode of this device, or null when nothing was heard since the page opened */
+export function nowPlayingHere(): PlayingHere | null {
+  const track = selectCurrentTrack(get())
+  if (!heardSinceOpen || !track) return null
+  const here = !!audio && attached?.id === track.id
+  const { needsTap, resumeAt, rate } = get()
+  return {
+    track,
+    position: here ? audio!.currentTime : resumeAt,
+    duration: (here ? realDuration() : track.duration) || 0,
+    // While the next one is looked up, the element says nothing about it: what was asked for does
+    playing: !needsTap && (here ? !audio!.paused : wantPlay),
+    rate: effectiveRate(kindOf(track), rate),
+    blocked: needsTap,
+  }
+}
+
+/**
+ * Play asked from another device. No prime(): it works once and must be spent in a real tap, or the next tap
+ * could not unlock the player.
+ */
+export async function playFromAnotherDevice() {
+  await playOrPause(true)
+}
+
+export function pauseFromAnotherDevice() {
+  if (audio && (!audio.paused || wantPlay)) pauseDeliberately()
 }
 
 export async function next(auto = false) {
@@ -1570,6 +1632,7 @@ export function clearQueue() {
   sleep.cancel()
   loadToken++
   loadedId = null
+  heardSinceOpen = false
   heard = { trackId: '', ranges: [] }
   interruption = idleInterruption()
   if (audio) {

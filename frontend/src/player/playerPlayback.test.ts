@@ -1804,3 +1804,76 @@ describe('removing the download of what is playing (#182)', () => {
     expect(a.src).not.toBe('blob:saved')
   })
 })
+
+describe('seen and controlled from another device (#162)', () => {
+  /** Episodes come from the server, so that a test can hold the lookup up */
+  const noSavedCopies = async () => {
+    vi.mocked((await import('../offline/files')).savedSongFile).mockResolvedValue(null as never)
+  }
+
+  it('says nothing of a song left from an earlier visit, or after the queue is cleared', async () => {
+    store.setState({ queue: [ep('a', 'music')], index: 0 })
+    expect(p.nowPlayingHere()).toBeNull()
+    p.playTracks([ep('a', 'music')])
+    await flush()
+    expect(p.nowPlayingHere()).toBeNull() // asked for, not heard yet
+    FakeAudio.last.moves()
+    expect(p.nowPlayingHere()).toMatchObject({ track: { id: 'a' }, playing: true, blocked: false })
+    p.clearQueue()
+    expect(p.nowPlayingHere()).toBeNull()
+  })
+
+  it('names the next song, not the time of the last one, while it is looked up', async () => {
+    await noSavedCopies()
+    p.playTracks([ep('a'), ep('b')])
+    await flush()
+    FakeAudio.last.loaded(3600)
+    FakeAudio.last.moves(100)
+    p.setStreamSourceResolver(() => new Promise(() => {}))
+    void p.next()
+    expect(p.nowPlayingHere()).toMatchObject({ track: { id: 'b' }, position: 0, playing: true })
+  })
+
+  it('pauses during a lookup, so that the song does not start', async () => {
+    await noSavedCopies()
+    p.playTracks([ep('a'), ep('b')])
+    await flush()
+    FakeAudio.last.moves()
+    let answer!: (url: string) => void
+    p.setStreamSourceResolver(() => new Promise(resolve => { answer = resolve }))
+    void p.next()
+    await flush()
+    p.pauseFromAnotherDevice()
+    answer('https://x/b.m4a')
+    await flush()
+    expect(FakeAudio.last.paused).toBe(true)
+    expect(p.nowPlayingHere()!.playing).toBe(false)
+  })
+
+  it('plays without using up the unlock that only a tap can give', async () => {
+    store.setState({ queue: [ep('a', 'music')], index: 0 })
+    const played: string[] = []
+    const real = FakeAudio.prototype.play
+    vi.spyOn(FakeAudio.prototype, 'play').mockImplementation(async function (this: FakeAudio) {
+      played.push(this.src)
+      return real.call(this)
+    })
+    await p.playFromAnotherDevice()
+    await flush()
+    expect(played.some(src => src.startsWith('data:'))).toBe(false)
+    p.clearQueue()
+    played.length = 0
+    p.playTracks([ep('a', 'music')]) // the first real tap still unlocks
+    expect(played[0]?.startsWith('data:')).toBe(true)
+  })
+
+  it('tells who listens of the player events, never those of the unlocking clip', async () => {
+    const seen: string[] = []
+    p.onPlayerEvent(name => seen.push(name))
+    p.playTracks([ep('a', 'music')])
+    expect(seen).toEqual([])
+    await flush()
+    FakeAudio.last.moves()
+    expect(seen).toContain('timeupdate')
+  })
+})

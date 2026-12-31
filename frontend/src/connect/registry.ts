@@ -3,7 +3,7 @@
  * Each function returns one that undoes it. A listener that throws stops
  * neither the others nor the connection.
  */
-import type { ConnectCommand, ConnectSnapshot } from './types'
+import type { AudioCommand, ConnectCommand, ConnectSnapshot } from './types'
 import type { LibraryTopic } from './libraryNotices'
 
 export type LoadCommand = Extract<ConnectCommand, { type: 'load' }>
@@ -50,6 +50,41 @@ export function onLibraryChange(topic: LibraryTopic, refresh: () => void): () =>
 
 export function publishLibraryChange(topic: LibraryTopic): void {
   libraryRefreshes.get(topic)?.forEach(refresh => safely(refresh))
+}
+
+const audioCommandListeners = new Set<(commands: AudioCommand[]) => void>()
+const streamOpenListeners = new Set<() => void>()
+let reconnector: (() => void) | null = null
+
+/** Commands for this device's song or episode */
+export function onAudioCommands(listener: (commands: AudioCommand[]) => void): () => void {
+  audioCommandListeners.add(listener)
+  return () => { audioCommandListeners.delete(listener) }
+}
+
+/** The live connection opened, or opened again */
+export function onStreamOpen(listener: () => void): () => void {
+  streamOpenListeners.add(listener)
+  return () => { streamOpenListeners.delete(listener) }
+}
+
+/** ConnectProvider says how to open the connection afresh */
+export function onReconnectRequest(reconnect: () => void): () => void {
+  reconnector = reconnect
+  return () => { if (reconnector === reconnect) reconnector = null }
+}
+
+/** The connection looks dead: close it and open a new one */
+export function requestReconnect(): void {
+  safely(() => reconnector?.())
+}
+
+export function publishAudioCommands(commands: AudioCommand[]): void {
+  audioCommandListeners.forEach(listener => safely(() => listener(commands)))
+}
+
+export function publishStreamOpen(): void {
+  streamOpenListeners.forEach(listener => safely(listener))
 }
 
 export function openLoad(command: LoadCommand): void {

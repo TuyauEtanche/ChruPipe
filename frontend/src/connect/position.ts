@@ -1,17 +1,20 @@
 import type { PlaybackState } from './types'
 
+type Moving = Pick<PlaybackState, 'position' | 'playing' | 'updatedAt' | 'speed'> & { video?: PlaybackState['video'] }
+
 /**
- * Where the active device's video is right now. Reports arrive every few
+ * Where another device's video, song or episode is right now. Reports arrive every few
  * seconds, so while it plays, add the time since the last report, at that
  * device's speed (on the server's clock, via [serverOffset] = server time − this device's time).
  */
-export function livePosition(state: PlaybackState | null, now: number, serverOffset: number): number {
+export function livePosition(
+  state: Moving | null, now: number, serverOffset: number, duration = state?.video?.duration ?? 0,
+): number {
   if (!state) return 0
   let position = state.position
   if (state.playing && state.updatedAt > 0) {
     position += Math.max(0, now + serverOffset - state.updatedAt) / 1000 * (state.speed ?? 1)
   }
-  const duration = state.video?.duration ?? 0
   return duration > 0 ? Math.min(position, duration) : position
 }
 
