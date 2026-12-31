@@ -119,6 +119,25 @@ class PairingAndHlsTest {
     private fun target(link: String) = URLDecoder.decode(link.substringAfter("url=").substringBefore('&'), Charsets.UTF_8)
 
     @Test
+    fun `one quality of a dubbed video keeps the original sound, not the first or the default dub`() {
+        fun sound(name: String, tags: String, default: String) =
+            "#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"234\",NAME=\"$name\",YT-EXT-XTAGS=\"$tags\",DEFAULT=$default,AUTOSELECT=YES,URI=\"https://manifest.googlevideo.com/$name.m3u8\""
+        // the tags as YouTube sent them: acont=dubbed-auto lang=bn, and acont=original lang=en-US
+        val dub = "ChQKBWFjb250EgtkdWJiZWQtYXV0bwoKCgRsYW5nEgJibg"
+        val original = "ChEKBWFjb250EghvcmlnaW5hbAoNCgRsYW5nEgVlbi1VUw"
+        for (dubDefault in listOf("NO", "YES")) {
+            val dubbed = listOf(
+                "#EXTM3U", sound("bn", dub, dubDefault), sound("en", original, "NO"),
+                "#EXT-X-STREAM-INF:BANDWIDTH=900000,CODECS=\"avc1.4d401f,mp4a.40.2\",RESOLUTION=1280x720,AUDIO=\"234\"",
+                "https://manifest.googlevideo.com/video.m3u8",
+            ).joinToString("\n")
+            val out = HlsRewriter.rewrite(dubbed, "https://manifest.googlevideo.com/master.m3u8", HlsRewriter.Options(single = true))
+            assertTrue("NAME=\"en\"" in out, out)
+            assertFalse("NAME=\"bn\"" in out, out)
+        }
+    }
+
+    @Test
     fun `every link in a playlist goes through the server`() {
         val out = HlsRewriter.rewrite(master, "https://manifest.googlevideo.com/master.m3u8")
         val all = links(out)

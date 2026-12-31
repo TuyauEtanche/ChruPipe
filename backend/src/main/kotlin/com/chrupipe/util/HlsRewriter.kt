@@ -2,6 +2,7 @@ package com.chrupipe.util
 
 import java.net.URI
 import java.net.URLEncoder
+import java.util.Base64
 
 /**
  * Rewrites an HLS playlist so every request in it goes through ChruPipe:
@@ -90,14 +91,24 @@ object HlsRewriter {
             ?: variants.filterNot { dropVariant(it.info, options.copy(maxHeight = null)) }.ifEmpty { variants }
                 .minWith(compareBy({ it.height }, { !it.h264 }))
 
-        // One sound: the group's default (the original language; the others are dubs)
+        // One sound: the original language. YouTube tags it when a video is dubbed, and then may mark no track
+        // as the default, listing a dub first. Without tags there is the group's default.
         val group = quoted(best.info, "AUDIO")
         val sounds = lines.filter {
             it.startsWith("#EXT-X-MEDIA") && "TYPE=AUDIO" in it && group.isNotEmpty() && quoted(it, "GROUP-ID") == group
         }
-        val sound = sounds.firstOrNull { "DEFAULT=YES" in it } ?: sounds.firstOrNull()
+        val sound = sounds.firstOrNull { isOriginal(it) }
+            ?: sounds.firstOrNull { "DEFAULT=YES" in it } ?: sounds.firstOrNull()
         val header = lines.filter { it.startsWith("#EXTM3U") || it.startsWith("#EXT-X-VERSION") || it.startsWith("#EXT-X-INDEPENDENT-SEGMENTS") }
         return header + listOfNotNull(sound) + best.info + best.uri
+    }
+
+    /** YT-EXT-XTAGS is base64 of key and value pairs; the original track has acont = original */
+    private fun isOriginal(media: String): Boolean {
+        val tags = quoted(media, "YT-EXT-XTAGS")
+        if (tags.isEmpty()) return false
+        val decoded = runCatching { String(Base64.getDecoder().decode(tags), Charsets.ISO_8859_1) }.getOrNull() ?: return false
+        return Regex("acont\\x12.original").containsMatchIn(decoded)
     }
 
     private fun quoted(line: String, attribute: String) =

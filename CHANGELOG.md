@@ -6,6 +6,11 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.85.6 — 2026-12-31
+
+- Fix: a dubbed video could start in a foreign language on the Switch app
+  (#310). The server now picks the original sound track.
+
 ## 2.85.5 — 2026-12-31
 
 - Fix: the picture could still freeze on the Switch app. YouTube hangs up
