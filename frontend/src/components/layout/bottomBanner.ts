@@ -1,16 +1,20 @@
 /**
  * Only one banner above the bottom of the app at a time: the music mini player
  * or the connection bar. A video (its page, or one the connection bar reports)
- * wins over music; otherwise music wins over the connection bar.
+ * wins over music; otherwise music wins over the connection bar. The sound bar
+ * (another device's song or episode) never takes the mini player's place.
  */
 import { useEffect } from 'react'
 import { create } from 'zustand'
 import { useLocation } from 'react-router-dom'
 import { useModeStore } from '../../mode/appMode'
-import { selectBarMode, useConnectStore, type BarMode } from '../../connect/useConnectStore'
+import { selectBarMode, selectRemoteAudio, useConnectStore, type BarMode } from '../../connect/useConnectStore'
 import { selectCurrentTrack, useMusicStore } from '../../player/useMusicStore'
 
-export type BottomBanner = 'music' | 'connect' | null
+export type BottomBanner = 'music' | 'connect' | 'sound' | null
+
+/** Another device's song or episode, on offer: playing, or paused a short while ago */
+export type RemoteSound = 'playing' | 'paused' | null
 
 /** Pages that play a video */
 export function isVideoRoute(pathname: string): boolean {
@@ -23,6 +27,27 @@ export function isVideoRoute(pathname: string): boolean {
 export type Started = 'music' | 'video' | null
 
 export function pickBottomBanner(i: {
+  hasTrack: boolean
+  nowPlayingOpen: boolean
+  videoRoute: boolean
+  connectBar: BarMode | null
+  videoPlayback: boolean
+  lastStarted: Started
+  /** Music side: no connection bar there, only the sound bar */
+  music?: boolean
+  sound?: RemoteSound
+  /** A video is playing somewhere (not just loaded) */
+  videoPlaying?: boolean
+}): BottomBanner {
+  const own = pickOwnBanner(i)
+  if (!i.sound || own === 'music') return own
+  if (i.music) return 'sound'
+  if (i.sound === 'playing') return i.videoPlaying ? own : 'sound'
+  // Paused, it only takes the place of "connected" and "devices connected"
+  return own === 'connect' && (i.connectBar === 'idle' || i.connectBar === 'remoteTarget') ? 'sound' : own
+}
+
+function pickOwnBanner(i: {
   hasTrack: boolean
   nowPlayingOpen: boolean
   videoRoute: boolean
@@ -73,8 +98,13 @@ export function useBottomBanner(): BottomBanner {
   const hasTrack = useMusicStore(s => !!selectCurrentTrack(s))
   const nowPlayingOpen = useMusicStore(s => s.nowPlayingOpen)
   const lastStarted = useStartedStore(s => s.last)
+  const videoPlaying = useConnectStore(s => !!s.playback?.video && s.playback.playing)
+  const sound = useConnectStore((s): RemoteSound => {
+    const audio = selectRemoteAudio(s)?.audio
+    return audio ? (audio.playing ? 'playing' : 'paused') : null
+  })
   return pickBottomBanner({
-    hasTrack, nowPlayingOpen, videoPlayback, lastStarted,
+    hasTrack, nowPlayingOpen, videoPlayback, lastStarted, sound, videoPlaying, music: appMode === 'music',
     videoRoute: isVideoRoute(pathname),
     connectBar: appMode !== 'music' ? barMode : null,
   })

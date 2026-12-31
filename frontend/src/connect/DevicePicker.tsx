@@ -52,11 +52,15 @@ export default function DevicePicker({ onClose }: { onClose: () => void }) {
         <ul className="space-y-1">
           {sorted.map(device => {
             const active = device.id === activeId
+            const mine = device.id === myId
+            // Its live connection is gone while its sound plays
+            const away = !mine && !!device.away
+            const sound = !mine && device.audio?.playing ? (device.audio.item.kind === 'episode' ? 'Playing an episode' : 'Playing a song') : null
             return (
               <li key={device.id}>
                 <button
                   onClick={() => choose(device, close)}
-                  disabled={busy !== null}
+                  disabled={busy !== null || away}
                   className={clsx(
                     'w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors',
                     active ? 'bg-red-600/15 text-red-400' : 'hover:bg-neutral-800 disabled:opacity-50 disabled:hover:bg-transparent',
@@ -68,7 +72,8 @@ export default function DevicePicker({ onClose }: { onClose: () => void }) {
                       {device.id === myId ? 'This device' : device.name}
                     </span>
                     <span className="block text-xs text-neutral-400 truncate">
-                      {device.id === myId ? device.name : active ? (playback?.video ? 'Playing now' : 'Selected') : 'Connected'}
+                      {mine ? device.name : away ? "Can't be reached for videos right now" : sound
+                        ?? (active ? (playback?.video ? 'Playing now' : 'Selected') : 'Connected')}
                     </span>
                   </span>
                   {active && <Volume2 size={16} aria-label="Playing here" />}

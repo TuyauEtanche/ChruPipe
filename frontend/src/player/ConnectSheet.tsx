@@ -2,17 +2,70 @@
  * ChruPipe Music's Connect sheet, opened from the devices button on the mini
  * player and the full player: this device and what it's playing, your other
  * devices, and (in Safari) AirPlay and Bluetooth speakers. It replaces the
- * "devices connected" bar on the Music side.
+ * "devices connected" bar on the Music side. The other devices' songs and
+ * episodes can be paused, played and moved through from here; on the videos
+ * side it is opened by the sound bar.
  */
-import { Bluetooth, Pause, Play, X } from 'lucide-react'
+import { useState } from 'react'
+import { Bluetooth, Loader2, MonitorSpeaker, Pause, Play, X } from 'lucide-react'
 import clsx from 'clsx'
 import { connectApi } from '../api/client'
 import BottomSheet from '../components/ui/BottomSheet'
 import { useConnectStore } from '../connect/useConnectStore'
-import { DeviceIcon } from '../connect/DevicePicker'
+import DevicePicker, { DeviceIcon } from '../connect/DevicePicker'
+import BlockedNotice from '../connect/BlockedNotice'
+import SeekBar from '../connect/SeekBar'
+import { livePosition } from '../connect/position'
+import { useAudioCommand } from '../connect/useAudioCommand'
+import { useTicker } from '../connect/useTicker'
+import type { AudioState, ConnectDevice } from '../connect/types'
+import { useModeStore } from '../mode/appMode'
 import { canPickSpeaker, pickSpeaker, setConnectOpen } from './player'
 import { selectCurrentTrack, useMusicStore } from './useMusicStore'
-import { otherDevices, thisDeviceLabel } from './connectSheetState'
+import { otherDevices, thisDeviceLabel, type OtherDevice } from './connectSheetState'
+
+/** Another device's song or episode: play, pause and the position slider */
+function SoundRow({ row: { device, detail }, sound }: { row: OtherDevice; sound: AudioState }) {
+  const serverOffset = useConnectStore(s => s.serverOffset)
+  const now = useTicker(sound.playing)
+  const { send, busy, error } = useAudioCommand(device)
+  const duration = sound.item.duration
+  return (
+    <li className="rounded-xl px-2 py-2.5">
+      <div className="flex items-center gap-3">
+        <RowText device={device} detail={detail} lit />
+        <button type="button" disabled={busy}
+          onClick={() => send(sound.playing ? 'pause' : 'play')}
+          aria-label={sound.playing ? `Pause on ${device.name}` : `Play on ${device.name}`}
+          aria-busy={busy}
+          className="rounded-full p-2 hover:bg-neutral-800">
+          {busy ? <Loader2 size={18} className="animate-spin" />
+            : sound.playing ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" />}
+        </button>
+      </div>
+      {duration > 0 && (
+        <div className="pl-[34px]">
+          <SeekBar duration={duration} position={livePosition(sound, now, serverOffset, duration)}
+            onSeek={to => send('seek', to)} />
+        </div>
+      )}
+      {sound.blocked && <BlockedNotice deviceName={device.name} />}
+      {error && <p role="status" className="text-xs text-amber-400">{error}</p>}
+    </li>
+  )
+}
+
+function RowText({ device, detail, lit }: { device: ConnectDevice; detail: string; lit: boolean }) {
+  return (
+    <>
+      <span className={clsx(lit ? 'text-red-400' : 'text-neutral-300')}><DeviceIcon kind={device.kind} size={22} /></span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate">{device.name}</span>
+        <span className={clsx('block truncate text-xs', lit ? 'text-red-400' : 'text-neutral-400')}>{detail}</span>
+      </span>
+    </>
+  )
+}
 
 export default function ConnectSheet() {
   const open = useMusicStore(s => s.connectOpen)
@@ -24,12 +77,15 @@ export default function ConnectSheet() {
   const myKind = useConnectStore(s => s.deviceKind)
   const activeId = useConnectStore(s => s.activeDeviceId)
   const playback = useConnectStore(s => s.playback)
+  const videos = useModeStore(s => s.mode) !== 'music'
+  const [picker, setPicker] = useState(false)
 
-  if (!open) return null
+  if (!open) return picker ? <DevicePicker onClose={() => setPicker(false)} /> : null
   const others = enabled ? otherDevices(devices, myId, activeId, playback) : []
   const speakers = canPickSpeaker()
 
   return (
+    <>
     <BottomSheet onClose={() => setConnectOpen(false)} label="Connect" zClass="z-[120]"
       className="w-full rounded-t-3xl bg-neutral-900 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-2xl sm:max-w-md sm:rounded-3xl">
       {close => (<>
@@ -55,17 +111,13 @@ export default function ConnectSheet() {
         <div className="mt-4">
           {others.length > 0 && (
             <ul className="space-y-1">
-              {others.map(({ device, detail, hasVideo }) => (
-                <li key={device.id} className="flex items-center gap-3 rounded-xl px-2 py-2.5">
-                  <span className={clsx(hasVideo ? 'text-red-400' : 'text-neutral-300')}><DeviceIcon kind={device.kind} size={22} /></span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate">{device.name}</span>
-                    <span className={clsx('block truncate text-xs', hasVideo ? 'text-red-400' : 'text-neutral-400')}>{detail}</span>
-                  </span>
-                  {hasVideo && playback && (
+              {others.map(row => row.sound ? <SoundRow key={row.device.id} row={row} sound={row.sound} /> : (
+                <li key={row.device.id} className="flex items-center gap-3 rounded-xl px-2 py-2.5">
+                  <RowText device={row.device} detail={row.detail} lit={row.hasVideo} />
+                  {row.hasVideo && playback && (
                     <button type="button"
                       onClick={() => { connectApi.command({ type: playback.playing ? 'pause' : 'play' }).catch(() => {}) }}
-                      aria-label={playback.playing ? `Pause on ${device.name}` : `Play on ${device.name}`}
+                      aria-label={playback.playing ? `Pause on ${row.device.name}` : `Play on ${row.device.name}`}
                       className="rounded-full p-2 hover:bg-neutral-800">
                       {playback.playing ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" />}
                     </button>
@@ -77,7 +129,7 @@ export default function ConnectSheet() {
           <p className="px-2 pt-2 text-xs text-neutral-400">
             {!enabled ? 'Your other devices are hidden: device connections are turned off in Settings.'
               : others.length === 0 ? 'Open StaveCast on another device signed in to your profile and it shows up here.'
-              : 'Music plays on this device. Videos can be sent to your other devices from the video player.'}
+              : 'Songs and episodes play on the device where you start them. Videos can be sent to your other devices from the video player.'}
           </p>
         </div>
 
@@ -87,7 +139,17 @@ export default function ConnectSheet() {
             <Bluetooth size={18} /> Bluetooth & AirPlay
           </button>
         )}
+
+        {/* The videos side's bar opens this sheet while a song plays elsewhere: the video device list stays reachable */}
+        {videos && enabled && (
+          <button type="button" onClick={() => { close(); setPicker(true) }}
+            className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl bg-neutral-800 py-3.5 text-sm font-medium hover:bg-neutral-700">
+            <MonitorSpeaker size={18} /> Choose where videos play
+          </button>
+        )}
       </>)}
     </BottomSheet>
+    {picker && <DevicePicker onClose={() => setPicker(false)} />}
+    </>
   )
 }

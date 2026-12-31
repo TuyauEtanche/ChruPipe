@@ -53,3 +53,30 @@ describe('music just started', () => {
     expect(musicJustStarted({ ...idle, index: 1 }, idle)).toBe(false)
   })
 })
+
+describe("the sound bar: another device's song or episode (#162)", () => {
+  const none = { ...base, hasTrack: false }
+
+  it('never takes the mini player’s place', () => {
+    expect(pickBottomBanner({ ...base, sound: 'playing' })).toBe('music')
+    expect(pickBottomBanner({ ...base, music: true, sound: 'playing' })).toBe('music')
+  })
+  it('shows on the Music side when the mini player does not', () => {
+    expect(pickBottomBanner({ ...none, music: true, sound: 'paused' })).toBe('sound')
+    expect(pickBottomBanner({ ...base, music: true, sound: 'playing', lastStarted: 'video' })).toBe('sound')
+    expect(pickBottomBanner({ ...none, music: true })).toBeNull()
+  })
+  it('wins on the videos side while it plays, unless a video plays too', () => {
+    expect(pickBottomBanner({ ...none, connectBar: 'here', sound: 'playing' })).toBe('sound')
+    expect(pickBottomBanner({ ...none, connectBar: 'remotePlaying', sound: 'playing', videoPlaying: true })).toBe('connect')
+    expect(pickBottomBanner({ ...none, connectBar: 'remotePlaying', sound: 'playing' })).toBe('sound')
+  })
+  it('paused, only takes the place of "connected" and "devices connected"', () => {
+    for (const connectBar of ['idle', 'remoteTarget'] as const) {
+      expect(pickBottomBanner({ ...none, connectBar, sound: 'paused' })).toBe('sound')
+    }
+    for (const connectBar of ['here', 'remotePlaying'] as const) {
+      expect(pickBottomBanner({ ...none, connectBar, sound: 'paused' })).toBe('connect')
+    }
+  })
+})
