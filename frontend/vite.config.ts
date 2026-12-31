@@ -39,7 +39,10 @@ function versionFile(): Plugin {
 /**
  * The dev copy installs on a phone's home screen as "StaveCast Dev", so it
  * can't be mixed up with production there (or on the lock screen). It also
- * gets its own icons (dev-icons/ replaces the files copied from public/).
+ * gets its own icons (dev-icons/ replaces the files copied from public/), and
+ * an id: without one, tapping the lock screen's player on an iPhone can open
+ * another web app (#295, https://bugs.webkit.org/show_bug.cgi?id=267810). It
+ * has to be a bare name; the same id written as a path didn't help there.
  */
 function devAppName(): Plugin {
   return {
@@ -47,7 +50,10 @@ function devAppName(): Plugin {
     apply: 'build',
     transformIndexHtml(html) {
       return appEnv === 'dev'
-        ? html.replace('name="apple-mobile-web-app-title" content="StaveCast"', 'name="apple-mobile-web-app-title" content="StaveCast Dev"')
+        ? html
+          .replace('name="apple-mobile-web-app-title" content="StaveCast"', 'name="apple-mobile-web-app-title" content="StaveCast Dev"')
+          // The service worker keeps the first manifest it saw; under another address the one with the id gets through
+          .replace('href="/manifest.webmanifest"', 'href="/manifest.webmanifest?v=2"')
         : html
     },
     closeBundle() {
@@ -55,7 +61,8 @@ function devAppName(): Plugin {
       if (appEnv !== 'dev' || !existsSync(file)) return
       cpSync('dev-icons', 'dist', { recursive: true })
       const manifest = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>
-      writeFileSync(file, JSON.stringify({ ...manifest, name: 'StaveCast Dev', short_name: 'StaveCast Dev' }, null, 2) + '\n')
+      const dev = JSON.parse(readFileSync('dev-manifest.json', 'utf8')) as Record<string, unknown>
+      writeFileSync(file, JSON.stringify({ ...manifest, ...dev }, null, 2) + '\n')
     },
   }
 }

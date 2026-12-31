@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import manifestText from '../public/manifest.webmanifest?raw'
+import devManifestText from '../dev-manifest.json?raw'
+import indexHtml from '../index.html?raw'
 import serviceWorker from '../public/sw.js?raw'
 import offlineDb from './offline/db.ts?raw'
 import apiClient from './api/client.ts?raw'
@@ -14,6 +16,17 @@ describe('the StaveCast rename', () => {
     expect(manifest.start_url).toBe('/')
     expect(manifest).not.toHaveProperty('id')
     expect(manifest).not.toHaveProperty('scope')
+  })
+
+  // An iPhone only ties the lock screen to the right app with a bare name: "/stavecast-dev" doesn't work (#295)
+  it('gives the Dev copy its own name and a bare id', () => {
+    const dev = JSON.parse(devManifestText)
+    expect(dev.name).toBe('StaveCast Dev')
+    expect(dev.short_name).toBe('StaveCast Dev')
+    expect(dev.id).toMatch(/^[a-z][a-z0-9-]*$/)
+    // vite.config.ts replaces these two for the Dev copy
+    expect(indexHtml).toContain('name="apple-mobile-web-app-title" content="StaveCast"')
+    expect(indexHtml).toContain('href="/manifest.webmanifest"')
   })
 
   it('keeps the names saved data and sign-in are stored under', () => {
