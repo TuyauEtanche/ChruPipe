@@ -118,6 +118,16 @@ class TvProgressTest {
     }
 
     @Test
+    fun `a title too long for History does not keep the progress from being saved`() = withApi {
+        val (me, _) = ownerAndKid()
+        join(me.myId(), tv, "tv")
+        for (position in listOf(20, 25)) {
+            me.postJson("/connect/state", """{"deviceId":"$tv","state":{"video":{"videoId":"v1","title":"${"x".repeat(600)}","duration":600},"position":$position,"playing":true}}""")
+        }
+        assertEquals(25, me.saved("v1"))
+    }
+
+    @Test
     fun `stopping on a TV is told to the other devices at once`() = withApi {
         val (me, _) = ownerAndKid()
         val id = me.myId()

@@ -401,26 +401,62 @@ describe('where a video starts on the other device, and here afterwards (#311)',
     expect(commands()[1].command).toMatchObject({ position: 70, video: { videoId: VIDEO_B } })
   })
 
-  it('sends the video when the other device is picked before it started here', async () => {
+  /** Picks the other device in the page's own list; the server then says it is the active one */
+  const pickOther = async (extra: Record<string, unknown> = { playback: null }) => {
+    await see({ activeDeviceId: null, playback: null })
+    await click('Play on another device')
+    const row = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] li button')].find(b => b.textContent?.includes(OTHER_DEVICE.name))
+    await act(async () => row!.click())
+    await settle()
+    expect(requests('POST', '/connect/transfer').map(r => r.data)).toEqual([{ deviceId: OTHER_DEVICE.id }])
+    await see(extra)
+  }
+
+  it('sends the video when the other device is picked here before it started', async () => {
     server.history = watched(50)
     await open()
     await fire('loadedmetadata')
-    expect(commands()).toEqual([])
-    await see({ playback: null })
+    await pickOther()
     expect(commands()).toEqual([{
       deviceId: OTHER_DEVICE.id, command: expect.objectContaining({ type: 'load', play: true, position: 50 }),
     }])
     expect(text()).toContain(`Playing on ${OTHER_DEVICE.name}`)
   })
 
-  it('sends nothing when the video already plays here, or the other device started one of its own', async () => {
+  it('sends nothing on a pick when the other device already has a video', async () => {
     await open()
-    await see({ playback: { ...there(5), video: { videoId: VIDEO_B, title: 'B', thumbnailUrl: '', duration: 100 } } })
+    await pickOther({ playback: { ...there(5), video: { videoId: VIDEO_B, title: 'B', thumbnailUrl: '', duration: 100 } } })
     expect(commands()).toEqual([])
-    await see({ activeDeviceId: null })
+  })
+
+  it('sends nothing on a pick while the video plays here', async () => {
+    await open()
     await act(async () => { await video().play() })
+    await pickOther()
+    expect(commands()).toEqual([])
+  })
+
+  it('sends nothing when the connection comes back and the other device is still selected', async () => {
+    await open()
+    await pickOther()
+    expect(commands()).toHaveLength(1)
+    await see({ connected: false, playback: null })
+    await see({ playback: null })
+    expect(commands()).toHaveLength(1)
+  })
+
+  it('sends nothing when the device is picked somewhere else', async () => {
+    await open()
+    await see({ activeDeviceId: null, playback: null })
     await see({ playback: null })
     expect(commands()).toEqual([])
+  })
+
+  it('still asks for the saved position when History cannot be read and nothing has played', async () => {
+    server.fail['GET /history'] = { status: 500 }
+    await open()
+    await pickOther()
+    expect(commands()[0].command.position).toBeUndefined()
   })
 
   it('goes on from where the other device was when that one goes away', async () => {

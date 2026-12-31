@@ -618,7 +618,7 @@ object PlaybackHub {
     private fun sse(event: String, data: String) = "event: $event\ndata: $data\n\n"
 
     // What a device says it plays is kept and sent to every device: cap it, as the queue does
-    private fun cleanVideo(video: ConnectVideo) = video.copy(
+    internal fun cleanVideo(video: ConnectVideo) = video.copy(
         videoId = video.videoId.take(500),
         url = video.url.take(2000),
         title = video.title.take(500),

@@ -33,7 +33,7 @@ object TvProgress {
 
     /** Call after the hub took the report. Never fails it. */
     fun reported(userId: Int, deviceId: String, state: PlaybackState) {
-        val video = state.video ?: return
+        val video = state.video?.let(PlaybackHub::cleanVideo) ?: return
         val second = state.position.takeIf { it.isFinite() }?.toLong() ?: return
         if (video.videoId.isBlank() || second < 1 || !PlaybackHub.isTv(userId, deviceId)) return
         if (!moved(userId, deviceId, video.videoId, second)) return

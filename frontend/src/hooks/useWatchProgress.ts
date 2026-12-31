@@ -120,8 +120,8 @@ export function useWatchProgress(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sourceKey, elementKey, history, historyFresh, key])
 
-  /** Whether the video is where it was left (or History can't be read), so its position means something */
-  const isRestored = () => historyFailed || restoredHistoryForRef.current === key
+  /** Whether the video is where it was left (or has moved, when History can't be read), so its position means something */
+  const isRestored = () => restoredHistoryForRef.current === key || (historyFailed && (videoRef.current?.currentTime ?? 0) > 0)
 
   // ─── Add to History when the video first loads ───────────
   const addToHistoryMutate = addToHistory.mutate

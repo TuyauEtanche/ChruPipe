@@ -45,6 +45,9 @@ export function useRemoteTarget({ contentKey, refetch }: { contentKey: string; r
   return { remoteActive, showRemote, movedAway, reloadNonce, reloadStream, setRemoteFor }
 }
 
+/** A pick older than this was for something else */
+const PICK_MS = 10_000
+
 interface Options {
   /** The <video>, or the sound that takes over from it when the phone is locked */
   videoRef: RefObject<HTMLMediaElement>
@@ -86,12 +89,13 @@ export function useRemotePlayback({
   // Like Spotify: while another of your devices is playing, opening a video
   // plays it there, and this page becomes its remote
   const remoteId = remoteActive?.id
-  const seenRemoteRef = useRef(remoteId)
+  const pick = useConnectStore(s => s.picked)
   useEffect(() => {
-    const picked = Boolean(remoteId && seenRemoteRef.current !== remoteId)
-    seenRemoteRef.current = remoteId
     if (!video) return
     const connect = useConnectStore.getState()
+    // Only a pick made on this page: a device can also become the active one by reconnecting, or by a pick elsewhere
+    const picked = Boolean(pick && pick.deviceId === remoteId && Date.now() - pick.at < PICK_MS)
+    if (picked) connect.setPicked(null)
     if (connectDecidedRef.current === contentKey) {
       // A device picked before this video started here: there was nothing to move yet, so send it now
       if (!picked || connect.playback?.video || !videoRef.current?.paused) return
@@ -110,7 +114,7 @@ export function useRemotePlayback({
       }, remote.id).catch(() => setRemoteFor(null))
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [video, contentKey, listId, listIndex, listResume, remoteId])
+  }, [video, contentKey, listId, listIndex, listResume, remoteId, pick])
 
   // The device that played this video went away: carry on from where it was, not from where this page was
   const elsewhere = showRemote || movedAway
