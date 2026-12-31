@@ -66,7 +66,11 @@ test('the newest run in full, earlier ones in a line, and hostile text shown as 
   expect(text).toContain('2.9.0')
   expect(text).toContain('Everything passed.')
   expect(text).not.toContain('Not tested yet')
-  expect(host.querySelector('details')!.open).toBe(false)
+  // Folded away, under the iPhone checks
+  const automatic = host.querySelector('details')!
+  expect(automatic.open).toBe(false)
+  expect(automatic.querySelector('summary')!.textContent).toBe('Automatic tests: nothing for you to do. 1 test failed.')
+  expect(text.indexOf('iPhone checks')).toBeLessThan(text.indexOf('Automatic tests'))
   expect(text).toContain(HOSTILE)
   expect([...host.querySelectorAll('img')].map(img => img.getAttribute('src')))
     .toEqual(['/api/dev-tests/runs/new/screenshots/0'])

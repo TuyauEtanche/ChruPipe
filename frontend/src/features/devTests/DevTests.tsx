@@ -11,8 +11,8 @@ export default function DevTests() {
       <h1 className="text-2xl font-bold text-primary">Tests</h1>
       {user.isAdmin ? (
         <>
-          <TestRuns />
           <GuidedChecks />
+          <TestRuns />
           <p><Link to="/dev-tests/lock-sound" className="text-red-400 hover:underline">iPhone test: sound when locked</Link></p>
         </>
       ) : <p>Only an admin can see the test results.</p>}

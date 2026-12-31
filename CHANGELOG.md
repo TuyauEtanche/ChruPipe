@@ -6,6 +6,12 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.85.4 — 2026-12-31
+
+- Dev only: the guided iPhone checks have plainer titles and shorter steps,
+  the two Audio only next-video checks are one, and the automatic results are
+  folded away below them.
+
 ## 2.85.3 — 2026-12-31
 
 - Tapping the player on an iPhone's lock screen could open another web app

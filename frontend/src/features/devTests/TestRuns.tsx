@@ -1,5 +1,5 @@
 /**
- * The automatic tests' results on /dev-tests: the newest run in full, then one line for each of the
+ * The automatic tests' results on /dev-tests, folded away under the iPhone checks: the newest run in full, then one line for each of the
  * ten before it. Everything from the server is shown as text.
  */
 import { useQuery } from '@tanstack/react-query'
@@ -43,10 +43,15 @@ export default function TestRuns() {
   if (!list.data) return <p>Loading…</p>
   if (!newest) return <p>No test run yet.</p>
 
+  const untested = !!served.data && !tested(newest, served.data)
+
   return (
-    <div className="space-y-6">
+    <details className="space-y-6">
+      <summary className="cursor-pointer text-primary">
+        Automatic tests: nothing for you to do. {untested ? 'Not tested yet for this version.' : verdict(newest.counts)}
+      </summary>
       <section className="space-y-3" aria-label="Newest run">
-        {served.data && !tested(newest, served.data) && (
+        {untested && served.data && (
           <p className="rounded-lg bg-amber-500/15 px-3 py-2 text-primary">
             Not tested yet for this version ({served.data.version}{served.data.build && ` · ${served.data.build}`}).
             The newest run was for {newest.version || 'an unknown version'}{newest.commit && ` · ${newest.commit.slice(0, 7)}`}.
@@ -60,7 +65,7 @@ export default function TestRuns() {
         {detail.data && <Tests run={detail.data} />}
       </section>
       {list.data.length > 1 && <Earlier runs={list.data.slice(1, 11)} />}
-    </div>
+    </details>
   )
 }
 
