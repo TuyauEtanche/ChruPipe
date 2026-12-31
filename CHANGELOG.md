@@ -6,6 +6,15 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.85.0 — 2026-12-31
+
+For the Switch app (build 4):
+- Videos can be asked for in one quality with its own sound. Given every
+  quality, the Switch opened them all first (about half a minute on a long
+  video) and could end up with a 240p picture and no sound.
+- Pairing also works with servers that name their sign-in cookie themselves,
+  such as Dev.
+
 ## 2.84.1 — 2026-12-30
 
 - Fix: the lock screen's Play and Pause buttons could get mixed up between

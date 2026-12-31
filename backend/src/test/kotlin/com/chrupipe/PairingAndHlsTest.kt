@@ -45,6 +45,7 @@ class PairingAndHlsTest {
         val result = poll().json().jsonObject
         assertEquals("approved", result.str("status"))
         assertEquals("Parent", result["user"]!!.jsonObject.str("username"))
+        assertEquals("chrupipe_session", result.str("cookieName"))
         // The token works as a session for that profile
         val token = result.str("token")
         val signedIn = foreignSite().get("/auth/status") { header(HttpHeaders.Cookie, "chrupipe_session=$token") }.json().jsonObject
@@ -167,6 +168,52 @@ class PairingAndHlsTest {
         assertEquals(1, variants.size)
         assertTrue(variants.single().endsWith("&skipAv1=1&maxHeight=1080"))
         assertTrue(target(variants.single()).contains("itag/136"))
+    }
+
+    /** Shaped like YouTube's: the smallest variant first, each picture listed once per sound quality */
+    private val youtubeMaster = """
+        #EXTM3U
+        #EXT-X-INDEPENDENT-SEGMENTS
+        #EXT-X-MEDIA:URI="https://manifest.googlevideo.com/itag/233/index.m3u8",TYPE=AUDIO,GROUP-ID="233",NAME="Default",DEFAULT=YES,AUTOSELECT=YES
+        #EXT-X-MEDIA:URI="https://manifest.googlevideo.com/itag/234-fr/index.m3u8",TYPE=AUDIO,GROUP-ID="234",NAME="French",LANGUAGE="fr",DEFAULT=NO,AUTOSELECT=YES
+        #EXT-X-MEDIA:URI="https://manifest.googlevideo.com/itag/234/index.m3u8",TYPE=AUDIO,GROUP-ID="234",NAME="Default",DEFAULT=YES,AUTOSELECT=YES
+        #EXT-X-STREAM-INF:BANDWIDTH=473354,CODECS="avc1.4D4015,mp4a.40.5",RESOLUTION=426x240,FRAME-RATE=30,AUDIO="233"
+        https://manifest.googlevideo.com/itag/229/index.m3u8
+        #EXT-X-STREAM-INF:BANDWIDTH=557886,CODECS="avc1.4D4015,mp4a.40.2",RESOLUTION=426x240,FRAME-RATE=30,AUDIO="234"
+        https://manifest.googlevideo.com/itag/229/index.m3u8
+        #EXT-X-STREAM-INF:BANDWIDTH=4518984,CODECS="avc1.640020,mp4a.40.2",RESOLUTION=1280x720,FRAME-RATE=60,AUDIO="234"
+        https://manifest.googlevideo.com/itag/311/index.m3u8
+        #EXT-X-STREAM-INF:BANDWIDTH=7527642,CODECS="avc1.64002A,mp4a.40.2",RESOLUTION=1920x1080,FRAME-RATE=60,AUDIO="234"
+        https://manifest.googlevideo.com/itag/312/index.m3u8
+        #EXT-X-STREAM-INF:BANDWIDTH=24471794,CODECS="vp09.00.41.08,mp4a.40.2",RESOLUTION=1920x1080,FRAME-RATE=60,AUDIO="234"
+        https://manifest.googlevideo.com/itag/617/index.m3u8
+        #EXT-X-STREAM-INF:BANDWIDTH=52598920,CODECS="vp09.00.50.08,mp4a.40.2",RESOLUTION=2560x1440,FRAME-RATE=60,AUDIO="234"
+        https://manifest.googlevideo.com/itag/623/index.m3u8
+    """.trimIndent()
+
+    private fun single(maxHeight: Int?, text: String = youtubeMaster) = links(
+        HlsRewriter.rewrite(text, "https://manifest.googlevideo.com/master.m3u8", HlsRewriter.Options(skipAv1 = true, maxHeight = maxHeight, single = true))
+    ).map { target(it).substringAfter("itag/").substringBefore('/') }
+
+    @Test
+    fun `single keeps the best picture that fits, with its own sound and nothing else`() {
+        assertEquals(listOf("312", "234"), single(1080))
+        assertEquals(listOf("311", "234"), single(720))
+        assertEquals(listOf("311", "234"), single(1000))
+    }
+
+    @Test
+    fun `single still answers when nothing fits, or when the sound is in the picture's own files`() {
+        assertEquals(listOf("229", "233"), single(144))
+        val muxed = "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=9,CODECS=\"avc1.4d401f,mp4a.40.2\",RESOLUTION=1280x720\nhttps://manifest.googlevideo.com/itag/95/index.m3u8"
+        assertEquals(listOf("95"), single(1080, muxed))
+    }
+
+    @Test
+    fun `single leaves a playlist of segments alone`() {
+        val media = "#EXTM3U\n#EXTINF:5.0,\nhttps://rr1.googlevideo.com/seg/1.ts\n#EXTINF:5.0,\nhttps://rr1.googlevideo.com/seg/2.ts\n#EXT-X-ENDLIST"
+        val base = "https://rr1.googlevideo.com/index.m3u8"
+        assertEquals(HlsRewriter.rewrite(media, base), HlsRewriter.rewrite(media, base, HlsRewriter.Options(single = true)))
     }
 
     @Test
