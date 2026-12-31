@@ -6,6 +6,12 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.85.1 — 2026-12-31
+
+- Dev copy only: the app now has an id of its own, so that tapping the player
+  on an iPhone's lock screen opens StaveCast and not another web app (#295).
+  It only counts for icons added to the Home Screen from this version on.
+
 ## 2.85.0 — 2026-12-31
 
 For the Switch app (build 4):
