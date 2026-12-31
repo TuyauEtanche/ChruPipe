@@ -218,11 +218,20 @@ class MediaUpstream(bind: String = "127.0.0.1") {
             "/breaks" -> {          // a segment that breaks off after 5 MB the first [times] times; ranges=no ignores Range
                 val m = Regex("bytes=(\\d+)-").find(ex.requestHeaders.getFirst("Range") ?: "")
                 val from = if (q["ranges"] == "no") 0 else m?.groupValues?.get(1)?.toInt() ?: 0
+                val then = q["then"]?.toInt()   // the status for every request after the first
+                if (then != null && hits.get() > 1) { ex.sendResponseHeaders(then, -1); return }
                 if (from > 0) ex.responseHeaders.add("Content-Range", "bytes $from-${SEGMENT.size - 1}/${SEGMENT.size}")
                 ex.sendResponseHeaders(if (from > 0) 206 else 200, (SEGMENT.size - from).toLong())
                 val whole = hits.get() > (q["times"] ?: "1").toInt()
-                ex.responseBody.write(SEGMENT, from, if (whole) SEGMENT.size - from else minOf(5 * 1024 * 1024, SEGMENT.size - from - 1))
+                ex.responseBody.write(SEGMENT, from, if (whole) SEGMENT.size - from else minOf((q["mb"] ?: "5").toInt() * 1024 * 1024, SEGMENT.size - from - 1))
                 ex.responseBody.flush()
+            }
+            "/part" -> {            // 206 without a length over a 2 000 000 byte file; the first answer ends halfway
+                val m = Regex("bytes=(\\d+)-(\\d*)").find(ex.requestHeaders.getFirst("Range") ?: "")!!
+                val a = m.groupValues[1].toInt(); val b = m.groupValues[2].toIntOrNull() ?: 1_999_999
+                ex.responseHeaders.add("Content-Range", "bytes $a-$b/2000000")
+                ex.sendResponseHeaders(206, 0)
+                ex.responseBody.write(SEGMENT, a, if (hits.get() == 1) (b - a + 1) / 2 else b - a + 1)
             }
             "/trickle" -> {         // open-ended: 64 KB every 100 ms until the peer is gone
                 ex.sendResponseHeaders(200, 0); val chunk = ByteArray(65536) { 9 }

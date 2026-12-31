@@ -273,6 +273,50 @@ class StreamProxyStreamingTest {
     }
 
     @Test
+    fun `a link refused while picking up a segment is asked for once and its lookup is forgotten`() = rig { app ->
+        val up = MediaUpstream()
+        try {
+            val link = "http://127.0.0.1:${up.port}/breaks?then=403"
+            val page = "https://www.youtube.com/watch?v=refused"
+            val cache = com.chrupipe.services.youtube.VideoLookup.streamCache
+            cache.put(page, com.chrupipe.models.StreamModel(
+                id = "refused", title = "t", uploader = "u", duration = 10, subtitles = emptyList(), relatedVideos = emptyList(),
+                videoStreams = emptyList(),
+                audioStreams = listOf(com.chrupipe.models.StreamUrl(url = link, quality = "128kbps", format = "M4A", isVideoOnly = false)),
+            ))
+            val r = rawProxyGet(app, link, 30_000)
+            assertTrue(r.bodyBytes < SEGMENT.size, "${r.bodyBytes}")
+            assertEquals(2, up.hits.get(), "the first try and one refused one")
+            assertEquals(null, cache.get(page))
+        } finally { up.stop() }
+    }
+
+    @Test
+    fun `a slow player still gets what arrived when a segment can't be completed`() = rig { app ->
+        val up = MediaUpstream()
+        try {
+            val arrived = 10L * 1024 * 1024
+            val r = rawProxyGet(app, "http://127.0.0.1:${up.port}/breaks?mb=10&then=403", 30_000, pauseMs = 2_000)
+            // the last bytes can be lost with the connection; what waited in memory must not be
+            assertTrue(r.bodyBytes > arrived - 512 * 1024, "got ${r.bodyBytes} of $arrived")
+            assertTrue(r.ended == "eof" || r.ended.startsWith("io:"), r.ended)
+            assertEquals(0, com.chrupipe.routes.ReadAhead.inUse())
+        } finally { up.stop() }
+    }
+
+    @Test
+    fun `a part without a length is picked up only to its own end`() = rig { app ->
+        val up = MediaUpstream()
+        try {
+            val wire = java.io.ByteArrayOutputStream()
+            rawProxyGet(app, "http://127.0.0.1:${up.port}/part", 30_000, keep = wire, extraHeaders = "Range: bytes=0-999999\r\n")
+            val got = unchunked(wire.toByteArray())
+            assertTrue(SEGMENT.copyOf(1_000_000).contentEquals(got), "got ${got?.size}")
+            assertEquals(2, up.hits.get())
+        } finally { up.stop() }
+    }
+
+    @Test
     fun `when the browser leaves mid-stream the upstream connection is closed promptly (trickling upstream)`() = rig { app ->
         val up = RawUpstream(trickle = true)
         try {

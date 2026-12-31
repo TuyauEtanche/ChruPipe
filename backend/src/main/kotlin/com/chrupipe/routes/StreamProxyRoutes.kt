@@ -570,7 +570,9 @@ fun Route.streamProxyRoutes() {
                                         ?.takeIf { upstream.status == HttpStatusCode.PartialContent }
                                     val repeatable = (upstream.status == HttpStatusCode.OK && (declared != null || proxyRepeatable(rawUrl))) || part != null
                                     readAhead(
-                                        url = rawUrl, body = body, size = declared,
+                                        url = rawUrl, body = body,
+                                        // A part without a length still ends where its Content-Range says
+                                        size = declared ?: part?.let { it.last - it.first + 1 },
                                         start = part?.first ?: 0L, total = part?.total ?: declared,
                                         attempts = if (repeatable) RESUME_ATTEMPTS else 0, gone = gone::get,
                                         started = { morePieces.set(it) },
@@ -702,7 +704,11 @@ private suspend fun readAhead(
         var complete = false
         try { complete = fill(body) } catch (e: Exception) { currentCoroutineContext().ensureActive(); broke = e }
         while (!complete) {
-            if (gone() || left-- <= 0) throw IOException("answer broke off", broke)
+            if (gone() || left-- <= 0) {
+                // Not thrown: what has arrived still goes to the player, then its connection ends
+                chunks.close(IOException("answer broke off", broke))
+                return@launch
+            }
             val at = start + read
             val rest: HeadersBuilder.() -> Unit = {
                 baseProxyHeaders()
@@ -717,7 +723,14 @@ private suspend fun readAhead(
                             (total == null || got.total == total) -> fill(from)
                         // A source that ignores ranges, as YouTube for segments, sends it all again: skip what is here already
                         next.status == HttpStatusCode.OK && next.contentLength() == total -> from.discard(at) == at && fill(from)
-                        else -> throw IOException("the rest was refused (${next.status.value})")
+                        else -> {
+                            // A refused link stays refused: forget the lookup that gave it, and don't ask again
+                            if (next.status.value == 403 || next.status.value == 410) {
+                                VideoLookup.streamCache.dropByStreamUrl(url)
+                                left = 0
+                            }
+                            throw IOException("the rest was refused (${next.status.value})")
+                        }
                     }
                 } ?: throw IOException("the rest was refused")
             } catch (e: Exception) {
