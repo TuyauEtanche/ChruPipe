@@ -6,6 +6,14 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.85.3 — 2026-12-31
+
+- Tapping the player on an iPhone's lock screen could open another web app
+  instead of StaveCast (#295). StaveCast now has an id of its own, as the Dev
+  copy got in 2.85.1. It only counts for icons added to the Home Screen from
+  this version on: add a second one, and keep the old one for as long as you
+  need what's saved in it.
+
 ## 2.85.2 — 2026-12-31
 
 - Fix: the picture could freeze for a few seconds while the sound went on,
