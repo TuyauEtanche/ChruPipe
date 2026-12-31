@@ -21,6 +21,12 @@ import java.util.concurrent.TimeUnit
  * Any device can send commands to another or move playback to it (pausing it
  * on the first and resuming at the same spot on the second).
  *
+ * Songs and episodes are a separate state per device ([AudioState]): they
+ * never make a device active or pause another one. A command for them names a
+ * device and stays pending until that device says it was carried out. A device
+ * whose stream drops while its sound plays stays listed as "away", for as long
+ * as it keeps reporting (a locked phone loses the stream, not its requests).
+ *
  * A device nobody has used for [IDLE_AFTER_MS], with nothing playing, is left
  * out of the other devices' lists until it is used again. It stays connected
  * and always sees itself. TVs (the Switch app) are always listed: they wait
@@ -37,6 +43,10 @@ object PlaybackHub {
     const val MAX_HIDDEN_PER_PROFILE = 20
     const val IDLE_AFTER_MS = 2 * 60 * 60 * 1000L
     private const val REMEMBERED_DEVICES = 100
+    /** A song report older than this no longer counts as playing, and an away device this quiet is gone */
+    const val AUDIO_FRESH_MS = 30_000L
+    /** An audio command nobody carried out is dropped after this */
+    const val AUDIO_COMMAND_MS = 30_000L
     private val json = Json { encodeDefaults = true; ignoreUnknownKeys = true }
 
     class Connection internal constructor(val userId: Int, val deviceId: String) {
@@ -50,6 +60,15 @@ object PlaybackHub {
     private class Device(var name: String, var kind: String, val connection: Connection) {
         /** What this device last said it was playing */
         var state: PlaybackState? = null
+        /** The song or episode this device last reported */
+        var audio: AudioState? = null
+        /** When that was */
+        var heard = 0L
+        /** Its stream dropped while its sound played: listed, and takes reports and audio commands only */
+        var away = false
+        /** Audio commands not yet carried out, with when each was sent */
+        val commands = mutableListOf<Pair<AudioCommand, Long>>()
+        var lastCommand = 0L
     }
 
     private class Profile(val userId: Int) {
@@ -133,13 +152,23 @@ object PlaybackHub {
         val profile = profiles.getOrPut(userId) { Profile(userId) }
         if (!playback) return connectHidden(profile, deviceId)
         profile.hiddenDevices.remove(deviceId)?.events?.close()
+        expire(profile)
         val existing = profile.devices[deviceId]
         if (existing == null && profile.devices.size >= MAX_DEVICES_PER_PROFILE) return null
         existing?.connection?.events?.close()
         val connection = Connection(userId, deviceId)
-        profile.devices[deviceId] = Device(cleanName(name), cleanKind(kind), connection).also { it.state = existing?.state }
+        profile.devices[deviceId] = Device(cleanName(name), cleanKind(kind), connection).also {
+            it.state = existing?.state
+            if (existing != null) {
+                it.audio = existing.audio
+                it.heard = existing.heard
+                it.commands += existing.commands
+                it.lastCommand = existing.lastCommand
+            }
+        }
         if (lastUsed[userId]?.containsKey(deviceId) != true) markUsed(userId, deviceId)
         broadcast(profile)
+        if (profile.devices.getValue(deviceId).commands.isNotEmpty()) sendCommands(profile.devices.getValue(deviceId))
         connection
     }
 
@@ -160,11 +189,38 @@ object PlaybackHub {
     }
 
     private fun remove(profile: Profile, deviceId: String) {
-        val gone = profile.devices.remove(deviceId)
+        leaveVideo(profile, deviceId)
+        profile.devices.remove(deviceId)
+    }
+
+    /** The video side of a device going away: what it played can still be moved elsewhere */
+    private fun leaveVideo(profile: Profile, deviceId: String) {
         if (profile.activeDeviceId == deviceId) {
             profile.activeDeviceId = null
-            profile.leftover = gone?.state?.copy(playing = false)
+            profile.leftover = profile.devices[deviceId]?.state?.copy(playing = false)
         }
+    }
+
+    /**
+     * Sound that stopped being reported stops counting as playing, and an away
+     * device that went quiet is removed. Says whether anything changed; tells
+     * nobody, so that [broadcast] can call it.
+     */
+    private fun expire(profile: Profile): Boolean {
+        val limit = clock() - AUDIO_FRESH_MS
+        val commandLimit = clock() - AUDIO_COMMAND_MS
+        var changed = false
+        val gone = profile.devices.filter { (_, d) -> d.away && d.heard <= limit }.keys.toList()
+        gone.forEach { remove(profile, it); changed = true }
+        profile.devices.values.forEach { device ->
+            device.commands.removeAll { it.second <= commandLimit }
+            val audio = device.audio
+            if (audio != null && audio.playing && device.heard <= limit) {
+                device.audio = audio.copy(playing = false)
+                changed = true
+            }
+        }
+        return changed
     }
 
     private fun close(profile: Profile) {
@@ -181,8 +237,13 @@ object PlaybackHub {
                 if (profile.isEmpty) profiles.remove(connection.userId)
                 return
             }
-            if (profile.devices[connection.deviceId]?.connection !== connection) return // already replaced
-            remove(profile, connection.deviceId)
+            val device = profile.devices[connection.deviceId] ?: return
+            if (device.connection !== connection) return // already replaced
+            if (device.audio?.playing == true && clock() - device.heard < AUDIO_FRESH_MS) {
+                leaveVideo(profile, connection.deviceId)
+                device.state = null
+                device.away = true
+            } else remove(profile, connection.deviceId)
             if (profile.isEmpty) profiles.remove(connection.userId) else broadcast(profile)
         }
     }
@@ -208,11 +269,14 @@ object PlaybackHub {
     fun refresh(userId: Int) {
         synchronized(lock) {
             val profile = profiles[userId] ?: return
-            if (idleDevices(profile) != profile.hidden) broadcast(profile)
+            val expired = expire(profile)
+            if (profile.isEmpty) profiles.remove(userId)
+            else if (expired || idleDevices(profile) != profile.hidden) broadcast(profile)
         }
     }
 
     fun snapshot(userId: Int): ConnectSnapshot = synchronized(lock) {
+        refresh(userId)
         profiles[userId]?.let { snapshotFor(snapshotOf(it), idleDevices(it), viewer = null) }
             ?: ConnectSnapshot(
                 emptyList(), null, null, queue = readQueue(userId).orEmpty(), valuesRevision = readValuesRevision(userId),
@@ -275,7 +339,7 @@ object PlaybackHub {
      */
     fun report(userId: Int, deviceId: String, state: PlaybackState, takeOver: Boolean): Result = synchronized(lock) {
         val profile = profiles[userId] ?: return Result.UNKNOWN_DEVICE
-        val device = profile.devices[deviceId] ?: return Result.UNKNOWN_DEVICE
+        val device = profile.devices[deviceId]?.takeUnless { it.away } ?: return Result.UNKNOWN_DEVICE
         if (takeOver || state.playing) markUsed(userId, deviceId)
         val reported = cleanState(state).copy(updatedAt = clock())
         val previous = profile.activeDeviceId
@@ -302,7 +366,7 @@ object PlaybackHub {
     fun command(userId: Int, targetId: String?, command: ConnectCommand): Result = synchronized(lock) {
         val profile = profiles[userId] ?: return Result.UNKNOWN_DEVICE
         val target = targetId ?: profile.activeDeviceId ?: return Result.NO_ACTIVE_DEVICE
-        if (target !in profile.devices) return Result.UNKNOWN_DEVICE
+        if (profile.devices[target]?.away != false) return Result.UNKNOWN_DEVICE
         if (command.type !in COMMANDS) return Result.BAD_COMMAND
         if (command.playlist != null && !YouTubeIds.isListId(command.playlist.id)) return Result.BAD_COMMAND
         if (command.type == "load" && command.video == null) return Result.BAD_COMMAND
@@ -340,7 +404,7 @@ object PlaybackHub {
      */
     fun transfer(userId: Int, targetId: String, play: Boolean?): Result = synchronized(lock) {
         val profile = profiles[userId] ?: return Result.UNKNOWN_DEVICE
-        val device = profile.devices[targetId] ?: return Result.UNKNOWN_DEVICE
+        val device = profile.devices[targetId]?.takeUnless { it.away } ?: return Result.UNKNOWN_DEVICE
         markUsed(userId, targetId)
         val previous = profile.activeDeviceId
         if (previous == targetId) {
@@ -367,9 +431,73 @@ object PlaybackHub {
         Result.OK
     }
 
-    enum class Result { OK, UNKNOWN_DEVICE, NO_ACTIVE_DEVICE, NOTHING_PLAYING, BAD_COMMAND }
+    // ── Songs and episodes ──────────────────────────────────────
+
+    /**
+     * A device reports its song or episode, or null when it has none, and which
+     * audio commands it has carried out (all up to number [done]). Answers with
+     * those still pending, or null when the device isn't known. Always tells
+     * every device, the reporter too: it checks its stream that way.
+     */
+    fun audioReport(userId: Int, deviceId: String, audio: AudioState?, done: Long = 0): AudioAnswer? = synchronized(lock) {
+        refresh(userId)
+        val profile = profiles[userId] ?: return null
+        val device = profile.devices[deviceId] ?: return null
+        val now = clock()
+        if (audio?.playing == true) markUsed(userId, deviceId)
+        device.audio = audio?.let(::cleanAudio)?.copy(updatedAt = now)
+        device.heard = now
+        device.commands.removeAll { it.first.n <= done }
+        broadcast(profile)
+        AudioAnswer(connected = !device.away, commands = device.commands.map { it.first })
+    }
+
+    /** Sends an audio command to a device that has reported sound; it stays pending until the device says it is done */
+    fun audioCommand(userId: Int, deviceId: String, command: AudioCommand): Result = synchronized(lock) {
+        refresh(userId)
+        val profile = profiles[userId] ?: return Result.UNKNOWN_DEVICE
+        val device = profile.devices[deviceId] ?: return Result.UNKNOWN_DEVICE
+        if (command.type !in AUDIO_COMMANDS) return Result.BAD_COMMAND
+        val seek = command.type == "seek"
+        if (seek && command.position?.isFinite() != true) return Result.BAD_COMMAND
+        if (device.audio == null) return Result.NO_AUDIO
+        markUsed(userId, deviceId)
+        val now = clock()
+        // Numbers keep growing, after a server restart too
+        device.lastCommand = maxOf(device.lastCommand + 1, now)
+        // Only the newest play-or-pause and the newest seek are worth carrying out
+        device.commands.removeAll { (it.first.type == "seek") == seek }
+        device.commands += AudioCommand(command.type, command.position?.takeIf { seek }?.let(::cleanPosition), device.lastCommand) to now
+        sendCommands(device)
+        Result.OK
+    }
+
+    /** Whether a report names a song or an episode */
+    fun isAudioItem(item: AudioItem) = item.kind in AUDIO_KINDS && item.id.length in 1..200
+
+    enum class Result { OK, UNKNOWN_DEVICE, NO_ACTIVE_DEVICE, NOTHING_PLAYING, BAD_COMMAND, NO_AUDIO }
 
     // ── Helpers ─────────────────────────────────────────────────
+
+    private val AUDIO_KINDS = setOf("song", "episode")
+    private val AUDIO_COMMANDS = setOf("play", "pause", "seek")
+
+    // The whole list, as an event of its own: an older client would hand a "command" to its video player
+    private fun sendCommands(device: Device) {
+        device.connection.events.trySend(sse("audio", json.encodeToString(AudioCommands(device.commands.map { it.first }))))
+    }
+
+    private fun cleanAudio(audio: AudioState) = audio.copy(
+        item = audio.item.copy(
+            title = audio.item.title.take(500),
+            artist = audio.item.artist.take(500),
+            thumbnailUrl = audio.item.thumbnailUrl.take(2000)
+                .takeIf { it.startsWith("https://") || it.startsWith("http://") || it.startsWith("/") }.orEmpty(),
+            duration = cleanPosition(audio.item.duration),
+        ),
+        position = cleanPosition(audio.position),
+        speed = cleanSpeed(audio.speed),
+    )
 
     private val COMMANDS = setOf("load", "play", "pause", "seek", "skip", "volume", "captions", "stop")
 
@@ -383,7 +511,9 @@ object PlaybackHub {
     }
 
     private fun snapshotOf(profile: Profile) = ConnectSnapshot(
-        devices = profile.devices.map { (id, d) -> ConnectDevice(id, d.name, d.kind, id == profile.activeDeviceId, d.state) },
+        devices = profile.devices.map { (id, d) ->
+            ConnectDevice(id, d.name, d.kind, id == profile.activeDeviceId, d.state, d.audio, d.away)
+        },
         activeDeviceId = profile.activeDeviceId,
         state = profile.current(),
         serverTime = clock(),
@@ -449,6 +579,7 @@ object PlaybackHub {
     }
 
     private fun broadcast(profile: Profile) {
+        expire(profile)
         val all = snapshotOf(profile)
         val idle = idleDevices(profile)
         profile.hidden = idle
@@ -529,7 +660,45 @@ data class ConnectDevice(
     val isActive: Boolean,
     /** What this device last reported */
     val state: PlaybackState? = null,
+    /** Its song or episode */
+    val audio: AudioState? = null,
+    /** Its stream is gone but its sound was playing: it can't be sent videos */
+    val away: Boolean = false,
 )
+
+/** [kind] is "song" or "episode"; never a stream link */
+@Serializable
+data class AudioItem(
+    val kind: String,
+    val id: String,
+    val title: String = "",
+    val artist: String = "",
+    val thumbnailUrl: String = "",
+    val duration: Double = 0.0,
+)
+
+@Serializable
+data class AudioState(
+    val item: AudioItem,
+    val position: Double = 0.0,
+    val playing: Boolean = false,
+    val speed: Double = 1.0,
+    /** The browser wouldn't start sound until someone taps on the device */
+    val blocked: Boolean = false,
+    /** Server time (ms) of this report */
+    val updatedAt: Long = 0,
+)
+
+/** play · pause · seek (position). [n] is given by the server. */
+@Serializable
+data class AudioCommand(val type: String, val position: Double? = null, val n: Long = 0)
+
+@Serializable
+data class AudioCommands(val commands: List<AudioCommand>)
+
+/** [connected] is false when the device is away: it should open its stream again */
+@Serializable
+data class AudioAnswer(val connected: Boolean, val commands: List<AudioCommand>)
 
 @Serializable
 data class ConnectSnapshot(
