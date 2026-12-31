@@ -39,7 +39,8 @@ export default function GuidedChecks() {
             <div className="min-w-0 flex-1">
               <p className="text-primary">{check.title}</p>
               <p className="text-xs text-neutral-400">
-                #{check.issue}{reported && ' · Reported'}{skipped && ' · Skipped'}{current?.checkId === check.id && ' · In progress'}
+                {[reported && 'Reported', skipped && 'Skipped', current?.checkId === check.id && 'In progress']
+                  .filter(Boolean).join(' · ')}
               </p>
             </div>
             <button type="button" className="rounded-full bg-red-600 px-4 py-2 font-medium text-white"

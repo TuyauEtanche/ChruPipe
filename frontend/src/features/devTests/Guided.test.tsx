@@ -173,7 +173,7 @@ test('Fail says it was reported, Stop testing ends it', async () => {
 
 test('a check for the other place says where to open it, and hostile text is shown as text', async () => {
   const note = '<img src=x onerror="window.pwned=1">'
-  const { id, revision } = CHECKS.find(c => c.id === 'audio-only-next')!
+  const { id, revision } = CHECKS.find(c => c.id === 'locked-video-sound')!
   vi.mocked(checksApi.list).mockResolvedValue([{ ...result(id, 'fail', { note, revision }), serverId: 's1' }])
   await render(<GuidedChecks />)
   expect(host.textContent).toContain('open this page in the Home Screen app.')

@@ -130,7 +130,7 @@ function Sheet({ check, onClose }: { check: Check; onClose: () => void }) {
             <p className="rounded-lg bg-amber-500/15 px-3 py-2 text-primary">Open this in {check.where === 'safari' ? 'Safari' : 'the Home Screen app'}.</p>
           )}
           <ol className="list-decimal space-y-1 pl-5">{check.steps.map(step => <li key={step}>{step}</li>)}</ol>
-          <p><span className="font-medium text-primary">Expected: </span>{check.expect}</p>
+          <p><span className="font-medium text-primary">Pass if </span>{check.expect}</p>
           <textarea value={note} onChange={e => useGuided.getState().draft(e.target.value)} maxLength={1000} rows={2}
             aria-label="Note" placeholder="Note (optional)"
             className="w-full rounded-lg bg-neutral-800 p-2 text-base text-primary" />
