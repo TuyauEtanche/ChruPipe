@@ -42,7 +42,7 @@ class LiveProxyApp(val port: Int, val cookie: String, private val stopServer: ()
         fun start(): LiveProxyApp {
             DatabaseFactory.init(File.createTempFile("chrupipe-live", ".db").also { it.deleteOnExit() })
             com.chrupipe.routes.resetLoginFailures()
-            val server = embeddedServer(Netty, port = 0, host = "127.0.0.1") {
+            val server = embeddedServer(Netty, port = 0, host = "127.0.0.1", configure = { patientWithSlowPlayers() }) {
                 configureSerialization(); configureStatusPages(); configureRouting()
             }.start(wait = false)
             val port = runBlocking { server.resolvedConnectors().first().port }
@@ -69,6 +69,7 @@ class RawResult(
 fun rawProxyGet(
     app: LiveProxyApp, upstreamUrl: String, maxMs: Long, stopAfterBody: Long = Long.MAX_VALUE,
     upstreamSent: () -> Long = { -1 }, extraHeaders: String = "", discard: Boolean = false,
+    pauseMs: Long = 0,   // stop reading for this long once the body has begun, like a player with a full buffer
 ): RawResult {
     val t0 = System.nanoTime()
     fun now() = (System.nanoTime() - t0) / 1_000_000
@@ -96,7 +97,7 @@ fun rawProxyGet(
                 off = n - (head.length - (i + 4))
             }
             val got = (n - off).toLong()
-            if (got > 0) { if (tFirst < 0) { tFirst = now(); upAtFirst = upstreamSent() }; body += got }
+            if (got > 0) { if (tFirst < 0) { tFirst = now(); upAtFirst = upstreamSent(); if (pauseMs > 0) Thread.sleep(pauseMs) }; body += got }
         }
     } catch (e: IOException) { ended = "io:" + e.javaClass.simpleName }
     runCatching { s.close() }
