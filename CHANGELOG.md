@@ -6,6 +6,15 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.86.1 — 2026-12-31
+
+- Fix: what you watch on the Switch is now kept in History, so another device
+  carries on from there, even when the app stops badly or loses its connection.
+- Fix: a video sent to the Switch right after opening it started at 0. It now
+  starts where you left it (#311).
+- A video page left open goes on from where the other device was when that
+  device goes away.
+
 ## 2.86.0 — 2026-12-31
 
 - New: a song or episode playing on one of your devices now shows on the

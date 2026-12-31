@@ -6,7 +6,8 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { connectApi } from '../../../api/client'
 import { usePlayerBridge } from '../../../connect/usePlayerBridge'
 import { selectRemoteActive, useConnectStore } from '../../../connect/useConnectStore'
-import type { ConnectVideo } from '../../../connect/types'
+import { livePosition } from '../../../connect/position'
+import type { ConnectVideo, PlaybackState } from '../../../connect/types'
 
 /** Which device this video plays on. Call before the source is set up. */
 export function useRemoteTarget({ contentKey, refetch }: { contentKey: string; refetch: () => Promise<unknown> }) {
@@ -60,38 +61,73 @@ interface Options {
   listIndex: number
   listResume: boolean
   target: ReturnType<typeof useRemoteTarget>
+  /** Where the video is, or is about to go once it has loaded; null until its saved position is known */
+  place: () => number | null
+  /** Puts the video where another device left it */
+  putAt: (position: number) => void
 }
 
 /** Connects the <video> to the other devices, and sends the video to the one that is playing */
 export function useRemotePlayback({
-  videoRef, videoElementKey, soundLeads, video, captions, streamAgeMs, contentKey, listId, listIndex, listResume, target,
+  videoRef, videoElementKey, soundLeads, video, captions, streamAgeMs, contentKey, listId, listIndex, listResume, target, place, putAt,
 }: Options) {
-  const { reloadStream, setRemoteFor, showRemote, reloadNonce } = target
+  const { reloadStream, setRemoteFor, showRemote, movedAway, reloadNonce, remoteActive } = target
   const { applyPendingLoad } = usePlayerBridge({
     videoRef, videoElementKey, video, captions,
     // A command for the sound must never rebuild the hidden video
     reload: soundLeads ? undefined : reloadStream,
     streamAgeMs: soundLeads ? () => 0 : streamAgeMs,
+    place,
   })
+  const latest = useRef({ place, putAt })
+  latest.current = { place, putAt }
   const connectEnabled = useConnectStore(s => s.enabled)
   const connectDecidedRef = useRef<string | null>(null)
   // Like Spotify: while another of your devices is playing, opening a video
   // plays it there, and this page becomes its remote
+  const remoteId = remoteActive?.id
+  const seenRemoteRef = useRef(remoteId)
   useEffect(() => {
-    if (!video || connectDecidedRef.current === contentKey) return
-    connectDecidedRef.current = contentKey
+    const picked = Boolean(remoteId && seenRemoteRef.current !== remoteId)
+    seenRemoteRef.current = remoteId
+    if (!video) return
     const connect = useConnectStore.getState()
+    if (connectDecidedRef.current === contentKey) {
+      // A device picked before this video started here: there was nothing to move yet, so send it now
+      if (!picked || connect.playback?.video || !videoRef.current?.paused) return
+    }
+    connectDecidedRef.current = contentKey
     const remote = selectRemoteActive(connect)
     if (!remote || connect.pendingLoad?.videoId === contentKey) return
     setRemoteFor(contentKey)
     if (connect.playback?.video?.videoId !== contentKey) {
       connectApi.command({
         type: 'load', video, play: true,
+        // Not known yet: the server looks it up
+        position: latest.current.place() ?? undefined,
         // Play all handed to the other device: it carries on with the playlist
         ...(listId ? { playlist: { id: listId, index: listIndex, resume: listResume } } : {}),
       }, remote.id).catch(() => setRemoteFor(null))
     }
-  }, [video, contentKey, listId, listIndex, listResume])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [video, contentKey, listId, listIndex, listResume, remoteId])
+
+  // The device that played this video went away: carry on from where it was, not from where this page was
+  const elsewhere = showRemote || movedAway
+  const playback = useConnectStore(s => s.playback)
+  const thereRef = useRef<{ contentKey: string; state: PlaybackState } | null>(null)
+  useEffect(() => {
+    if (playback?.video?.videoId === contentKey && (elsewhere || thereRef.current)) thereRef.current = { contentKey, state: playback }
+    const there = thereRef.current
+    if (elsewhere || !there) return
+    thereRef.current = null
+    const connect = useConnectStore.getState()
+    // Moved back here: that brings its own position
+    if (there.contentKey !== contentKey || connect.activeDeviceId === connect.deviceId || connect.pendingLoad?.videoId === contentKey) return
+    const position = livePosition(there.state, Date.now(), connect.serverOffset)
+    const duration = there.state.video?.duration ?? 0
+    if (position >= 1 && !(duration > 0 && position >= duration - 15)) latest.current.putAt(position)
+  }, [elsewhere, playback, contentKey])
   // The next video plays on the same <video>, still muted, so the offer stays until that element goes
   useEffect(() => () => useConnectStore.getState().setNeedsTapForSound(false), [showRemote, reloadNonce])
 

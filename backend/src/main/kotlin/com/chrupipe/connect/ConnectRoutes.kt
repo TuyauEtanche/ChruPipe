@@ -93,7 +93,9 @@ fun Route.connectRoutes() {
 
         post("/state") {
             val request = call.receive<StateReport>()
-            respondTo(PlaybackHub.report(call.userId, request.deviceId, request.state, request.takeOver))
+            val result = PlaybackHub.report(call.userId, request.deviceId, request.state, request.takeOver)
+            if (result == PlaybackHub.Result.OK) TvProgress.reported(call.userId, request.deviceId, request.state)
+            respondTo(result)
         }
 
         post("/command") {

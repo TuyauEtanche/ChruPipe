@@ -3,7 +3,7 @@
 import {
   OTHER_DEVICE, VIDEO_A, VIDEO_B, anotherDeviceIsActive, click, findButton, fire, hls, hlsInstances, lastOf, goTo,
   open, play, related, requests, server, settle, setupWatchHarness, streamFor, text,
-  tick, video, videoElement, videoEnds, page, queryClient, unmount,
+  playTo, tick, video, videoElement, videoEnds, page, queryClient, unmount,
 } from './watchHarness'
 import { act } from 'react'
 import { describe, expect, it, vi } from 'vitest'
@@ -11,6 +11,7 @@ import { useAppStore } from '../../../store/useAppStore'
 import { useConnectStore } from '../../../connect/useConnectStore'
 import { saveContext } from '../playlist/playlistContext'
 import type { ConnectCommand } from '../../../connect/types'
+import type { HistoryModel } from '../../../types'
 
 setupWatchHarness()
 
@@ -345,5 +346,113 @@ describe('what goes to the other device', () => {
     await open()
     expect(videoElement()).not.toBeNull()
     expect(commands()).toEqual([])
+  })
+})
+
+describe('where a video starts on the other device, and here afterwards (#311)', () => {
+  const watched = (seconds: number) => [{ id: 1, videoId: VIDEO_A, watchedSeconds: seconds, duration: 100 } as HistoryModel]
+  const reports = () => requests('POST', '/connect/state').map(r => r.data as { state: Record<string, unknown> })
+  const there = (position: number, extra = {}) => ({
+    video: { videoId: VIDEO_A, title: 'T', thumbnailUrl: '', duration: 100 }, position, playing: false, updatedAt: 0, ...extra,
+  })
+  const loaded = () => Object.defineProperty(video(), 'readyState', { value: 4, configurable: true })
+  const see = async (extra: Record<string, unknown>) => {
+    await act(async () => anotherDeviceIsActive(extra))
+    await settle()
+  }
+
+  it('says it has not found the saved position yet, until History has answered', async () => {
+    server.history = watched(50)
+    server.hold.add('/history')
+    thisDeviceIsActive()
+    await open()
+    await act(async () => { await video().play() })
+    await settle()
+    expect(lastOf(reports())?.state).toMatchObject({ playing: true, starting: true })
+
+    await server.release('/history')
+    await fire('loadedmetadata')
+    await fire('seeked')
+    expect(lastOf(reports())?.state).toMatchObject({ position: 50 })
+    expect(lastOf(reports())?.state).not.toHaveProperty('starting')
+  })
+
+  it('counts its position as known when History cannot be read', async () => {
+    server.fail['GET /history'] = { status: 500 }
+    thisDeviceIsActive()
+    await open()
+    await playTo(30)
+    await fire('seeked')
+    expect(lastOf(reports())?.state).toMatchObject({ position: 30 })
+    expect(lastOf(reports())?.state).not.toHaveProperty('starting')
+  })
+
+  it('reports a video as soon as it is open, so that this one is moved and not the one before', async () => {
+    thisDeviceIsActive()
+    await open()
+    expect(reports()[0].state).toMatchObject({ playing: false, video: { videoId: VIDEO_A } })
+  })
+
+  it('sends a video without a position when it does not know one, and with the one in the link', async () => {
+    anotherDeviceIsActive()
+    await open()
+    expect(commands()[0].command.position).toBeUndefined()
+    await goTo(`/watch/${VIDEO_B}?t=70`)
+    expect(commands()[1].command).toMatchObject({ position: 70, video: { videoId: VIDEO_B } })
+  })
+
+  it('sends the video when the other device is picked before it started here', async () => {
+    server.history = watched(50)
+    await open()
+    await fire('loadedmetadata')
+    expect(commands()).toEqual([])
+    await see({ playback: null })
+    expect(commands()).toEqual([{
+      deviceId: OTHER_DEVICE.id, command: expect.objectContaining({ type: 'load', play: true, position: 50 }),
+    }])
+    expect(text()).toContain(`Playing on ${OTHER_DEVICE.name}`)
+  })
+
+  it('sends nothing when the video already plays here, or the other device started one of its own', async () => {
+    await open()
+    await see({ playback: { ...there(5), video: { videoId: VIDEO_B, title: 'B', thumbnailUrl: '', duration: 100 } } })
+    expect(commands()).toEqual([])
+    await see({ activeDeviceId: null })
+    await act(async () => { await video().play() })
+    await see({ playback: null })
+    expect(commands()).toEqual([])
+  })
+
+  it('goes on from where the other device was when that one goes away', async () => {
+    server.history = watched(20)
+    thisDeviceIsActive()
+    await open()
+    loaded()
+    await playTo(20)
+    await see({ playback: there(20) })
+    await see({ playback: there(63) })
+    await see({ activeDeviceId: null, devices: [], playback: there(63) })
+    expect(video().currentTime).toBe(63)
+  })
+
+  it('also when this page only ever was the remote', async () => {
+    server.history = watched(20)
+    anotherDeviceIsActive({ playback: there(40) })
+    await open()
+    expect(videoElement()).toBeNull()
+    await see({ playback: there(63) })
+    await see({ activeDeviceId: null, devices: [], playback: null })
+    await fire('loadedmetadata')
+    expect(video().currentTime).toBe(63)
+  })
+
+  it('stays where it is when the other device watched to the end', async () => {
+    thisDeviceIsActive()
+    await open()
+    loaded()
+    await playTo(20)
+    await see({ playback: there(20) })
+    await see({ activeDeviceId: null, devices: [], playback: there(98) })
+    expect(video().currentTime).toBe(20)
   })
 })

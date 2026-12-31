@@ -1,5 +1,6 @@
 package com.chrupipe.connect
 
+import com.chrupipe.features.library.repository.HistoryRepository
 import com.chrupipe.features.video.repository.QueueItem
 import com.chrupipe.features.video.repository.QueueRepository
 import kotlinx.coroutines.channels.BufferOverflow
@@ -31,6 +32,9 @@ import java.util.concurrent.TimeUnit
  * out of the other devices' lists until it is used again. It stays connected
  * and always sees itself. TVs (the Switch app) are always listed: they wait
  * to be picked and don't report when they are used.
+ *
+ * A video sent without a position, or moved before its page found the saved
+ * one, starts where History says. What a TV plays is saved there ([TvProgress]).
  *
  * Kept in memory only: nothing about devices is stored, and everything
  * disappears when the server restarts (devices simply reconnect).
@@ -129,6 +133,7 @@ object PlaybackHub {
     /** For tests: start empty, optionally with a fake clock */
     internal fun reset(schedule: ((Long, () -> Unit) -> (() -> Unit))? = null, now: (() -> Long)? = null) {
         quiet.reset()
+        TvProgress.reset()
         synchronized(lock) {
             profiles.values.forEach(::close)
             profiles.clear()
@@ -248,6 +253,11 @@ object PlaybackHub {
         }
     }
 
+    /** Whether a connected device is a TV, which doesn't save its own progress */
+    fun isTv(userId: Int, deviceId: String): Boolean = synchronized(lock) {
+        profiles[userId]?.devices?.get(deviceId)?.kind == "tv"
+    }
+
     fun rename(userId: Int, deviceId: String, name: String): Boolean = synchronized(lock) {
         val profile = profiles[userId] ?: return false
         val device = profile.devices[deviceId] ?: return false
@@ -321,6 +331,7 @@ object PlaybackHub {
     /** The profile was deleted: end its devices' streams and keep nothing of it */
     fun forget(userId: Int) {
         quiet.forget(userId)
+        TvProgress.forget(userId)
         synchronized(lock) {
             profiles.remove(userId)?.let(::close)
             lastUsed.remove(userId)
@@ -378,7 +389,8 @@ object PlaybackHub {
         // Playing a video on a device makes it the active one
         val load = command.copy(
             video = cleanVideo(command.video!!),
-            position = command.position?.let(::cleanPosition),
+            // A browser looks in History by itself, the Switch app would start at 0
+            position = (command.position ?: savedPosition(userId, command.video.videoId))?.let(::cleanPosition),
             volume = command.volume?.let(::cleanVolume),
         )
         val video = load.video!!
@@ -420,12 +432,14 @@ object PlaybackHub {
             broadcast(profile)
             return Result.OK
         }
-        val position = currentPosition(state)
+        // A page that has only just opened the video doesn't know yet where it was left, and was about to play it
+        val saved = if (state.starting) savedPosition(userId, video.videoId) else null
+        val position = saved ?: currentPosition(state)
         previous?.let { send(profile, it, ConnectCommand(type = "pause")) }
-        val playing = play ?: state.playing
+        val playing = play ?: (state.playing || state.starting)
         profile.activate(targetId)
         // The target plays at its own speed, and says which in its next report
-        device.state = state.copy(position = position, playing = playing, blocked = false, speed = 1.0, updatedAt = clock())
+        device.state = state.copy(position = position, playing = playing, blocked = false, starting = false, speed = 1.0, updatedAt = clock())
         send(profile, targetId, ConnectCommand(type = "load", video = video, position = position, play = playing))
         broadcast(profile)
         Result.OK
@@ -545,6 +559,10 @@ object PlaybackHub {
     private fun valuesRevisionOf(profile: Profile): Long? =
         profile.valuesRevision ?: readValuesRevision(profile.userId)?.also { profile.valuesRevision = it }
 
+    /** Where History says to resume, or null: nothing saved, or watched to the end */
+    private fun savedPosition(userId: Int, videoId: String): Double? =
+        runCatching { HistoryRepository.resumePosition(userId, videoId) }.getOrNull()?.toDouble()
+
     private fun readValuesRevision(userId: Int): Long? =
         runCatching { SyncedValuesRepository.revision(userId) }.getOrNull()
 
@@ -650,6 +668,8 @@ data class PlaybackState(
     val updatedAt: Long = 0,
     /** Playback speed on that device, to work out where it is between reports. Older clients send none. */
     val speed: Double = 1.0,
+    /** The page has just opened this video and hasn't found its saved position yet, so [position] means nothing */
+    val starting: Boolean = false,
 )
 
 @Serializable
