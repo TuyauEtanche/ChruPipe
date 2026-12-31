@@ -99,6 +99,24 @@ describe('reports', () => {
     expect(api.audio).toHaveBeenCalledTimes(2)
   })
 
+  it('lets time updates through when a waiting report was left behind by stopped timers', async () => {
+    await start()
+    player.event('seeked')
+    await flush()
+    player.event('seeked') // within 300 ms of the last one: waits on a timer
+    vi.setSystemTime(Date.now() + 5000)
+    player.event('timeupdate')
+    await flush()
+    expect(api.audio).toHaveBeenCalledTimes(3)
+  })
+
+  it('takes back the song a reloaded page left on the server', async () => {
+    const mine = { id: 'me-000000', name: 'Phone', kind: 'phone' as const, isActive: false, audio: { playing: true } as never }
+    registry.publishSnapshot({ devices: [mine], activeDeviceId: null, state: null, serverTime: 0 })
+    await pass(1000)
+    expect(sent()).toEqual([{ playing: null, done: 0 }])
+  })
+
   it('has one report out at a time, and then sends only the newest state', async () => {
     let answer!: (value: typeof ok) => void
     api.audio.mockImplementationOnce(() => new Promise(resolve => { answer = resolve }))

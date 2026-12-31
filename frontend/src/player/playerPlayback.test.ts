@@ -1867,6 +1867,24 @@ describe('seen and controlled from another device (#162)', () => {
     expect(played[0]?.startsWith('data:')).toBe(true)
   })
 
+  it('does not call a broken one playing', async () => {
+    p.playTracks([ep('a', 'music')])
+    await flush()
+    FakeAudio.last.moves()
+    store.setState({ playing: false, error: "Couldn't play this song" })
+    expect(p.nowPlayingHere()!.playing).toBe(false)
+  })
+
+  it('gives the saved spot of an episode before the jump to it has settled', async () => {
+    progress.record('b', 600, 3600)
+    p.playTracks([ep('a'), ep('b')])
+    await flush()
+    FakeAudio.last.moves()
+    void p.next()
+    await flush()
+    expect(p.nowPlayingHere()).toMatchObject({ track: { id: 'b' }, position: 600 })
+  })
+
   it('tells who listens of the player events, never those of the unlocking clip', async () => {
     const seen: string[] = []
     p.onPlayerEvent(name => seen.push(name))

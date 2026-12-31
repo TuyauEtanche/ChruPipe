@@ -38,6 +38,7 @@ export function startAudioConnect(): () => void {
   let hiddenAt: number | null = null
   let snapshots = 0
   let later: ReturnType<typeof setTimeout> | undefined
+  let laterDue = 0
   let watchdog: ReturnType<typeof setTimeout> | undefined
   let stopped = false
 
@@ -63,10 +64,17 @@ export function startAudioConnect(): () => void {
 
   /** Sends a report soon, at least REPORT_GAP_MS after the last one */
   const report = () => {
-    if (stopped || later !== undefined) return
+    if (stopped) return
+    // A locked phone may stop timers: one that is past its time no longer holds the others back
+    if (later !== undefined) {
+      if (Date.now() < laterDue) return
+      clearTimeout(later)
+      later = undefined
+    }
     const wait = lastSent + REPORT_GAP_MS - Date.now()
-    if (wait > 0) later = setTimeout(() => { later = undefined; void post() }, wait)
-    else void post()
+    if (wait <= 0) { void post(); return }
+    laterDue = Date.now() + wait
+    later = setTimeout(() => { later = undefined; void post() }, wait)
   }
 
   const post = async () => {
@@ -135,14 +143,20 @@ export function startAudioConnect(): () => void {
     onPlayerEvent(event => { if (event === 'timeupdate') periodic(); else report() }),
     useMusicStore.subscribe((s, before) => {
       if (selectCurrentTrack(s)?.id !== selectCurrentTrack(before)?.id || s.needsTap !== before.needsTap ||
-          s.playing !== before.playing || s.rate !== before.rate) report()
+          s.playing !== before.playing || s.rate !== before.rate || s.error !== before.error) report()
     }),
     onAudioCommands(carryOut),
     onStreamOpen(report),
-    onSnapshot(() => {
+    onSnapshot(snapshot => {
       snapshots++
       clearTimeout(watchdog)
       watchdog = undefined
+      // The server keeps what a reloaded page reported before: it has heard nothing since, and says so
+      const { deviceId } = useConnectStore.getState()
+      if (!busy && !nowPlayingHere() && snapshot.devices.some(d => d.id === deviceId && d.audio)) {
+        owed = true
+        report()
+      }
     }),
   ]
 

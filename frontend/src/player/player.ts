@@ -1480,13 +1480,15 @@ export function nowPlayingHere(): PlayingHere | null {
   const track = selectCurrentTrack(get())
   if (!heardSinceOpen || !track) return null
   const here = !!audio && attached?.id === track.id
-  const { needsTap, resumeAt, rate } = get()
+  const { needsTap, error, position, resumeAt, rate } = get()
   return {
     track,
-    position: here ? audio!.currentTime : resumeAt,
+    // Before the element is there, the store has where this one starts (an episode's comes from its progress)
+    position: here ? audio!.currentTime : loadedId === track.id ? position : resumeAt,
     duration: (here ? realDuration() : track.duration) || 0,
     // While the next one is looked up, the element says nothing about it: what was asked for does
-    playing: !needsTap && (here ? !audio!.paused : wantPlay),
+    // A broken stream can leave the element saying it plays
+    playing: !needsTap && !error && (here ? !audio!.paused : wantPlay),
     rate: effectiveRate(kindOf(track), rate),
     blocked: needsTap,
   }

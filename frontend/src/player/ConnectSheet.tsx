@@ -80,7 +80,9 @@ export default function ConnectSheet() {
   const videos = useModeStore(s => s.mode) !== 'music'
   const [picker, setPicker] = useState(false)
 
-  if (!open) return picker ? <DevicePicker onClose={() => setPicker(false)} /> : null
+  // One picker at one place in the tree, open sheet or not: a remounted one would open again and lose a tap
+  const devicePicker = picker && <DevicePicker onClose={() => setPicker(false)} />
+  if (!open) return <>{null}{devicePicker}</>
   const others = enabled ? otherDevices(devices, myId, activeId, playback) : []
   const speakers = canPickSpeaker()
 
@@ -149,7 +151,7 @@ export default function ConnectSheet() {
         )}
       </>)}
     </BottomSheet>
-    {picker && <DevicePicker onClose={() => setPicker(false)} />}
+    {devicePicker}
     </>
   )
 }
