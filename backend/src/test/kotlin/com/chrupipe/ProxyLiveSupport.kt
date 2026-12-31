@@ -62,6 +62,7 @@ class LiveProxyApp(val port: Int, val cookie: String, private val stopServer: ()
 class RawResult(
     val status: String, val headersAtMs: Long, val firstBodyAtMs: Long, val bodyBytes: Long,
     val ended: String, val upstreamBytesAtFirstBody: Long, val headers: Map<String, String>,
+    val sha256: String = "",       // of the body
     val everything: String = "",   // the first 8 KB on the wire, headers and body, as text
 )
 
@@ -69,6 +70,7 @@ class RawResult(
 fun rawProxyGet(
     app: LiveProxyApp, upstreamUrl: String, maxMs: Long, stopAfterBody: Long = Long.MAX_VALUE,
     upstreamSent: () -> Long = { -1 }, extraHeaders: String = "", discard: Boolean = false,
+    keep: java.io.ByteArrayOutputStream? = null,   // the body as it came over the wire
     pauseMs: Long = 0,   // stop reading for this long once the body has begun, like a player with a full buffer
 ): RawResult {
     val t0 = System.nanoTime()
@@ -79,7 +81,7 @@ fun rawProxyGet(
     val buf = ByteArray(65536); val head = StringBuilder(); var headersDone = false
     var tHeaders = -1L; var tFirst = -1L; var body = 0L; var upAtFirst = -1L
     var status = "(none)"; var ended = "deadline"; val headers = HashMap<String, String>()
-    val wire = StringBuilder()
+    val wire = StringBuilder(); val digest = java.security.MessageDigest.getInstance("SHA-256")
     try {
         while (now() < maxMs && body < stopAfterBody) {
             val n = try { s.getInputStream().read(buf) } catch (_: java.net.SocketTimeoutException) { continue }
@@ -97,11 +99,68 @@ fun rawProxyGet(
                 off = n - (head.length - (i + 4))
             }
             val got = (n - off).toLong()
-            if (got > 0) { if (tFirst < 0) { tFirst = now(); upAtFirst = upstreamSent(); if (pauseMs > 0) Thread.sleep(pauseMs) }; body += got }
+            if (got > 0) { digest.update(buf, off, got.toInt()); keep?.write(buf, off, got.toInt()); if (tFirst < 0) { tFirst = now(); upAtFirst = upstreamSent(); if (pauseMs > 0) Thread.sleep(pauseMs) }; body += got }
         }
     } catch (e: IOException) { ended = "io:" + e.javaClass.simpleName }
     runCatching { s.close() }
-    return RawResult(status, tHeaders, tFirst, body, ended, upAtFirst, headers, wire.toString())
+    return RawResult(status, tHeaders, tFirst, body, ended, upAtFirst, headers, hex(digest.digest()), wire.toString())
+}
+
+fun hex(bytes: ByteArray) = bytes.joinToString("") { "%02x".format(it) }
+
+/** A 12 MB "video segment" whose bytes differ everywhere, so a piece at the wrong place shows */
+val SEGMENT = ByteArray(12 * 1024 * 1024).also { java.util.Random(7).nextBytes(it) }
+val SEGMENT_SHA256 = hex(java.security.MessageDigest.getInstance("SHA-256").digest(SEGMENT))
+
+/**
+ * Serves [SEGMENT] as YouTube serves an HLS segment: chunked, without a length, and with a Range header ignored.
+ * It hangs up on a reader that needs more than [patienceMs], and breaks off halfway the first [breaks] times.
+ */
+class SegmentUpstream(private val patienceMs: Long = 60_000, private val breaks: Int = 0) {
+    val hits = AtomicInteger()
+    val hungUp = AtomicInteger()
+    private val server = ServerSocket(0, 50, java.net.InetAddress.getByName("127.0.0.1"))
+    val url get() = "http://127.0.0.1:${server.localPort}/seg.ts"
+    private val pool = Executors.newCachedThreadPool()
+    private val timer = java.util.Timer(true)
+
+    init {
+        pool.execute { runCatching { while (true) { val s = server.accept(); pool.execute { runCatching { serve(s) }; runCatching { s.close() } } } } }
+    }
+
+    private fun serve(s: Socket) {
+        val head = StringBuilder()
+        while (!head.endsWith("\r\n\r\n")) { val c = s.getInputStream().read(); if (c < 0) return; head.append(c.toChar()) }
+        val upTo = if (hits.incrementAndGet() <= breaks) SEGMENT.size / 2 else SEGMENT.size
+        val hangUp = object : java.util.TimerTask() { override fun run() { hungUp.incrementAndGet(); s.close() } }
+        timer.schedule(hangUp, patienceMs)
+        val out = s.getOutputStream()
+        out.write("HTTP/1.1 200 OK\r\nContent-Type: video/mp2t\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n".toByteArray())
+        var at = 0
+        while (at < upTo) {
+            val n = minOf(65536, upTo - at)
+            out.write("${n.toString(16)}\r\n".toByteArray()); out.write(SEGMENT, at, n); out.write("\r\n".toByteArray())
+            at += n
+        }
+        if (upTo == SEGMENT.size) out.write("0\r\n\r\n".toByteArray())
+        out.flush(); hangUp.cancel()
+        s.shutdownOutput(); s.soTimeout = 2_000; runCatching { s.getInputStream().read() }
+    }
+    fun stop() { runCatching { server.close() }; pool.shutdownNow(); timer.cancel() }
+}
+
+/** The body of a chunked answer; null when it ends before its last chunk, so a cut-off answer is never taken for a whole one */
+fun unchunked(raw: ByteArray): ByteArray? {
+    val out = java.io.ByteArrayOutputStream(); var i = 0
+    while (true) {
+        var e = i
+        while (e + 1 < raw.size && !(raw[e] == 13.toByte() && raw[e + 1] == 10.toByte())) e++
+        if (e + 1 >= raw.size) return null
+        val n = String(raw, i, e - i).trim().toInt(16)
+        if (n == 0) return out.toByteArray()
+        if (e + 2 + n + 2 > raw.size) return null
+        out.write(raw, e + 2, n); i = e + 2 + n + 2
+    }
 }
 
 /** An upstream that times everything and counts connections; one JDK HttpServer on 127.0.0.1 (or [bind]) */
@@ -155,6 +214,24 @@ class MediaUpstream(bind: String = "127.0.0.1") {
                 ex.sendResponseHeaders(200, mb * 1024 * 1024)
                 repeat((mb * 16).toInt()) { ex.responseBody.write(chunk); sent.addAndGet(65536) }
                 ex.responseBody.flush(); doneAtMs = nowMs()
+            }
+            "/breaks" -> {          // a segment that breaks off after 5 MB the first [times] times; ranges=no ignores Range
+                val m = Regex("bytes=(\\d+)-").find(ex.requestHeaders.getFirst("Range") ?: "")
+                val from = if (q["ranges"] == "no") 0 else m?.groupValues?.get(1)?.toInt() ?: 0
+                val then = q["then"]?.toInt()   // the status for every request after the first
+                if (then != null && hits.get() > 1) { ex.sendResponseHeaders(then, -1); return }
+                if (from > 0) ex.responseHeaders.add("Content-Range", "bytes $from-${SEGMENT.size - 1}/${SEGMENT.size}")
+                ex.sendResponseHeaders(if (from > 0) 206 else 200, (SEGMENT.size - from).toLong())
+                val whole = hits.get() > (q["times"] ?: "1").toInt()
+                ex.responseBody.write(SEGMENT, from, if (whole) SEGMENT.size - from else minOf((q["mb"] ?: "5").toInt() * 1024 * 1024, SEGMENT.size - from - 1))
+                ex.responseBody.flush()
+            }
+            "/part" -> {            // 206 without a length over a 2 000 000 byte file; the first answer ends halfway
+                val m = Regex("bytes=(\\d+)-(\\d*)").find(ex.requestHeaders.getFirst("Range") ?: "")!!
+                val a = m.groupValues[1].toInt(); val b = m.groupValues[2].toIntOrNull() ?: 1_999_999
+                ex.responseHeaders.add("Content-Range", "bytes $a-$b/2000000")
+                ex.sendResponseHeaders(206, 0)
+                ex.responseBody.write(SEGMENT, a, if (hits.get() == 1) (b - a + 1) / 2 else b - a + 1)
             }
             "/trickle" -> {         // open-ended: 64 KB every 100 ms until the peer is gone
                 ex.sendResponseHeaders(200, 0); val chunk = ByteArray(65536) { 9 }

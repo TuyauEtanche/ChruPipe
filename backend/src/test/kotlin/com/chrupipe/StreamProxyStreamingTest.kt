@@ -33,14 +33,14 @@ class StreamProxyStreamingTest {
         // the level production runs at (logback.xml: root INFO); at DEBUG/TRACE the Ktor client itself logs request URLs
         root.level = Level.INFO; root.addAppender(appender)
         val up = MediaUpstream()
-        // the upstream body breaks after 1000 bytes with a message that holds the signed link
+        // the upstream body breaks after 100 000 bytes with a message that holds the signed link
         val breaking = newProxyHttpClient(configure = { b ->
             b.addInterceptor { chain ->
                 val r = chain.proceed(chain.request())
                 val source = object : okio.Source {
-                    var first = true
+                    var left = 100_000L   // more than the 64 KB the engine collects before it sends a big answer's first bytes
                     override fun read(sink: okio.Buffer, byteCount: Long): Long {
-                        if (first) { first = false; sink.write(ByteArray(1000)); return 1000 }
+                        if (left > 0) { val n = minOf(left, byteCount, 8192L); left -= n; sink.write(ByteArray(n.toInt())); return n }
                         Thread.sleep(400)   // the first bytes are on their way to the browser before the break
                         throw java.io.IOException("synthetic break reading $secret user:pass@internal.host")
                     }
@@ -52,7 +52,7 @@ class StreamProxyStreamingTest {
                     override fun contentLength() = 1_000_000L
                     override fun source() = source.buffer()
                 }
-                r.newBuilder().body(body).build()
+                r.newBuilder().header("Content-Length", "1000000").body(body).build()   // the length it promises, not /ok's own 1000
             }
         })
         val app = LiveProxyApp.start()
@@ -60,7 +60,7 @@ class StreamProxyStreamingTest {
             allowLoopbackProxy(client = breaking) {
                 val r = rawProxyGet(app, "http://127.0.0.1:${up.port}/ok?sig=SECRETSIG123", 10_000)
                 assertTrue(r.status.contains("200"), "${r.status} ended=${r.ended} wire=${r.everything.take(300)}")
-                assertTrue(r.bodyBytes in 1..1_000, "only what arrived before the break: ${r.bodyBytes}")
+                assertTrue(r.bodyBytes in 1..100_000, "only what arrived before the break: ${r.bodyBytes}")
                 assertTrue(r.ended == "eof" || r.ended.startsWith("io:"), "the transfer is visibly cut: ${r.ended}")
                 val seen = r.everything
                 for (leak in listOf("SECRETSIG", "TOPSECRET", "9.9.9.9", "synthetic", "internal.host", "cdn.example.test", "interrupted"))
@@ -201,6 +201,118 @@ class StreamProxyStreamingTest {
             val r = rawProxyGet(app, "http://127.0.0.1:${up.port}/big?mb=64", 60_000, pauseMs = 13_000)
             assertTrue(r.status.contains("200"), r.status)
             assertEquals(64L * 1024 * 1024, r.bodyBytes, "ended=${r.ended}")
+        } finally { up.stop() }
+    }
+
+    /** The segment as the player gets it (null: cut off), with every upstream link taken for one of YouTube's */
+    private fun segmentThroughProxy(app: LiveProxyApp, up: SegmentUpstream, pauseMs: Long = 0): ByteArray? {
+        val old = com.chrupipe.routes.proxyRepeatable
+        com.chrupipe.routes.proxyRepeatable = { true }
+        try {
+            val wire = java.io.ByteArrayOutputStream()
+            rawProxyGet(app, up.url, 40_000, keep = wire, pauseMs = pauseMs, extraHeaders = "Range: bytes=0-\r\n")
+            return unchunked(wire.toByteArray())
+        } finally { com.chrupipe.routes.proxyRepeatable = old }
+    }
+
+    @Test
+    fun `a player that stops reading doesn't make YouTube hang up on a segment`() = rig { app ->
+        val up = SegmentUpstream(patienceMs = 3_000)
+        try {
+            val got = segmentThroughProxy(app, up, pauseMs = 6_000)
+            assertTrue(SEGMENT.contentEquals(got), "got ${got?.size}, hung up ${up.hungUp.get()} time(s)")
+            assertEquals(1 to 0, up.hits.get() to up.hungUp.get(), "read in one go, before the source lost its patience")
+            assertEquals(0, com.chrupipe.routes.ReadAhead.inUse(), "its memory is given back")
+        } finally { up.stop() }
+    }
+
+    @Test
+    fun `a segment without a length that breaks off is asked for again and joined`() = rig { app ->
+        val up = SegmentUpstream(breaks = 2)
+        try {
+            val got = segmentThroughProxy(app, up)
+            assertTrue(SEGMENT.contentEquals(got), "got ${got?.size}")
+            assertEquals(3, up.hits.get())
+        } finally { up.stop() }
+    }
+
+    @Test
+    fun `a segment without a length that can't be completed is cut off, never ended as a whole one`() = rig { app ->
+        val up = SegmentUpstream(breaks = 99)
+        try {
+            assertEquals(null, segmentThroughProxy(app, up))
+            assertEquals(4, up.hits.get(), "the first try and three more")
+            assertEquals(0, com.chrupipe.routes.ReadAhead.inUse())
+        } finally { up.stop() }
+    }
+
+    @Test
+    fun `a segment that breaks off is picked up where it stopped`() = rig { app ->
+        for (ranges in listOf("yes", "no")) {
+            val up = MediaUpstream()
+            try {
+                val r = rawProxyGet(app, "http://127.0.0.1:${up.port}/breaks?ranges=$ranges", 30_000)
+                assertEquals(SEGMENT.size.toLong(), r.bodyBytes, "ranges=$ranges ended=${r.ended}")
+                assertEquals(SEGMENT_SHA256, r.sha256, "ranges=$ranges: every byte at its place")
+                assertEquals(2, up.hits.get())
+            } finally { up.stop() }
+        }
+    }
+
+    @Test
+    fun `a segment that can't be completed ends as a failed transfer, never as a whole one`() = rig { app ->
+        val up = MediaUpstream()
+        try {
+            val r = rawProxyGet(app, "http://127.0.0.1:${up.port}/breaks?ranges=no&times=99", 30_000)
+            assertEquals(SEGMENT.size.toString(), r.headers["content-length"])
+            assertTrue(r.bodyBytes < SEGMENT.size, "${r.bodyBytes}")
+            assertTrue(r.ended == "eof" || r.ended.startsWith("io:"), r.ended)
+            assertEquals(4, up.hits.get(), "the first try and three more")
+            assertEquals(0, com.chrupipe.routes.ReadAhead.inUse())
+        } finally { up.stop() }
+    }
+
+    @Test
+    fun `a link refused while picking up a segment is asked for once and its lookup is forgotten`() = rig { app ->
+        val up = MediaUpstream()
+        try {
+            val link = "http://127.0.0.1:${up.port}/breaks?then=403"
+            val page = "https://www.youtube.com/watch?v=refused"
+            val cache = com.chrupipe.services.youtube.VideoLookup.streamCache
+            cache.put(page, com.chrupipe.models.StreamModel(
+                id = "refused", title = "t", uploader = "u", duration = 10, subtitles = emptyList(), relatedVideos = emptyList(),
+                videoStreams = emptyList(),
+                audioStreams = listOf(com.chrupipe.models.StreamUrl(url = link, quality = "128kbps", format = "M4A", isVideoOnly = false)),
+            ))
+            val r = rawProxyGet(app, link, 30_000)
+            assertTrue(r.bodyBytes < SEGMENT.size, "${r.bodyBytes}")
+            assertEquals(2, up.hits.get(), "the first try and one refused one")
+            assertEquals(null, cache.get(page))
+        } finally { up.stop() }
+    }
+
+    @Test
+    fun `a slow player still gets what arrived when a segment can't be completed`() = rig { app ->
+        val up = MediaUpstream()
+        try {
+            val arrived = 10L * 1024 * 1024
+            val r = rawProxyGet(app, "http://127.0.0.1:${up.port}/breaks?mb=10&then=403", 30_000, pauseMs = 2_000)
+            // the last bytes can be lost with the connection; what waited in memory must not be
+            assertTrue(r.bodyBytes > arrived - 512 * 1024, "got ${r.bodyBytes} of $arrived")
+            assertTrue(r.ended == "eof" || r.ended.startsWith("io:"), r.ended)
+            assertEquals(0, com.chrupipe.routes.ReadAhead.inUse())
+        } finally { up.stop() }
+    }
+
+    @Test
+    fun `a part without a length is picked up only to its own end`() = rig { app ->
+        val up = MediaUpstream()
+        try {
+            val wire = java.io.ByteArrayOutputStream()
+            rawProxyGet(app, "http://127.0.0.1:${up.port}/part", 30_000, keep = wire, extraHeaders = "Range: bytes=0-999999\r\n")
+            val got = unchunked(wire.toByteArray())
+            assertTrue(SEGMENT.copyOf(1_000_000).contentEquals(got), "got ${got?.size}")
+            assertEquals(2, up.hits.get())
         } finally { up.stop() }
     }
 
