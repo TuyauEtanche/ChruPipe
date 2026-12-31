@@ -6,6 +6,13 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.85.4 — 2026-12-31
+
+- Fix: the picture could still freeze on the Switch app. YouTube hangs up
+  when a piece of video is read slowly, and the server read it only as fast
+  as the player did. It now fetches each piece at full speed, keeps it for
+  the player, and asks again when one breaks off.
+
 ## 2.85.3 — 2026-12-31
 
 - Tapping the player on an iPhone's lock screen could open another web app
