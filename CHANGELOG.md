@@ -6,6 +6,13 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.85.2 — 2026-12-31
+
+- Fix: the picture could freeze for a few seconds while the sound went on,
+  on the Switch app. The server cut a video off when the player had buffered
+  enough and stopped reading for 10 seconds; it now waits up to 15 minutes.
+  This also helps long pauses in other players.
+
 ## 2.85.1 — 2026-12-31
 
 - Dev copy only: the app now has an id of its own, so that tapping the player

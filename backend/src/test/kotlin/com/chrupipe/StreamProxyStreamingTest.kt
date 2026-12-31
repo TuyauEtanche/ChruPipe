@@ -194,6 +194,17 @@ class StreamProxyStreamingTest {
     }
 
     @Test
+    fun `a player that stops reading for longer than 10 seconds still gets the whole body`() = rig { app ->
+        val up = MediaUpstream()
+        try {
+            // Far more than the sockets on the way can hold, so the server really has to wait with a write
+            val r = rawProxyGet(app, "http://127.0.0.1:${up.port}/big?mb=64", 60_000, pauseMs = 13_000)
+            assertTrue(r.status.contains("200"), r.status)
+            assertEquals(64L * 1024 * 1024, r.bodyBytes, "ended=${r.ended}")
+        } finally { up.stop() }
+    }
+
+    @Test
     fun `when the browser leaves mid-stream the upstream connection is closed promptly (trickling upstream)`() = rig { app ->
         val up = RawUpstream(trickle = true)
         try {
