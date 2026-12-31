@@ -26,8 +26,8 @@ export const CHECKS: Check[] = [
     title: 'Lock screen shows Pause while a song plays',
     steps: [
       'Close StaveCast completely, reopen it, come back here and tap Start.',
-      'Play a song (no video first). Lock the phone and look.',
-      'Unlock, pause, then play until you hear it. Lock and look again.',
+      'Play a song (no video first). Lock the phone and look for 10 seconds.',
+      'Unlock, pause, then play until you hear it. Lock and look for 10 seconds again.',
     ],
     expect: 'you see Pause both times and the time moves steadily.',
   },
@@ -59,7 +59,7 @@ export const CHECKS: Check[] = [
       'Lock the phone. Try skip, the time bar, pause and play.',
       'Unlock, play a song again and lock.',
     ],
-    expect: 'the buttons work the video first, then the song, with the right title each time.',
+    expect: 'the buttons work the video first, then the song, with the right title each time, and you see Pause while you hear sound.',
   },
   {
     id: 'locked-next-video', revision: 3, issue: 245, where: 'home-screen app', open: LONG_VIDEO,
@@ -69,7 +69,7 @@ export const CHECKS: Check[] = [
       'Tap the three dots on a video below, then Play next.',
       'Drag to 1 minute before the end, lock, and listen past the end.',
     ],
-    expect: 'the next video\'s sound starts within a few seconds, the lock screen shows Pause, and the picture is there when you unlock.',
+    expect: 'the next video\'s sound starts within a few seconds, the lock screen shows Pause, and the picture is there when you unlock. Play for a few seconds in between is fine.',
   },
   {
     id: 'locked-next-audio-only', revision: 4, issue: 245, where: 'home-screen app', open: LONG_VIDEO,
@@ -79,7 +79,7 @@ export const CHECKS: Check[] = [
       'Drag to 1 minute before the end, lock, wait for the next one, then unlock.',
       'Drag near the end again and keep the screen on.',
     ],
-    expect: 'both next videos start by themselves with sound. If one says it\'s not available, tap Skip, not Fail.',
+    expect: 'both next videos start by themselves with sound, and the lock screen shows Pause while you hear them. Play for a few seconds in between is fine. If one says it\'s not available, tap Skip, not Fail.',
   },
   {
     id: 'player-opens-while-loading', revision: 2, issue: 282, where: 'home-screen app', open: '/music',
