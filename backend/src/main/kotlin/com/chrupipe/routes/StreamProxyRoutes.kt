@@ -267,7 +267,7 @@ fun Route.streamProxyRoutes() {
      * TTML, YouTube's XML formats or SRT), since that's all browsers can show.
      */
     /**
-     * GET /hls?url=https://…m3u8[&skipAv1=1][&maxHeight=1080]
+     * GET /hls?url=https://…m3u8[&skipAv1=1][&maxHeight=1080][&single=1]
      * An HLS playlist with every link in it routed through ChruPipe (see
      * HlsRewriter), for players that can't reach YouTube's links themselves.
      */
@@ -277,6 +277,7 @@ fun Route.streamProxyRoutes() {
         if (!isAllowedProxyUrl(rawUrl)) return@get call.respond(HttpStatusCode.Forbidden, "URL not allowed")
         val skipAv1 = call.parameters["skipAv1"] == "1"
         val maxHeight = call.parameters["maxHeight"]?.toIntOrNull()?.takeIf { it in 144..4320 }
+        val single = call.parameters["single"] == "1"
         val forward = buildString {
             if (skipAv1) append("&skipAv1=1")
             if (maxHeight != null) append("&maxHeight=").append(maxHeight)
@@ -294,7 +295,7 @@ fun Route.streamProxyRoutes() {
             }
             val rewritten = com.chrupipe.util.HlsRewriter.rewrite(
                 text, upstream.finalUrl,
-                com.chrupipe.util.HlsRewriter.Options(skipAv1, maxHeight, forward)
+                com.chrupipe.util.HlsRewriter.Options(skipAv1, maxHeight, single, forward)
             )
             call.response.headers.append("X-Content-Type-Options", "nosniff")
             call.response.headers.append(HttpHeaders.CacheControl, "no-store")

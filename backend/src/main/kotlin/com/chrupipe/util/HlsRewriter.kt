@@ -14,17 +14,18 @@ import java.net.URLEncoder
  * so they work both behind nginx (/api/hls) and on the backend directly.
  *
  * Options for players with limited hardware decoding (the Switch):
- * [skipAv1] drops AV1 variants, [maxHeight] drops variants taller than that.
+ * [skipAv1] drops AV1 variants, [maxHeight] drops variants taller than that,
+ * [single] keeps one variant with its own sound (see [singleVariant]).
  */
 object HlsRewriter {
 
-    data class Options(val skipAv1: Boolean = false, val maxHeight: Int? = null, val forward: String = "")
+    data class Options(val skipAv1: Boolean = false, val maxHeight: Int? = null, val single: Boolean = false, val forward: String = "")
 
     fun isPlaylist(text: String) = text.trimStart('﻿', ' ', '\n', '\r').startsWith("#EXTM3U")
 
     fun rewrite(text: String, playlistUrl: String, options: Options = Options()): String {
         val base = URI(playlistUrl)
-        val lines = text.lines()
+        val lines = if (options.single) singleVariant(text.lines(), options) else text.lines()
         val master = lines.any { it.startsWith("#EXT-X-STREAM-INF") }
         val out = ArrayList<String>(lines.size)
         var skipNextUri = false
@@ -64,10 +65,50 @@ object HlsRewriter {
         return out.joinToString("\n")
     }
 
+    /**
+     * A master playlist cut down to its best variant and that variant's sound. mpv (the Switch app) opens every
+     * variant of a master playlist before it starts, which takes half a minute on a long video, and can then
+     * settle on the smallest picture without sound. With one variant there is nothing to scan or choose.
+     *
+     * Best: the tallest within the options, H.264 before other formats (always hardware decoded), then the highest
+     * bitrate. When nothing fits [Options.maxHeight], the shortest one. Media playlists are returned as they are.
+     */
+    private fun singleVariant(lines: List<String>, options: Options): List<String> {
+        data class Variant(val info: String, val uri: String) {
+            val codecs = quoted(info, "CODECS")
+            val height = heightOf(info) ?: 0
+            val bandwidth = Regex("[:,]BANDWIDTH=(\\d+)").find(info)?.groupValues?.get(1)?.toLongOrNull() ?: 0L
+            val h264 = codecs.split(',').any { it.trim().startsWith("avc1") }
+        }
+
+        val variants = lines.withIndex().filter { it.value.startsWith("#EXT-X-STREAM-INF") }.mapNotNull { (i, info) ->
+            lines.drop(i + 1).firstOrNull { it.isNotBlank() && !it.startsWith("#") }?.let { Variant(info, it) }
+        }
+        if (variants.isEmpty()) return lines
+        val best = variants.filterNot { dropVariant(it.info, options) }
+            .maxWithOrNull(compareBy({ it.h264 }, { it.height }, { it.bandwidth }))
+            ?: variants.filterNot { dropVariant(it.info, options.copy(maxHeight = null)) }.ifEmpty { variants }
+                .minWith(compareBy({ it.height }, { !it.h264 }))
+
+        // One sound: the group's default (the original language; the others are dubs)
+        val group = quoted(best.info, "AUDIO")
+        val sounds = lines.filter {
+            it.startsWith("#EXT-X-MEDIA") && "TYPE=AUDIO" in it && group.isNotEmpty() && quoted(it, "GROUP-ID") == group
+        }
+        val sound = sounds.firstOrNull { "DEFAULT=YES" in it } ?: sounds.firstOrNull()
+        val header = lines.filter { it.startsWith("#EXTM3U") || it.startsWith("#EXT-X-VERSION") || it.startsWith("#EXT-X-INDEPENDENT-SEGMENTS") }
+        return header + listOfNotNull(sound) + best.info + best.uri
+    }
+
+    private fun quoted(line: String, attribute: String) =
+        Regex("[:,]$attribute=\"([^\"]*)\"").find(line)?.groupValues?.get(1).orEmpty()
+
+    private fun heightOf(streamInf: String) = Regex("RESOLUTION=\\d+x(\\d+)").find(streamInf)?.groupValues?.get(1)?.toIntOrNull()
+
     private fun dropVariant(streamInf: String, options: Options): Boolean {
-        val codecs = Regex("CODECS=\"([^\"]*)\"").find(streamInf)?.groupValues?.get(1).orEmpty()
+        val codecs = quoted(streamInf, "CODECS")
         if (options.skipAv1 && codecs.split(',').any { it.trim().startsWith("av01") }) return true
-        val height = Regex("RESOLUTION=\\d+x(\\d+)").find(streamInf)?.groupValues?.get(1)?.toIntOrNull()
+        val height = heightOf(streamInf)
         return options.maxHeight != null && height != null && height > options.maxHeight
     }
 
