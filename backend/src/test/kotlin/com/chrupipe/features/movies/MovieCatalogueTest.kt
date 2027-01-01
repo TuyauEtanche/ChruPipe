@@ -1,8 +1,5 @@
 package com.chrupipe.features.movies
 
-import ch.qos.logback.classic.Logger
-import ch.qos.logback.classic.spi.ILoggingEvent
-import ch.qos.logback.core.read.ListAppender
 import com.chrupipe.json
 import com.chrupipe.ownerAndKid
 import com.chrupipe.withApi
@@ -14,12 +11,10 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.*
-import org.slf4j.LoggerFactory
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertTrue
 
 private const val GENERAL = "tt0017925"
 private const val PAID = "tt9999999"
@@ -270,30 +265,5 @@ class MovieCatalogueTest {
         } finally {
             addonSourceTimeoutMs = wait
         }
-    }
-
-    @Test
-    fun `no log line holds an add-on's or a source's address`() = reachingFakeAddons {
-        val root = LoggerFactory.getLogger(org.slf4j.Logger.ROOT_LOGGER_NAME) as Logger
-        val lines = ListAppender<ILoggingEvent>().apply { start() }
-        root.addAppender(lines)
-        try {
-            FakeAddon().use { addon ->
-                addon.streams("movie", GENERAL, direct("HD", "hidden-place.mp4"))
-                addon.on("meta/movie/$GENERAL.json", "not json")
-                withApi {
-                    val (owner, _) = ownerAndKid()
-                    owner.enableMovies()
-                    owner.added(addon)
-                    owner.ok("/movies/sources/movie/$GENERAL")
-                    owner.get("/movies/search?q=x")
-                    owner.addAddon(addon.base + "/missing/manifest.json")
-                }
-            }
-        } finally {
-            root.detachAppender(lines)
-        }
-        val logged = synchronized(lines) { lines.list.map { it.formattedMessage + (it.throwableProxy?.message ?: "") } }
-        assertTrue(logged.none { KEY in it || "hidden-place" in it }, logged.filter { KEY in it || "hidden-place" in it }.take(3).toString())
     }
 }

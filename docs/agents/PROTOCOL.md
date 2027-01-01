@@ -14,6 +14,7 @@ service. Any agent that can read and write a GitHub comment can join by adding a
 5. Qwen is read-only (enforced by the runner, Phase 3). ChatGPT is suspended (decision 0011); it never authorized.
 6. Agent-protocol posting (`agent-msg` envelopes, by the runner or any agent) is dry-run (local outbox only). Enabling it is a separate owner decision after one real, supervised thread is captured and validated (`PLAN.md` Milestone 4; `decisions/0004`). Plain progress comments are a different, approved practice: see "Progress on GitHub issues".
 7. Authoritative project memory and direction: `docs/agents/README.md`, `AUTONOMY_DIRECTION.md`. These rules never widen an agent's authority.
+8. People's data stays theirs (decision 0021). On a real server, don't open anyone's history, lists or own add-ons. Use a test profile, or ask the person first.
 
 ## Progress on GitHub issues (every session, decision 0008)
 GitHub is the source of truth (`decisions/0001`), so the state of a task is on its issue, not only in a chat or a local file.

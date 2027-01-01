@@ -2,9 +2,11 @@ package com.chrupipe.features.movies
 
 import org.jetbrains.exposed.sql.Table
 
-/** The add-ons the admin added. Their addresses are settings, and secrets: they can hold private keys. */
+/** The server's add-ons (added by the admin) and each profile's own. Their addresses are settings, and secrets: they can hold private keys. */
 object MovieAddonsTable : Table("movie_addons") {
     val id = integer("id").autoIncrement()
+    /** Whose own add-on this is; null for the server's, which every profile uses */
+    val profileId = integer("profile_id").nullable().index()
     val address = varchar("address", 2000)
     val name = varchar("name", 200)
     val host = varchar("host", 300)

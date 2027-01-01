@@ -85,6 +85,7 @@ internal inline fun <T> reachingFakeAddons(block: () -> T): T {
     } finally {
         addonSchemes = schemes
         MovieService.cache.clear()
+        AddTries.reset()
     }
 }
 
@@ -98,6 +99,52 @@ suspend fun HttpClient.enableMovies() {
 
 suspend fun HttpClient.addAddon(address: String): HttpResponse =
     postJson("/admin/movies/addons", buildJsonObject { put("address", address) }.toString())
+
+suspend fun HttpClient.addOwn(address: String): HttpResponse =
+    postJson("/movies/addons", buildJsonObject { put("address", address) }.toString())
+
+suspend fun HttpClient.addedOwn(addon: FakeAddon): Int {
+    val response = addOwn(addon.address)
+    assertEquals(HttpStatusCode.Created, response.status, response.bodyAsText())
+    return response.json().jsonObject["id"]!!.jsonPrimitive.int
+}
+
+suspend fun HttpClient.changeOwn(id: Int, json: String): HttpResponse = put("/movies/addons/$id") {
+    contentType(ContentType.Application.Json)
+    setBody(json)
+}
+
+suspend fun HttpClient.adminSettings(personalAllowed: Boolean = true, personalFreeOnly: Boolean = true) {
+    val response = put("/admin/movies/settings") {
+        contentType(ContentType.Application.Json)
+        setBody("""{"personalAllowed":$personalAllowed,"personalFreeOnly":$personalFreeOnly}""")
+    }
+    assertEquals(HttpStatusCode.OK, response.status)
+}
+
+/**
+ * Every log line, at every level, while [block] runs. The privacy test of every Movies change uses this:
+ * no search word, title, id, file, source, add-on address, key or ticket may be in one.
+ */
+fun collectingLogs(block: () -> Unit): List<String> {
+    val root = org.slf4j.LoggerFactory.getLogger(org.slf4j.Logger.ROOT_LOGGER_NAME) as ch.qos.logback.classic.Logger
+    val level = root.level
+    val lines = ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent>().apply { start() }
+    root.level = ch.qos.logback.classic.Level.ALL
+    root.addAppender(lines)
+    try {
+        block()
+    } finally {
+        root.detachAppender(lines)
+        root.level = level
+    }
+    return synchronized(lines) {
+        lines.list.map { event ->
+            val error = generateSequence(event.throwableProxy) { it.cause }.joinToString { "${it.className} ${it.message}" }
+            "${event.loggerName} ${event.formattedMessage} $error"
+        }
+    }
+}
 
 /** Adds the add-on and returns its number */
 suspend fun HttpClient.added(addon: FakeAddon): Int {

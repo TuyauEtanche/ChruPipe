@@ -16,6 +16,22 @@ data class AddonSummary(
     val checkedAt: Long,
 )
 
+/** The admin's rules for profiles' own add-ons */
+@Serializable
+data class MovieSettings(val personalAllowed: Boolean = true, val personalFreeOnly: Boolean = true)
+
+/** What a profile sees of a server add-on */
+@Serializable
+data class ServerAddonSummary(val name: String, val offers: List<String>)
+
+@Serializable
+data class ProfileAddons(
+    val personalAllowed: Boolean,
+    val personalFreeOnly: Boolean,
+    val server: List<ServerAddonSummary>,
+    val own: List<AddonSummary>,
+)
+
 @Serializable
 data class AddAddonRequest(val address: String)
 

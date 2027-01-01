@@ -1,11 +1,14 @@
 package com.chrupipe.features.movies
 
 import com.chrupipe.database.readTransaction
+import com.chrupipe.database.tables.ServerSettingsTable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import org.jetbrains.exposed.sql.ResultRow
 import org.jetbrains.exposed.sql.SortOrder
+import org.jetbrains.exposed.sql.Op
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.isNull
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.less
 import org.jetbrains.exposed.sql.and
 import org.jetbrains.exposed.sql.deleteWhere
@@ -17,6 +20,8 @@ import org.jetbrains.exposed.sql.update
 /** One stored add-on. [address] must never be logged or sent to an app. */
 internal class Addon(
     val id: Int,
+    /** Null for the server's */
+    val profileId: Int?,
     val address: String,
     val name: String,
     val host: String,
@@ -27,28 +32,69 @@ internal class Addon(
     val homeLists: List<ListRef>,
     val addedAt: Long,
     val checkedAt: Long,
-)
+) {
+    fun limitedToFree(limited: Boolean) =
+        Addon(id, profileId, address, name, host, manifest, position, enabled, limited, homeLists, addedAt, checkedAt)
+}
 
+/**
+ * Two levels of add-ons: the server's (no profile) and each profile's own. Every call says which, so that no read
+ * can reach another profile's.
+ */
 internal object AddonRepository {
-    const val MAX_ADDONS = 20
+    const val MAX_SERVER_ADDONS = 20
+    const val MAX_OWN_ADDONS = 10
+
+    private const val PERSONAL_ALLOWED = "movies_personal_allowed"
+    private const val PERSONAL_FREE_ONLY = "movies_personal_free_only"
 
     private val json = Json { ignoreUnknownKeys = true }
 
     private fun ResultRow.toAddon() = Addon(
-        this[MovieAddonsTable.id], this[MovieAddonsTable.address], this[MovieAddonsTable.name], this[MovieAddonsTable.host],
+        this[MovieAddonsTable.id], this[MovieAddonsTable.profileId], this[MovieAddonsTable.address],
+        this[MovieAddonsTable.name], this[MovieAddonsTable.host],
         json.decodeFromString(AddonManifest.serializer(), this[MovieAddonsTable.manifest]),
         this[MovieAddonsTable.position], this[MovieAddonsTable.enabled], this[MovieAddonsTable.freeOnly],
         json.decodeFromString(ListSerializer(ListRef.serializer()), this[MovieAddonsTable.homeLists]),
         this[MovieAddonsTable.addedAt], this[MovieAddonsTable.checkedAt],
     )
 
-    private fun ordered() = MovieAddonsTable.selectAll()
+    private fun owner(profileId: Int?): Op<Boolean> =
+        if (profileId == null) MovieAddonsTable.profileId.isNull() else MovieAddonsTable.profileId eq profileId
+
+    private fun ordered(profileId: Int?) = MovieAddonsTable.selectAll().where { owner(profileId) }
         .orderBy(MovieAddonsTable.position to SortOrder.ASC, MovieAddonsTable.id to SortOrder.ASC)
         .map { it.toAddon() }
 
-    fun all(): List<Addon> = readTransaction { ordered() }
+    /** The server's add-ons (null) or one profile's own, switched off ones too */
+    fun all(profileId: Int?): List<Addon> = readTransaction { ordered(profileId) }
 
-    fun enabled(): List<Addon> = all().filter { it.enabled }
+    /** What a profile's films come from: its own switched-on add-ons, then the server's */
+    fun forProfile(profileId: Int): List<Addon> = readTransaction {
+        val settings = settings()
+        val own = if (!settings.personalAllowed) emptyList()
+        else ordered(profileId).map { it.limitedToFree(settings.personalFreeOnly) }
+        (own + ordered(null)).filter { it.enabled }
+    }
+
+    fun settings(): MovieSettings = readTransaction {
+        fun on(name: String) = ServerSettingsTable.selectAll().where { ServerSettingsTable.name eq name }
+            .firstOrNull()?.get(ServerSettingsTable.value) != "false"
+        MovieSettings(on(PERSONAL_ALLOWED), on(PERSONAL_FREE_ONLY))
+    }
+
+    fun save(settings: MovieSettings) {
+        transaction {
+            mapOf(PERSONAL_ALLOWED to settings.personalAllowed, PERSONAL_FREE_ONLY to settings.personalFreeOnly)
+                .forEach { (name, on) ->
+                    ServerSettingsTable.deleteWhere { ServerSettingsTable.name eq name }
+                    ServerSettingsTable.insert {
+                        it[ServerSettingsTable.name] = name
+                        it[value] = on.toString()
+                    }
+                }
+        }
+    }
 
     sealed interface AddResult {
         class Added(val addon: Addon) : AddResult
@@ -56,13 +102,16 @@ internal object AddonRepository {
         data object Full : AddResult
     }
 
-    fun add(address: String, host: String, manifest: AddonManifest, now: Long = System.currentTimeMillis()): AddResult = transaction {
-        val existing = ordered()
+    fun add(
+        profileId: Int?, address: String, host: String, manifest: AddonManifest, now: Long = System.currentTimeMillis(),
+    ): AddResult = transaction {
+        val existing = ordered(profileId)
         when {
             existing.any { it.address == address } -> AddResult.AlreadyThere
-            existing.size >= MAX_ADDONS -> AddResult.Full
+            existing.size >= (if (profileId == null) MAX_SERVER_ADDONS else MAX_OWN_ADDONS) -> AddResult.Full
             else -> {
-                val added = MovieAddonsTable.insert {
+                val added = try { MovieAddonsTable.insert {
+                    it[MovieAddonsTable.profileId] = profileId
                     it[MovieAddonsTable.address] = address
                     it[name] = manifest.name
                     it[MovieAddonsTable.host] = host
@@ -70,15 +119,18 @@ internal object AddonRepository {
                     it[position] = (existing.maxOfOrNull { a -> a.position } ?: -1) + 1
                     it[addedAt] = now
                     it[checkedAt] = now
-                }[MovieAddonsTable.id]
-                AddResult.Added(ordered().first { it.id == added })
+                }[MovieAddonsTable.id] } catch (e: java.sql.SQLException) {
+                    // Exposed logs a failed statement with its values, and here that is the address
+                    throw IllegalStateException("The add-on couldn't be saved")
+                }
+                AddResult.Added(ordered(profileId).first { it.id == added })
             }
         }
     }
 
-    /** Changes what is given, and moves the add-on to place [position] (0 first). Null when there is no such add-on. */
-    fun update(id: Int, change: UpdateAddonRequest): Addon? = transaction {
-        val list = ordered().toMutableList()
+    /** Changes what is given, and moves the add-on to place [change].position (0 first). Null when there is no such add-on. */
+    fun update(profileId: Int?, id: Int, change: UpdateAddonRequest): Addon? = transaction {
+        val list = ordered(profileId).toMutableList()
         val current = list.firstOrNull { it.id == id } ?: return@transaction null
         change.enabled?.let { value -> MovieAddonsTable.update({ MovieAddonsTable.id eq id }) { it[enabled] = value } }
         change.freeOnly?.let { value -> MovieAddonsTable.update({ MovieAddonsTable.id eq id }) { it[freeOnly] = value } }
@@ -97,10 +149,19 @@ internal object AddonRepository {
                 MovieAddonsTable.update({ MovieAddonsTable.id eq addon.id }) { it[MovieAddonsTable.position] = index }
             }
         }
-        ordered().first { it.id == id }
+        ordered(profileId).first { it.id == id }
     }
 
-    fun delete(id: Int): Boolean = transaction { MovieAddonsTable.deleteWhere { MovieAddonsTable.id eq id } > 0 }
+    fun delete(profileId: Int?, id: Int): Addon? = transaction {
+        val addon = ordered(profileId).firstOrNull { it.id == id } ?: return@transaction null
+        MovieAddonsTable.deleteWhere { MovieAddonsTable.id eq id }
+        addon
+    }
+
+    /** A deleted profile's add-ons go with it */
+    fun deleteAll(profileId: Int) {
+        transaction { MovieAddonsTable.deleteWhere { MovieAddonsTable.profileId eq profileId } }
+    }
 
     /** Notes that an add-on answered; not on every answer, to spare the database */
     fun answered(addon: Addon, now: Long = System.currentTimeMillis()) {
