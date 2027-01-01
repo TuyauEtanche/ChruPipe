@@ -163,8 +163,9 @@ object PlaybackHub {
     /** For tests: start empty, optionally with a fake clock */
     internal fun reset(
         schedule: ((Long, () -> Unit) -> (() -> Unit))? = null,
-        now: (() -> Long)? = null,
         together: ((Int) -> String?)? = null,
+        // Last, so that `reset { now }` sets the clock
+        now: (() -> Long)? = null,
     ) {
         quiet.reset()
         TvProgress.reset()
