@@ -99,3 +99,12 @@ describe('the song or episode another device is offered for (#162)', () => {
     expect(selectRemoteAudio({ ...state({ ...pc, audio: audio(true, at) }), connected: false }, at)).toBeNull()
   })
 })
+
+describe("each device's own video (#162)", () => {
+  it('is shown on its row, also for a device that is not the active one', () => {
+    const state = { video: { videoId: 'v2', title: 'Dogs' }, position: 0, playing: true, volume: 1, muted: false, captions: false, blocked: false, updatedAt: 1 }
+    const [row] = otherDevices([me, { ...tv, state }], 'me', 'pc', playing('Cats'))
+    expect(row).toMatchObject({ detail: 'Playing: Dogs', hasVideo: true })
+    expect(row.video).toBe(state)
+  })
+})

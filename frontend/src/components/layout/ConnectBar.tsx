@@ -14,6 +14,8 @@ import { useModeStore, type AppMode } from '../../mode/appMode'
 import { hasTabs } from '../../mode/sides'
 import RemoteControls from '../../connect/RemoteControls'
 import BlockedNotice from '../../connect/BlockedNotice'
+import { othersPlaying } from '../../connect/twoDevices'
+import { setConnectOpen } from '../../player/player'
 import QueuePanel from '../../features/video/queue/QueuePanel'
 import { useRemoteNext } from '../../features/video/queue/queue'
 import { useBottomBanner } from './bottomBanner'
@@ -59,6 +61,22 @@ export default function ConnectBar() {
     if (banner === 'sound') return <SoundBar clear={clear} />
     if (!mode) return null
     const video = playback?.video
+
+    if (mode === 'several') {
+      const others = othersPlaying({ enabled: true, connected: true, devices, deviceId: myId })
+      const names = others.length > 1 ? `${others.length} other devices` : others[0]?.name
+      return (
+        <button onClick={() => setConnectOpen(true)} aria-label={`${others.length + 1} devices playing. Open Devices`}
+          className={`shrink-0 w-full flex items-center gap-3 border-t border-neutral-800 bg-neutral-900 px-4 py-2 text-left ${clear}`}>
+          <MonitorSpeaker size={18} className="text-red-400" />
+          <span className="flex-1 min-w-0">
+            <span className="block text-sm truncate text-red-400">{others.length + 1} devices playing</span>
+            <span className="block text-xs text-neutral-400 truncate">{names}</span>
+          </span>
+          <span className="text-xs text-neutral-400 shrink-0">Devices</span>
+        </button>
+      )
+    }
 
     // Another device is playing this very video and its watch page is open
     // here: the page itself is the remote, so no bar
@@ -144,7 +162,10 @@ export default function ConnectBar() {
               </div>
               {playback.blocked && <BlockedNotice deviceName={remote.name} />}
               <QueuedRemoteControls />
-              <QueuePanel compact />
+              {/* Its videos play on that device, not here */}
+              <QueuePanel compact onPick={picked => {
+                connectApi.command({ type: 'load', video: picked, play: true }, remote.id).catch(() => {})
+              }} />
               <button onClick={() => setPicker(true)}
                 className="w-full flex items-center justify-center gap-2 rounded-xl bg-neutral-800 hover:bg-neutral-700 py-2.5 text-sm">
                 <MonitorSpeaker size={16} /> Devices

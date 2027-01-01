@@ -6,6 +6,8 @@ import { apiErrorMessage, connectApi } from '../api/client'
 import BottomSheet from '../components/ui/BottomSheet'
 import { useConnectStore } from './useConnectStore'
 import type { ConnectDevice } from './types'
+import OneDeviceSwitch from './OneDeviceSwitch'
+import { playingOn } from './twoDevices'
 
 const icons = { computer: Laptop, phone: Smartphone, tablet: Tablet, tv: Tv }
 
@@ -14,7 +16,8 @@ export function DeviceIcon({ kind, size = 18 }: { kind: ConnectDevice['kind']; s
   return <Icon size={size} aria-hidden="true" />
 }
 
-export default function DevicePicker({ onClose }: { onClose: () => void }) {
+/** [from]: the device whose video is to move (the watch page's own); else the active one's */
+export default function DevicePicker({ onClose, from }: { onClose: () => void; from?: string }) {
   const devices = useConnectStore(s => s.devices)
   const myId = useConnectStore(s => s.deviceId)
   const playback = useConnectStore(s => s.playback)
@@ -26,11 +29,11 @@ export default function DevicePicker({ onClose }: { onClose: () => void }) {
   const sorted = [...devices].sort((a, b) => Number(b.id === myId) - Number(a.id === myId))
 
   const choose = async (device: ConnectDevice, close: () => void) => {
-    if (device.id === activeId) return close()
+    if (device.id === activeId && (!from || device.id === from)) return close()
     setBusy(device.id)
     setError(null)
     try {
-      await connectApi.transfer(device.id)
+      await connectApi.transfer(device.id, undefined, from)
       useConnectStore.getState().setPicked(device.id)
       close()
     } catch (e) {
@@ -50,13 +53,15 @@ export default function DevicePicker({ onClose }: { onClose: () => void }) {
             <X size={18} />
           </button>
         </div>
+        <OneDeviceSwitch />
         <ul className="space-y-1">
           {sorted.map(device => {
             const active = device.id === activeId
             const mine = device.id === myId
             // Its live connection is gone while its sound plays
             const away = !mine && !!device.away
-            const sound = !mine && device.audio?.playing ? (device.audio.item.kind === 'episode' ? 'Playing an episode' : 'Playing a song') : null
+            const playing = mine ? null : playingOn(device)
+            const sound = playing?.kind === 'sound' ? (device.audio!.item.kind === 'episode' ? 'Playing an episode' : 'Playing a song') : null
             return (
               <li key={device.id}>
                 <button

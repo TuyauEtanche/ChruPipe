@@ -6,6 +6,17 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.87.0 — 2027-01-01
+
+- New: when two of your devices play at once, StaveCast asks: **Pause it
+  there** or **Keep both**. The answer is remembered for your profile, and
+  "Play on one device at a time" at the top of Devices changes it. Until you
+  choose, nothing is paused without asking.
+- Changed: a video opened while another device plays now plays here, not
+  there. Pick a device first to send the next video to it.
+- Devices shows what each device plays, with "Move it here" for videos, and a
+  video paused by another device says so, with "Play here".
+
 ## 2.86.1 — 2026-12-31
 
 - Fix: what you watch on the Switch is now kept in History, so another device

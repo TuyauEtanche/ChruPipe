@@ -48,6 +48,7 @@ export function usePlayerBridge({ videoRef, videoElementKey, video, captions, re
   placeRef.current = place
   const watchdog = useRef<ReturnType<typeof setTimeout>>()
   const lastReload = useRef(0)
+  const reported = useRef(false)
 
   /** Reload from fresh links, unless that was just tried */
   const reloadAt = useCallback((position: number, play: boolean) => {
@@ -77,6 +78,7 @@ export function usePlayerBridge({ videoRef, videoElementKey, video, captions, re
     const info = videoInfo.current
     if (!enabled || !element || !info) return
     const known = placeRef.current?.()
+    reported.current = true
     connectApi.report(deviceId, {
       video: info,
       ...(known === null ? { starting: true } : {}),
@@ -89,6 +91,19 @@ export function usePlayerBridge({ videoRef, videoElementKey, video, captions, re
       speed: element.playbackRate,
     }, takeOver).catch(() => { /* offline: the next report catches up */ })
   }, [enabled, deviceId, videoRef])
+
+  // The watch page closed: this device no longer has a video. Decided a moment later, because another watch
+  // page, or a video on its way here, may be taking over
+  useEffect(() => () => {
+    if (!reported.current) return
+    setTimeout(() => {
+      const { enabled: on, player, pendingLoad, deviceId: id } = useConnectStore.getState()
+      if (!on || player || pendingLoad) return
+      connectApi.report(id, {
+        video: null, position: 0, playing: false, volume: 1, muted: false, captions: false, blocked: false,
+      }, false).catch(() => {})
+    }, 0)
+  }, [])
 
   /**
    * Starts playback sent from another device. Browsers (Safari on iPhone in
@@ -116,7 +131,11 @@ export function usePlayerBridge({ videoRef, videoElementKey, video, captions, re
     const element = videoRef.current
     if (!enabled || !element) return
     let volumeTimer: ReturnType<typeof setTimeout> | undefined
-    const onPlay = () => { blockedRef.current = false; report(true) }
+    const onPlay = () => {
+      blockedRef.current = false
+      useConnectStore.getState().setPausedBy(null)
+      report(true)
+    }
     const onChange = () => report(false)
     const onVolume = () => {
       if (!element.muted && useConnectStore.getState().needsTapForSound) useConnectStore.getState().setNeedsTapForSound(false)
@@ -146,6 +165,10 @@ export function usePlayerBridge({ videoRef, videoElementKey, video, captions, re
   // Also when a video opens, before it plays: moved to another device now, it's this one that goes
   const videoId = video?.videoId
   useEffect(() => { report(false) }, [captions?.on, videoId, videoElementKey, report])
+  useEffect(() => {
+    const { pausedBy, setPausedBy } = useConnectStore.getState()
+    if (pausedBy && videoId && pausedBy.videoId !== videoId) setPausedBy(null)
+  }, [videoId])
 
   // Carry out commands from other devices
   useEffect(() => {
@@ -165,7 +188,12 @@ export function usePlayerBridge({ videoRef, videoElementKey, video, captions, re
       if (!element) return true
       switch (command.type) {
         case 'play': tryPlay(element); watchProgress(element.currentTime); break
-        case 'pause':
+        case 'pause': {
+          const videoId = videoInfo.current?.videoId
+          useConnectStore.getState().setPausedBy(command.by && videoId ? { deviceId: command.by, videoId } : null)
+          stopPlaying(element, { meant: true })
+          break
+        }
         case 'stop': stopPlaying(element, { meant: true }); break
         case 'seek': element.currentTime = Math.max(0, command.position); break
         case 'skip': element.currentTime = Math.max(0, element.currentTime + command.delta); break

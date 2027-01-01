@@ -478,13 +478,14 @@ export const connectApi = {
   active: (deviceId: string) => api.post('/connect/active', { deviceId }),
   command: (command: import('../connect/types').ConnectCommand, deviceId?: string) =>
     api.post('/connect/command', { deviceId, command }),
-  transfer: (deviceId: string, play?: boolean) =>
-    api.post('/connect/transfer', { deviceId, play }),
+  /** `from`: the device whose video moves, else the active one's */
+  transfer: (deviceId: string, play?: boolean, from?: string) =>
+    api.post('/connect/transfer', { deviceId, play, from }),
   rename: (deviceId: string, name: string) =>
     api.post('/connect/rename', { deviceId, name }),
   /** This device's song or episode. Given up on after 10 s: one report is out at a time. */
-  audio: (deviceId: string, audio: Omit<import('../connect/types').AudioState, 'updatedAt'> | null, done: number) =>
-    api.post<import('../connect/types').AudioAnswer>('/connect/audio', { deviceId, audio, done }, { timeout: 10_000 })
+  audio: (deviceId: string, audio: Omit<import('../connect/types').AudioState, 'updatedAt'> | null, done: number, takeOver?: boolean) =>
+    api.post<import('../connect/types').AudioAnswer>('/connect/audio', { deviceId, audio, done, takeOver }, { timeout: 10_000 })
       .then(r => r.data),
   audioCommand: (deviceId: string, command: Omit<import('../connect/types').AudioCommand, 'n'>) =>
     api.post('/connect/audio/command', { deviceId, command }),

@@ -14,6 +14,8 @@ export interface OtherDevice {
   detail: string
   /** It is playing (or paused on) a video right now */
   hasVideo: boolean
+  /** That video, when it is what the row shows */
+  video: PlaybackState | null
   /** Its song or episode, when that is what the row shows */
   sound: AudioState | null
   playing: boolean
@@ -23,7 +25,7 @@ export interface OtherDevice {
  * Which of the two a row shows: its sound when it plays, else its video when that plays, else whichever was
  * reported last.
  */
-function shows(audio: AudioState | null, video: PlaybackState | null): 'audio' | 'video' | null {
+export function shows(audio: AudioState | null, video: PlaybackState | null): 'audio' | 'video' | null {
   if (audio && video) {
     if (audio.playing) return 'audio'
     if (video.playing) return 'video'
@@ -39,7 +41,8 @@ export function otherDevices(
   return devices
     .filter(d => d.id !== myId)
     .map(device => {
-      const video = device.id === activeId && playback?.video ? playback : null
+      // Its own report; an older server only says what the active one plays
+      const video = device.state?.video ? device.state : device.id === activeId && playback?.video ? playback : null
       const audio = device.audio ?? null
       const what = shows(audio, video)
       const playing = what === 'audio' ? audio!.playing : what === 'video' ? video!.playing : false
@@ -48,6 +51,7 @@ export function otherDevices(
       return {
         device,
         hasVideo: what === 'video',
+        video: what === 'video' ? video : null,
         sound: what === 'audio' ? audio : null,
         playing,
         detail: what ? `${playing ? 'Playing' : 'Paused'}: ${name}` : 'Connected',

@@ -18,7 +18,7 @@ data class StateReport(val deviceId: String, val state: PlaybackState, val takeO
 data class CommandRequest(val deviceId: String? = null, val command: ConnectCommand)
 
 @Serializable
-data class TransferRequest(val deviceId: String, val play: Boolean? = null)
+data class TransferRequest(val deviceId: String, val play: Boolean? = null, val from: String? = null)
 
 @Serializable
 data class RenameDeviceRequest(val deviceId: String, val name: String)
@@ -27,7 +27,11 @@ data class RenameDeviceRequest(val deviceId: String, val name: String)
 data class ActiveDeviceRequest(val deviceId: String)
 
 @Serializable
-data class AudioReport(val deviceId: String, val audio: AudioState? = null, val done: Long = 0)
+data class AudioReport(
+    val deviceId: String, val audio: AudioState? = null, val done: Long = 0,
+    /** Sound was started on this device itself */
+    val takeOver: Boolean = false,
+)
 
 @Serializable
 data class AudioCommandRequest(val deviceId: String, val command: AudioCommand)
@@ -38,14 +42,15 @@ private const val HEARTBEAT_MS = 20_000L
  * Spotify-style device playback (see [PlaybackHub]).
  *
  *   GET  /connect/events?deviceId=&name=&kind=   live event stream for one device
- *                                                (playback=off: hidden, only told of changes)
+ *                                                (playback=off: hidden, only told of changes;
+ *                                                choice=1: can ask "Pause it there or keep both")
  *   GET  /connect                                devices, active device, playback state
  *   POST /connect/state     { deviceId, state, takeOver }
  *   POST /connect/command   { deviceId?, command }       (no deviceId: the active device)
- *   POST /connect/transfer  { deviceId, play? }
+ *   POST /connect/transfer  { deviceId, play?, from? }   (from: the device whose video moves)
  *   POST /connect/rename    { deviceId, name }
  *   POST /connect/active    { deviceId }                  (the device is being used)
- *   POST /connect/audio     { deviceId, audio?, done }    (its song or episode; answers with pending commands)
+ *   POST /connect/audio     { deviceId, audio?, done, takeOver }    (its song or episode; answers with pending commands)
  *   POST /connect/audio/command { deviceId, command }     (play, pause or seek another device's sound)
  */
 fun Route.connectRoutes() {
@@ -61,6 +66,7 @@ fun Route.connectRoutes() {
                 call.userId, deviceId,
                 call.parameters["name"].orEmpty(), call.parameters["kind"].orEmpty(),
                 playback = call.parameters["playback"] != "off",
+                choice = call.parameters["choice"] == "1",
             ) ?: return@get call.respond(HttpStatusCode.TooManyRequests, mapOf("error" to "Too many devices"))
 
             call.response.header(HttpHeaders.CacheControl, "no-cache")
@@ -105,7 +111,7 @@ fun Route.connectRoutes() {
 
         post("/transfer") {
             val request = call.receive<TransferRequest>()
-            respondTo(PlaybackHub.transfer(call.userId, request.deviceId, request.play))
+            respondTo(PlaybackHub.transfer(call.userId, request.deviceId, request.play, request.from))
         }
 
         post("/audio") {
@@ -113,7 +119,7 @@ fun Route.connectRoutes() {
             if (request.audio != null && !PlaybackHub.isAudioItem(request.audio.item)) {
                 return@post call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Not a song or an episode"))
             }
-            val answer = PlaybackHub.audioReport(call.userId, request.deviceId, request.audio, request.done)
+            val answer = PlaybackHub.audioReport(call.userId, request.deviceId, request.audio, request.done, request.takeOver)
                 ?: return@post respondTo(PlaybackHub.Result.UNKNOWN_DEVICE)
             call.respond(answer)
         }

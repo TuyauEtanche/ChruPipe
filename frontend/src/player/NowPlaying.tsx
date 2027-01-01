@@ -8,7 +8,7 @@ import { useNavigate } from 'react-router-dom'
 import { ChevronDown, Heart, MoreHorizontal, Tv } from 'lucide-react'
 import clsx from 'clsx'
 import { thumbnailUrl } from '../utils/playback'
-import { seek, setNowPlayingOpen } from './player'
+import { seek, setNowPlayingOpen, setConnectOpen } from './player'
 import { skipMarks, skipSummary } from './skipRules'
 import { formatTrackTime } from './queue'
 import { selectCurrentTrack, useMusicStore } from './useMusicStore'
@@ -19,6 +19,7 @@ import PlayerMenu from './PlayerMenu'
 import PodcastMainRow from './PodcastMainRow'
 import SongMainRow from './SongMainRow'
 import PlayerBottomRow from './PlayerBottomRow'
+import TwoDevicesBar from '../connect/TwoDevicesBar'
 import { sheetOpen } from '../components/ui/BottomSheet'
 import { menuOpen } from './menuOpen'
 import { useModeStore } from '../mode/appMode'
@@ -209,6 +210,8 @@ export default function NowPlaying() {
           </div>
           <div className="mt-3">
             <PlayerBottomRow episode={episode} onQueue={() => setSheet('queue')} />
+            {/* The app's own place for this bar is under this screen */}
+            {!(musicMode && wide) && <TwoDevicesBar onChange={() => setConnectOpen(true)} className="mt-2" />}
           </div>
         </div>
       </div>
