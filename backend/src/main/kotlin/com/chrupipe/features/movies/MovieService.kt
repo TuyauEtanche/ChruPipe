@@ -63,9 +63,14 @@ internal object MovieService {
 
     /** A row of free titles, with the add-ons' pictures for those that arrive in time */
     private suspend fun freeTitles(profile: Int, row: FreeTitles.Row): MovieTitles = coroutineScope {
+        val addons = AddonRepository.forProfile(profile)
+        val server = addons.filter { it.profileId == null }
+        // Own add-ons only where the server's have nothing: thirty titles would crowd out their kept answers
+        fun asked(title: FreeTitles.Title) =
+            if (server.any { it.manifest.offers("meta", title.type, title.id) }) server else addons
         MovieTitles(FreeTitles.all.filter { it.row == row }.map { title ->
             async {
-                val known = withTimeoutOrNull(freeDetailsWaitMs) { fromAddons(profile, title.type, title.id) }
+                val known = withTimeoutOrNull(freeDetailsWaitMs) { fromAddons(asked(title), title.type, title.id) }
                 MovieTitle(title.id, title.type, title.title, known?.poster, title.year.toString())
             }
         }.awaitAll())
@@ -112,24 +117,37 @@ internal object MovieService {
         return ListAnswer.Titles(MovieTitles(page.titles, next))
     }
 
+    /** The free titles in which every word typed starts a word: found also without any add-on */
+    private fun freeMatches(words: String): List<MovieTitle> {
+        val typed = FileNames.words(words)
+        if (typed.isEmpty()) return emptyList()
+        return FreeTitles.all.filter { title ->
+            val named = FileNames.words(title.title)
+            typed.all { word -> named.any { it.startsWith(word) } }
+        }.map { MovieTitle(it.id, it.type, it.title, releaseInfo = it.year.toString()) }
+    }
+
     suspend fun search(profile: Int, words: String): MovieTitles = coroutineScope {
         val asked = AddonRepository.forProfile(profile).flatMap { addon ->
             addon.manifest.lists.filter { it.search }.map { list -> addon to list }
         }
         val pages = asked.map { (addon, list) -> async { page(addon, list, mapOf("search" to words)) } }.awaitAll()
+        val fromAddons = pages.filterNotNull().flatMap { it.titles }.distinctBy { it.type to it.id }
+        val pictures = fromAddons.associate { (it.type to it.id) to it.poster }
+        val free = freeMatches(words).map { it.copy(poster = pictures[it.type to it.id]) }
         MovieTitles(
-            pages.filterNotNull().flatMap { it.titles }.distinctBy { it.type to it.id }.take(MAX_TITLES),
+            (free + fromAddons).distinctBy { it.type to it.id }.take(MAX_TITLES),
             incomplete = pages.any { it == null },
         )
     }
 
     /** What the add-ons say, or for a free title the list's own title and year when none answers */
     suspend fun details(profile: Int, type: String, id: String): MovieDetails? {
-        val known = fromAddons(profile, type, id)
+        val known = fromAddons(AddonRepository.forProfile(profile), type, id)
         val title = FreeTitles.find(type, id) ?: return known
         val note = FreeNote(title.why, title.link)
         return known?.copy(free = note) ?: MovieDetails(
-            id, type, title.title, releaseInfo = title.year.toString(), runtime = "${title.minutes} min", free = note,
+            id, type, title.title, releaseInfo = title.year.toString(), runtime = title.minutes?.let { "$it min" }, free = note,
             episodes = title.episodes.flatMap { (season, numbers) ->
                 numbers.map { MovieEpisode("$id:$season:$it", season, it) }
             },
@@ -137,8 +155,8 @@ internal object MovieService {
     }
 
     /** From the first add-on, in order, that knows the title */
-    private suspend fun fromAddons(profile: Int, type: String, id: String): MovieDetails? = coroutineScope {
-        AddonRepository.forProfile(profile).filter { it.manifest.offers("meta", type, id) }.map { addon ->
+    private suspend fun fromAddons(addons: List<Addon>, type: String, id: String): MovieDetails? = coroutineScope {
+        addons.filter { it.manifest.offers("meta", type, id) }.map { addon ->
             async {
                 val secret = Secret(addon.address)
                 ask(addon, AddonAddress.resource(addon.address, "meta", type, id), DETAILS_MS) { json ->
@@ -186,22 +204,23 @@ internal object MovieService {
             (episode == null || FileNames.isEpisode(file, title, episode.second, episode.third, seasons))
     }
 
-    private suspend fun expected(profile: Int, type: String, videoId: String): Expected? {
+    private suspend fun expected(addons: List<Addon>, type: String, videoId: String): Expected? {
         // An episode's files are named after the show, and carry any year
         val episode = if (type == "series") FreeTitles.episodeOf(videoId) ?: return null else null
         val id = episode?.first ?: videoId
         FreeTitles.find(type, id)?.let {
             return Expected(it.title, it.year.takeIf { episode == null }, episode, it.episodes.size)
         }
-        val known = fromAddons(profile, type, id) ?: return null
+        val known = fromAddons(addons, type, id) ?: return null
         val year = if (episode == null) known.releaseInfo?.take(4)?.toIntOrNull() else null
         return Expected(known.name, year, episode, known.episodes.map { it.season }.filter { it > 0 }.distinct().size)
     }
 
     suspend fun sources(profile: Int, type: String, videoId: String): MovieSources = coroutineScope {
         val free = FreeTitles.playable(type, videoId) != null
-        val wanted = async { expected(profile, type, videoId) }
-        val answers = AddonRepository.forProfile(profile)
+        val addons = AddonRepository.forProfile(profile)
+        val wanted = async { expected(addons, type, videoId) }
+        val answers = addons
             .filter { (free || !it.freeOnly) && it.manifest.offers("stream", type, videoId) }.map { addon ->
             async {
                 val secret = Secret(addon.address)

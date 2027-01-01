@@ -22,6 +22,7 @@ import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 
 private const val GENERAL = "tt0017925"
 private const val PAID = "tt9999999"
@@ -136,6 +137,27 @@ class OwnAddonsTest {
         } finally {
             proxyResolveHost = resolve
             AddTries.reset()
+        }
+    }
+
+    @Test
+    fun `Home's free rows ask own add-ons only when no server add-on has details`() = reachingFakeAddons {
+        addon().use { mine ->
+            addon().use { servers ->
+                withApi {
+                    val (admin, kid) = ownerAndKid()
+                    kid.enableMovies()
+                    kid.addedOwn(mine)
+                    kid.get("/movies/rows/0/movie/open")
+                    assertTrue(mine.count("meta/") > 0)
+
+                    admin.added(servers)
+                    val asked = mine.count("meta/")
+                    kid.get("/movies/rows/0/movie/classic")
+                    assertEquals(asked, mine.count("meta/"))
+                    assertTrue(servers.count("meta/") > 0)
+                }
+            }
         }
     }
 

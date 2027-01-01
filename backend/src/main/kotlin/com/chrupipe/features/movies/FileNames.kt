@@ -7,7 +7,8 @@ internal object FileNames {
     private val SMALL = setOf("a", "an", "the", "of", "and", "or", "in", "on", "to", "at", "de", "la", "le", "les", "el", "der", "die", "das")
     private val YEAR = Regex("(19|20)\\d\\d")
 
-    private fun words(text: String): List<String> =
+    /** The words of [text], in lower case and without accents */
+    fun words(text: String): List<String> =
         Normalizer.normalize(text, Normalizer.Form.NFKD).replace(Regex("\\p{M}+"), "")
             .lowercase().split(Regex("[^\\p{L}\\p{Nd}]+")).filter { it.isNotEmpty() }
 

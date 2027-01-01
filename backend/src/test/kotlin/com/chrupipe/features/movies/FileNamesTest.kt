@@ -24,16 +24,16 @@ class FileNamesTest {
 
     @Test
     fun `an episode file must carry the episode's number`() {
-        fun is11(file: String, seasons: Int = 1) = FileNames.isEpisode(file, "Sherlock Holmes", 1, 11, seasons)
-        for (file in listOf("Sherlock Holmes 11 The Case.mp4", "sherlock.holmes.s01e11.mp4", "Sherlock Holmes 1x11.mp4",
-            "Sherlock Holmes Episode 11 720p.mp4", "Sherlock_Holmes_1954_11.DD5.1.x264.mp4", "Sherlock Holmes.mp4")) {
+        fun is11(file: String, seasons: Int = 1) = FileNames.isEpisode(file, "Harbor Watch", 1, 11, seasons)
+        for (file in listOf("Harbor Watch 11 The Case.mp4", "harbor.watch.s01e11.mp4", "Harbor Watch 1x11.mp4",
+            "Harbor Watch Episode 11 720p.mp4", "Harbor_Watch_1954_11.DD5.1.x264.mp4", "Harbor Watch.mp4")) {
             assertTrue(is11(file), file)
         }
-        for (file in listOf("Sherlock Holmes 12.mp4", "sherlock.holmes.s02e11.mp4", "Sherlock Holmes 1x12.mp4",
-            "Sherlock Holmes ep 1.mp4")) {
+        for (file in listOf("Harbor Watch 12.mp4", "harbor.watch.s02e11.mp4", "Harbor Watch 1x12.mp4",
+            "Harbor Watch ep 1.mp4")) {
             assertFalse(is11(file), file)
         }
-        assertFalse(is11("Sherlock Holmes 11.mp4", seasons = 2), "a show with two seasons needs the season")
-        assertTrue(is11("Sherlock Holmes S01E11.mp4", seasons = 2))
+        assertFalse(is11("Harbor Watch 11.mp4", seasons = 2), "a show with two seasons needs the season")
+        assertTrue(is11("Harbor Watch S01E11.mp4", seasons = 2))
     }
 }

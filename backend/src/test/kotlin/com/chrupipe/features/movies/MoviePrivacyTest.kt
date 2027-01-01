@@ -52,7 +52,7 @@ class MoviePrivacyTest {
                         val routes = listOf("/movies/search?q=zzsearchword", "/movies/title/movie/$id",
                             "/movies/sources/movie/$id", "/movies/rows/$own/movie/top")
                         routes.forEach { keep(owner.get(it)) }
-                        // Too slow, refused, not JSON, and sent to a private address
+                        // Too slow, refused, not JSON, and sent somewhere that may not be followed
                         for (failure in 0..3) {
                             MovieService.cache.clear()
                             for (path in listOf("catalog/movie/top/search=zzsearchword.json", "meta/movie/$id.json",

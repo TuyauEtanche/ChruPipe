@@ -75,7 +75,30 @@ class MovieCatalogueTest {
                 val general = classics.jsonObject["titles"]!!.jsonArray.first { it.jsonObject["id"]!!.jsonPrimitive.content == GENERAL }
                 assertEquals("https://img.example.com/g.jpg", general.jsonObject["poster"]!!.jsonPrimitive.content)
                 assertContains(owner.ok("/movies/rows/0/movie/open").strings("titles", "id"), "tt1727587")
-                assertEquals(listOf("tt0046642", "tt1748166"), owner.ok("/movies/rows/0/series/shows").strings("titles", "id"))
+                assertEquals(listOf("tt1748166"), owner.ok("/movies/rows/0/series/shows").strings("titles", "id"))
+            }
+        }
+    }
+
+    @Test
+    fun `search finds the free titles, with or without an add-on`() = reachingFakeAddons {
+        FakeAddon().use { addon ->
+            addon.on("catalog/movie/top/search=nosfer.json",
+                """{"metas":[{"id":"tt0013442","name":"Nosferatu (add-on)","poster":"https://img.example.com/n.jpg"}]}""")
+            withApi {
+                val (owner, _) = ownerAndKid()
+                owner.enableMovies()
+                assertEquals(listOf("tt0013442"), owner.ok("/movies/search?q=nosfer").strings("titles", "id"))
+                // Any order, any case, no accents; every word must start one of the title's
+                assertEquals(listOf("tt0013257"), owner.ok("/movies/search?q=HAXAN").strings("titles", "id"))
+                assertEquals(listOf("tt0063350"), owner.ok("/movies/search?q=dead%20nig").strings("titles", "id"))
+                assertEquals(emptyList(), owner.ok("/movies/search?q=osferatu").strings("titles", "id"))
+
+                owner.added(addon)
+                val found = owner.ok("/movies/search?q=nosfer")
+                assertEquals(listOf("Nosferatu"), found.strings("titles", "name"))
+                assertEquals(listOf("https://img.example.com/n.jpg"), found.strings("titles", "poster"))
+                assertFalse("runtime" in owner.ok("/movies/title/movie/tt0017136").jsonObject.filterValues { it !is JsonNull })
             }
         }
     }
@@ -149,9 +172,9 @@ class MovieCatalogueTest {
     @Test
     fun `only a show's free episodes are asked about, and another episode's file goes last`() = reachingFakeAddons {
         FakeAddon().use { addon ->
-            val show = "tt0046642"
-            addon.streams("series", "$show:1:11",
-                direct("Wrong", "Sherlock.Holmes.12.1080p.mp4"), direct("Right", "Sherlock.Holmes.11.mp4"))
+            val show = "tt1748166"
+            addon.streams("series", "$show:1:3",
+                direct("Wrong", "Pioneer.One.04.1080p.mp4"), direct("Right", "Pioneer.One.03.mp4"))
             addon.on("meta/series/tt2.json", """{"meta":{"name":"Long Show","videos":[
                 {"id":"tt2:1:1","season":1,"episode":1},{"id":"tt2:2:1","season":2,"episode":1}]}}""")
             addon.streams("series", "tt2:2:1",
@@ -161,13 +184,13 @@ class MovieCatalogueTest {
                 val (owner, _) = ownerAndKid()
                 owner.enableMovies()
                 val id = owner.added(addon)
-                val free = owner.ok("/movies/sources/series/$show:1:11")
+                val free = owner.ok("/movies/sources/series/$show:1:3")
                 assertEquals(listOf("Right", "Wrong"), free.strings("sources", "label"))
                 assertEquals(listOf("false", "true"), free.strings("sources", "other"))
 
                 // Past the free episodes, another season, and another show: not asked
-                for (other in listOf("$show:1:40", "$show:2:1", "tt2:2:1")) owner.ok("/movies/sources/series/$other")
-                assertEquals(listOf("stream/series/$show%3A1%3A11.json"), addon.asked.filter { it.startsWith("stream/") })
+                for (other in listOf("$show:1:7", "$show:2:1", "tt2:2:1")) owner.ok("/movies/sources/series/$other")
+                assertEquals(listOf("stream/series/$show%3A1%3A3.json"), addon.asked.filter { it.startsWith("stream/") })
 
                 owner.change(id, """{"freeOnly":false}""")
                 val long = owner.ok("/movies/sources/series/tt2:2:1")

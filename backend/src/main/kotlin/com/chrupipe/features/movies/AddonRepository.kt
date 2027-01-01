@@ -96,6 +96,16 @@ internal object AddonRepository {
         }
     }
 
+    /**
+     * Exposed logs a failed statement with its values, and here those are an address or an add-on's list names.
+     * Used inside a transaction, so that it never sees the database's own error.
+     */
+    private fun <T> hidingValues(block: () -> T): T = try {
+        block()
+    } catch (e: java.sql.SQLException) {
+        throw IllegalStateException("The add-on couldn't be saved")
+    }
+
     sealed interface AddResult {
         class Added(val addon: Addon) : AddResult
         data object AlreadyThere : AddResult
@@ -110,7 +120,7 @@ internal object AddonRepository {
             existing.any { it.address == address } -> AddResult.AlreadyThere
             existing.size >= (if (profileId == null) MAX_SERVER_ADDONS else MAX_OWN_ADDONS) -> AddResult.Full
             else -> {
-                val added = try { MovieAddonsTable.insert {
+                val added = hidingValues { MovieAddonsTable.insert {
                     it[MovieAddonsTable.profileId] = profileId
                     it[MovieAddonsTable.address] = address
                     it[name] = manifest.name
@@ -119,19 +129,16 @@ internal object AddonRepository {
                     it[position] = (existing.maxOfOrNull { a -> a.position } ?: -1) + 1
                     it[addedAt] = now
                     it[checkedAt] = now
-                }[MovieAddonsTable.id] } catch (e: java.sql.SQLException) {
-                    // Exposed logs a failed statement with its values, and here that is the address
-                    throw IllegalStateException("The add-on couldn't be saved")
-                }
+                }[MovieAddonsTable.id] }
                 AddResult.Added(ordered(profileId).first { it.id == added })
             }
         }
     }
 
     /** Changes what is given, and moves the add-on to place [change].position (0 first). Null when there is no such add-on. */
-    fun update(profileId: Int?, id: Int, change: UpdateAddonRequest): Addon? = transaction {
+    fun update(profileId: Int?, id: Int, change: UpdateAddonRequest): Addon? = transaction { hidingValues {
         val list = ordered(profileId).toMutableList()
-        val current = list.firstOrNull { it.id == id } ?: return@transaction null
+        val current = list.firstOrNull { it.id == id } ?: return@hidingValues null
         change.enabled?.let { value -> MovieAddonsTable.update({ MovieAddonsTable.id eq id }) { it[enabled] = value } }
         change.freeOnly?.let { value -> MovieAddonsTable.update({ MovieAddonsTable.id eq id }) { it[freeOnly] = value } }
         change.homeLists?.let { wanted ->
@@ -150,7 +157,7 @@ internal object AddonRepository {
             }
         }
         ordered(profileId).first { it.id == id }
-    }
+    } }
 
     fun delete(profileId: Int?, id: Int): Addon? = transaction {
         val addon = ordered(profileId).firstOrNull { it.id == id } ?: return@transaction null
