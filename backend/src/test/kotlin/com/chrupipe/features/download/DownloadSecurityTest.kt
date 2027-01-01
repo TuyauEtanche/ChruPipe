@@ -644,7 +644,8 @@ class DownloadSecurityTest {
         val (dl, logs) = captureOut { startedId(me, body()).also { assertEquals("FAILED", finish(it)) } }
         assertTrue(env.guardCalls.any { it.startsWith("http://169.254.169.254/") }, "the redirect target was checked")
         assertFalse("REDIRECTSECRET" in logs || "SERVERSECRET" in logs, logs)
-        assertTrue("169.254.169.254/latest/meta-data/" in logs, "the refusal is logged without its query: $logs")
+        assertTrue("failed:" in logs, "the failure was logged: $logs")
+        assertFalse("169.254.169.254" in logs || "meta-data" in logs, logs)
 
         env.prefix = "/toother"
         assertEquals("FAILED", finish(startedId(me, body())))

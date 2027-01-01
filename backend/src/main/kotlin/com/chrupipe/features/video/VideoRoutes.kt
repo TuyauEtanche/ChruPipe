@@ -16,7 +16,6 @@ package com.chrupipe.features.video
 
 import com.chrupipe.services.youtube.rethrowGateRefusal
 import com.chrupipe.features.video.repository.PopularHiddenRepository
-import com.chrupipe.routes.safeForLog
 import com.chrupipe.routes.userId
 import com.chrupipe.connect.LibraryTopic
 import com.chrupipe.connect.libraryChanged
@@ -35,6 +34,7 @@ import io.ktor.server.response.*
 import io.ktor.server.routing.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.chrupipe.util.traceForLog
 
 /** List all supported streaming services — used by the frontend service selector */
 fun Route.servicesRoutes() {
@@ -65,13 +65,12 @@ fun Route.streamRoutes() {
             val stream = VideoLookup.getStreams(url)
             call.respond(stream)
         } catch (e: VideoUnavailableException) {
-            println("[INFO] Stream not available: ${safeForLog(url)}: ${e.message}")
+            println("[INFO] Stream not available")
             throw e
         } catch (e: Exception) {
             e.rethrowGateRefusal()
             val errorMsg = StreamExtractionErrorClassifier.describe(url, e)
-            println("[ERROR] Stream extraction failed: $errorMsg")
-            e.printStackTrace()
+            println("[ERROR] Stream extraction failed: ${e.traceForLog()}")
             throw IllegalArgumentException(errorMsg)
         }
     }
@@ -87,13 +86,12 @@ fun Route.streamRoutes() {
             val stream = VideoLookup.getStreams(url, forMusic = call.parameters["for"] == "music", checkSound = true)
             call.respond(stream)
         } catch (e: VideoUnavailableException) {
-            println("[INFO] Stream not available: ${safeForLog(url)}: ${e.message}")
+            println("[INFO] Stream not available")
             throw e
         } catch (e: Exception) {
             e.rethrowGateRefusal()
             val errorMsg = StreamExtractionErrorClassifier.describe(url, e)
-            println("[ERROR] YouTube stream extraction failed: $errorMsg")
-            e.printStackTrace()
+            println("[ERROR] YouTube stream extraction failed: ${e.traceForLog()}")
             throw IllegalArgumentException(errorMsg)
         }
     }

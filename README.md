@@ -349,6 +349,10 @@ docker compose logs -f backend
 docker compose logs -f frontend
 ```
 
+The logs don't hold what anyone searches for or plays. The web server (nginx)
+logs only the time, method, kind of request, status, size and duration, with no
+addresses. The backend's sign-in lines do record the name and device address.
+
 ### Ports
 | Service | Port |
 |---|---|

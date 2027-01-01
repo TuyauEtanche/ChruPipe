@@ -32,6 +32,7 @@ import java.net.Proxy
 import java.net.URI
 import java.net.UnknownHostException
 import java.util.concurrent.TimeUnit
+import com.chrupipe.util.hostForLog
 
 /** A host name resolved to, or a connection reached, an address the proxy must never talk to */
 class BlockedAddressException(message: String) : IOException(message)
@@ -343,7 +344,7 @@ fun Route.streamProxyRoutes() {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            proxyLog.warn("playlist failed host={}: {}", hostOf(rawUrl), e.javaClass.simpleName)
+            proxyLog.warn("playlist failed host={}: {}", hostForLog(hostOf(rawUrl)), e.javaClass.simpleName)
             call.respond(if (e.isBlockedAddress()) HttpStatusCode.Forbidden else HttpStatusCode.BadGateway,
                 if (e.isBlockedAddress()) "URL not allowed" else "Failed to fetch playlist")
         }
@@ -384,11 +385,11 @@ fun Route.streamProxyRoutes() {
                 }
             } ?: return@get call.respond(HttpStatusCode.Forbidden, "URL not allowed")
             if (!status.isSuccess()) {
-                proxyLog.warn("audio playlist refused host={} status={}", hostOf(rawUrl), status.value)
+                proxyLog.warn("audio playlist refused host={} status={}", hostForLog(hostOf(rawUrl)), status.value)
                 return@get call.respond(HttpStatusCode.BadGateway, "Audio unavailable (${status.value})")
             }
             val index = com.chrupipe.util.AudioPlaylist.readIndex(head)
-            proxyLog.info("audio playlist host={} segments={} seconds={}", hostOf(rawUrl),
+            proxyLog.info("audio playlist host={} segments={} seconds={}", hostForLog(hostOf(rawUrl)),
                 index?.segments?.size ?: "none", index?.segments?.sumOf { it.seconds }?.toLong() ?: "?")
             if (index == null) return@get call.respond(HttpStatusCode.UnprocessableEntity, "Not an indexed audio file")
             call.response.headers.append("X-Content-Type-Options", "nosniff")
@@ -396,7 +397,7 @@ fun Route.streamProxyRoutes() {
             call.respondText(com.chrupipe.util.AudioPlaylist.write(index, rawUrl), ContentType.parse("application/vnd.apple.mpegurl"))
         } catch (e: Exception) {
             if (e is CancellationException) currentCoroutineContext().ensureActive()
-            proxyLog.warn("audio playlist failed host={}: {}", hostOf(rawUrl), e.javaClass.simpleName)
+            proxyLog.warn("audio playlist failed host={}: {}", hostForLog(hostOf(rawUrl)), e.javaClass.simpleName)
             call.respond(if (e.isBlockedAddress()) HttpStatusCode.Forbidden else HttpStatusCode.BadGateway,
                 if (e.isBlockedAddress()) "URL not allowed" else "Failed to fetch audio")
         }
@@ -421,7 +422,7 @@ fun Route.streamProxyRoutes() {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            proxyLog.warn("captions failed host={}: {}", hostOf(rawUrl), e.javaClass.simpleName)
+            proxyLog.warn("captions failed host={}: {}", hostForLog(hostOf(rawUrl)), e.javaClass.simpleName)
             call.respond(if (e.isBlockedAddress()) HttpStatusCode.Forbidden else HttpStatusCode.BadGateway,
                 if (e.isBlockedAddress()) "URL not allowed" else "Failed to fetch captions")
         }
@@ -479,7 +480,7 @@ fun Route.streamProxyRoutes() {
                 // A refused link (expired or revoked) must not be handed out again from the lookup cache
                 if (upstream.status.value == 403 || upstream.status.value == 410) {
                     val dropped = VideoLookup.streamCache.dropByStreamUrl(rawUrl)
-                    proxyLog.info("proxy host={} status={} dropped {} cached lookup(s)", host, upstream.status.value, dropped)
+                    proxyLog.info("proxy host={} status={} dropped {} cached lookup(s)", hostForLog(host), upstream.status.value, dropped)
                 }
                 val body = upstream.bodyAsChannel()
                 // Only pass through media-like types. Anything else (e.g. an HTML
@@ -619,7 +620,7 @@ fun Route.streamProxyRoutes() {
                             // while this coroutine is writing. A closed response channel
                             // is an expected client disconnect, not an upstream failure.
                             if (channel.isClosedForWrite || (morePieces.get() != null && gone.get())) return
-                            proxyLog.warn("proxy stream interrupted host={}: {}", host, e.javaClass.simpleName)
+                            proxyLog.warn("proxy stream interrupted host={}: {}", hostForLog(host), e.javaClass.simpleName)
                             // Not `e`: Ktor's own exception text can carry the full signed request URL
                             channel.close(IOException("upstream interrupted"))
                             // A chunked answer has no length to come up short of, so end the connection:
@@ -635,7 +636,7 @@ fun Route.streamProxyRoutes() {
                             // Measurement for the music start time (P1): the host only, never the signed link
                             val end = System.nanoTime()
                             proxyLog.info("proxy host={} range={} status={} upstreamHeaders={}ms firstByte={}ms bytes={} total={}ms",
-                                host, rangeHeader ?: "none", upstream.status.value,
+                                hostForLog(host), rangeHeader ?: "none", upstream.status.value,
                                 (headersAt - began) / 1_000_000,
                                 if (firstByteAt == 0L) -1 else (firstByteAt - began) / 1_000_000, sent, (end - began) / 1_000_000)
                         }
@@ -649,14 +650,14 @@ fun Route.streamProxyRoutes() {
             if (!committed) slot.release()      // before the error answer is written
             if (committed) {
                 // The response has started; the engine ends it. Nothing more can be answered.
-                proxyLog.debug("proxy ended after commit host={}: {}", host, e.javaClass.simpleName)
+                proxyLog.debug("proxy ended after commit host={}: {}", hostForLog(host), e.javaClass.simpleName)
                 return@get
             }
             if (e.isBlockedAddress()) {
-                proxyLog.warn("proxy refused address host={}", host)
+                proxyLog.warn("proxy refused address host={}", hostForLog(host))
                 return@get call.respond(HttpStatusCode.Forbidden, "URL not allowed")
             }
-            proxyLog.warn("proxy failed host={}: {}", host, e.javaClass.simpleName)
+            proxyLog.warn("proxy failed host={}: {}", hostForLog(host), e.javaClass.simpleName)
             // Generic on purpose: exception text can carry the signed link or internal request details
             call.respond(HttpStatusCode.BadGateway, "Failed to fetch upstream resource")
         }

@@ -40,6 +40,7 @@ import java.sql.SQLException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
+import com.chrupipe.util.traceForLog
 
 /**
  * The client downloads use. Redirects are followed by hand ([fetchChecked]) so every
@@ -229,8 +230,8 @@ private fun Application.launchDownload(
         saveOutcome { DownloadRepository.markFailed(downloadId) }
     } catch (e: Exception) {
         if (e is kotlinx.coroutines.CancellationException) throw e
-        // Never log links with their signed query strings (or stack traces that carry them)
-        println("Download $downloadId failed: ${DownloadSafety.redact(e.toString())}")
+        // An error's message can hold a signed link or a file named after the video
+        println("Download $downloadId failed: ${e.traceForLog()}")
         saveOutcome { DownloadRepository.markFailed(downloadId) }
     } finally {
         downloadJobs.remove(downloadId)

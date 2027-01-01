@@ -25,6 +25,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 import com.chrupipe.services.ChannelBrowse
 import com.chrupipe.services.youtube.ChannelLookup
+import com.chrupipe.util.traceForLog
 
 /**
  * Keeps the subscription feed up to date in the background.
@@ -76,7 +77,7 @@ object FeedRefresher {
                 try {
                     refreshStale(force)
                 } catch (e: Exception) {
-                    log.warn("Feed refresh cycle failed", e)
+                    log.warn("Feed refresh cycle failed: {}", e.traceForLog())
                 }
                 // Sleep until the next tick, or until someone calls requestRefresh().
                 force = withTimeoutOrNull(TICK_MS) { wakeUp.receive() } ?: false
@@ -153,10 +154,10 @@ object FeedRefresher {
         } catch (e: Exception) {
             e.gateRefusal()?.let {
                 deferredByGate.incrementAndGet()
-                log.debug("Feed refresh of $url put off: ${it.message}")
+                log.debug("A feed refresh was put off")
                 return
             }
-            log.debug("Feed fetch failed for $url: ${e.message}")
+            log.debug("A feed fetch failed: {}", e.javaClass.simpleName)
             dbWriteLock.withLock { FeedRepository.markFailed(url, fetchedAt, e.message ?: e.javaClass.simpleName) }
         }
     }
@@ -211,7 +212,7 @@ object FeedRefresher {
         val fromTab = try {
             fetchChannelVideos(channelUrl).associateBy { it.id }
         } catch (e: Exception) {
-            log.debug("Couldn't load durations for $channelUrl: ${e.message}")
+            log.debug("Couldn't load durations: {}", e.javaClass.simpleName)
             return videos // leave as -1 so the next refresh tries again
         }
         membersCheckedAt[channelUrl] = now
@@ -222,7 +223,7 @@ object FeedRefresher {
         val fromLive = if (!needsLive) emptyMap() else try {
             fetchLiveVideos(channelUrl).associateBy { it.id }
         } catch (e: Exception) {
-            log.debug("Couldn't load past streams of $channelUrl: ${e.message}")
+            log.debug("Couldn't load past streams: {}", e.javaClass.simpleName)
             liveFailed = true
             emptyMap()
         }
@@ -266,7 +267,7 @@ object FeedRefresher {
                     avatarAttempts.remove(channelUrl)   // not tried: try again once the gate allows
                     break
                 }
-                log.debug("Couldn't load avatar for ${channelUrl}: ${e.message}")
+                log.debug("Couldn't load an avatar: {}", e.javaClass.simpleName)
                 continue
             }
             if (avatar.isNotBlank()) {

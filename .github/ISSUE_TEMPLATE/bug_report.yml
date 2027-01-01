@@ -41,7 +41,7 @@ body:
   - type: textarea
     attributes:
       label: Logs
-      description: "docker compose logs backend / docker compose logs frontend, with secrets removed"
+      description: "docker compose logs backend / docker compose logs frontend, with secrets removed. They do not hold searches, titles or page addresses; the sign-in lines hold names and device addresses, so remove those."
       render: shell
   - type: input
     attributes:

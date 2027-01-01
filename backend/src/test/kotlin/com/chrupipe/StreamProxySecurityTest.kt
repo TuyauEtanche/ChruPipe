@@ -701,7 +701,8 @@ class StreamProxySecurityTest {
                 assertFalse(l.contains("SECRETSIG"), l); assertFalse(l.contains("9.9.9.9"), l); assertFalse(l.contains("expire="), l)
                 assertFalse(l.contains("/videoplayback"), l); assertFalse(l.contains("/ok"), l); assertFalse(l.contains("?"), l)
             }
-            assertTrue(lines.any { it.contains("host=127.0.0.1") })
+            assertTrue(lines.any { it.contains("host=other") })
+            for (l in lines) assertFalse(l.contains("127.0.0.1") || l.contains("media.test"), l)
         } finally {
             logger.detachAppender(appender); logger.level = oldLevel; up.stop()
         }

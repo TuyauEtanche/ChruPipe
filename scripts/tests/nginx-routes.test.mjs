@@ -64,3 +64,28 @@ test('every proxied location passes on only the mapped Tailscale identity', () =
   assert.match(code, /map \$server_port \$tailscale_name \{\s*default "";\s*8081 \$http_tailscale_user_name;\s*\}/)
   assert.doesNotMatch(code, /underscores_in_headers/)
 })
+
+// Issue #328: the web server's log holds no address, query, referrer, browser or device
+test('the access log has only time, method, area, status, bytes and duration', () => {
+  const code = conf.replace(/^\s*#.*$/gm, '')
+  const format = /log_format private '([^']*)';/.exec(code)
+  assert.ok(format, 'no log_format of its own')
+  assert.deepEqual(format[1].match(/\$\w+/g), ['$time_iso8601', '$request_method', '$log_area', '$status', '$body_bytes_sent', '$request_time'])
+  assert.equal(code.match(/log_format/g).length, 1)
+  assert.deepEqual(code.match(/access_log [^;]*;/g), ['access_log /var/log/nginx/access.log private;'])
+  assert.deepEqual(code.match(/error_log [^;]*;/g), ['error_log /var/log/nginx/error.log crit;'])
+})
+
+test('the logged area is a name from a fixed list, read before any rewrite', () => {
+  const code = conf.replace(/^\s*#.*$/gm, '')
+  assert.match(code, /\n {4}set \$log_area \$log_area_of_uri;/)
+  const map = block('map $uri $log_area_of_uri')
+  const list = /\(\?<api_area>([^)]+)\)\(\/\|\$\) \$api_area;/.exec(map)
+  assert.ok(list, 'no fixed list of route names')
+  assert.match(list[1], /^[a-z.\\|-]+$/, 'only literal names')
+  const names = list[1].split('|')
+  // every route name the backend has at its top level is on the list, so the log stays useful
+  for (const name of ['search', 'stream', 'proxy', 'movies', 'podcasts', 'music', 'auth']) assert.ok(names.includes(name), name)
+  assert.match(map, /default page;/)
+  assert.match(map, /~\^\/api\(\/\|\$\) other;/)
+})
