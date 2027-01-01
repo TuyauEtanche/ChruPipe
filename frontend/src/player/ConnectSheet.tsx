@@ -57,7 +57,7 @@ function SoundRow({ row: { device, detail }, sound }: { row: OtherDevice; sound:
 }
 
 /** Another device's video, or just the device: play, pause and bring it here */
-function VideoRow({ row: { device, detail, hasVideo, video }, myId }: { row: OtherDevice; myId: string }) {
+function VideoRow({ row: { device, detail, hasVideo, video }, myId, onMove }: { row: OtherDevice; myId: string; onMove: () => void }) {
   return (
     <li className="rounded-xl px-2 py-2.5">
       <div className="flex items-center gap-3">
@@ -72,7 +72,7 @@ function VideoRow({ row: { device, detail, hasVideo, video }, myId }: { row: Oth
         )}
       </div>
       {video && !device.away && (
-        <button type="button" onClick={() => { connectApi.transfer(myId, undefined, device.id).catch(() => {}) }}
+        <button type="button" onClick={() => { connectApi.transfer(myId, undefined, device.id).catch(() => {}); onMove() }}
           aria-label={`Move it here from ${device.name}`}
           className="ml-[34px] mt-1 min-h-11 rounded-full bg-neutral-800 px-4 text-xs font-semibold hover:bg-neutral-700">
           Move it here
@@ -149,7 +149,7 @@ export default function ConnectSheet() {
           {others.length > 0 && (
             <ul className="space-y-1">
               {others.map(row => row.sound ? <SoundRow key={row.device.id} row={row} sound={row.sound} />
-                : <VideoRow key={row.device.id} row={row} myId={myId} />)}
+                : <VideoRow key={row.device.id} row={row} myId={myId} onMove={close} />)}
             </ul>
           )}
           <p className="px-2 pt-2 text-xs text-neutral-400">

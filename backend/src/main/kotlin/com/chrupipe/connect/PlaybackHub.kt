@@ -625,7 +625,11 @@ object PlaybackHub {
         device.audio = audio?.let(::cleanAudio)?.copy(updatedAt = now)
         device.heard = now
         device.commands.removeAll { it.first.n <= done }
-        if (takeOver && audio?.playing == true) started(profile, deviceId, video = false)
+        if (takeOver && audio?.playing == true) {
+            // A play or pause that hasn't reached it is older than what was just done on it; a seek still counts
+            device.commands.removeAll { it.first.type != "seek" }
+            started(profile, deviceId, video = false)
+        }
         broadcast(profile)
         AudioAnswer(connected = !device.away, commands = device.commands.map { it.first })
     }

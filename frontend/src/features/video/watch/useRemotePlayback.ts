@@ -24,6 +24,12 @@ export function useRemoteTarget({ contentKey, refetch, playerPaused }: {
   const pendingLoadId = useConnectStore(s => s.pendingLoad?.videoId)
   const [remoteFor, setRemoteFor] = useState<string | null>(null)
   const showRemote = Boolean(remoteActive && remoteFor === contentKey && pendingLoadId !== contentKey)
+  // This page was the remote, the other device no longer has the video, and it wasn't moved here: the player that
+  // comes back stays paused, or sound would start on a device nobody touched
+  const movedHere = useConnectStore(s => s.activeDeviceId === s.deviceId)
+  const heldPaused = remoteFor === contentKey && !remoteActive && pendingLoadId !== contentKey && !movedHere
+  // What was decided for another video says nothing about this one, also when coming back to it
+  useEffect(() => setRemoteFor(decided => decided === contentKey ? decided : null), [contentKey])
 
   // The video moved to another device while this page was open: become its remote. Only a change counts, because a
   // page that was just handed the video can still see the old device marked as playing it. The paused player stays
@@ -50,7 +56,7 @@ export function useRemoteTarget({ contentKey, refetch, playerPaused }: {
     await refetch()
     setReloadNonce(n => n + 1)
   }, [contentKey, refetch])
-  return { remoteActive, showRemote, movedAway, reloadNonce, reloadStream, setRemoteFor }
+  return { remoteActive, showRemote, movedAway, heldPaused, reloadNonce, reloadStream, setRemoteFor }
 }
 
 /** A pick older than this was for something else */

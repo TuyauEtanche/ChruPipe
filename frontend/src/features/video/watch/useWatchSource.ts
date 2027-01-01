@@ -56,6 +56,8 @@ interface Options {
   showRemote: boolean
   /** The video moved to another device; its paused player is still here, under the card */
   movedAway: boolean
+  /** The other device dropped the video: the player comes back paused */
+  heldPaused: boolean
   /** The sound-only element leads: this <video> neither plays nor downloads (#245) */
   leadingRef: RefObject<boolean>
   /** Paused from the lock screen: a source that only arrives after the return stays paused too */
@@ -83,7 +85,7 @@ function playAddress(video: HTMLVideoElement, url: string, start: boolean, conte
   }
 }
 
-export function useWatchSource({ videoRef, stream, contentKey, reloadNonce, showRemote, movedAway, leadingRef, stayPausedRef }: Options) {
+export function useWatchSource({ videoRef, stream, contentKey, reloadNonce, showRemote, movedAway, heldPaused, leadingRef, stayPausedRef }: Options) {
   const {
     volume, setVolume,
     playbackRate, setPlaybackRate,
@@ -95,7 +97,7 @@ export function useWatchSource({ videoRef, stream, contentKey, reloadNonce, show
   const hlsRef = useRef<Hls | null>(null)
   // Audio only can find its sound after the video moved to another device: the new source then stays paused
   const mayStartRef = useRef(true)
-  mayStartRef.current = !movedAway
+  mayStartRef.current = !movedAway && !heldPaused
   // Read at the time: the sound takes over between renders
   const mayStart = () => mayStartRef.current && !leadingRef.current && !stayPausedRef.current
   /** Where the next <video> starts; applied once it has loaded its metadata */

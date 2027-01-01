@@ -218,6 +218,21 @@ class ConnectTogetherTest {
     }
 
     @Test
+    fun `starting on a phone drops a pause it hadn't heard of, not a seek`() {
+        together = "one"
+        val phone = join("phone-00001")
+        join("laptop-0001")
+        listen("phone-00001")
+        PlaybackHub.disconnect(phone)
+        listen("laptop-0001")
+        PlaybackHub.audioCommand(1, "phone-00001", AudioCommand("seek", 50.0))
+
+        val answer = listen("phone-00001")
+
+        assertEquals(listOf("seek"), answer.commands.map { it.type })
+    }
+
+    @Test
     fun `only the starter is told, once, and only of what played`() {
         together = "one"
         val laptop = join("laptop-0001")

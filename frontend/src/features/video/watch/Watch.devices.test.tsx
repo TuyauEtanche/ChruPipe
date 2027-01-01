@@ -3,7 +3,7 @@
 import {
   OTHER_DEVICE, VIDEO_A, VIDEO_B, anotherDeviceIsActive, click, findButton, fire, hls, hlsInstances, lastOf, goTo,
   open, play, related, requests, server, settle, setupWatchHarness, streamFor, text,
-  playTo, tick, video, videoElement, videoEnds, page, queryClient, unmount,
+  playTo, tick, video, manifestParsed, videoElement, videoEnds, page, queryClient, unmount,
 } from './watchHarness'
 import { act } from 'react'
 import { describe, expect, it, vi } from 'vitest'
@@ -143,6 +143,29 @@ describe('a video opened while another device plays (#162)', () => {
     await unmount()
     await tick(1)
     expect(lastOf(requests('POST', '/connect/state'))?.data).toMatchObject({ state: { video: null, playing: false }, takeOver: false })
+  })
+})
+
+describe('the other device drops the video this page is the remote for (#162)', () => {
+  const there = { video: { videoId: VIDEO_A, title: 'T', thumbnailUrl: '', duration: 100 }, position: 40, playing: true, updatedAt: 0 }
+
+  it.each([
+    ['closes its watch page', { activeDeviceId: null, playback: { ...there, position: 63, playing: false } }],
+    ['is gone', { activeDeviceId: null, devices: [], playback: null }],
+  ])('comes back paused where it was when that device %s', async (_name, change) => {
+    anotherDeviceIsActive({ playback: { ...there, position: 63 } })
+    await open()
+    expect(videoElement()).toBeNull()
+    play.mockClear()
+    await act(async () => useConnectStore.setState({ videosGoTo: null, ...change } as never))
+    await settle()
+    await fire('loadedmetadata')
+    await manifestParsed()
+    expect(video().autoplay).toBe(false)
+    expect(video().paused).toBe(true)
+    expect(play).not.toHaveBeenCalled()
+    expect(video().currentTime).toBeGreaterThanOrEqual(63)
+    expect(requests('POST', '/connect/state').map(r => (r.data as { takeOver: boolean }).takeOver)).not.toContain(true)
   })
 })
 

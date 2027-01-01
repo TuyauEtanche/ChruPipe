@@ -128,7 +128,7 @@ export default function Watch() {
   const playerPausedRef = useRef<() => boolean>(() => true)
   const remoteTarget = useRemoteTarget({ contentKey, refetch, playerPaused: () => playerPausedRef.current() })
   const remoteNext = useRemoteNext()
-  const { remoteActive, showRemote, movedAway, reloadNonce } = remoteTarget
+  const { remoteActive, showRemote, movedAway, heldPaused, reloadNonce } = remoteTarget
 
   const keepPlayingLocked = useAppStore(s => s.keepPlayingLocked)
   const [safari] = useState(isSafariEngine)
@@ -148,7 +148,7 @@ export default function Watch() {
     hlsFallbackNotice, mediaError, findingSound, backgroundAudioMode, pendingPlaybackPositionRef,
     handleError, handleVolumeChange, handleRateChange, handleBackgroundAudio,
     soundLanguages, stopLoad, startLoad,
-  } = useWatchSource({ videoRef, stream, contentKey, reloadNonce, showRemote, movedAway, leadingRef: soundLeadsRef, stayPausedRef })
+  } = useWatchSource({ videoRef, stream, contentKey, reloadNonce, showRemote, movedAway, heldPaused, leadingRef: soundLeadsRef, stayPausedRef })
 
   // While the phone is locked a sound-only element may lead instead of the <video> (#245). What follows playback
   // (progress, the lock screen, other devices, Up next, SponsorBlock) takes the leader; the picture's own controls
@@ -311,7 +311,7 @@ export default function Watch() {
         <div className="flex-1 min-w-0">
           <div ref={playerShellRef} className={shellClass}>
             <div className={boxClass}>
-              <video ref={videoRef} key={reloadNonce} autoPlay playsInline className="absolute inset-0 w-full h-full" />
+              <video ref={videoRef} key={reloadNonce} autoPlay={!heldPaused} playsInline className="absolute inset-0 w-full h-full" />
               <LoadingSpinner text="Loading video..." />
             </div>
           </div>
@@ -346,7 +346,7 @@ export default function Watch() {
             <video
               ref={videoRef}
               key={reloadNonce}
-              autoPlay
+              autoPlay={!heldPaused}
               playsInline
               className="w-full h-full"
               onTimeUpdate={handleTimeUpdate}
