@@ -1,11 +1,11 @@
 # ChruPipe: current status
 
-Updated 2026-12-18 against GitHub `main` = `caf2c3e` (version 2.27.0). The M5.1d lines were updated on 2026-12-21 (G5/G6 results included); the `stable` line and issue #19 were updated on 2026-12-24 (production release 2.44.7); other sections still reflect 2026-12-18. This file is a current-state summary, not a substitute for the linked issue bodies, approved decisions or live GitHub checks. History belongs in `docs/archive/`.
+Updated 2026-12-18 against GitHub `main` = `caf2c3e` (version 2.27.0). The M5.1d lines were updated on 2026-12-21 (G5/G6 results included); the `stable` line and issue #19 were updated on 2026-12-24 (production release 2.44.7) and the `stable` line again on 2026-12-31 (production release 2.85.5); other sections still reflect 2026-12-18. This file is a current-state summary, not a substitute for the linked issue bodies, approved decisions or live GitHub checks. History belongs in `docs/archive/`.
 
 ## Branches and deployment
 
 - `main` = Dev, currently `caf2c3e` / **2.27.0**. The webhook and 5-minute timer deploy `main` to Dev.
-- `stable` = production, currently `efcb7b3` / **2.44.7**, released on 2026-12-24 with [PR #163](https://github.com/TuyauEtanche/ChruPipe/pull/163). Its files are identical to `main` `8781934`.
+- `stable` = production, currently `952def2` / **2.85.5**, released on 2026-12-31 with [PR #307](https://github.com/TuyauEtanche/ChruPipe/pull/307). Its files are identical to `main` `deeb0e7`.
 - Flow: `feature/*` -> `main` (Dev) -> `stable` (production). A merge to `main` is not a production release.
 - Merging a validated PR into `main` (Dev) is pre-authorized once the required checks pass (decision 0007); the owner tests on Dev and reports issues. Anything touching `stable`/production, force-pushes, branch/tag deletion or renaming, rebase/reset, CI workflow changes, server/deploy setup changes and file deletion still need the owner's OK.
 - There is no `Test` branch. The former `test` branch was deleted; the proposed Test-as-Dev architecture is not active.

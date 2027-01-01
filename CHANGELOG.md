@@ -12,6 +12,16 @@ menu. When releasing, bump `version` in `frontend/package.json` and
   others, which can pause it, play it and move through it. You find it in
   Devices, and in a bar at the bottom. Nothing is paused without asking (#162).
 
+## 2.85.7 — 2026-12-31
+
+- Fix: on an iPhone, the panel for a video playing on another device was cut
+  off at the top and bottom, with an empty black area under it.
+
+## 2.85.6 — 2026-12-31
+
+- Fix: a dubbed video could start in a foreign language on the Switch app
+  (#310). The server now picks the original sound track.
+
 ## 2.85.5 — 2026-12-31
 
 - Fix: the picture could still freeze on the Switch app. YouTube hangs up
