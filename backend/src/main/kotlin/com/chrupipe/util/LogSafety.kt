@@ -37,8 +37,9 @@ class DatabaseLogFilter : TurboFilter() {
         if (logger.name != "Exposed" || !level.isGreaterOrEqual(Level.WARN)) return FilterReply.NEUTRAL
         if (format != null) {
             val found = generateSequence(t) { it.cause }.take(8).firstNotNullOfOrNull { code.find(it.message.orEmpty())?.value }
-            LoggerFactory.getLogger("com.chrupipe.Database")
-                .warn("a database statement failed: {}", found ?: t?.javaClass?.simpleName ?: "no error given")
+            val log = LoggerFactory.getLogger("com.chrupipe.Database")
+            if (t == null) log.warn("a database warning was left out: it can quote values")
+            else log.warn("a database statement failed: {}", found ?: t.javaClass.simpleName)
         }
         return FilterReply.DENY
     }

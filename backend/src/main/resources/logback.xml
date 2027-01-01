@@ -19,6 +19,8 @@
          logs wire detail. Keep these at INFO (never DEBUG/TRACE). Do not lower them in production or via a substituted logback file. -->
     <!-- The same for the Ktor server, whose routing traces paths: they hold what people search for and watch -->
     <logger name="io.ktor" level="INFO"/>
+    <!-- At TRACE the SQLite driver logs every statement with its values -->
+    <logger name="org.sqlite" level="INFO"/>
     <logger name="io.ktor.client" level="INFO"/>
     <logger name="io.netty" level="INFO"/>
 </configuration>
