@@ -22,17 +22,29 @@ beforeEach(() => usePartyStore.setState(initial, true))
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals() })
 
 describe('partyStore', () => {
-  it('takes events and answers, and drops an older state of the same party', () => {
-    store().applyNotice({ open: [invite], mine: view(5) })
+  it('takes events and answers, and drops older ones', () => {
+    store().applyNotice({ seq: 3, open: [invite], mine: null })
+    store().enter(view(5))
+    // From before the join: it must not take the device out again
+    store().applyNotice({ seq: 4, open: [], mine: null })
+    expect([store().mine!.seq, store().open]).toEqual([5, [invite]])
     store().applyView(view(4))
-    expect(store().mine!.seq).toBe(5)
-    store().applyNotice({ open: [], mine: view(3) })
     expect(store().mine!.seq).toBe(5)
     store().applyView(view(6))
     expect(store().mine!.seq).toBe(6)
-    store().applyView(view(1, 'p2'))
-    expect(store().mine!.id).toBe('p2')
-    store().applyNotice({ open: [], mine: null })
+    store().applyView(view(9, 'p2'))
+    expect(store().mine!.id).toBe('p1')
+    store().applyNotice({ seq: 8, open: [], mine: null })
+    expect(store().mine).toBeNull()
+    store().applyNotice({ seq: 7, open: [invite], mine: view(7) })
+    expect(store().mine).toBeNull()
+  })
+
+  it('never lets a late answer undo a leave', () => {
+    store().enter(view(5))
+    store().applyNotice({ seq: 6, open: [invite], mine: null })
+    store().applyView(view(5))
+    store().enter(view(5))
     expect(store().mine).toBeNull()
   })
 
@@ -46,17 +58,17 @@ describe('partyStore', () => {
 describe('usePartyEvents', () => {
   it('takes the event, and asks each time the connection opens', async () => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
-    const overview = vi.spyOn(partyApi, 'overview').mockResolvedValue({ serverTime: 1, open: [], mine: view(9) })
+    const overview = vi.spyOn(partyApi, 'overview').mockResolvedValue({ serverTime: 1, seq: 9, open: [], mine: view(9) })
     function Harness() { usePartyEvents(); return null }
     const root = createRoot(document.createElement('div'))
     act(() => root.render(<Harness />))
-    act(() => publishPartyEvent({ open: [invite], mine: null }))
+    act(() => publishPartyEvent({ seq: 1, open: [invite], mine: null }))
     expect(store().open).toEqual([invite])
     await act(async () => publishStreamOpen())
     expect(overview).toHaveBeenCalledOnce()
     expect(store().mine!.seq).toBe(9)
     act(() => root.unmount())
-    publishPartyEvent({ open: [invite] })
+    publishPartyEvent({ seq: 10, open: [invite] })
     expect(store().open).toEqual([])
   })
 })

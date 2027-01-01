@@ -26,4 +26,5 @@ export interface PartyView {
 export interface OpenParty { id: string; host: string; item: PartyItem; members: number }
 
 /** The `party` event */
-export interface PartyNotice { open: OpenParty[]; mine?: PartyView | null }
+/** [seq] is the server's own, comparable with a view's */
+export interface PartyNotice { seq: number; open: OpenParty[]; mine?: PartyView | null }

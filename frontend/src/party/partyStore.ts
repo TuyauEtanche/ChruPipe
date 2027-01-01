@@ -8,22 +8,32 @@ interface PartyState {
   mine: PartyView | null
   /** Invites put aside in this tab */
   dismissed: string[]
+  /** The number of the last notice taken */
+  noticeSeq: number
   /** An event, or what GET /party says */
   applyNotice: (notice: PartyNotice) => void
-  /** The answer to a call about one's own party */
+  /** The answer to starting or joining */
+  enter: (view: PartyView) => void
+  /** Any other answer about one's own party */
   applyView: (view: PartyView) => void
   dismiss: (id: string) => void
 }
-
-/** Answers and events can cross: an older state of the same party never replaces a newer one */
-const newest = (current: PartyView | null, next: PartyView | null) =>
-  current && next && current.id === next.id && next.seq < current.seq ? current : next
 
 export const usePartyStore = create<PartyState>(set => ({
   open: [],
   mine: null,
   dismissed: [],
-  applyNotice: ({ open, mine }) => set(state => ({ open, mine: newest(state.mine, mine ?? null) })),
-  applyView: view => set(state => ({ mine: newest(state.mine, view) })),
+  noticeSeq: 0,
+  // Answers and events can cross: older news never replaces newer
+  applyNotice: ({ seq, open, mine }) => set(state => (
+    seq < state.noticeSeq || (state.mine && seq < state.mine.seq) ? state : { noticeSeq: seq, open, mine: mine ?? null }
+  )),
+  enter: view => set(state => {
+    if (state.mine?.id === view.id) return view.seq < state.mine.seq ? state : { mine: view }
+    // A newer notice already said that this device isn't in it
+    return view.seq < state.noticeSeq ? state : { mine: view }
+  }),
+  // Never puts a device back into a party it has left
+  applyView: view => set(state => (state.mine?.id === view.id && view.seq >= state.mine.seq ? { mine: view } : state)),
   dismiss: id => set(state => (state.dismissed.includes(id) ? state : { dismissed: [...state.dismissed, id] })),
 }))

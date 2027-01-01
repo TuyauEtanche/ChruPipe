@@ -21,8 +21,11 @@ describe('paused or gathering', () => {
 })
 
 describe('playing', () => {
-  it('starts at the common time', () => {
-    expect(step({ playback: { ...playing, at: NOW + 500 }, paused: true })).toEqual({ type: 'startAt', time: NOW + 500 })
+  it('stops and places before the common start, then starts at it', () => {
+    const playback = { ...playing, position: 100, at: NOW + 500 }
+    expect(step({ playback })).toEqual({ type: 'stop' })
+    expect(step({ playback, paused: true, position: 99 })).toEqual({ type: 'place', position: 100 })
+    expect(step({ playback, paused: true })).toEqual({ type: 'startAt', time: NOW + 500 })
   })
 
   it('starts a paused player that is able to, jumping first when more than 1 s off', () => {
@@ -63,10 +66,21 @@ describe('playing', () => {
 
   it('lets the end run out by itself', () => {
     expect(step({ duration: 102.9, position: 90 })).toEqual({ type: 'nothing' })
-    expect(step({ ended: true, paused: true })).toEqual({ type: 'nothing' })
+    expect(step({ duration: 102, ended: true, paused: true, position: 102 })).toEqual({ type: 'nothing' })
     // One still paused there has to be started all the same
     expect(step({ duration: 102, position: 100, paused: true })).toEqual({ type: 'start' })
     expect(step({ duration: 103.1, position: 90 })).toEqual({ type: 'jump', position: 100 })
+  })
+
+  it('brings back a player that ended before the party did', () => {
+    const lastJump = { at: NOW - 1_000, took: 0 }
+    expect(step({ ended: true, paused: true, position: 600, lastJump })).toEqual({ type: 'jump', position: 100 })
+  })
+
+  it('makes a paused player near the end jump first, when more than 1 s off', () => {
+    const lastJump = { at: NOW - 1_000, took: 0 }
+    expect(step({ duration: 102, paused: true, position: 50, lastJump })).toEqual({ type: 'jump', position: 100 })
+    expect(step({ duration: 102, paused: true, position: 99.5 })).toEqual({ type: 'start' })
   })
 
   it('does not pile a jump on a seek', () => {

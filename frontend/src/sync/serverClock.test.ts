@@ -33,9 +33,18 @@ describe('serverClock', () => {
     expect(clock.offset()).toBe(1_000)
   })
 
-  it('starts over after the page was hidden', async () => {
+  it('ignores an answer that took more than 5 s', () => {
     const clock = createServerClock(() => 0)
-    const ask = vi.fn(async () => ({ serverTime: 2_000 }))
+    clock.add(0, 9_000, 5_001)
+    expect(clock.known()).toBe(false)
+    clock.add(0, 9_000, 5_000)
+    expect(clock.offset()).toBe(6_500)
+  })
+
+  it('keeps what it has while the page is hidden; the first new sample after it replaces all', async () => {
+    const clock = createServerClock(() => 0)
+    let answer: (value: { serverTime: number }) => void = () => {}
+    const ask = vi.fn(() => new Promise<{ serverTime: number }>(resolve => { answer = resolve }))
     const stop = clock.watchVisibility(ask)
     clock.add(0, 500, 0)
     const visibility = (state: string) => {
@@ -43,13 +52,13 @@ describe('serverClock', () => {
       document.dispatchEvent(new Event('visibilitychange'))
     }
     visibility('hidden')
-    expect(clock.known()).toBe(false)
+    expect(clock.offset()).toBe(500)
     visibility('visible')
-    await vi.waitFor(() => expect(ask).toHaveBeenCalledTimes(5))
+    expect(clock.offset()).toBe(500)
+    answer({ serverTime: 2_000 })
+    await vi.waitFor(() => expect(ask).toHaveBeenCalledTimes(2))
     expect(clock.offset()).toBe(2_000)
     stop()
-    visibility('hidden')
-    expect(clock.known()).toBe(true)
     vi.restoreAllMocks()
   })
 })

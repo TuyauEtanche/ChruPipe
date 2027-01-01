@@ -73,34 +73,36 @@ export function keepInStep(input: StepInput): Step {
     return paused ? NOTHING : { type: 'stop' }
   }
 
-  if (playback.phase !== 'playing') {
+  // While gathering, and before the common start: stop, and get in place
+  if (playback.phase !== 'playing' || playback.at > now) {
     if (!paused) return { type: 'stop' }
     if (!seeking && Math.abs(position - playback.position) > PLACE_BEYOND_S) {
       return { type: 'place', position: playback.position }
     }
-    return NOTHING
+    return playback.phase === 'playing' ? { type: 'startAt', time: playback.at } : NOTHING
   }
-
-  if (playback.at > now) return { type: 'startAt', time: playback.at }
 
   const expected = expectedPosition(playback, duration, now)
   const nearEnd = duration > 0 && expected > duration - END_ZONE_S
   // Running out by itself; a player still paused there has to be started all the same
-  if (ended || (nearEnd && !paused)) return NOTHING
+  if (nearEnd && (ended || !paused)) return NOTHING
   if (seeking) return NOTHING
 
   /** Positive: this player is ahead */
   const off = position - expected
   const jumpEvery = safari ? SAFARI_JUMP_EVERY_MS : JUMP_EVERY_MS
-  const mayJump = !nearEnd && (!lastJump || now - lastJump.at >= jumpEvery)
+  const mayJump = !lastJump || now - lastJump.at >= jumpEvery
   const jump = (): Step => ({
     type: 'jump',
     position: capped(expected + Math.min(lastJump?.took ?? 0, MAX_JUMP_AHEAD_S), duration),
   })
 
   if (paused) {
+    // An ended player would start from the beginning, and near the end a wrong place lasts until the end:
+    // both jump first, however recent the last jump
+    if (ended) return jump()
     if (!canPlay) return NOTHING
-    return Math.abs(off) > STARTING_JUMP_BEYOND_S && mayJump ? jump() : { type: 'start' }
+    return Math.abs(off) > STARTING_JUMP_BEYOND_S && (mayJump || nearEnd) ? jump() : { type: 'start' }
   }
 
   if (Math.abs(off) > (safari ? SAFARI_JUMP_BEYOND_S : JUMP_BEYOND_S) && mayJump) return jump()

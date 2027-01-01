@@ -4,17 +4,22 @@
  */
 const KEPT = 10
 export const JOIN_SAMPLES = 5
+/** A slower answer says nothing: a question sent before the phone slept would be off by half that time */
+export const MAX_ROUND_TRIP_MS = 5_000
 
 interface Sample { offset: number; roundTrip: number }
 
 export function createServerClock(localNow: () => number = Date.now) {
   let samples: Sample[] = []
+  /** The page was hidden since these were taken: the next one replaces them. Until then they stay in use */
+  let stale = false
 
   /** One answer: sent and received in this device's time, [serverTime] in the server's */
   function add(sentAt: number, serverTime: number, receivedAt: number) {
     const roundTrip = receivedAt - sentAt
-    if (roundTrip < 0 || !Number.isFinite(serverTime)) return
-    samples = [...samples, { offset: serverTime - (sentAt + receivedAt) / 2, roundTrip }].slice(-KEPT)
+    if (roundTrip < 0 || roundTrip > MAX_ROUND_TRIP_MS || !Number.isFinite(serverTime)) return
+    samples = [...(stale ? [] : samples), { offset: serverTime - (sentAt + receivedAt) / 2, roundTrip }].slice(-KEPT)
+    stale = false
   }
 
   const offset = () => samples.reduce<Sample | null>(
@@ -31,20 +36,19 @@ export function createServerClock(localNow: () => number = Date.now) {
     }
   }
 
-  const reset = () => { samples = [] }
-
-  /** A hidden page's clock and timers can't be trusted afterwards: start over, and measure again */
+  /** A hidden page's clock and timers can't be trusted afterwards: measure again when it comes back */
   function watchVisibility(ask: () => Promise<{ serverTime: number }>) {
     const onChange = () => {
-      if (document.visibilityState === 'hidden') reset()
-      else void measure(ask)
+      if (document.visibilityState === 'hidden') return
+      stale = true
+      void measure(ask)
     }
     document.addEventListener('visibilitychange', onChange)
     return () => document.removeEventListener('visibilitychange', onChange)
   }
 
   return {
-    add, measure, reset, watchVisibility, offset,
+    add, measure, watchVisibility, offset,
     known: () => samples.length > 0,
     now: () => localNow() + offset(),
   }
