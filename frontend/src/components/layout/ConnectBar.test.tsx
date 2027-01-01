@@ -7,9 +7,11 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import ConnectBar from './ConnectBar'
 import { useConnectStore } from '../../connect/useConnectStore'
 import { useModeStore } from '../../mode/appMode'
-import { queueApi } from '../../api/client'
+import { connectApi, queueApi } from '../../api/client'
+import { useMusicStore } from '../../player/useMusicStore'
 
-vi.mock('./bottomBanner', () => ({ useBottomBanner: () => 'connect' }))
+const shown = vi.hoisted(() => ({ banner: 'connect' }))
+vi.mock('./bottomBanner', () => ({ useBottomBanner: () => shown.banner }))
 
 let root: Root
 let host: HTMLDivElement
@@ -36,11 +38,53 @@ beforeEach(() => {
   ))
 })
 
-afterEach(() => { act(() => root.unmount()); vi.restoreAllMocks() })
+afterEach(() => { act(() => root.unmount()); vi.restoreAllMocks(); vi.useRealTimers(); shown.banner = 'connect' })
 
 describe('ConnectBar with its sheet closed', () => {
   it("doesn't read the video queue", () => {
     expect(host.querySelector('[aria-label="Playing on Laptop. Open the remote"]')).not.toBeNull()
     expect(queueApi.list).not.toHaveBeenCalled()
+  })
+})
+
+describe("ConnectBar with another device's song (#162)", () => {
+  const audio = (playing: boolean) => ({
+    item: { kind: 'song' as const, id: 's1', title: 'A song', artist: 'Someone', thumbnailUrl: '', duration: 200 },
+    position: 0, playing, speed: 1, blocked: false, updatedAt: Date.now(),
+  })
+  const laptop = (playing: boolean) => ({ id: 'laptop-01', name: 'Laptop', kind: 'computer' as const, isActive: false, audio: audio(playing) })
+  const show = (playing: boolean) => act(() => {
+    shown.banner = 'sound'
+    useModeStore.setState({ mode: 'music' })
+    useConnectStore.setState({ devices: [laptop(playing)] })
+  })
+  const button = (label: string) => host.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)
+
+  it('pauses it, shows it is working, and says when there is no answer', async () => {
+    vi.useFakeTimers()
+    const command = vi.spyOn(connectApi, 'audioCommand').mockResolvedValue({} as never)
+    show(true)
+    expect(host.textContent).toContain('A song')
+    expect(host.textContent).toContain('Playing on Laptop')
+    await act(async () => button('Pause')!.click())
+    expect(command).toHaveBeenCalledWith('laptop-01', { type: 'pause', position: undefined })
+    expect(button('Pause')!.getAttribute('aria-busy')).toBe('true')
+    await act(async () => { await vi.advanceTimersByTimeAsync(10_000) })
+    expect(host.textContent).toContain("Laptop didn't answer. Open StaveCast on it.")
+  })
+
+  it('stops working when the device reports the change', async () => {
+    vi.spyOn(connectApi, 'audioCommand').mockResolvedValue({} as never)
+    show(true)
+    await act(async () => button('Pause')!.click())
+    show(false)
+    expect(button('Play')!.getAttribute('aria-busy')).toBe('false')
+    expect(host.textContent).toContain('Paused on Laptop')
+  })
+
+  it('opens the Devices sheet on a tap', () => {
+    show(true)
+    act(() => host.querySelector<HTMLElement>('[aria-label="Playing on Laptop. Open Devices"]')!.click())
+    expect(useMusicStore.getState().connectOpen).toBe(true)
   })
 })

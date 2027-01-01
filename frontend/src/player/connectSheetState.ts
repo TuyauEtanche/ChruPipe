@@ -1,5 +1,5 @@
 /** What the Music side's Connect sheet shows (pure, for tests) */
-import type { ConnectDevice, PlaybackState } from '../connect/types'
+import type { AudioState, ConnectDevice, PlaybackState } from '../connect/types'
 
 /** "This iPhone", "This iPad" or "This device" */
 export function thisDeviceLabel(deviceName: string): string {
@@ -14,24 +14,46 @@ export interface OtherDevice {
   detail: string
   /** It is playing (or paused on) a video right now */
   hasVideo: boolean
+  /** Its song or episode, when that is what the row shows */
+  sound: AudioState | null
+  playing: boolean
 }
 
-/** Your other connected devices, the one playing a video first */
+/**
+ * Which of the two a row shows: its sound when it plays, else its video when that plays, else whichever was
+ * reported last.
+ */
+function shows(audio: AudioState | null, video: PlaybackState | null): 'audio' | 'video' | null {
+  if (audio && video) {
+    if (audio.playing) return 'audio'
+    if (video.playing) return 'video'
+    return audio.updatedAt > video.updatedAt ? 'audio' : 'video'
+  }
+  return audio ? 'audio' : video ? 'video' : null
+}
+
+/** Your other connected devices, those playing first, then those with something paused */
 export function otherDevices(
   devices: ConnectDevice[], myId: string, activeId: string | null, playback: PlaybackState | null,
 ): OtherDevice[] {
   return devices
     .filter(d => d.id !== myId)
     .map(device => {
-      const hasVideo = device.id === activeId && !!playback?.video
-      const title = playback?.video?.title || 'a video'
+      const video = device.id === activeId && playback?.video ? playback : null
+      const audio = device.audio ?? null
+      const what = shows(audio, video)
+      const playing = what === 'audio' ? audio!.playing : what === 'video' ? video!.playing : false
+      const name = what === 'audio' ? [audio!.item.title, audio!.item.artist].filter(Boolean).join(', ')
+        : video?.video?.title || 'a video'
       return {
         device,
-        hasVideo,
-        detail: hasVideo ? `${playback!.playing ? 'Playing' : 'Paused'}: ${title}` : 'Connected',
+        hasVideo: what === 'video',
+        sound: what === 'audio' ? audio : null,
+        playing,
+        detail: what ? `${playing ? 'Playing' : 'Paused'}: ${name}` : 'Connected',
       }
     })
-    .sort((a, b) => Number(b.hasVideo) - Number(a.hasVideo))
+    .sort((a, b) => Number(b.playing) - Number(a.playing) || Number(b.hasVideo || !!b.sound) - Number(a.hasVideo || !!a.sound))
 }
 
 /** The devices button lights up while another of your devices is connected */

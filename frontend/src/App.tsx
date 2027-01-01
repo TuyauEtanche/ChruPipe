@@ -45,6 +45,7 @@ import VideoConnect from './features/video/VideoConnect'
 import MusicConnect from './features/music/MusicConnect'
 import PodcastConnect from './features/podcast/PodcastConnect'
 import { addActivity } from './connect/registry'
+import { startAudioConnect } from './player/audioConnect'
 import { useMusicStore } from './player/useMusicStore'
 import ConnectBar    from './components/layout/ConnectBar'
 import Music         from './features/music/Music'
@@ -88,6 +89,7 @@ import { IS_DEV_ENV } from './version'
 setPlaybackProgress(episodeProgress)
 setConnectionLogger(musicLog)
 addActivity(() => useMusicStore.getState().playing)
+startAudioConnect()
 
 // The development copy's test pages: a production build doesn't contain them
 const DevTests = IS_DEV_ENV ? lazy(() => import('./features/devTests/DevTests')) : null

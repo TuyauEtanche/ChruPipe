@@ -26,6 +26,12 @@ data class RenameDeviceRequest(val deviceId: String, val name: String)
 @Serializable
 data class ActiveDeviceRequest(val deviceId: String)
 
+@Serializable
+data class AudioReport(val deviceId: String, val audio: AudioState? = null, val done: Long = 0)
+
+@Serializable
+data class AudioCommandRequest(val deviceId: String, val command: AudioCommand)
+
 private const val HEARTBEAT_MS = 20_000L
 
 /**
@@ -39,6 +45,8 @@ private const val HEARTBEAT_MS = 20_000L
  *   POST /connect/transfer  { deviceId, play? }
  *   POST /connect/rename    { deviceId, name }
  *   POST /connect/active    { deviceId }                  (the device is being used)
+ *   POST /connect/audio     { deviceId, audio?, done }    (its song or episode; answers with pending commands)
+ *   POST /connect/audio/command { deviceId, command }     (play, pause or seek another device's sound)
  */
 fun Route.connectRoutes() {
     route("/connect") {
@@ -98,6 +106,21 @@ fun Route.connectRoutes() {
             respondTo(PlaybackHub.transfer(call.userId, request.deviceId, request.play))
         }
 
+        post("/audio") {
+            val request = call.receive<AudioReport>()
+            if (request.audio != null && !PlaybackHub.isAudioItem(request.audio.item)) {
+                return@post call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Not a song or an episode"))
+            }
+            val answer = PlaybackHub.audioReport(call.userId, request.deviceId, request.audio, request.done)
+                ?: return@post respondTo(PlaybackHub.Result.UNKNOWN_DEVICE)
+            call.respond(answer)
+        }
+
+        post("/audio/command") {
+            val request = call.receive<AudioCommandRequest>()
+            respondTo(PlaybackHub.audioCommand(call.userId, request.deviceId, request.command))
+        }
+
         post("/rename") {
             val request = call.receive<RenameDeviceRequest>()
             respondTo(if (PlaybackHub.rename(call.userId, request.deviceId, request.name)) PlaybackHub.Result.OK else PlaybackHub.Result.UNKNOWN_DEVICE)
@@ -112,5 +135,6 @@ private suspend fun io.ktor.util.pipeline.PipelineContext<Unit, ApplicationCall>
         PlaybackHub.Result.NO_ACTIVE_DEVICE -> call.respond(HttpStatusCode.Conflict, mapOf("error" to "Nothing is playing on another device"))
         PlaybackHub.Result.NOTHING_PLAYING -> call.respond(HttpStatusCode.Conflict, mapOf("error" to "Nothing to move: no video is playing"))
         PlaybackHub.Result.BAD_COMMAND -> call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Unknown command"))
+        PlaybackHub.Result.NO_AUDIO -> call.respond(HttpStatusCode.Conflict, mapOf("error" to "No song or episode on that device"))
     }
 }

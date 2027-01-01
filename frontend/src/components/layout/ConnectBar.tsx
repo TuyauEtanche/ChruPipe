@@ -2,7 +2,8 @@
  * Connection bar at the bottom of the app (like Spotify's), shown whenever
  * two or more of your devices are connected: "Playing on Chrome on Windows"
  * (tap for the full remote), "Connected to …", "Playing on this device" or
- * "2 devices connected" (tap to pick a device). See selectBarMode.
+ * "2 devices connected" (tap to pick a device). See selectBarMode. A song or
+ * episode on another device has its own bar (SoundBar), on both sides.
  */
 import { useState } from 'react'
 import { useLocation } from 'react-router-dom'
@@ -16,6 +17,7 @@ import BlockedNotice from '../../connect/BlockedNotice'
 import QueuePanel from '../../features/video/queue/QueuePanel'
 import { useRemoteNext } from '../../features/video/queue/queue'
 import { useBottomBanner } from './bottomBanner'
+import SoundBar from './SoundBar'
 import DevicePicker, { DeviceIcon } from '../../connect/DevicePicker'
 import BottomSheet from '../ui/BottomSheet'
 
@@ -54,6 +56,7 @@ export default function ConnectBar() {
   )
 
   function bar() {
+    if (banner === 'sound') return <SoundBar clear={clear} />
     if (!mode) return null
     const video = playback?.video
 

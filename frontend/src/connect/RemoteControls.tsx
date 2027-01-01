@@ -1,25 +1,15 @@
 /** Controls for the video playing on another device */
-import { useEffect, useState } from 'react'
 import { Pause, Play, RotateCcw, RotateCw, SkipForward, Subtitles, Volume2, VolumeX } from 'lucide-react'
 import clsx from 'clsx'
 import { connectApi } from '../api/client'
 import { useConnectStore } from './useConnectStore'
-import { clockTime, livePosition, skipTo } from './position'
+import { livePosition, skipTo } from './position'
+import SeekBar from './SeekBar'
+import { useTicker } from './useTicker'
 import type { ConnectCommand } from './types'
 
 function send(command: ConnectCommand) {
   connectApi.command(command).catch(() => { /* the device went away: the bar updates */ })
-}
-
-/** Re-render twice a second while something plays, for the live progress bar */
-function useTicker(active: boolean) {
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    if (!active) return
-    const timer = setInterval(() => setNow(Date.now()), 500)
-    return () => clearInterval(timer)
-  }, [active])
-  return active ? Date.now() : now
 }
 
 export interface RemoteNext {
@@ -31,35 +21,15 @@ export default function RemoteControls({ compact = false, next }: { compact?: bo
   const playback = useConnectStore(s => s.playback)
   const serverOffset = useConnectStore(s => s.serverOffset)
   const now = useTicker(Boolean(playback?.playing))
-  const [dragging, setDragging] = useState<number | null>(null)
   if (!playback?.video) return null
 
   const duration = playback.video.duration ?? 0
-  const position = dragging ?? livePosition(playback, now, serverOffset)
+  const position = livePosition(playback, now, serverOffset)
   const playing = playback.playing
 
   return (
     <div className="space-y-3">
-      {duration > 0 && (
-        <div>
-          <input
-            type="range"
-            aria-label="Position"
-            min={0}
-            max={duration}
-            step={1}
-            value={Math.min(position, duration)}
-            onChange={e => setDragging(Number(e.target.value))}
-            onPointerUp={() => { if (dragging != null) { send({ type: 'seek', position: dragging }); setDragging(null) } }}
-            onKeyUp={() => { if (dragging != null) { send({ type: 'seek', position: dragging }); setDragging(null) } }}
-            className="w-full accent-red-600"
-          />
-          <div className="flex justify-between text-[11px] text-neutral-400 font-mono">
-            <span>{clockTime(position)}</span>
-            <span>{clockTime(duration)}</span>
-          </div>
-        </div>
-      )}
+      {duration > 0 && <SeekBar position={position} duration={duration} onSeek={to => send({ type: 'seek', position: to })} />}
 
       <div className="flex items-center justify-center gap-6">
         <button aria-label="Back 10 seconds" onClick={() => send({ type: 'seek', position: skipTo(position, -10, duration) })}
