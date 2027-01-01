@@ -1,4 +1,4 @@
-import type { Chapter } from '../../../types'
+import type { Chapter } from '../../types'
 
 /** The chapter playing at [seconds] (chapters sorted by start), or null */
 export function chapterAt(chapters: Chapter[] | undefined, seconds: number): Chapter | null {

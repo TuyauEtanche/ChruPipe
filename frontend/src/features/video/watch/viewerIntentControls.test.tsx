@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, createRef } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { onViewerIntent } from '../../../utils/viewerIntent'
-import PlayerControls from './PlayerControls'
+import PlayerControls from '../../../player/video/PlayerControls'
 import SponsorBlockTrack from './SponsorBlockTrack'
 
 let root: Root

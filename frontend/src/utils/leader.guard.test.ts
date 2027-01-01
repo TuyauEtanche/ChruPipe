@@ -10,7 +10,7 @@ const MUTES = /\.muted\s*=(?!=)/
 /** Players that stay out of it: the episode's muted picture and the dev test page */
 const OUTSIDE = new Set(['utils/leader.ts', 'player/EpisodeVideo.tsx', 'features/devTests/LockSoundTest.tsx'])
 /** Where the viewer's own mute is set */
-const VIEWER_MUTE = new Set(['features/video/watch/PlayerControls.tsx', 'connect/TapForSound.tsx', 'connect/usePlayerBridge.ts', 'connect/playOrMute.ts'])
+const VIEWER_MUTE = new Set(['player/video/PlayerControls.tsx', 'connect/TapForSound.tsx', 'connect/usePlayerBridge.ts', 'connect/playOrMute.ts'])
 
 describe('players are driven from one place', () => {
   it('has no play(), pause(), page state or mute outside utils/leader.ts', () => {

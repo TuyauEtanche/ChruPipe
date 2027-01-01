@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
  * every other direct call has to be one of the app's or the phone's own, listed here.
  */
 const sources = import.meta.glob<string>([
-  '../features/video/watch/PlayerControls.tsx', '../features/video/watch/SponsorBlockTrack.tsx',
+  '../player/video/PlayerControls.tsx', '../features/video/watch/SponsorBlockTrack.tsx',
   '../features/video/watch/Watch.tsx', '../player/lockScreen.ts', '../connect/usePlayerBridge.ts',
 ], { query: '?raw', import: 'default', eager: true })
 

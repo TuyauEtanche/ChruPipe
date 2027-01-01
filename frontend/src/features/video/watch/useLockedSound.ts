@@ -11,7 +11,7 @@ import { mutedByApp, silence, startPlaying, stopPlaying } from '../../../utils/l
 import { forgetPause, wasPausedOnPurpose } from '../../../utils/pauseOnPurpose'
 import { lockedSound } from './lockedSound'
 import { findSoundPlaylist } from './soundPlaylist'
-import { isFloating } from './usePictureInPicture'
+import { isFloating } from '../../../player/video/usePictureInPicture'
 import type { StreamModel } from '../../../types'
 
 /** The phone's pause and the page becoming hidden come in either order, at most this far apart */

@@ -3,7 +3,7 @@ import { createRef } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import PlayerControls, { timeReadout } from './PlayerControls'
-import watchPage from './Watch.tsx?raw'
+import watchPage from '../../features/video/watch/Watch.tsx?raw'
 
 /** The controls as first drawn, before the <video> has reported anything */
 const render = (live?: boolean) => renderToStaticMarkup(

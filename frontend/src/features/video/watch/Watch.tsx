@@ -29,15 +29,15 @@ import {
 import { useSponsorBlock } from './useSponsorBlock'
 import VideoCard from '../../../components/video/VideoCard'
 import { useHiddenIds, withoutHidden } from '../../../videoMenu/hiddenVideos'
-import SponsorBlockTrack from './SponsorBlockTrack'
-import PlayerControls from './PlayerControls'
+import SponsorBlockTrack, { sponsorMarks } from './SponsorBlockTrack'
+import PlayerControls from '../../../player/video/PlayerControls'
 import { SaveVideoButton } from '../../../offline/SaveButtons'
 import { useAuth } from '../../../components/auth/AuthGate'
 import { videoUnavailableReason } from '../../../api/client'
 import { useWatchProgress } from '../../../hooks/useWatchProgress'
-import { isFloating, usePictureInPicture } from './usePictureInPicture'
-import { useRotateFullscreen } from './useRotateFullscreen'
-import { useAnimatedFullscreen } from './useAnimatedFullscreen'
+import { isFloating, usePictureInPicture } from '../../../player/video/usePictureInPicture'
+import { useRotateFullscreen } from '../../../player/video/useRotateFullscreen'
+import { useAnimatedFullscreen } from '../../../player/video/useAnimatedFullscreen'
 import { startSecondsParam } from '../../podcast/podcast'
 import { useConnectStore } from '../../../connect/useConnectStore'
 import RemotePlayerCard from '../../../connect/RemotePlayerCard'
@@ -433,7 +433,7 @@ export default function Watch() {
               shellRef={playerShellRef}
               fullscreen={playerFullscreen}
               onFullscreenChange={setPlayerFullscreen}
-              segments={sponsorBlockEnabled && isYoutube ? segments : []}
+              segments={sponsorBlockEnabled && isYoutube ? sponsorMarks(segments) : []}
               captions={stream.subtitles.length > 0
                 ? { on: subtitlesEnabled, toggle: () => setSubtitlesEnabled(!subtitlesEnabled) }
                 : undefined}

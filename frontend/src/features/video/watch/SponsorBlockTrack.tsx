@@ -39,6 +39,11 @@ const SHORT_NAMES: Record<SponsorCategory, string> = {
   filler:         'filler',
 }
 
+/** The segments as PlayerControls draws them on the progress bar */
+export const sponsorMarks = (segments: SponsorSegment[]) => segments.map(s => (
+  { id: s.UUID, label: s.category, startTime: s.startTime, endTime: s.endTime, color: SPONSOR_COLORS[s.category] }
+))
+
 /** How long before a segment the "Skipping in…" notice appears */
 const WARN_SECONDS = 3
 /** How long the "Skipped" notice stays up */

@@ -6,6 +6,11 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.93.2 — 2027-01-01
+
+- Nothing changes in use: the video player's controls, fullscreen and picture in
+  picture moved to their own folder, ready for the Movies player (#328).
+
 ## 2.93.1 — 2027-01-01
 
 - Privacy: the logs no longer hold what you search for or play. The web server's
