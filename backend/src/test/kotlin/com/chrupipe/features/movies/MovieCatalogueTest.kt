@@ -40,7 +40,7 @@ class MovieCatalogueTest {
         """{"name":"$name","url":"https://video.example.com/$file"}"""
 
     @Test
-    fun `Home has the free films first, then the lists the admin put there`() = reachingFakeAddons {
+    fun `Home has the free films and shows first, then the lists the admin put there`() = reachingFakeAddons {
         FakeAddon().use { addon ->
             addon.on("catalog/movie/top.json", """{"metas":[
                 {"id":"$GENERAL","type":"movie","name":"The General","poster":"https://img.example.com/g.jpg"},
@@ -57,12 +57,12 @@ class MovieCatalogueTest {
                 owner.enableMovies()
                 val id = owner.added(addon)
                 fun rows(json: JsonElement) = json.jsonArray.map { it.jsonObject["list"]!!.jsonPrimitive.content }
-                assertEquals(listOf("classic", "open"), rows(owner.ok("/movies/rows")))
+                assertEquals(listOf("classic", "open", "shows"), rows(owner.ok("/movies/rows")))
                 assertEquals(HttpStatusCode.NotFound, owner.get("/movies/rows/$id/movie/top").status)
 
                 // A list that needs a search word can't be put on Home
                 owner.change(id, """{"homeLists":[{"type":"movie","id":"top"},{"type":"movie","id":"find"}]}""")
-                assertEquals(listOf("classic", "open", "top"), rows(owner.ok("/movies/rows")))
+                assertEquals(listOf("classic", "open", "shows", "top"), rows(owner.ok("/movies/rows")))
 
                 val page = owner.ok("/movies/rows/$id/movie/top")
                 assertEquals(listOf(GENERAL, "x1", "x2"), page.strings("titles", "id"))
@@ -80,6 +80,7 @@ class MovieCatalogueTest {
                 val general = classics.jsonObject["titles"]!!.jsonArray.first { it.jsonObject["id"]!!.jsonPrimitive.content == GENERAL }
                 assertEquals("https://img.example.com/g.jpg", general.jsonObject["poster"]!!.jsonPrimitive.content)
                 assertContains(owner.ok("/movies/rows/0/movie/open").strings("titles", "id"), "tt1727587")
+                assertEquals(listOf("tt0046642", "tt1748166"), owner.ok("/movies/rows/0/series/shows").strings("titles", "id"))
             }
         }
     }
@@ -102,6 +103,8 @@ class MovieCatalogueTest {
                 assertEquals("The General", film["name"]!!.jsonPrimitive.content)
                 assertContains(film["free"]!!.jsonObject["why"]!!.jsonPrimitive.content, "Public domain")
                 assertEquals(HttpStatusCode.NotFound, owner.get("/movies/title/movie/$PAID").status)
+                val pioneer = owner.ok("/movies/title/series/tt1748166")
+                assertEquals((1..6).map { "tt1748166:1:$it" }, pioneer.strings("episodes", "id"))
             }
         }
     }
@@ -144,6 +147,37 @@ class MovieCatalogueTest {
 
                 owner.change(id, """{"enabled":false}""")
                 assertEquals(0, owner.ok("/movies/sources/movie/$GENERAL").jsonObject["sources"]!!.jsonArray.size)
+            }
+        }
+    }
+
+    @Test
+    fun `only a show's free episodes are asked about, and another episode's file goes last`() = reachingFakeAddons {
+        FakeAddon().use { addon ->
+            val show = "tt0046642"
+            addon.streams("series", "$show:1:11",
+                direct("Wrong", "Sherlock.Holmes.12.1080p.mp4"), direct("Right", "Sherlock.Holmes.11.mp4"))
+            addon.on("meta/series/tt2.json", """{"meta":{"name":"Long Show","videos":[
+                {"id":"tt2:1:1","season":1,"episode":1},{"id":"tt2:2:1","season":2,"episode":1}]}}""")
+            addon.streams("series", "tt2:2:1",
+                direct("Wrong season", "Long.Show.S01E01.mp4"), direct("No season", "Long.Show.1.mp4"),
+                direct("Right", "Long.Show.S02E01.mp4"))
+            withApi {
+                val (owner, _) = ownerAndKid()
+                owner.enableMovies()
+                val id = owner.added(addon)
+                val free = owner.ok("/movies/sources/series/$show:1:11")
+                assertEquals(listOf("Right", "Wrong"), free.strings("sources", "label"))
+                assertEquals(listOf("false", "true"), free.strings("sources", "other"))
+
+                // Past the free episodes, another season, and another show: not asked
+                for (other in listOf("$show:1:40", "$show:2:1", "tt2:2:1")) owner.ok("/movies/sources/series/$other")
+                assertEquals(listOf("stream/series/$show%3A1%3A11.json"), addon.asked.filter { it.startsWith("stream/") })
+
+                owner.change(id, """{"freeOnly":false}""")
+                val long = owner.ok("/movies/sources/series/tt2:2:1")
+                assertEquals(listOf("Right", "Wrong season", "No season"), long.strings("sources", "label"))
+                assertEquals(listOf("false", "true", "true"), long.strings("sources", "other"))
             }
         }
     }

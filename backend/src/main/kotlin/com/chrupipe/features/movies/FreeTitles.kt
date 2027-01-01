@@ -1,31 +1,44 @@
 package com.chrupipe.features.movies
 
 /**
- * Films that are free to watch, by their IMDb id. Add-ons are asked for sources of these alone unless the admin
- * says otherwise: a link on a public archive doesn't prove that a film is free. "Public domain" here is about the
- * United States. Each entry says why, with a page that says so; check both before adding one.
+ * Films and shows that are free to watch, by their IMDb id. Add-ons are asked for sources of these alone unless the
+ * admin says otherwise: a link on a public archive doesn't prove that a film is free. "Public domain" here is about
+ * the United States. Each entry says why, with a page that says so; check both before adding one.
  */
-internal object FreeFilms {
-    enum class Row(val id: String, val title: String) {
-        CLASSIC("classic", "Classic films"),
-        OPEN("open", "Open films"),
+internal object FreeTitles {
+    enum class Row(val id: String, val title: String, val type: String) {
+        CLASSIC("classic", "Classic films", "movie"),
+        OPEN("open", "Open films", "movie"),
+        SHOWS("shows", "Shows", "series"),
     }
 
-    class Film(val id: String, val title: String, val year: Int, val minutes: Int, val row: Row, val why: String, val link: String)
+    /**
+     * [minutes] is the length of the film, or of one episode. [episodes] lists a show's free episodes by season,
+     * since often only some are; it is empty for a film.
+     */
+    class Title(
+        val id: String, val title: String, val year: Int, val minutes: Int, val row: Row, val why: String,
+        val link: String, val episodes: Map<Int, Set<Int>> = emptyMap(),
+    ) {
+        val type: String get() = row.type
+    }
 
     private const val BY_AGE = "Public domain in the United States: published before 1932"
     private const val BY_AGE_LINK = "https://en.wikipedia.org/wiki/Public_domain_in_the_United_States"
 
     private fun old(id: String, title: String, year: Int, minutes: Int) =
-        Film(id, title, year, minutes, Row.CLASSIC, BY_AGE, BY_AGE_LINK)
+        Title(id, title, year, minutes, Row.CLASSIC, BY_AGE, BY_AGE_LINK)
 
     private fun lapsed(id: String, title: String, year: Int, minutes: Int, why: String, page: String) =
-        Film(id, title, year, minutes, Row.CLASSIC, "Public domain in the United States: $why", "https://en.wikipedia.org/wiki/$page")
+        Title(id, title, year, minutes, Row.CLASSIC, "Public domain in the United States: $why", "https://en.wikipedia.org/wiki/$page")
+
+    private fun show(id: String, title: String, year: Int, minutes: Int, episodes: Int, why: String, link: String) =
+        Title(id, title, year, minutes, Row.SHOWS, why, link, mapOf(1 to (1..episodes).toSet()))
 
     private fun open(id: String, title: String, year: Int, minutes: Int, licence: String, link: String) =
-        Film(id, title, year, minutes, Row.OPEN, licence, link)
+        Title(id, title, year, minutes, Row.OPEN, licence, link)
 
-    val all: List<Film> = listOf(
+    val all: List<Title> = listOf(
         lapsed("tt0063350", "Night of the Living Dead", 1968, 96, "released without a copyright notice",
             "Night_of_the_Living_Dead"),
         lapsed("tt0032599", "His Girl Friday", 1940, 92, "copyright not renewed", "His_Girl_Friday"),
@@ -61,9 +74,29 @@ internal object FreeFilms {
             "https://orange.blender.org/blog/creative-commons-license-2"),
         open("tt1172203", "Sita Sings the Blues", 2008, 82, "CC0: given to the public domain by its author",
             "https://en.wikipedia.org/wiki/Sita_Sings_the_Blues"),
+        show("tt0046642", "Sherlock Holmes", 1954, 27, 39, "Public domain in the United States: marked so on archive.org",
+            "https://archive.org/details/SherlockHolmes1954"),
+        show("tt1748166", "Pioneer One", 2010, 35, 6, "Creative Commons Attribution-NonCommercial-ShareAlike",
+            "https://en.wikipedia.org/wiki/Pioneer_One"),
     )
 
     private val byId = all.associateBy { it.id }
+    private val EPISODE = Regex("^(tt\\d+):(\\d+):(\\d+)$")
 
-    fun find(type: String, id: String): Film? = if (type == "movie") byId[id] else null
+    /** An episode's show, season and number, from an id such as `tt123:1:2` */
+    fun episodeOf(videoId: String): Triple<String, Int, Int>? {
+        val match = EPISODE.matchEntire(videoId) ?: return null
+        val (id, season, episode) = match.destructured
+        return Triple(id, season.toIntOrNull() ?: return null, episode.toIntOrNull() ?: return null)
+    }
+
+    /** The film or show with this id */
+    fun find(type: String, id: String): Title? = byId[id]?.takeIf { it.type == type }
+
+    /** The film or show, when [videoId] is a free thing to play: the film, or one of the show's free episodes */
+    fun playable(type: String, videoId: String): Title? {
+        if (type == "movie") return find(type, videoId)
+        val (id, season, episode) = episodeOf(videoId) ?: return null
+        return find(type, id)?.takeIf { episode in it.episodes[season].orEmpty() }
+    }
 }

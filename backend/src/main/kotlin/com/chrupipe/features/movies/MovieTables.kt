@@ -12,7 +12,7 @@ object MovieAddonsTable : Table("movie_addons") {
     val manifest = text("manifest")
     val position = integer("position")
     val enabled = bool("enabled").default(true)
-    /** Asked for sources only for the films in [FreeFilms] */
+    /** Asked for sources only for the titles in [FreeTitles] */
     val freeOnly = bool("free_only").default(true)
     /** The lists the admin put on Home, as JSON; none at first, since most lists hold films that can't be played */
     val homeLists = text("home_lists").default("[]")

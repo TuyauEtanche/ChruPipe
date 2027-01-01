@@ -34,7 +34,8 @@ class FakeAddon(manifest: String = fullManifest()) : AutoCloseable {
         server.createContext("/") { exchange ->
             val path = exchange.requestURI.rawPath.removePrefix("/$KEY/")
             asked += path
-            val answer = answers[path] ?: Answer("{}", 404)
+            // Colons arrive encoded
+            val answer = answers[path] ?: answers[path.replace("%3A", ":")] ?: Answer("{}", 404)
             runCatching {
                 if (answer.delayMs > 0) Thread.sleep(answer.delayMs)
                 answer.location?.let { exchange.responseHeaders.add("Location", it) }

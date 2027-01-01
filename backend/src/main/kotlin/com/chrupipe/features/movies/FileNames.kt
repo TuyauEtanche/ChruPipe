@@ -11,6 +11,34 @@ internal object FileNames {
         Normalizer.normalize(text, Normalizer.Form.NFKD).replace(Regex("\\p{M}+"), "")
             .lowercase().split(Regex("[^\\p{L}\\p{Nd}]+")).filter { it.isNotEmpty() }
 
+    /** "S01E02", "1x02", "Season 1 Episode 2", or just "Episode 2" */
+    private val NUMBERED = listOf(
+        Regex("(?<![a-z0-9])s(\\d{1,2})[ ._-]*e(\\d{1,3})(?!\\d)"),
+        Regex("(?<![a-z0-9])(\\d{1,2})x(\\d{2,3})(?![a-z0-9])"),
+        Regex("season[ ._-]*(\\d{1,2})[ ._-]*episode[ ._-]*(\\d{1,3})"),
+    )
+    private val EPISODE_ONLY = Regex("(?<![a-z])(?:episode|ep)[ ._-]*(\\d{1,3})(?!\\d)")
+    /** Numbers that are a picture size or a codec, not an episode */
+    private val NOT_EPISODES = setOf(264, 265, 480, 576, 720, 1080, 2160)
+
+    /**
+     * False when the number in an episode file's name is another episode's. A name with no season is fine for a
+     * show with one season; a name with no number says nothing.
+     */
+    fun isEpisode(file: String, title: String, season: Int, episode: Int, seasons: Int): Boolean {
+        val name = file.lowercase()
+        for (form in NUMBERED) {
+            val match = form.find(name) ?: continue
+            return match.groupValues[1].toInt() == season && match.groupValues[2].toInt() == episode
+        }
+        val titleWords = words(title).toSet()
+        val number = EPISODE_ONLY.find(name)?.groupValues?.get(1)?.toInt()
+            ?: words(file).asSequence().filter { it !in titleWords && it.length <= 3 }
+                .mapNotNull { it.toIntOrNull() }.firstOrNull { it !in NOT_EPISODES }
+            ?: return true
+        return number == episode && seasons <= 1
+    }
+
     /** False when [file] names none of the title's main words, or only another year than [year] */
     fun fits(file: String, title: String, year: Int?): Boolean {
         val titleWords = words(title)

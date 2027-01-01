@@ -20,7 +20,6 @@ internal object MovieService {
     const val FREE = 0
     const val FREE_DETAILS_WAIT_MS = 4_000L
     var freeDetailsWaitMs = FREE_DETAILS_WAIT_MS
-    private val EPISODE = Regex("^(tt\\d+):\\d+:\\d+$")
 
     val cache = MovieCache()
 
@@ -46,20 +45,20 @@ internal object MovieService {
             value
         }
 
-    /** The free films first, then the lists the admin put on Home */
+    /** The free films and shows first, then the lists the admin put on Home */
     fun rows(): List<MovieRow> =
-        FreeFilms.Row.entries.map { MovieRow(FREE, "StaveCast", "movie", it.id, it.title) } +
+        FreeTitles.Row.entries.map { MovieRow(FREE, "StaveCast", it.type, it.id, it.title) } +
             AddonRepository.enabled().flatMap { addon ->
                 addon.manifest.lists.filter { it.home && ListRef(it.type, it.id) in addon.homeLists }
                     .map { MovieRow(addon.id, addon.name, it.type, it.id, it.name) }
             }
 
-    /** A row of free films, with the add-ons' pictures for those that arrive in time */
-    private suspend fun freeTitles(row: FreeFilms.Row): MovieTitles = coroutineScope {
-        MovieTitles(FreeFilms.all.filter { it.row == row }.map { film ->
+    /** A row of free titles, with the add-ons' pictures for those that arrive in time */
+    private suspend fun freeTitles(row: FreeTitles.Row): MovieTitles = coroutineScope {
+        MovieTitles(FreeTitles.all.filter { it.row == row }.map { title ->
             async {
-                val known = withTimeoutOrNull(freeDetailsWaitMs) { fromAddons("movie", film.id) }
-                MovieTitle(film.id, "movie", film.title, known?.poster, film.year.toString())
+                val known = withTimeoutOrNull(freeDetailsWaitMs) { fromAddons(title.type, title.id) }
+                MovieTitle(title.id, title.type, title.title, known?.poster, title.year.toString())
             }
         }.awaitAll())
     }
@@ -92,7 +91,7 @@ internal object MovieService {
 
     suspend fun list(addonId: Int, type: String, listId: String, skip: Int): ListAnswer {
         if (addonId == FREE) {
-            val row = FreeFilms.Row.entries.firstOrNull { type == "movie" && it.id == listId } ?: return ListAnswer.NoSuchList
+            val row = FreeTitles.Row.entries.firstOrNull { it.type == type && it.id == listId } ?: return ListAnswer.NoSuchList
             return ListAnswer.Titles(if (skip > 0) MovieTitles(emptyList()) else freeTitles(row))
         }
         val addon = AddonRepository.enabled().firstOrNull { it.id == addonId } ?: return ListAnswer.NoSuchList
@@ -116,13 +115,16 @@ internal object MovieService {
         )
     }
 
-    /** What the add-ons say, or for a free film the list's own title and year when none answers */
+    /** What the add-ons say, or for a free title the list's own title and year when none answers */
     suspend fun details(type: String, id: String): MovieDetails? {
         val known = fromAddons(type, id)
-        val film = FreeFilms.find(type, id) ?: return known
-        val note = FreeNote(film.why, film.link)
+        val title = FreeTitles.find(type, id) ?: return known
+        val note = FreeNote(title.why, title.link)
         return known?.copy(free = note) ?: MovieDetails(
-            id, type, film.title, releaseInfo = film.year.toString(), runtime = "${film.minutes} min", free = note,
+            id, type, title.title, releaseInfo = title.year.toString(), runtime = "${title.minutes} min", free = note,
+            episodes = title.episodes.flatMap { (season, numbers) ->
+                numbers.map { MovieEpisode("$id:$season:$it", season, it) }
+            },
         )
     }
 
@@ -170,19 +172,26 @@ internal object MovieService {
         )
     }
 
-    /** The title and year to check file names against */
-    private class Expected(val title: String, val year: Int?)
+    /** What a file's name is checked against */
+    private class Expected(val title: String, val year: Int?, val episode: Triple<String, Int, Int>?, val seasons: Int) {
+        fun isNamedBy(file: String): Boolean = FileNames.fits(file, title, year) &&
+            (episode == null || FileNames.isEpisode(file, title, episode.second, episode.third, seasons))
+    }
 
     private suspend fun expected(type: String, videoId: String): Expected? {
-        FreeFilms.find(type, videoId)?.let { return Expected(it.title, it.year) }
         // An episode's files are named after the show, and carry any year
-        val id = if (type == "series") EPISODE.matchEntire(videoId)?.groupValues?.get(1) ?: return null else videoId
+        val episode = if (type == "series") FreeTitles.episodeOf(videoId) ?: return null else null
+        val id = episode?.first ?: videoId
+        FreeTitles.find(type, id)?.let {
+            return Expected(it.title, it.year.takeIf { episode == null }, episode, it.episodes.size)
+        }
         val known = fromAddons(type, id) ?: return null
-        return Expected(known.name, if (type == "movie") known.releaseInfo?.take(4)?.toIntOrNull() else null)
+        val year = if (episode == null) known.releaseInfo?.take(4)?.toIntOrNull() else null
+        return Expected(known.name, year, episode, known.episodes.map { it.season }.filter { it > 0 }.distinct().size)
     }
 
     suspend fun sources(type: String, videoId: String): MovieSources = coroutineScope {
-        val free = FreeFilms.find(type, videoId) != null
+        val free = FreeTitles.playable(type, videoId) != null
         val wanted = async { expected(type, videoId) }
         val answers = AddonRepository.enabled()
             .filter { (free || !it.freeOnly) && it.manifest.offers("stream", type, videoId) }.map { addon ->
@@ -201,10 +210,10 @@ internal object MovieService {
         val found = answers.filterNotNull().flatten()
         val playable = found.filter { it.found is SourceRules.Playable }
             .distinctBy { (it.found as SourceRules.Playable).address }
-        val title = if (playable.isEmpty()) null.also { wanted.cancel() } else wanted.await()
+        val named = if (playable.isEmpty()) null.also { wanted.cancel() } else wanted.await()
         val other = { offered: Offered ->
             val file = (offered.found as SourceRules.Playable).file
-            title != null && file != null && !FileNames.fits(file, title.title, title.year)
+            named != null && file != null && !named.isNamedBy(file)
         }
         MovieSources(
             sources = SourceRules.order(playable, other) { it.found as SourceRules.Playable }.take(SourceRules.MAX_SOURCES).map {
