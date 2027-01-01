@@ -9,7 +9,7 @@ export const MAX_ROUND_TRIP_MS = 5_000
 
 interface Sample { offset: number; roundTrip: number }
 
-export function createServerClock(localNow: () => number = Date.now) {
+export function createServerClock(localNow: () => number = () => Date.now()) {
   let samples: Sample[] = []
   /** The page was hidden since these were taken: the next one replaces them. Until then they stay in use */
   let stale = false

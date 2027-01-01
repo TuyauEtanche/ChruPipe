@@ -6,6 +6,14 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.91.0 — 2027-01-01
+
+- New: **Watch together** (#323). Press it under a YouTube video to start a
+  watch party. Everyone with a profile on the server sees an invite, and play,
+  pause, seek and speed are then the same for all. Locking the phone or taking
+  a call only takes that device out until it comes back. Live videos and other
+  services can't be watched together yet.
+
 ## 2.90.0 — 2027-01-01
 
 - Groundwork for watching YouTube videos together (#323): the app can keep a

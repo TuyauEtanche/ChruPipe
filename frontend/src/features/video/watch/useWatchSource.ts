@@ -62,6 +62,8 @@ interface Options {
   leadingRef: RefObject<boolean>
   /** Paused from the lock screen: a source that only arrives after the return stays paused too */
   stayPausedRef: MutableRefObject<boolean>
+  /** The speed is a watch party's: the viewer's own is neither set nor saved */
+  sharedSpeed?: boolean
 }
 
 /** A play() the browser turned down. One cut short by the next source is not news. */
@@ -85,7 +87,7 @@ function playAddress(video: HTMLVideoElement, url: string, start: boolean, conte
   }
 }
 
-export function useWatchSource({ videoRef, stream, contentKey, reloadNonce, showRemote, movedAway, heldPaused, leadingRef, stayPausedRef }: Options) {
+export function useWatchSource({ videoRef, stream, contentKey, reloadNonce, showRemote, movedAway, heldPaused, leadingRef, stayPausedRef, sharedSpeed = false }: Options) {
   const {
     volume, setVolume,
     playbackRate, setPlaybackRate,
@@ -470,10 +472,11 @@ export function useWatchSource({ videoRef, stream, contentKey, reloadNonce, show
   useEffect(() => {
     if (!videoRef.current) return
     videoRef.current.volume = volume
+    if (sharedSpeed) return
     // A new source goes back to the default speed, so that has to be the chosen one too
     videoRef.current.defaultPlaybackRate = playbackRate
     videoRef.current.playbackRate = playbackRate
-  }, [videoElementKey, volume, playbackRate])
+  }, [videoElementKey, volume, playbackRate, sharedSpeed])
 
   // ─────────────────────────────────────────────────────────
   // Volume + playback rate change handlers (persist to store)
@@ -483,7 +486,7 @@ export function useWatchSource({ videoRef, stream, contentKey, reloadNonce, show
   }
 
   const handleRateChange = () => {
-    if (videoRef.current) setPlaybackRate(videoRef.current.playbackRate)
+    if (videoRef.current && !sharedSpeed) setPlaybackRate(videoRef.current.playbackRate)
   }
 
   // The sound in the same language as the audio track playing in video mode, if we know it

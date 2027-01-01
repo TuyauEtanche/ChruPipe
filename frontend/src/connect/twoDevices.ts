@@ -23,19 +23,21 @@ interface Seen {
   connected: boolean
   devices: ConnectDevice[]
   deviceId: string
+  /** Devices of this profile in the same watch party: they are meant to play at once */
+  partyDevices?: string[]
 }
 
 /** The other devices that play, the latest first */
 export function othersPlaying(s: Seen): ConnectDevice[] {
   if (!s.enabled || !s.connected) return []
   return s.devices
-    .filter(d => d.id !== s.deviceId && playingOn(d))
+    .filter(d => d.id !== s.deviceId && !s.partyDevices?.includes(d.id) && playingOn(d))
     .sort((a, b) => playingOn(b)!.updatedAt - playingOn(a)!.updatedAt)
 }
 
 /** How many devices play, this one included */
 export function devicesPlaying(s: Seen): number {
-  return s.enabled && s.connected ? s.devices.filter(d => playingOn(d)).length : 0
+  return s.enabled && s.connected ? s.devices.filter(d => playingOn(d) && (d.id === s.deviceId || !s.partyDevices?.includes(d.id))).length : 0
 }
 
 /** Two must have played this long: a move has both playing for a moment */

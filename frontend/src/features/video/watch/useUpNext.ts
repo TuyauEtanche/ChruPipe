@@ -38,11 +38,15 @@ interface Options {
   hiddenIds: ReadonlySet<string>
   /** YouTube won't give this video out (not a timeout or a refused request) */
   unavailable: boolean
+  /** In a watch party nothing follows by itself */
+  off?: boolean
 }
 
 export function useUpNext({
-  videoRef, videoElementKey, stream, contentKey, listId, listIndex, listResume, hiddenIds, unavailable,
+  videoRef, videoElementKey, stream, contentKey, listId, listIndex, listResume, hiddenIds, unavailable, off = false,
 }: Options) {
+  const offRef = useRef(off)
+  offRef.current = off
   const navigate = useNavigate()
   const suggested = (useLocation().state as { suggested?: Suggested } | null)?.suggested
   const { data: queue = [] } = useQueue()
@@ -91,7 +95,7 @@ export function useUpNext({
         ? playlistWatchPath(next.video, listId, playlistPosition(loadContext(listId), contentKey, listIndex, listResume), true)
         : suggestionPath(next.video))
   }, [navigate])
-  useEffect(() => { setUpNext(null) }, [contentKey])
+  useEffect(() => { setUpNext(null) }, [contentKey, off])
   // Hidden while it was counting down: don't play it. What was queued or is in a playlist still plays.
   useEffect(() => {
     if (upNext && !upNext.fromQueue && upNext.playlistIndex == null && hiddenIds.has(upNext.video.videoId)) setUpNext(null)
@@ -100,7 +104,7 @@ export function useUpNext({
     const video = videoRef.current
     if (!video) return
     const onEnded = () => {
-      if (upNextInputs.current.stream) setUpNext(pickNext())
+      if (upNextInputs.current.stream && !offRef.current) setUpNext(pickNext())
     }
     const onTime = () => setPlayheadSecond(Math.floor(video.currentTime))
     // Playing again dismisses "Up next"; seeking back alone does not

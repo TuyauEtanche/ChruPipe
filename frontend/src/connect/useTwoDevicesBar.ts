@@ -13,10 +13,11 @@ export function useTwoDevicesBar(): { others: ConnectDevice[]; notNow: () => voi
   const connected = useConnectStore(s => s.connected)
   const devices = useConnectStore(s => s.devices)
   const deviceId = useConnectStore(s => s.deviceId)
+  const partyDevices = useConnectStore(s => s.partyDevices)
   const unset = syncedValues.useSyncedValue('playback.together') === null
   const bar = useBarStore()
   const [tick, setTick] = useState(0)
-  const others = othersPlaying({ enabled, connected, devices, deviceId })
+  const others = othersPlaying({ enabled, connected, devices, deviceId, partyDevices })
   const mine = devices.find(d => d.id === deviceId)
   const herePlays = connected && !!mine && !!playingOn(mine)
   const ids = others.map(d => d.id)

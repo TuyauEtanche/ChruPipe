@@ -19,8 +19,6 @@ const ALLOWED: Record<string, string[]> = {
   ],
   // A video loaded or handed over from another device, and a pause because something else started
   'usePlayerBridge.ts': [
-    'startPlaying(element).catch((error: unknown) => {',
-    'startPlaying(element)',
     'element.currentTime = target',
     'if (command.play === false) stopPlaying(element, { meant: true })',
     'if (command.by) stopPlaying(element, { meant: true })',

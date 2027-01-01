@@ -1,0 +1,302 @@
+// @vitest-environment jsdom
+/** The watch page in a watch party (#323): what it does for the party, and what it leaves alone */
+import {
+  OTHER_DEVICE, VIDEO_A, VIDEO_B, click, findButton, fire, goTo, lastOf, open, pause, play, related, server, setHidden, setMedia,
+  settle, setupWatchHarness, text, tick, unmount, video, videoEnds,
+} from './watchHarness'
+import { act } from 'react'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { api } from '../../../api/client'
+import { useConnectStore } from '../../../connect/useConnectStore'
+import { useAppStore } from '../../../store/useAppStore'
+import { usePartyStore } from '../../../party/partyStore'
+import { remember } from '../../../party/session'
+import { hideMessage, useSnackbar } from '../../../components/ui/snackbarStore'
+import type { PartyView } from '../../../party/types'
+
+setupWatchHarness()
+
+let now: PartyView
+let seq = 1
+/** What the party's server answers with 404 */
+let gone = false
+
+function view(changes: Partial<PartyView['playback']> = {}, extra: Partial<PartyView> = {}): PartyView {
+  seq++
+  return {
+    id: 'p1', item: { kind: 'youtube', id: VIDEO_A, title: 'Title', duration: 100 },
+    playback: { phase: 'paused', position: 0, at: Date.now(), speed: 1, ...changes },
+    rev: seq, seq, serverTime: Date.now(), hostId: 'm1', you: 'm1',
+    members: [
+      { id: 'm1', name: 'Me', status: 'ready', deviceId: 'this-device' },
+      { id: 'm2', name: 'Sam', status: 'ready' },
+    ],
+    ...extra,
+  }
+}
+
+const posts = (path: string) => server.sent.filter(s => s.method === 'POST' && s.url === path).map(s => s.data as Record<string, unknown>)
+const did = () => posts('/party/p1/do')
+const reports = () => posts('/party/p1/report')
+
+let loaded = 4
+beforeEach(() => {
+  seq = 1
+  gone = false
+  loaded = 4
+  Object.defineProperty(HTMLMediaElement.prototype, 'readyState', { configurable: true, get: () => loaded })
+  usePartyStore.setState({ open: [], mine: null, dismissed: [], noticeSeq: 0 })
+  useConnectStore.setState({ deviceId: 'this-device', partyDevices: [] })
+  sessionStorage.clear()
+  hideMessage()
+  const pageAnswers = api.defaults.adapter as (config: unknown) => Promise<unknown>
+  api.defaults.adapter = async config => {
+    const answer = await pageAnswers(config) as { data: unknown }
+    if (!config.url?.startsWith('/party')) return answer as never
+    if (gone) throw Object.assign(new Error('gone'), { response: { status: 404 } })
+    if (config.url === '/party/time') return { ...answer, data: { serverTime: Date.now() } } as never
+    return { ...answer, data: { ...now, serverTime: Date.now() } } as never
+  }
+})
+
+/** Opens the page already in a party */
+async function openIn(changes: Partial<PartyView['playback']> = {}, extra: Partial<PartyView> = {}) {
+  now = view(changes, extra)
+  usePartyStore.setState({ mine: now, noticeSeq: now.seq })
+  await open()
+  await fire('loadedmetadata')
+}
+
+/** News from the server */
+async function news(changes: Partial<PartyView['playback']>, extra: Partial<PartyView> = {}) {
+  now = view(changes, extra)
+  await act(async () => usePartyStore.getState().applyView(now))
+  await tick(600)
+}
+
+const playing = (position = 0) => ({ phase: 'playing' as const, position, at: Date.now() })
+
+describe('the player', () => {
+  it('waits for the party, placed where the party is, whatever History says', async () => {
+    server.history = [{ videoId: VIDEO_A, watchedSeconds: 70, duration: 100 } as never]
+    await openIn({ position: 30 })
+    expect(video().autoplay).toBe(false)
+    expect(video().paused).toBe(true)
+    expect(video().currentTime).toBe(30)
+    await tick(5_500)
+    expect(lastOf(reports())).toMatchObject({ status: 'ready', position: 30 })
+  })
+
+  it('starts when the party plays, and stops when it pauses', async () => {
+    await openIn()
+    await news(playing(10))
+    expect(video().paused).toBe(false)
+    expect(video().currentTime).toBeGreaterThanOrEqual(10)
+    expect(text()).toContain('Watching with Sam')
+    await news({ position: 12 })
+    expect(video().paused).toBe(true)
+    expect(did()).toEqual([])
+  })
+
+  it('takes the party\'s speed and leaves the viewer\'s own alone', async () => {
+    useAppStore.setState({ playbackRate: 1.25 })
+    await openIn({ speed: 1.5 })
+    expect(video().playbackRate).toBe(1.5)
+    await fire('ratechange')
+    expect(useAppStore.getState().playbackRate).toBe(1.25)
+    expect(did()).toEqual([])
+  })
+
+  it('makes a change of speed in the player everyone\'s', async () => {
+    await openIn()
+    video().playbackRate = 2
+    await fire('ratechange')
+    expect(did()).toContainEqual({ deviceId: 'this-device', action: 'speed', speed: 2 })
+  })
+
+  it('does not count down to another video', async () => {
+    useAppStore.setState({ autoplay: true })
+    server.streams[VIDEO_A].relatedVideos = [related(VIDEO_B)]
+    await openIn(playing(99))
+    await videoEnds()
+    expect(text()).not.toContain('Up next')
+  })
+
+  it('does not go to the device the profile\'s videos go to', async () => {
+    useConnectStore.setState({
+      enabled: true, connected: true, activeDeviceId: OTHER_DEVICE.id, videosGoTo: OTHER_DEVICE.id, devices: [OTHER_DEVICE],
+    })
+    await openIn()
+    expect(posts('/connect/command')).toEqual([])
+    expect(video()).toBeTruthy()
+  })
+})
+
+describe('the viewer', () => {
+  it('plays for everyone, and sees that it is starting', async () => {
+    await openIn()
+    play.mockClear()
+    server.hold.add('/party/p1/do')
+    await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k' })) })
+    await settle()
+    expect(did()).toEqual([{ deviceId: 'this-device', action: 'play', position: 0 }])
+    expect(text()).toContain('Starting…')
+    expect(play).not.toHaveBeenCalled()
+  })
+
+  it('pauses here at once, and for everyone', async () => {
+    await openIn(playing(10))
+    await tick(600)
+    expect(video().paused).toBe(false)
+    server.hold.add('/party/p1/do')
+    await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k' })) })
+    expect(video().paused).toBe(true)
+    // Nothing starts it again while the party hasn't answered
+    await tick(1_500)
+    expect(video().paused).toBe(true)
+    now = view({ position: 10 })
+    await server.release('/party/p1/do')
+    expect(did()[0]).toMatchObject({ action: 'pause' })
+  })
+
+  it('seeks for everyone, once for a burst', async () => {
+    await openIn({ position: 10 })
+    for (let i = 0; i < 3; i++) await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' })) })
+    await tick(600)
+    expect(did()).toEqual([{ deviceId: 'this-device', action: 'seek', position: 25 }])
+  })
+
+  it('is told when the party can\'t be reached', async () => {
+    await openIn()
+    server.fail['POST /party/p1/do'] = { status: 500 }
+    await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k' })) })
+    await settle()
+    expect(useSnackbar.getState().message?.text).toContain("Couldn't reach the party")
+  })
+})
+
+describe('a pause nobody here asked for', () => {
+  const outside = async () => { await act(async () => { pause.call(video()) }) }
+
+  it('takes only this device out, and it can come back', async () => {
+    await openIn(playing(10))
+    await tick(600)
+    await outside()
+    await tick(2_000)
+    expect(did()).toEqual([])
+    expect(lastOf(reports())).toMatchObject({ status: 'away' })
+    expect(video().paused).toBe(true)
+    expect(text()).toContain('You dropped out of the party')
+    await click('Back to the party')
+    expect(video().paused).toBe(false)
+    expect(text()).not.toContain('You dropped out')
+  })
+
+  it('comes back by itself when the page is seen again', async () => {
+    await openIn(playing(10))
+    await tick(600)
+    await setHidden(true)
+    await outside()
+    await tick(2_000)
+    await setHidden(false)
+    await settle()
+    expect(video().paused).toBe(false)
+  })
+
+  it('is not one: a source being replaced', async () => {
+    await openIn(playing(10))
+    await tick(600)
+    await outside()
+    await fire('emptied')
+    await tick(2_000)
+    expect(text()).not.toContain('You dropped out')
+    expect(video().paused).toBe(false)
+  })
+
+  it('is not yet one while nothing is loaded', async () => {
+    await openIn(playing(10))
+    await tick(600)
+    loaded = 1
+    await outside()
+    await tick(3_000)
+    expect(text()).not.toContain('You dropped out')
+    expect(reports().some(r => r.status === 'away')).toBe(false)
+  })
+})
+
+describe('a party that is there before the video', () => {
+  it('still notices a pause nobody asked for', async () => {
+    server.hold.add(`/stream/${VIDEO_A}`)
+    now = view(playing(10))
+    usePartyStore.setState({ mine: now, noticeSeq: now.seq })
+    await open()
+    await server.release(`/stream/${VIDEO_A}`)
+    await fire('loadedmetadata')
+    await tick(1_000)
+    expect(video().paused).toBe(false)
+    await act(async () => { pause.call(video()) })
+    await tick(2_000)
+    expect(text()).toContain('You dropped out of the party')
+  })
+})
+
+describe('the end of it', () => {
+  it('says the party ended when the server no longer knows it, and keeps playing alone', async () => {
+    await openIn(playing(10))
+    await tick(600)
+    gone = true
+    await tick(5_500)
+    expect(usePartyStore.getState().mine).toBeNull()
+    expect(useSnackbar.getState().message?.text).toBe('The party ended.')
+    expect(video().paused).toBe(false)
+  })
+
+  it('says so too when the host ends it', async () => {
+    await openIn()
+    remember(now)
+    await act(async () => usePartyStore.getState().applyNotice({ seq: now.seq + 1, open: [], mine: null }))
+    await settle()
+    expect(useSnackbar.getState().message?.text).toBe('The party ended.')
+  })
+
+  it('leaves when the page is left, with a way back', async () => {
+    await openIn()
+    await unmount()
+    await tick(50)
+    expect(posts('/party/p1/leave')).toEqual([{ deviceId: 'this-device' }])
+    expect(useSnackbar.getState().message).toMatchObject({ text: 'You left the party', action: { label: 'Rejoin' } })
+  })
+
+  it('leaves when another video is opened', async () => {
+    await openIn()
+    await goTo(`/watch/${VIDEO_B}`)
+    await tick(50)
+    expect(posts('/party/p1/leave')).toHaveLength(1)
+    expect(usePartyStore.getState().mine).toBeNull()
+  })
+
+  it('can be left from the sheet', async () => {
+    await openIn()
+    await click('Watch together')
+    await click('Leave')
+    expect(posts('/party/p1/leave')).toHaveLength(1)
+  })
+})
+
+describe('starting one', () => {
+  it('asks first, then starts where the video is', async () => {
+    await open()
+    await fire('loadedmetadata')
+    setMedia(video(), { currentTime: 42 })
+    now = view({ position: 42 })
+    await click('Watch together')
+    expect(text() + document.body.textContent).toContain('Everyone with a profile on this server will see your name')
+    await click('Start party')
+    expect(posts('/party')).toEqual([{
+      deviceId: 'this-device', position: 42,
+      item: { kind: 'youtube', id: VIDEO_A, title: `Title ${VIDEO_A}`, duration: 100 },
+    }])
+    expect(usePartyStore.getState().mine?.id).toBe('p1')
+    expect(findButton('Watch together')!.className).toContain('bg-red-600')
+  })
+})
