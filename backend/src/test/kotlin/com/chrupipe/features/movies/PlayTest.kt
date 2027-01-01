@@ -142,6 +142,8 @@ class PlayTest {
                     val (owner, _) = ownerAndKid()
                     owner.enableMovies()
                     owner.added(addon)
+                    // Tickets are kept across tests, whose profiles have the same numbers
+                    PlayTickets.endProfile(owner.myId())
                     var time = 1_000_000L
                     PlayTickets.now = { time }
                     val used = owner.ticket()
