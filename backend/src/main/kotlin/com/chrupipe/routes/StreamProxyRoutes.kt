@@ -450,11 +450,12 @@ fun Route.streamProxyRoutes() {
  * Streams [rawUrl] to the caller as it arrives, with ranges: every hop checked, media types only, at most
  * [ProxyStreamLimiter.limit] at once for [userId]. Nothing of the viewer's request goes on but the range and
  * [accept]. [site] is sent as the page asking, [title] names the file. The caller has checked [rawUrl] itself.
+ * [unnamedType] stands for a source that calls its file only "octet-stream" or nothing.
  * With [logBytes] off the log holds no range or byte count: a free film's size is public and would name it.
  */
 internal suspend fun ApplicationCall.relayMedia(
     rawUrl: String, userId: Int, site: String? = null, accept: String? = null, title: String? = null,
-    logBytes: Boolean = true,
+    logBytes: Boolean = true, unnamedType: ContentType? = null,
 ) {
     val call = this
     val slot = ProxyStreamLimiter.Slot(userId)
@@ -508,7 +509,8 @@ internal suspend fun ApplicationCall.relayMedia(
             val contentType = upstream.headers[HttpHeaders.ContentType]
                     ?.let { runCatching { ContentType.parse(it) }.getOrNull() }
                     ?.takeIf(::isProxyableContentType)
-                    ?: ContentType.Application.OctetStream
+                    ?.takeUnless { unnamedType != null && it.match(ContentType.Application.OctetStream) }
+                    ?: unnamedType ?: ContentType.Application.OctetStream
 
             // Say "bytes" only when the source honours ranges. A source that ignored
             // the Range header (answered 200 to it) must not be advertised as

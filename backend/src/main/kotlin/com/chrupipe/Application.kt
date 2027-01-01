@@ -20,6 +20,8 @@ fun main() {
 
     // Initialize the SQLite database
     DatabaseFactory.init()
+    // The add-ons that come with StaveCast, once
+    com.chrupipe.features.movies.BuiltInAddons.addOnce()
     // Data saved before profiles existed belongs to the first admin, once there is one
     com.chrupipe.database.repositories.UserRepository.firstAdminId()?.let {
         com.chrupipe.database.repositories.UserRepository.claimUnownedData(it)

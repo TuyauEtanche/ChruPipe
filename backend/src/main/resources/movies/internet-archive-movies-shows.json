@@ -1,0 +1,1 @@
+{"id":"org.example.archivemoviesearch","version":"1.6.0","name":"Internet Archive Movies & Shows","description":"Public domain and freely available movies and TV episodes from the Internet Archive","resources":["stream"],"types":["movie","series"],"idPrefixes":["tt"],"catalogs":[]}

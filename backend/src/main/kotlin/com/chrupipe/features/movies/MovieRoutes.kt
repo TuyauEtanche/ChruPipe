@@ -17,8 +17,8 @@ private suspend fun ApplicationCall.refuse(status: HttpStatusCode, message: Stri
 
 private fun Addon.summary(limitedToFree: Boolean = freeOnly) = AddonSummary(
     id, name, host, manifest.resources.map { it.name }.distinct(),
-    manifest.lists.filter { it.home }.map { AddonListSummary(it.type, it.id, it.name, ListRef(it.type, it.id) in homeLists) },
-    enabled, limitedToFree, position, checkedAt,
+    limitedToFree(limitedToFree).lists.filter { it.home }.map { AddonListSummary(it.type, it.id, it.name, ListRef(it.type, it.id) in homeLists) },
+    enabled, limitedToFree, position, checkedAt, BuiltInAddons.comesWith(address),
 )
 
 private val log = org.slf4j.LoggerFactory.getLogger("com.chrupipe.Movies")
@@ -90,6 +90,9 @@ private suspend fun ApplicationCall.addAddon(profile: Int?) {
             ?: return refuse(HttpStatusCode.BadRequest, "That add-on has no films or shows StaveCast can use")
     } catch (e: AddonException) {
         return refuse(HttpStatusCode.BadRequest, reason(e.why))
+    }
+    if (request.preview) {
+        return respond(AddonPreview(manifest.name, manifest.resources.map { it.name }.distinct()))
     }
     when (val result = AddonRepository.add(profile, address, URI(address).host.lowercase(), manifest)) {
         is AddonRepository.AddResult.Added -> respond(HttpStatusCode.Created, result.addon.summary(shownLimit(result.addon)))
@@ -168,7 +171,9 @@ fun Route.movieFileRoutes() {
         if (ticket == null) {
             return@get call.refuse(HttpStatusCode.Gone, "Ask to play it again")
         }
-        call.relayMedia(ticket.source.address, ticket.profile, logBytes = false)
+        // Our address has no file name, so the type is all a player has to go by
+        val type = ContentType.Video.MP4.takeIf { ticket.source.direct }
+        call.relayMedia(ticket.source.address, ticket.profile, logBytes = false, unnamedType = type)
     }
 }
 

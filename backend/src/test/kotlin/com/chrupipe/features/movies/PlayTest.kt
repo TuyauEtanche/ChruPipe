@@ -224,6 +224,21 @@ class PlayTest {
     }
 
     @Test
+    fun `a direct file its server doesn't name goes out as MP4`() = reachingFakeAddons {
+        FakeAddon().use { addon ->
+            // The add-on's own server sends no type at all
+            addon.on("general.mp4", "0123456789")
+            addon.streams("movie", GENERAL, entry("HD", "${addon.base}/general.mp4"))
+            withApi {
+                val (owner, _) = ownerAndKid()
+                owner.enableMovies()
+                owner.added(addon)
+                assertEquals("video/mp4", file(owner.ticket()).headers[HttpHeaders.ContentType])
+            }
+        }
+    }
+
+    @Test
     fun `source ids survive asking again, and another profile's own source can't be played`() = reachingFakeAddons {
         FakeAddon().use { addon ->
             addon.streams(

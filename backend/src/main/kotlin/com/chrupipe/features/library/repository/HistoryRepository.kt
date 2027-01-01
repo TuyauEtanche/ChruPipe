@@ -4,11 +4,15 @@ import com.chrupipe.models.*
 import com.chrupipe.database.readTransaction
 import org.jetbrains.exposed.sql.*
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.like
 import org.jetbrains.exposed.sql.transactions.transaction
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import com.chrupipe.features.library.HistoryTable
 import com.chrupipe.connect.Notice
+import com.chrupipe.connect.SyncedKeys
+import com.chrupipe.connect.SyncedValuesRepository
+import kotlinx.serialization.json.JsonPrimitive
 import com.chrupipe.util.Watched
 import java.time.Duration
 
@@ -63,6 +67,10 @@ object HistoryRepository {
         return if (!link && ':' in videoId) "archive" else "youtube"
     }
 
+    /** A Movies & TV entry of a profile that keeps no history for that side */
+    fun refused(userId: Int, videoId: String): Boolean = videoId.startsWith("movies:") &&
+        (SyncedValuesRepository.list(userId).values[SyncedKeys.MOVIES_HISTORY]?.value as? JsonPrimitive)?.content == "off"
+
     /**
      * Records watching a video (moving it to the top of History).
      * watchedSeconds < 0 means "just opened it": keep the saved position.
@@ -72,6 +80,7 @@ object HistoryRepository {
      * is stored changes nothing. Returns whether other devices should hear of it.
      */
     fun add(userId: Int, request: AddToHistoryRequest): Notice = transaction {
+        if (refused(userId, request.videoId)) return@transaction Notice.NONE
         val previous = HistoryTable.selectAll()
             .where { (HistoryTable.videoId eq request.videoId) and (HistoryTable.userId eq userId) }
             .firstOrNull()
@@ -110,7 +119,7 @@ object HistoryRepository {
         var updated = 0
         var alreadyExisted = 0
 
-        items.forEach { item ->
+        items.filterNot { refused(userId, it.videoId) }.forEach { item ->
             val parsedWatchedAt = LocalDateTime.parse(item.watchedAt)
             val existing = HistoryTable.selectAll()
                 .where { (HistoryTable.videoId eq item.videoId) and (HistoryTable.userId eq userId) }
@@ -162,7 +171,11 @@ object HistoryRepository {
         HistoryTable.deleteWhere { (HistoryTable.id eq id) and (HistoryTable.userId eq userId) }
     }
 
-    fun clearAll(userId: Int) = transaction {
-        HistoryTable.deleteWhere { HistoryTable.userId eq userId }
+    /** All of a profile's history, or only the ids starting with [prefix] */
+    fun clearAll(userId: Int, prefix: String? = null) = transaction {
+        HistoryTable.deleteWhere {
+            if (prefix == null) HistoryTable.userId eq userId
+            else (HistoryTable.userId eq userId) and (HistoryTable.videoId like "$prefix%")
+        }
     }
 }

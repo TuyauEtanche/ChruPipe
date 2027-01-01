@@ -14,6 +14,8 @@ data class AddonSummary(
     val freeOnly: Boolean,
     val position: Int,
     val checkedAt: Long,
+    /** Comes with StaveCast, and is run by someone else */
+    val builtIn: Boolean = false,
 )
 
 /** The admin's rules for profiles' own add-ons */
@@ -33,7 +35,15 @@ data class ProfileAddons(
 )
 
 @Serializable
-data class AddAddonRequest(val address: String)
+data class AddAddonRequest(
+    val address: String,
+    /** Only says what the add-on is; nothing is saved */
+    val preview: Boolean = false,
+)
+
+/** What an add-on says it is, before it is added */
+@Serializable
+data class AddonPreview(val name: String, val offers: List<String>)
 
 @Serializable
 data class UpdateAddonRequest(
@@ -117,6 +127,8 @@ data class MovieSource(
     val other: Boolean = false,
     /** The add-on sent subtitles with it */
     val subtitles: Boolean = false,
+    /** The add-on's row number, so the next episode can come from the same one */
+    val addon: Int = 0,
 )
 
 /** A page on an official service where the title can be watched */

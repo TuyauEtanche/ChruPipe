@@ -18,6 +18,7 @@ import com.chrupipe.routes.userId
 import com.chrupipe.features.library.repository.HistoryRepository
 import com.chrupipe.features.library.repository.PlaylistRepository
 import com.chrupipe.features.library.repository.WatchlistRepository
+import com.chrupipe.util.Sides
 
 // ─────────────────────────────────────────────
 // HISTORY
@@ -33,6 +34,9 @@ fun Route.historyRoutes() {
         }
         post {
             val request = call.receive<AddToHistoryRequest>()
+            if (HistoryRepository.refused(call.userId, request.videoId)) {
+                return@post call.respond(HttpStatusCode.Forbidden, mapOf("error" to "History is off for Movies & TV", "code" to "HISTORY_OFF"))
+            }
             call.positionSaved(LibraryTopic.HISTORY, HistoryRepository.add(call.userId, request))
             call.respond(HttpStatusCode.Created)
         }
@@ -49,7 +53,9 @@ fun Route.historyRoutes() {
             call.respond(summary)
         }
         delete {
-            if (HistoryRepository.clearAll(call.userId) > 0) call.libraryChanged(LibraryTopic.HISTORY)
+            // ?side=movies clears that side's entries alone
+            val only = if (call.request.queryParameters["side"] == Sides.MOVIES) "movies:" else null
+            if (HistoryRepository.clearAll(call.userId, only) > 0) call.libraryChanged(LibraryTopic.HISTORY)
             call.respond(HttpStatusCode.NoContent)
         }
         delete("/{id}") {

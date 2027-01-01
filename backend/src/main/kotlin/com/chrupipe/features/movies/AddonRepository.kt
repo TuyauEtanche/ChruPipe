@@ -32,9 +32,19 @@ internal class Addon(
     val homeLists: List<ListRef>,
     val addedAt: Long,
     val checkedAt: Long,
+    val manifestAt: Long,
 ) {
     fun limitedToFree(limited: Boolean) =
-        Addon(id, profileId, address, name, host, manifest, position, enabled, limited, homeLists, addedAt, checkedAt)
+        Addon(id, profileId, address, name, host, manifest, position, enabled, limited, homeLists, addedAt, checkedAt, manifestAt)
+
+    /**
+     * Cinemeta as it comes: details and pictures of free titles only. Its lists and search hold mostly what can't
+     * be played here, so they stay off until the admin lifts the free titles limit on it.
+     */
+    val freeDetailsOnly: Boolean get() = freeOnly && address == BuiltInAddons.CINEMETA
+
+    /** The lists offered for Home and searched */
+    val lists: List<AddonList> get() = if (freeDetailsOnly) emptyList() else manifest.lists
 }
 
 /**
@@ -56,7 +66,7 @@ internal object AddonRepository {
         json.decodeFromString(AddonManifest.serializer(), this[MovieAddonsTable.manifest]),
         this[MovieAddonsTable.position], this[MovieAddonsTable.enabled], this[MovieAddonsTable.freeOnly],
         json.decodeFromString(ListSerializer(ListRef.serializer()), this[MovieAddonsTable.homeLists]),
-        this[MovieAddonsTable.addedAt], this[MovieAddonsTable.checkedAt],
+        this[MovieAddonsTable.addedAt], this[MovieAddonsTable.checkedAt], this[MovieAddonsTable.manifestAt],
     )
 
     private fun owner(profileId: Int?): Op<Boolean> =
@@ -114,6 +124,7 @@ internal object AddonRepository {
 
     fun add(
         profileId: Int?, address: String, host: String, manifest: AddonManifest, now: Long = System.currentTimeMillis(),
+        manifestAt: Long = now,
     ): AddResult = transaction {
         val existing = ordered(profileId)
         when {
@@ -129,6 +140,7 @@ internal object AddonRepository {
                     it[position] = (existing.maxOfOrNull { a -> a.position } ?: -1) + 1
                     it[addedAt] = now
                     it[checkedAt] = now
+                    it[MovieAddonsTable.manifestAt] = manifestAt
                 }[MovieAddonsTable.id] }
                 AddResult.Added(ordered(profileId).first { it.id == added })
             }
@@ -143,7 +155,7 @@ internal object AddonRepository {
         change.freeOnly?.let { value -> MovieAddonsTable.update({ MovieAddonsTable.id eq id }) { it[freeOnly] = value } }
         change.homeLists?.let { wanted ->
             // Only lists the add-on has and that can be shown without a search word
-            val shown = current.manifest.lists.filter { it.home && ListRef(it.type, it.id) in wanted }.map { ListRef(it.type, it.id) }
+            val shown = current.lists.filter { it.home && ListRef(it.type, it.id) in wanted }.map { ListRef(it.type, it.id) }
             MovieAddonsTable.update({ MovieAddonsTable.id eq id }) {
                 it[homeLists] = json.encodeToString(ListSerializer(ListRef.serializer()), shown)
             }
@@ -163,6 +175,19 @@ internal object AddonRepository {
         val addon = ordered(profileId).firstOrNull { it.id == id } ?: return@transaction null
         MovieAddonsTable.deleteWhere { MovieAddonsTable.id eq id }
         addon
+    }
+
+    /** A manifest read again. Lists that are gone leave Home. */
+    fun refreshed(addon: Addon, manifest: AddonManifest, now: Long = System.currentTimeMillis()) {
+        val kept = addon.homeLists.filter { ref -> manifest.lists.any { it.home && it.type == ref.type && it.id == ref.id } }
+        transaction { hidingValues {
+            MovieAddonsTable.update({ (MovieAddonsTable.id eq addon.id) and (MovieAddonsTable.addedAt eq addon.addedAt) }) {
+                it[name] = manifest.name
+                it[MovieAddonsTable.manifest] = json.encodeToString(AddonManifest.serializer(), manifest)
+                it[homeLists] = json.encodeToString(ListSerializer(ListRef.serializer()), kept)
+                it[manifestAt] = now
+            }
+        } }
     }
 
     /** A deleted profile's add-ons go with it */
