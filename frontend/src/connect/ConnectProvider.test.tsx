@@ -15,6 +15,7 @@ class FakeEventSource {
   static last: FakeEventSource
   readyState = 0
   onopen?: () => void
+  onerror?: () => void
   listeners: Record<string, (event: { data: string }) => void> = {}
   constructor(public url: string) { FakeEventSource.last = this }
   addEventListener(type: string, listener: (event: { data: string }) => void) { this.listeners[type] = listener }
@@ -71,5 +72,48 @@ describe('ConnectProvider with remote playback off', () => {
     useConnectStore.setState({ enabled: true })
     act(() => root.render(<ConnectProvider />))
     expect(FakeEventSource.last.url).not.toContain('playback=')
+  })
+})
+
+describe('ConnectProvider says when the devices are known (#162)', () => {
+  const known = () => useConnectStore.getState().devicesKnown
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    useConnectStore.setState({ enabled: true, devicesKnown: false })
+  })
+  afterEach(() => { vi.useRealTimers() })
+
+  it('with the first snapshot', () => {
+    act(() => root.render(<ConnectProvider />))
+    expect(known()).toBe(false)
+    act(() => FakeEventSource.last.emit('snapshot', snapshot))
+    expect(known()).toBe(true)
+  })
+
+  it('at once when the connection fails', () => {
+    act(() => root.render(<ConnectProvider />))
+    act(() => FakeEventSource.last.onerror?.())
+    expect(known()).toBe(true)
+  })
+
+  it('after 1.5 seconds with no answer', () => {
+    act(() => root.render(<ConnectProvider />))
+    act(() => { vi.advanceTimersByTime(1499) })
+    expect(known()).toBe(false)
+    act(() => { vi.advanceTimersByTime(1) })
+    expect(known()).toBe(true)
+  })
+
+  it('at once with remote playback off', () => {
+    useConnectStore.setState({ enabled: false })
+    act(() => root.render(<ConnectProvider />))
+    expect(known()).toBe(true)
+  })
+
+  it('at once with no live events', () => {
+    vi.stubGlobal('EventSource', undefined)
+    act(() => root.render(<ConnectProvider />))
+    expect(known()).toBe(true)
   })
 })

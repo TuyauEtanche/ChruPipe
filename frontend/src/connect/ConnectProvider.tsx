@@ -16,6 +16,8 @@ import type { AudioCommand, ConnectCommand, ConnectSnapshot } from './types'
 
 const RETRY_MS = 10_000
 const OFFLINE_AFTER_MS = 15_000
+/** A video opened by its address waits this long at most for the list of devices */
+const DEVICES_WAIT_MS = 1500
 
 export default function ConnectProvider() {
   const enabled = useConnectStore(s => s.enabled)
@@ -29,10 +31,16 @@ export default function ConnectProvider() {
   useDeviceActivity(enabled, deviceId)
   // Apart from the connection, which is remade on every reconnect and rename
   useEffect(() => libraryNotices.start(), [])
+  useEffect(() => {
+    const timer = setTimeout(() => useConnectStore.getState().setDevicesKnown(), DEVICES_WAIT_MS)
+    return () => clearTimeout(timer)
+  }, [])
 
   useEffect(() => {
-    if (typeof EventSource === 'undefined') return
     const store = useConnectStore.getState
+    // Nothing to wait for: no live events, or this device plays by itself
+    if (typeof EventSource === 'undefined' || !enabled) store().setDevicesKnown()
+    if (typeof EventSource === 'undefined') return
     const params = new URLSearchParams({ deviceId, name: deviceName, kind: deviceKind })
     if (!enabled) params.set('playback', 'off')
     // This device can ask "Pause it there or keep both"
@@ -65,6 +73,7 @@ export default function ConnectProvider() {
     }
     source.onerror = () => {
       logConnection('connect error', { readyState: source.readyState })
+      store().setDevicesKnown()
       // The browser retries by itself after a dropped connection, but not
       // after an error answer (e.g. the server restarting): try again later
       if (source.readyState === EventSource.CLOSED) {

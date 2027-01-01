@@ -421,6 +421,8 @@ export function setupWatchHarness() {
     play.mockClear()
     pause.mockClear()
     server = fakeServer()
+    // As when a video is opened inside the app: the list of devices has arrived
+    useConnectStore.setState({ devicesKnown: true })
     box = document.body.appendChild(document.createElement('div'))
   })
 
