@@ -5,7 +5,10 @@ export type PartyAction = 'play' | 'pause' | 'seek' | 'speed'
 
 export interface PartyReport { rev: number; status: 'loading' | 'ready' | 'playing' | 'away'; position: number }
 
-const post = (path: string, body: object) => api.post<PartyView>(path, body).then(r => r.data)
+/** While a request is under way the player doesn't follow the party, so it isn't waited for as long as others */
+const PLAYBACK_TIMEOUT_MS = 8_000
+const post = (path: string, body: object, timeout?: number) =>
+  api.post<PartyView>(path, body, timeout ? { timeout } : undefined).then(r => r.data)
 const at = (id: string, what: string) => `/party/${encodeURIComponent(id)}/${what}`
 
 export const partyApi = {
@@ -17,6 +20,6 @@ export const partyApi = {
   leave: (id: string, deviceId: string) => post(at(id, 'leave'), { deviceId }),
   end: (id: string, deviceId: string) => post(at(id, 'end'), { deviceId }),
   do: (id: string, deviceId: string, action: PartyAction, extra: { position?: number; speed?: number }) =>
-    post(at(id, 'do'), { deviceId, action, ...extra }),
-  report: (id: string, deviceId: string, report: PartyReport) => post(at(id, 'report'), { deviceId, ...report }),
+    post(at(id, 'do'), { deviceId, action, ...extra }, PLAYBACK_TIMEOUT_MS),
+  report: (id: string, deviceId: string, report: PartyReport) => post(at(id, 'report'), { deviceId, ...report }, PLAYBACK_TIMEOUT_MS),
 }

@@ -233,7 +233,7 @@ export default function Watch() {
   const { ids: hiddenIds, ready: hiddenReady } = useHiddenIds()
   const { upNext, playUpNext, cancelUpNext, pickNext, openNext, skipping, skipped, queue, playlistCtx, playlistPos, playheadSecond } = useUpNext({
     videoRef: leaderRef, videoElementKey: leaderKey, stream, contentKey, listId, listIndex, listResume, hiddenIds,
-    unavailable: !stream && videoUnavailableReason(streamError) !== null,
+    unavailable: !inParty && !stream && videoUnavailableReason(streamError) !== null,
     off: inParty,
   })
 
@@ -487,7 +487,7 @@ export default function Watch() {
 
         {party && <PartyLine party={party} away={away} asking={asking} onBack={back} />}
 
-        {!remoteCard && <PausedElsewhere contentKey={contentKey} playerRef={leaderRef} />}
+        {!remoteCard && !party && <PausedElsewhere contentKey={contentKey} playerRef={leaderRef} />}
 
         {/* ── Player toolbar ─────────────────────────────── */}
         <div className="mt-3 flex items-center gap-2 flex-wrap">

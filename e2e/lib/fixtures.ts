@@ -64,6 +64,22 @@ async function hush(page: Page) {
   ]).catch(() => {}) // Closing goes on: the next test then waits the 30 s
 }
 
+/**
+ * Leaves the watch party a page is in, before it closes: a party left behind by a failed test would show its invite
+ * over the next tests' screens. Its own device id, so nobody else is touched. Never fails a test.
+ */
+async function leaveParty(page: Page) {
+  await page.evaluate(async () => {
+    const party = JSON.parse(sessionStorage.getItem('stavecast.party') ?? 'null') as { id: string } | null
+    const deviceId = sessionStorage.getItem('chrupipe-connect-device-id')
+    if (!party || !deviceId) return
+    await fetch(`/api/party/${party.id}/leave`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'ChruPipe' },
+      body: JSON.stringify({ deviceId }),
+    })
+  }).catch(() => {})
+}
+
 /** Records, on every page of a context, what Dev answered and what the app threw */
 export async function watch(context: BrowserContext, seen: Watch, origin = new URL(session.url).origin) {
   context.on('page', page => page.on('pageerror', e => seen.pageErrors.push(e.message)))
@@ -227,7 +243,10 @@ export const test = base.extend<{ seen: Watch; newDevice: () => Promise<Page>; c
       if (testInfo.status !== testInfo.expectedStatus) {
         for (const page of context.pages()) await noteCalls(page, 'second device', testInfo)
       }
-      for (const page of context.pages()) await hush(page)
+      for (const page of context.pages()) {
+        await leaveParty(page)
+        await hush(page)
+      }
       await context.close()
     }
   },
@@ -235,6 +254,7 @@ export const test = base.extend<{ seen: Watch; newDevice: () => Promise<Page>; c
   page: async ({ page }, use, testInfo) => {
     await use(page)
     await noteFailure(page, testInfo)
+    await leaveParty(page)
     await hush(page)
   },
   clean: [async ({ context }, use) => {

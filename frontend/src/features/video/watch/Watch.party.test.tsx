@@ -129,6 +129,63 @@ describe('the player', () => {
     await openIn()
     expect(posts('/connect/command')).toEqual([])
     expect(video()).toBeTruthy()
+    // Nor once the party is over
+    await act(async () => usePartyStore.getState().exit('p1'))
+    await settle()
+    expect(posts('/connect/command')).toEqual([])
+  })
+})
+
+describe('catching up', () => {
+  const sentSince = (count: number) => reports().slice(count).map(r => r.status)
+
+  it('is not a stall for 3 s, and is one after that', async () => {
+    await openIn(playing(10))
+    await tick(600)
+    await news(playing(40))
+    const before = reports().length
+    loaded = 2
+    await tick(1_000)
+    expect(sentSince(before)).toEqual([])
+    await tick(3_000)
+    expect(sentSince(before)).toContain('loading')
+  })
+
+  it('is over once the player has landed in what it had loaded', async () => {
+    await openIn(playing(10))
+    await tick(600)
+    await news(playing(40))
+    await fire('seeked')
+    loaded = 2
+    const before = reports().length
+    await tick(1_000)
+    expect(sentSince(before)).toContain('loading')
+  })
+
+  it('never says playing while seeking', async () => {
+    await openIn(playing(10))
+    await tick(600)
+    await act(async () => { pause.call(video()) })
+    await tick(2_000)
+    Object.defineProperty(video(), 'seeking', { configurable: true, get: () => true })
+    const before = reports().length
+    await click('Back to the party')
+    await tick(6_000)
+    expect(sentSince(before)).not.toContain('playing')
+  })
+})
+
+describe('the common start', () => {
+  it('is kept by a player that never lands exactly', async () => {
+    let place = 0
+    await openIn({ position: 10 })
+    Object.defineProperty(video(), 'currentTime', { configurable: true, get: () => place, set: (to: number) => { place = to + 0.5 } })
+    now = view({ phase: 'playing', position: 20, at: Date.now() + 1_200 })
+    await act(async () => usePartyStore.getState().applyView(now))
+    await tick(1_100)
+    expect(video().paused).toBe(true)
+    await tick(150)
+    expect(video().paused).toBe(false)
   })
 })
 
@@ -164,6 +221,28 @@ describe('the viewer', () => {
     for (let i = 0; i < 3; i++) await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' })) })
     await tick(600)
     expect(did()).toEqual([{ deviceId: 'this-device', action: 'seek', position: 25 }])
+  })
+
+  it('starts a party everyone had stepped away from with one press', async () => {
+    await openIn(playing(10))
+    await tick(600)
+    await act(async () => { pause.call(video()) })
+    await tick(2_000)
+    await news({ position: 12 })
+    server.hold.add('/party/p1/do')
+    await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k' })) })
+    await settle()
+    expect(did()).toEqual([expect.objectContaining({ action: 'play' })])
+    expect(text()).not.toContain('You dropped out')
+  })
+
+  it('is not left waiting by a seek from before it changed party', async () => {
+    await openIn({ position: 10 })
+    await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' })) })
+    now = view(playing(10), { id: 'p2' })
+    await act(async () => usePartyStore.setState({ mine: now, noticeSeq: now.seq }))
+    await tick(1_000)
+    expect(video().paused).toBe(false)
   })
 
   it('is told when the party can\'t be reached', async () => {

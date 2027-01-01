@@ -118,7 +118,9 @@ export function useRemotePlayback({
   const remoteId = remoteActive?.id
   const pick = useConnectStore(s => s.picked)
   useEffect(() => {
-    if (!video || partyId) return
+    if (!video) return
+    // Watched in a party: decided, so that the video doesn't move elsewhere when the party ends
+    if (partyId) { connectDecidedRef.current = contentKey; return }
     const connect = useConnectStore.getState()
     // Only a pick made on this page: a device can also become the active one by reconnecting, or by a pick elsewhere
     const picked = Boolean(pick && pick.deviceId === remoteId && Date.now() - pick.at < PICK_MS)

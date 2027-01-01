@@ -49,7 +49,12 @@ export function rejoinAfterReload() {
   if (!before || joinedHere.has(before.id)) return
   joinedHere.add(before.id)
   // Reloaded on another page: that is leaving the video
-  if (window.location.pathname !== `/watch/${before.itemId}`) { remember(null); return }
+  if (window.location.pathname !== `/watch/${before.itemId}`) {
+    remember(null)
+    // Or the server goes on listing this device, and neither the invite nor the menu offers the party
+    partyApi.leave(before.id, deviceId()).catch(() => { /* the server drops a member that stays silent */ })
+    return
+  }
   void joinParty(before.id)
 }
 

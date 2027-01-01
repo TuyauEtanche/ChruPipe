@@ -30,6 +30,8 @@ const GIVE_UP_MS = 8_000
 const SEEK_GAP_MS = 250
 /** Put in place twice and still a little off: that is in place, or it would never be ready */
 const PLACED_WITHIN_S = 1
+/** A jump of our own makes the player load: for this long that is not a stall, and it isn't playing yet either */
+const JUMP_LANDS_WITHIN_MS = 3_000
 const RATES = [1 - RATE_STEP, 1, 1 + RATE_STEP]
 
 /** Pages holding each party: the last one to go leaves it */
@@ -135,6 +137,8 @@ export function usePartyPlayer({ leaderRef, leaderKey, party, safari }: Options)
     switch (step.type) {
       case 'place':
         if (m.places < 2) { m.places++; element.currentTime = step.position }
+        // Given up on the exact place: the common start is still to be kept
+        else if (playback.phase === 'playing') startTimer.current = window.setTimeout(run, Math.max(0, playback.at - serverNow))
         break
       case 'startAt':
         startTimer.current = window.setTimeout(run, Math.max(0, step.time - serverNow))
@@ -160,8 +164,11 @@ export function usePartyPlayer({ leaderRef, leaderKey, party, safari }: Options)
     if (Math.abs(element.playbackRate - rate) > 0.001) element.playbackRate = rate
     if (element.defaultPlaybackRate !== playback.speed) element.defaultPlaybackRate = playback.speed
 
+    if (m.jumpStarted !== null && Date.now() - m.jumpStarted >= JUMP_LANDS_WITHIN_MS) m.jumpStarted = null
     if (!element.paused && !element.ended) {
-      send(element.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA ? 'playing' : 'loading', element.currentTime)
+      if (m.jumpStarted !== null) return
+      const playing = !element.seeking && element.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA
+      send(playing ? 'playing' : 'loading', element.currentTime)
       return
     }
     const close = m.places >= 2 && Math.abs(element.currentTime - playback.position) <= PLACED_WITHIN_S
@@ -177,7 +184,9 @@ export function usePartyPlayer({ leaderRef, leaderKey, party, safari }: Options)
   const act = useCallback((action: PartyAction, extra: { position?: number; speed?: number }) => {
     const now = partyRef.current
     if (!now) return
-    memory.current.pending++
+    // Kept: the answer may come after this device changed party
+    const m = memory.current
+    m.pending++
     timed(() => partyApi.do(now.id, useConnectStore.getState().deviceId, action, extra))
       .then(usePartyStore.getState().applyView)
       .catch(error => {
@@ -185,7 +194,7 @@ export function usePartyPlayer({ leaderRef, leaderKey, party, safari }: Options)
         else showMessage("Couldn't reach the party. Try again.")
       })
       .finally(() => {
-        memory.current.pending--
+        m.pending--
         if (action === 'play') setAsking(false)
         run()
       })
@@ -201,6 +210,7 @@ export function usePartyPlayer({ leaderRef, leaderKey, party, safari }: Options)
     const { playback } = now
     const serverNow = partyClock.now()
     if (playback.phase === 'playing' && playback.at <= serverNow) {
+      memory.current.jumpStarted = Date.now()
       element.currentTime = expectedPosition(playback, now.item.duration, serverNow)
       playOrMute(element, () => setAway(true))
     }
@@ -212,7 +222,11 @@ export function usePartyPlayer({ leaderRef, leaderKey, party, safari }: Options)
     memory.current = fresh()
     setAwayState(false)
     setAsking(false)
-    return () => { window.clearTimeout(startTimer.current); window.clearTimeout(seekTimer.current) }
+    return () => {
+      window.clearTimeout(startTimer.current)
+      window.clearTimeout(seekTimer.current)
+      seekTimer.current = undefined
+    }
   }, [id])
 
   // Each new state
@@ -227,8 +241,8 @@ export function usePartyPlayer({ leaderRef, leaderKey, party, safari }: Options)
     }
     const landed = () => {
       const m = memory.current
-      if (m.jumpStarted === null || !m.lastJump) return
-      m.lastJump.took = (Date.now() - m.jumpStarted) / 1000
+      if (m.jumpStarted === null) return
+      if (m.lastJump) m.lastJump.took = (Date.now() - m.jumpStarted) / 1000
       m.jumpStarted = null
     }
     const onPause = () => {
@@ -243,7 +257,11 @@ export function usePartyPlayer({ leaderRef, leaderKey, party, safari }: Options)
       run()
     }
     const onEmptied = () => { Object.assign(memory.current, { outsideSince: null, pausedByUs: false, dataSince: null, places: 0 }) }
-    const onSeeked = () => { if (element?.paused) landed(); run() }
+    // A jump into what is already loaded may bring no `playing`
+    const onSeeked = () => {
+      if (element && (element.paused || element.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA)) landed()
+      run()
+    }
     const onPlaying = () => { landed(); run() }
     const onRate = () => {
       const now = partyRef.current
@@ -288,7 +306,8 @@ export function usePartyPlayer({ leaderRef, leaderKey, party, safari }: Options)
         const m = memory.current
         const { playback } = now
         const underWay = playback.phase === 'playing' && playback.at <= partyClock.now()
-        if (m.away || m.outsideSince !== null || (underWay && media.paused)) { back(); return }
+        // Back in. A party that is paused (everyone had stepped away) is started by the same press
+        if (m.away || m.outsideSince !== null || (underWay && media.paused)) back()
         if (playback.phase !== 'paused') return
         setAsking(true)
         act('play', { position: media.currentTime })
