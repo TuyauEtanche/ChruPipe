@@ -6,6 +6,11 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.85.7 — 2026-12-31
+
+- Fix: on an iPhone, the panel for a video playing on another device was cut
+  off at the top and bottom, with an empty black area under it.
+
 ## 2.85.6 — 2026-12-31
 
 - Fix: a dubbed video could start in a foreign language on the Switch app
