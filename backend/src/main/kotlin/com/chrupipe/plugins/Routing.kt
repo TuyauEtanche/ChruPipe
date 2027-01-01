@@ -16,6 +16,7 @@ import com.chrupipe.features.devtests.devTestRoutes
 import com.chrupipe.features.devtests.devTestsFromEnvironment
 import com.chrupipe.features.download.downloadRoutes
 import com.chrupipe.features.movies.movieAdminRoutes
+import com.chrupipe.features.movies.movieFileRoutes
 import com.chrupipe.features.movies.privateAnswers
 import com.chrupipe.features.movies.movieRoutes
 import com.chrupipe.features.podcast.podcastRoutes
@@ -65,6 +66,7 @@ fun Application.configureRouting(
         pairingDeviceRoutes() // /auth/pair/* — a TV or console asks for a pairing code
         healthRoutes()       // GET / and /health
         archiveHlsRoutes()   // /archive/hls — VOD playlists and segments, signed link token instead of the cookie
+        privateAnswers { movieFileRoutes() } // /movies/file — what is playing, a ticket instead of the cookie
 
         // ── Everything else needs a signed-in profile ─────────
         authenticated {

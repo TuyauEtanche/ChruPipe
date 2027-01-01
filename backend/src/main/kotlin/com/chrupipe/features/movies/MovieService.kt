@@ -23,19 +23,22 @@ internal object MovieService {
 
     val cache = MovieCache()
 
-    /** A source with the opaque id apps know it by */
-    class Offered(val id: String, val found: SourceRules.Found)
+    /** A version an add-on offers. [key] tells it apart from the others, also when the add-on is asked again. */
+    class Offered(val addon: Addon, val key: String, val found: SourceRules.Found)
+
+    /** One that can be played, with the id its profile knows it by and whether its name looks wrong */
+    class Choice(val id: String, val addon: Addon, val source: SourceRules.Playable, val other: Boolean)
+
+    class Found(val choices: List<Choice>, val links: List<MovieLink>, val videos: List<String>, val incomplete: Boolean)
 
     private val random = SecureRandom()
-    private fun newId(): String =
-        Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(16).also(random::nextBytes))
 
     private val idKey = javax.crypto.spec.SecretKeySpec(ByteArray(32).also(random::nextBytes), "HmacSHA256")
 
-    /** The id one profile knows a kept source by: it means nothing to any other */
-    fun idFor(profile: Int, keptId: String): String {
+    /** The id one profile knows a source by: it means nothing to any other */
+    fun idFor(profile: Int, key: String): String {
         val mac = javax.crypto.Mac.getInstance("HmacSHA256").apply { init(idKey) }
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(mac.doFinal("$profile:$keptId".toByteArray()).copyOf(16))
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(mac.doFinal("$profile:$key".toByteArray()).copyOf(16))
     }
 
     /** Tells one add-on's entries apart, also from one added later under a reused number */
@@ -216,7 +219,28 @@ internal object MovieService {
         return Expected(known.name, year, episode, known.episodes.map { it.season }.filter { it > 0 }.distinct().size)
     }
 
-    suspend fun sources(profile: Int, type: String, videoId: String): MovieSources = coroutineScope {
+    /** What stays the same about a file when its add-on is asked again: links often carry a changing query */
+    private fun keyOf(addon: Addon, found: SourceRules.Found): String {
+        val file = found as? SourceRules.Playable ?: return ""
+        val name = file.videoHash ?: file.file
+        val path = file.address.substringBefore('?')
+        return "${addon.id}-${addon.addedAt}\n${name.orEmpty()}\n${file.size ?: ""}\n$path"
+    }
+
+    suspend fun sources(profile: Int, type: String, videoId: String): MovieSources {
+        val found = find(profile, type, videoId)
+        return MovieSources(
+            sources = found.choices.map {
+                val source = it.source
+                MovieSource(it.id, source.label, if (source.direct) "direct" else "convert", source.size, it.other, source.subtitles.isNotEmpty())
+            },
+            links = found.links,
+            videos = found.videos,
+            incomplete = found.incomplete,
+        )
+    }
+
+    suspend fun find(profile: Int, type: String, videoId: String): Found = coroutineScope {
         val free = FreeTitles.playable(type, videoId) != null
         val addons = AddonRepository.forProfile(profile)
         val wanted = async { expected(addons, type, videoId) }
@@ -229,7 +253,7 @@ internal object MovieService {
                     streams.asSequence()
                         .mapNotNull { SourceRules.read(it.obj() ?: return@mapNotNull null, secret, proxyUrlGuard) }
                         .take(SourceRules.MAX_SOURCES)
-                        .map { Offered(newId(), it) }
+                        .map { Offered(addon, keyOf(addon, it), it) }
                         .toList()
                 }
             }
@@ -242,10 +266,12 @@ internal object MovieService {
             val file = (offered.found as SourceRules.Playable).file
             named != null && file != null && !named.isNamedBy(file)
         }
-        MovieSources(
-            sources = SourceRules.order(playable, other) { it.found as SourceRules.Playable }.take(SourceRules.MAX_SOURCES).map {
-                val source = it.found as SourceRules.Playable
-                MovieSource(idFor(profile, it.id), source.label, if (source.direct) "direct" else "convert", source.size, other(it), source.subtitles.isNotEmpty())
+        // Two entries alike in everything but the query still get ids of their own
+        val seen = HashMap<String, Int>()
+        val ids = playable.associateWith { idFor(profile, "${it.key}\n${seen.merge(it.key, 1, Int::plus)}") }
+        Found(
+            choices = SourceRules.order(playable, other) { it.found as SourceRules.Playable }.take(SourceRules.MAX_SOURCES).map {
+                Choice(ids.getValue(it), it.addon, it.found as SourceRules.Playable, other(it))
             },
             links = found.mapNotNull { it.found as? SourceRules.Service }.distinctBy { it.url }.take(20)
                 .map { MovieLink(it.name, it.host, it.url) },

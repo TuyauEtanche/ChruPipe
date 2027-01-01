@@ -25,15 +25,23 @@ fun hostForLog(host: String?): String =
     NAMED_HOSTS.firstOrNull { host != null && (host == it || host.endsWith(".$it")) } ?: "other"
 
 /**
- * The database library warns about a failed statement with every value in it (titles, search words).
- * This drops that line and writes one with SQLite's error code alone. Installed in logback.xml.
+ * Replaces two lines of libraries that quote what a person asked for. Installed in logback.xml.
+ * The database library warns about a failed statement with every value in it (titles, search words): one with
+ * SQLite's error code alone instead. Ktor reports an error nothing else caught with the request's path (ids,
+ * tickets) and the error's message: the error's class and stack frames instead.
  */
-class DatabaseLogFilter : TurboFilter() {
+class PrivateLogFilter : TurboFilter() {
     private val code = Regex("\\[SQLITE_[A-Z_]+]")
+    private val requestLine = Regex("^[^:\n]{1,60}: [A-Z]+ - /")
 
     override fun decide(
         marker: Marker?, logger: Logger, level: Level, format: String?, params: Array<out Any>?, t: Throwable?,
     ): FilterReply {
+        if (format != null && level.isGreaterOrEqual(Level.INFO) && requestLine.containsMatchIn(format)) {
+            LoggerFactory.getLogger("com.chrupipe.Requests")
+                .warn("a request failed: {}", t?.traceForLog() ?: "no error given")
+            return FilterReply.DENY
+        }
         if (logger.name != "Exposed" || !level.isGreaterOrEqual(Level.WARN)) return FilterReply.NEUTRAL
         if (format != null) {
             val found = generateSequence(t) { it.cause }.take(8).firstNotNullOfOrNull { code.find(it.message.orEmpty())?.value }

@@ -131,3 +131,10 @@ data class MovieSources(
     val videos: List<String> = emptyList(),
     val incomplete: Boolean = false,
 )
+
+@Serializable
+data class PlayRequest(val type: String, val videoId: String, val sourceId: String? = null)
+
+/** [ticket] plays at /movies/file/{ticket}; [kind] is "direct" or "convert", as on the source */
+@Serializable
+data class PlayAnswer(val ticket: String, val kind: String, val sourceId: String, val label: String)

@@ -27,6 +27,16 @@ internal object SourceRules {
     private val NOT_ON_IPHONE = Regex("(?<![a-z0-9])(e-?ac-?3|ac-?3|ddp|dts(-?hd)?|av1)(?![a-z])", RegexOption.IGNORE_CASE)
     private val HEVC = Regex("hevc|h[ ._]?265|x265", RegexOption.IGNORE_CASE)
 
+    private val SIZE = Regex("(?<![\\w.,])(\\d{1,4}(?:[.,]\\d{1,2})?) ?([GM]i?B|gb|mb)(?![\\w/])")
+
+    /** The size a label names ("1.4 GB"), or null when it names none or two different ones */
+    fun sizeIn(texts: List<String>): Long? = texts.flatMap { SIZE.findAll(it.take(2_000)).toList() }
+        .mapNotNull { match ->
+            val number = match.groupValues[1].replace(',', '.').toDouble()
+            val unit = if (match.groupValues[2].first().lowercaseChar() == 'g') 1L shl 30 else 1L shl 20
+            (number * unit).toLong().takeIf { it > 0 }
+        }.distinct().singleOrNull()
+
     sealed interface Found
 
     /** [address] stays in memory on the server: never stored, logged or sent to an app */
@@ -108,7 +118,7 @@ internal object SourceRules {
             direct = mp4 && hints?.get("notWebReady")?.flag() != true,
             hevc = HEVC.containsMatchIn(about),
             resolution = resolution,
-            size = hints?.get("videoSize").number()?.takeIf { it > 0 },
+            size = hints?.get("videoSize").number()?.takeIf { it > 0 } ?: sizeIn(texts),
             // A link's last part counts only when it reads as a video's name: many are just a code
             file = (hints?.get("filename").string() ?: path.substringAfterLast('/').takeIf { VIDEO_NAME.containsMatchIn(it) })?.take(500),
             old = named.endsWith(".ogv") || named.endsWith(".avi"),
