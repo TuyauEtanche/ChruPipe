@@ -6,6 +6,11 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.93.0 — 2027-01-01
+
+- Server groundwork for a Movies side (#328): add-ons, lists, search, details
+  and sources, with a built-in list of free films. Nothing shows in the app yet.
+
 ## 2.92.0 — 2027-01-01
 
 - In a watch party (#323), the next video now follows for everyone: whatever

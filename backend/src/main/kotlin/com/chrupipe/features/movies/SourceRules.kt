@@ -1,0 +1,98 @@
+package com.chrupipe.features.movies
+
+import com.chrupipe.services.youtube.YouTubeIds
+import kotlinx.serialization.json.JsonObject
+import java.net.URI
+
+/**
+ * Which of the versions an add-on lists may be offered, and in what order. Only direct http(s) video links:
+ * torrents, Usenet, archives and FTP are dropped here, on the server, also when a link comes with them.
+ */
+internal object SourceRules {
+    const val MAX_SOURCES = 50
+
+    /** Fields that name a source StaveCast never plays */
+    private val REFUSED = listOf("infoHash", "nzbUrl", "rarUrls", "zipUrls", "7zipUrls", "tgzUrls", "tarUrls")
+
+    enum class Resolution(val label: String, val pattern: Regex?) {
+        // In the order they are preferred
+        P1080("1080p", Regex("1080[pi]?\\b|full ?hd", RegexOption.IGNORE_CASE)),
+        P720("720p", Regex("720[pi]?\\b", RegexOption.IGNORE_CASE)),
+        P2160("4K", Regex("2160p?\\b|\\b4k\\b|\\buhd\\b", RegexOption.IGNORE_CASE)),
+        P480("480p", Regex("480[pi]?\\b", RegexOption.IGNORE_CASE)),
+        UNKNOWN("Unknown quality", null),
+    }
+
+    private val VIDEO_NAME = Regex("\\.(mp4|m4v|mkv|webm|avi|ogv|mov|mpe?g|ts)$", RegexOption.IGNORE_CASE)
+    private val HEVC = Regex("hevc|h[ ._]?265|x265", RegexOption.IGNORE_CASE)
+
+    sealed interface Found
+
+    /** [address] stays in memory on the server: never stored, logged or sent to an app */
+    class Playable(
+        val address: String,
+        val label: String,
+        val direct: Boolean,
+        val hevc: Boolean,
+        val resolution: Resolution,
+        val size: Long?,
+        /** The file's name, when it has one to judge by */
+        val file: String?,
+        /** A container converted less readily than mkv */
+        val old: Boolean,
+    ) : Found
+
+    class Service(val name: String, val host: String, val url: String) : Found
+
+    class YouTube(val videoId: String) : Found
+
+    /** One entry of an add-on's `streams`, or null when it is not to be offered */
+    fun read(json: JsonObject, secret: Secret, allowed: (String) -> Boolean): Found? {
+        if (REFUSED.any { json[it] != null && json[it] !is kotlinx.serialization.json.JsonNull }) return null
+        val hints = json["behaviorHints"].obj()
+        val texts = listOfNotNull(json["name"].string(), json["title"].string(), json["description"].string())
+        val url = json["url"].string()?.trim()
+        if (url != null) return playable(url, texts, hints, secret, allowed)
+        val external = json["externalUrl"].string()
+        if (external != null) {
+            val link = secret.httpsLink(external) ?: return null
+            val host = runCatching { URI(link).host }.getOrNull()?.lowercase() ?: return null
+            if (host == secret.host) return null
+            val name = secret.text(texts.joinToString(" "))?.takeUnless(::holdsLink) ?: host
+            return Service(name, host, link)
+        }
+        return json["ytId"].string()?.takeIf(YouTubeIds::isVideoId)?.let(::YouTube)
+    }
+
+    private fun playable(url: String, texts: List<String>, hints: JsonObject?, secret: Secret, allowed: (String) -> Boolean): Playable? {
+        if (url.length > 4 * MAX_LINK) return null
+        val scheme = url.substringBefore("://", "").lowercase()
+        if ((scheme != "http" && scheme != "https") || !allowed(url)) return null
+        // Links that only work with headers of the add-on's choosing are left out for now
+        if (hints?.get("proxyHeaders") != null) return null
+        val path = runCatching { URI(url).path }.getOrNull().orEmpty().lowercase()
+        val file = hints?.get("filename").string()?.lowercase()
+        if (path.endsWith(".m3u8") || file?.endsWith(".m3u8") == true) return null
+        val named = file ?: path
+        val mp4 = named.endsWith(".mp4") || named.endsWith(".m4v")
+        val about = (texts + listOfNotNull(file, path.substringAfterLast('/'))).joinToString(" ").take(2_000)
+        val resolution = Resolution.entries.firstOrNull { it.pattern?.containsMatchIn(about) == true } ?: Resolution.UNKNOWN
+        val label = secret.text(texts.joinToString(" ") { it.take(MAX_NAME) })?.takeUnless(::holdsLink) ?: resolution.label
+        return Playable(
+            address = url,
+            label = label,
+            direct = mp4 && hints?.get("notWebReady")?.flag() != true,
+            hevc = HEVC.containsMatchIn(about),
+            resolution = resolution,
+            size = hints?.get("videoSize").number()?.takeIf { it > 0 },
+            // A link's last part counts only when it reads as a video's name: many are just a code
+            file = (hints?.get("filename").string() ?: path.substringAfterLast('/').takeIf { VIDEO_NAME.containsMatchIn(it) })?.take(500),
+            old = named.endsWith(".ogv") || named.endsWith(".avi"),
+        )
+    }
+
+    /** Best first, and those that look like another film last. The sort keeps the add-ons' order among equals. */
+    fun <T> order(items: List<T>, other: (T) -> Boolean = { false }, of: (T) -> Playable): List<T> = items.sortedWith(
+        compareBy<T> { other(it) }.thenBy { !of(it).direct }.thenBy { of(it).old }.thenBy { of(it).hevc }.thenBy { of(it).resolution }
+    )
+}

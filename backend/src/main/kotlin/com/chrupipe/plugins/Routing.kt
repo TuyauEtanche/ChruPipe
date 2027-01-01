@@ -15,6 +15,8 @@ import com.chrupipe.features.devtests.DevTestStore
 import com.chrupipe.features.devtests.devTestRoutes
 import com.chrupipe.features.devtests.devTestsFromEnvironment
 import com.chrupipe.features.download.downloadRoutes
+import com.chrupipe.features.movies.movieAddonRoutes
+import com.chrupipe.features.movies.movieRoutes
 import com.chrupipe.features.podcast.podcastRoutes
 import com.chrupipe.connect.connectRoutes
 import com.chrupipe.connect.syncedValuesRoutes
@@ -100,6 +102,10 @@ fun Application.configureRouting(
             profileSideRoutes()  // PUT /profile/sides/{id} — turn an optional side on or off
             sideEnabled(Sides.ARCHIVE) {
                 archiveRoutes()  // /archive — streamer VOD archives, only for profiles that turned it on
+            }
+            adminOnly { movieAddonRoutes() } // /admin/movies/addons — the add-ons everyone uses
+            sideEnabled(Sides.MOVIES) {
+                movieRoutes()    // /movies — films and shows from those add-ons
             }
             pairingApproveRoutes() // POST /pair/approve — sign a TV or console in by its code
             if (devTests != null) devTestRoutes(DevTestStore(devTests)) // /dev-tests — Dev only
