@@ -43,6 +43,12 @@ object PartyHub {
     const val PRESSER_WINDOW_S = 3.0
     /** A stalled member is waited for if it is at most this far behind */
     const val STALL_BEHIND_S = 10.0
+    /** ... or this far ahead: members are normally a little apart */
+    const val STALL_AHEAD_S = 3.0
+    /** A party ends this long after the duration, which is rounded down: the players must reach their real end */
+    const val END_GRACE_MS = 2_000L
+    /** Play this close to the end starts over */
+    const val ENDED_WITHIN_S = 1.0
     const val STALLS_ALLOWED = 3
     const val STALL_WINDOW_MS = 2 * 60_000L
     const val STALL_IGNORED_MS = 5 * 60_000L
@@ -63,6 +69,8 @@ object PartyHub {
     private class Member(val id: String, val userId: Int, val name: String, val deviceId: String, val joinedAt: Long) {
         var status = "loading"
         var heard = joinedAt
+        /** When it last said something while not away */
+        var lastThere = joinedAt
         var awaySince: Long? = null
         /** The gathering ([Party.epoch]) it last said it was ready for */
         var readyEpoch = -1L
@@ -88,6 +96,8 @@ object PartyHub {
         var epoch = 0L
         var gatherSince = 0L
         var everyoneAwaySince: Long? = null
+        /** When the latest member to drop out or leave was last there */
+        var lastThere = 0L
     }
 
     private val log = LoggerFactory.getLogger("com.chrupipe.party")
@@ -98,6 +108,8 @@ object PartyHub {
     private val sendLock = Any()
     private val parties = LinkedHashMap<String, Party>()
     private val limits = HashMap<String, ArrayDeque<Long>>()
+    /** What each connected device was last told, so that it is only sent what is new to it */
+    private val told = HashMap<Pair<Int, String>, Any>()
     /** Profiles [PlaybackHub] was given groups for, so they can be taken back */
     private var grouped = emptySet<Int>()
     private var seq = 0L
@@ -129,6 +141,7 @@ object PartyHub {
             cancelTimer = null
             parties.clear()
             limits.clear()
+            told.clear()
             grouped = emptySet()
             seq = 0
             dirty = false
@@ -186,6 +199,8 @@ object PartyHub {
             if (existing != null) {
                 // A reload: it came back, so it holds nothing up before it has played again
                 existing.playedEpoch = -1
+                existing.readyEpoch = -1
+                if (party.phase == "gathering") existing.lateEpoch = party.epoch
                 heard(party, existing, "loading")
                 return@change viewFor(party, existing)
             }
@@ -237,7 +252,10 @@ object PartyHub {
             // Someone far behind (a phone just woken) mustn't pull everyone back
             val pressed = there?.takeIf { kotlin.math.abs(it - here) <= PRESSER_WINDOW_S } ?: here
             when (action) {
-                "play" -> if (party.phase == "paused") gather(party, pressed)
+                "play" -> if (party.phase == "paused") {
+                    val ended = party.item.duration > 0 && here >= party.item.duration - ENDED_WITHIN_S
+                    gather(party, if (ended) 0.0 else pressed)
+                }
                 "pause" -> if (party.phase != "paused") pause(party, pressed)
                 "seek" -> if (party.phase == "paused") pause(party, there!!) else gather(party, there!!)
                 "speed" -> if (speed != party.speed) {
@@ -261,7 +279,7 @@ object PartyHub {
             heard(party, member, status)
             // A report about an earlier state only says that the member is there
             if (rev in party.epoch..party.rev) {
-                if (party.phase == "gathering" && (status == "ready" || status == "playing")) member.readyEpoch = party.epoch
+                if (party.phase == "gathering" && status == "ready") member.readyEpoch = party.epoch
                 if (party.phase == "playing" && status == "playing") member.playedEpoch = party.epoch
                 if (party.phase == "playing" && status == "loading" && before != "loading") stall(party, member, position)
             }
@@ -315,6 +333,7 @@ object PartyHub {
     }
 
     private fun remove(party: Party, member: Member) {
+        if (member.status != "away") party.lastThere = maxOf(party.lastThere, clock())
         party.members.remove(member.id)
         limits.remove("do:${member.id}")
         limits.remove("report:${member.id}")
@@ -340,6 +359,11 @@ object PartyHub {
         val now = clock()
         member.heard = now
         val next = status ?: if (member.status == "away") "loading" else member.status
+        if (next != "away") member.lastThere = now
+        else if (member.status != "away") {
+            member.lastThere = now
+            party.lastThere = maxOf(party.lastThere, now)
+        }
         if (next == member.status) return
         if (member.status == "away") {
             // Back: like a newcomer, it holds nothing up before it has played again
@@ -353,9 +377,11 @@ object PartyHub {
         touch(party)
     }
 
-    private fun positionNow(party: Party): Double {
+    private fun positionNow(party: Party) = positionAt(party, clock())
+
+    private fun positionAt(party: Party, time: Long): Double {
         if (party.phase != "playing") return party.position
-        val elapsed = (clock() - party.at).coerceAtLeast(0) / 1000.0 * party.speed
+        val elapsed = (time - party.at).coerceAtLeast(0) / 1000.0 * party.speed
         return clamp(party.position + elapsed, party.item.duration)
     }
 
@@ -380,15 +406,22 @@ object PartyHub {
     private fun stall(party: Party, member: Member, position: Double) {
         val now = clock()
         if (member.playedEpoch != party.epoch || now < member.stallsIgnoredUntil) return
-        val behind = positionNow(party) - position
-        if (behind < 0 || behind > STALL_BEHIND_S) return
+        val here = positionNow(party)
+        if (here - position !in -STALL_AHEAD_S..STALL_BEHIND_S) return
         while (member.stalls.isNotEmpty() && now - member.stalls.first() >= STALL_WINDOW_MS) member.stalls.removeFirst()
         member.stalls.addLast(now)
         if (member.stalls.size >= STALLS_ALLOWED) {
             member.stalls.clear()
             member.stallsIgnoredUntil = now + STALL_IGNORED_MS
         }
-        gather(party, position)
+        gather(party, minOf(position, here))
+    }
+
+    /** Whether playback has gone [END_GRACE_MS] past the duration */
+    private fun ranOut(party: Party): Boolean {
+        if (party.phase != "playing" || party.item.duration <= 0) return false
+        val left = (party.item.duration - party.position) / party.speed * 1000
+        return clock() - party.at >= left + END_GRACE_MS
     }
 
     /** Brings a party up to the present: who is away or gone, who the host is, and where playback stands */
@@ -403,6 +436,7 @@ object PartyHub {
                 touch(party)
             } else if (member.status != "away" && now - member.heard >= AWAY_AFTER_MS) {
                 member.status = "away"
+                party.lastThere = maxOf(party.lastThere, member.lastThere)
                 member.awaySince = member.heard + AWAY_AFTER_MS
                 touch(party)
             }
@@ -411,6 +445,8 @@ object PartyHub {
         if (party.members.values.all { it.status == "away" }) {
             val since = party.everyoneAwaySince ?: party.members.values.maxOf { it.awaySince ?: now }
             party.everyoneAwaySince = since
+            // Nobody is watching: stay where it was when the last one still was
+            if (party.phase != "paused") pause(party, positionAt(party, party.lastThere))
             if (now - since >= GONE_AFTER_MS) return close(party)
         } else party.everyoneAwaySince = null
 
@@ -425,7 +461,7 @@ object PartyHub {
             }
         }
 
-        if (party.phase == "playing" && party.item.duration > 0 && positionNow(party) >= party.item.duration) {
+        if (ranOut(party)) {
             pause(party, party.item.duration)
         }
         if (party.phase == "gathering") {
@@ -526,8 +562,13 @@ object PartyHub {
                 dirty = false
                 devices.forEach { (userId, deviceId) ->
                     val mine = partyOf(userId, deviceId)?.let { viewFor(it.first, it.second) }
-                    events += Triple(userId, deviceId, json.encodeToString(PartyNotice(openFor(userId), mine)))
+                    val open = openFor(userId)
+                    val news = Triple(open, mine?.id, mine?.seq)
+                    if (told.put(userId to deviceId, news) != news) {
+                        events += Triple(userId, deviceId, json.encodeToString(PartyNotice(open, mine)))
+                    }
                 }
+                told.keys.retainAll(devices.toSet())
                 val now = HashMap<Int, MutableList<Set<String>>>()
                 parties.values.forEach { party ->
                     party.members.values.groupBy { it.userId }.forEach { (userId, own) ->

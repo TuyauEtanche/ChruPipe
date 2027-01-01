@@ -404,7 +404,92 @@ class PartyHubTest {
         assertEquals(two.id, view.id)
     }
 
+    @Test
+    fun `with everyone away it pauses where the last one still was`() {
+        val two = Two().playing()
+        two.watch(30_000)
+        val here = two.here()
+        two.alex("away")
+        two.sam("away")
+        val said = two.view().playback
+        assertEquals("paused", said.phase)
+        assertEquals(here, said.position, 0.001)
+
+        two.playing()
+        two.watch(30_000)
+        val last = two.here()
+        // Silence: the pause counts from the last report, not from 20 s later
+        repeat(5) { pass(5_000) }
+        val silent = two.view().playback
+        assertEquals("paused", silent.phase)
+        assertEquals(last, silent.position, 0.001)
+    }
+
+    @Test
+    fun `it ends 2 s after the duration, and play then starts over`() {
+        val two = Two(position = 595.0).playing()
+        two.watch(6_000)
+        assertEquals("playing", two.view().playback.phase)
+        two.watch(1_000)
+        assertEquals("paused" to 600.0, two.view().playback.let { it.phase to it.position })
+        val again = two.press("play", 600.0).playback
+        assertEquals("gathering" to 0.0, again.phase to again.position)
+    }
+
+    @Test
+    fun `a stall by someone up to 3 s ahead counts, at the party's position`() {
+        val two = Two().playing()
+        two.watch(30_000)
+        two.alex("loading", two.here() + 4)
+        assertEquals("playing", two.view().playback.phase)
+        two.alex("playing")
+        val here = two.here()
+        two.alex("loading", here + 2)
+        val playback = two.view().playback
+        assertEquals("gathering", playback.phase)
+        assertEquals(here, playback.position, 0.001)
+    }
+
+    @Test
+    fun `only ready counts as ready, and a reload forgets it`() {
+        val two = Two()
+        two.press("play")
+        two.sam("playing")
+        two.alex("ready")
+        assertEquals("gathering", two.view().playback.phase)
+        PartyHub.join(2, "alex", laptop, two.id)
+        pass(PartyHub.GATHER_MS)
+        assertEquals("gathering", two.view().playback.phase)
+        two.sam("ready")
+        assertEquals("playing", two.view().playback.phase)
+    }
+
     // ── Events ──────────────────────────────────────────────────
+
+    @Test
+    fun `someone outside the party is told only what changes the invite`() {
+        val two = Two()
+        val kim = connect(tablet, 3)
+        fun told() = kim.parties().size
+        PartyHub.join(3, "kim", tablet, two.id)
+        PartyHub.leave(3, tablet, two.id)
+        told()
+        two.sam("ready")
+        two.press("seek", 200.0)
+        assertEquals(0, told())
+        PartyHub.video(1, phone, two.id, next, video.id)
+        assertEquals(1, told())
+        // Sam goes quiet and Alex becomes the host
+        repeat(9) { pass(10_000); two.alex("ready") }
+        assertEquals(1, told())
+        PartyHub.end(2, laptop, two.id)
+        assertEquals(1, told())
+        PartyHub.start(2, "alex", laptop, video, 0.0)
+        assertEquals(1, told())
+        connect("device-0004", 4)
+        PartyHub.join(4, "jo", "device-0004", PartyHub.overview(3, null).open.single().id)
+        assertEquals(1, told())
+    }
 
     private fun PlaybackHub.Connection.drain(): List<Pair<String, JsonObject>> = buildList {
         while (true) {
