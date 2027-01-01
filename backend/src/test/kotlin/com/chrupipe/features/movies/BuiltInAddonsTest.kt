@@ -43,6 +43,8 @@ class BuiltInAddonsTest {
         assertEquals(listOf("false"), after.field("enabled"))
 
         owner.delete("/admin/movies/addons/$archive")
+        // With no add-on, the side is offered only while people may add their own
+        owner.adminSettings(personalAllowed = false)
         assertEquals("""["archive"]""", owner.get("/profile/sides").bodyAsText())
         owner.adminSettings(personalAllowed = true)
         assertEquals("""["archive","movies"]""", owner.get("/profile/sides").bodyAsText())
