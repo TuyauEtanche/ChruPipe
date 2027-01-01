@@ -57,11 +57,11 @@ const isAudioReport = (url: string) => new URL(url).pathname === '/api/connect/a
  */
 async function hush(page: Page) {
   if (!sounding.has(page)) return
-  const told = page.waitForResponse(r => isAudioReport(r.url()) && !playingReported(r.request()), { timeout: 5000 })
-  await page.evaluate(() => (window as unknown as { __media: Set<HTMLMediaElement> }).__media.forEach(m => m.pause()))
-    .then(() => told)
-    // Closing goes on: the next test then waits the 30 s
-    .catch(() => {})
+  // Both under one catch: a page that is closed or stuck fails neither this test nor the next one
+  await Promise.all([
+    page.waitForResponse(r => isAudioReport(r.url()) && !playingReported(r.request()), { timeout: 5000 }),
+    page.evaluate(() => (window as unknown as { __media: Set<HTMLMediaElement> }).__media.forEach(m => m.pause())),
+  ]).catch(() => {}) // Closing goes on: the next test then waits the 30 s
 }
 
 /** Records, on every page of a context, what Dev answered and what the app threw */
