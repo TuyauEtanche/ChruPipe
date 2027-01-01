@@ -55,8 +55,6 @@ internal object FreeTitles {
         old("tt0011541", "One Week", 1920, "One_Week_(1920_film)", KEATON, "Edward F. Cline" to 1961),
         old("tt0010323", "The Cabinet of Dr. Caligari", 1920, "The_Cabinet_of_Dr._Caligari", "Robert Wiene" to 1938,
             "Carl Mayer" to 1944, "Hans Janowitz" to 1954),
-        old("tt0016220", "The Phantom of the Opera", 1925, "The_Phantom_of_the_Opera_(1925_film)",
-            "Rupert Julian" to 1943, "Gaston Leroux" to 1927),
         old("tt0016039", "The Lost World", 1925, "The_Lost_World_(1925_film)", "Harry O. Hoyt" to 1961,
             "Marion Fairfax" to 1970, "Arthur Conan Doyle" to 1930),
         old("tt0011130", "Dr. Jekyll and Mr. Hyde", 1920, "Dr._Jekyll_and_Mr._Hyde_(1920_Paramount_film)",

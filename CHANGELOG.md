@@ -6,6 +6,14 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.93.1 — 2027-01-01
+
+- Privacy: the logs no longer hold what you search for or play. The web server's
+  log keeps only the time, kind of request, status, size and duration, and the
+  server's own log leaves out video ids, titles, file names and addresses (#328).
+  The sign-in log still records names and addresses.
+- The Phantom of the Opera left the built-in list of free films.
+
 ## 2.93.0 — 2027-01-01
 
 - Server groundwork for a Movies side (#328): add-ons, lists, search, details

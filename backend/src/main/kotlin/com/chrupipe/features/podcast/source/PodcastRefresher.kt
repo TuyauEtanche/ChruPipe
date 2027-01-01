@@ -14,6 +14,7 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import kotlin.random.Random
 import com.chrupipe.services.youtube.RequestGate
+import com.chrupipe.util.traceForLog
 
 /** What asking for a refresh did */
 sealed interface RefreshRequest {
@@ -189,7 +190,7 @@ class PodcastRefresher(
                 throw e
             } catch (e: Exception) {
                 // Recorded with the usual backoff, or it would be tried again (with its YouTube requests) on every tick
-                log.warn("Refreshing podcast show $showId failed unexpectedly", e)
+                log.warn("Refreshing podcast show {} failed unexpectedly: {}", showId, e.traceForLog())
                 withContext(NonCancellable + Dispatchers.IO) {
                     dbWriteLock.withLock {
                         PodcastFeedShowRepository.recordRefresh(
@@ -208,7 +209,7 @@ class PodcastRefresher(
         } catch (e: CancellationException) {
             throw e   // interrupted: nothing is written, the show stays due
         } catch (e: Exception) {
-            log.warn("Refreshing podcast show $showId failed unexpectedly", e)
+            log.warn("Refreshing podcast show {} failed unexpectedly: {}", showId, e.traceForLog())
             WalkResult(RefreshKind.FAILED, RefreshReason.INTERNAL, emptyList(), null)
         }
         // The write is all-or-nothing and is not abandoned half way by a cancellation
@@ -241,7 +242,7 @@ class PodcastRefresher(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                log.debug("Stopped fetching descriptions for show {}: {}", showId, e.message)
+                log.debug("Stopped fetching descriptions for show {}: {}", showId, e.javaClass.simpleName)
                 return
             }
             // No description (or an empty one): stored as an empty string so it isn't asked for again on every refresh
@@ -320,7 +321,7 @@ class PodcastRefresher(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    log.warn("Podcast refresh cycle failed", e)
+                    log.warn("Podcast refresh cycle failed: {}", e.traceForLog())
                     delay(5_000)
                 }
             }

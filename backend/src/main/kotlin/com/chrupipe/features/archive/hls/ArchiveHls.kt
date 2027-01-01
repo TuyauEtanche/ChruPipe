@@ -266,8 +266,8 @@ class ArchiveHls(
         if (failure != null) error(failure)
         if (!tmp.renameTo(out)) { out.delete(); if (!tmp.renameTo(out)) error("Couldn't store segment $n") }
         // the storage numbers are totals over every segment generated in the same window, so approximate under prefetch
-        log.info("HLS segment {}#{} ready in {} ms (ffmpeg {} ms, storage reads in window {} KB / {} ms, segment {} bytes)",
-            id.take(8), n, (System.nanoTime() - queuedAt) / 1_000_000, ffmpegMs,
+        log.info("HLS segment ready in {} ms (ffmpeg {} ms, storage reads in window {} KB / {} ms, segment {} bytes)",
+            (System.nanoTime() - queuedAt) / 1_000_000, ffmpegMs,
             (upstreamBytes.get() - bytes0) / 1024, (upstreamNanos.get() - nanos0) / 1_000_000, out.length())
         evict(keep = out)
         return out

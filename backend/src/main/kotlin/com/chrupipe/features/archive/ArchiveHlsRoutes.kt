@@ -7,6 +7,7 @@ import io.ktor.server.response.*
 import io.ktor.server.routing.*
 import kotlinx.coroutines.CancellationException
 import com.chrupipe.features.archive.hls.ArchiveHls
+import com.chrupipe.util.traceForLog
 
 /**
  * /archive/hls/{id}/index.m3u8?token=  and  /archive/hls/{id}/seg/{n}.ts?token=
@@ -29,7 +30,7 @@ fun Route.archiveHlsRoutes(hls: ArchiveHls = ArchiveHls.shared) {
             val id = call.parameters["id"] ?: return@get call.respond(HttpStatusCode.NotFound)
             if (!call.authorised(id)) return@get
             val text = try { hls.playlistFor(id, call.request.queryParameters["token"]!!) } catch (e: CancellationException) { throw e } catch (e: Exception) {
-                call.application.log.warn("HLS index failed: ${e.message}")
+                call.application.log.warn("HLS index failed: ${e.traceForLog()}")
                 return@get call.respond(HttpStatusCode.BadGateway, mapOf("error" to "Couldn't prepare this video"))
             }
             call.response.header(HttpHeaders.CacheControl, "private, max-age=60")
@@ -43,7 +44,7 @@ fun Route.archiveHlsRoutes(hls: ArchiveHls = ArchiveHls.shared) {
             val file = try { hls.segment(id, n) } catch (e: CancellationException) { throw e }
             catch (e: NoSuchElementException) { return@get call.respond(HttpStatusCode.NotFound) }
             catch (e: Exception) {
-                call.application.log.warn("HLS segment $n failed: ${e.message}")
+                call.application.log.warn("HLS segment $n failed: ${e.traceForLog()}")
                 return@get call.respond(HttpStatusCode.BadGateway, mapOf("error" to "Couldn't prepare this part of the video"))
             }
             call.response.header(HttpHeaders.CacheControl, "private, max-age=86400")

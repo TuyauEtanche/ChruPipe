@@ -41,7 +41,7 @@ object VideoLookup {
         val full = streamCache.get(url)
         val cached = full ?: if (forMusic) streamCache.get(lightKey) else null
         val key = if (full != null || (cached == null && !forMusic)) url else lightKey
-        if (cached != null) streamLog.info("getStreams {} cached", extractId(url))
+        if (cached != null) streamLog.info("getStreams cached")
         if (checkSound && (cached == null || !streamCache.isChecked(key))) {
             return checkedStreams(url, forMusic, key, cached)
         }
@@ -69,13 +69,13 @@ object VideoLookup {
             val verdict = SoundLinkCheck.check(model)
             if (verdict is SoundLinkCheck.Verdict.Refused) {
                 // The quality tells whether all links of one lookup share the same fate
-                soundLog.info("sound link refused past 1 MB: {} {} lookup={}/{}", extractId(url), verdict.link.quality, lookups, limit)
+                soundLog.info("sound link refused past 1 MB: {} lookup={}/{}", verdict.link.quality, lookups, limit)
                 streamCache.dropByStreamUrl(verdict.link.url)
                 if (lookups < limit) {
                     val next = try {
                         lookUp(url, forMusic)
                     } catch (e: Exception) {
-                        soundLog.warn("lookup after a refused sound link failed: {} {}", extractId(url), e.javaClass.simpleName)
+                        soundLog.warn("lookup after a refused sound link failed: {}", e.javaClass.simpleName)
                         null
                     }
                     if (next != null) {
@@ -121,10 +121,9 @@ object VideoLookup {
         } finally {
             val end = System.nanoTime()
             val t = tally
-            streamLog.info("getStreams {} total={}ms extract={}ms (gate wait={}ms, YouTube requests={}ms in {} requests) build={}ms",
-                extractId(url), (end - began) / 1_000_000, (extractedAt - began) / 1_000_000,
+            streamLog.info("getStreams total={}ms extract={}ms (gate wait={}ms, YouTube requests={}ms in {} requests) build={}ms",
+                (end - began) / 1_000_000, (extractedAt - began) / 1_000_000,
                 t?.waitedMs ?: -1, t?.requestMs ?: -1, t?.requests ?: -1, (end - extractedAt) / 1_000_000)
-            streamLog.info("getStreams {} requests: {}", extractId(url), t?.calls?.joinToString("; ") ?: "-")
         }
     }
 

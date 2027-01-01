@@ -98,7 +98,7 @@ object ArchiveThumbnails {
             throw e
         } catch (e: Exception) {
             failedAt[job.storeId] = System.currentTimeMillis()
-            log.warn("Archive thumbnail failed for ${job.fileId}: ${e.message}")
+            log.warn("Archive thumbnail failed: ${e.javaClass.simpleName}")
         } finally {
             pending.remove(job.storeId)
         }

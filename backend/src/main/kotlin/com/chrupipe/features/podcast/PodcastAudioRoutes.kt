@@ -44,7 +44,6 @@ internal fun Route.podcastAudioRoutes() {
             call.response.headers.append(HttpHeaders.RetryAfter, "5")
             return@get call.respond(HttpStatusCode.TooManyRequests, PodcastApiError("Too many simultaneous streams", "too_many_streams"))
         }
-        val host = runCatching { java.net.URI(audio.url).host }.getOrNull()
         val range = call.request.headers[HttpHeaders.Range]
         val headers: HeadersBuilder.() -> Unit = {
             append(HttpHeaders.UserAgent, "Mozilla/5.0 (compatible; podcast player)")
@@ -77,7 +76,7 @@ internal fun Route.podcastAudioRoutes() {
                     return@fetchChecked
                 }
                 if ((status != 200 && status != 206) || audioType == null) {
-                    audioLog.info("publisher audio refused host={} status={}", host, status)
+                    audioLog.info("publisher audio refused status={}", status)
                     slot.release()
                     call.respond(HttpStatusCode.BadGateway, PodcastApiError("The publisher's audio is unavailable", "upstream"))
                     return@fetchChecked
@@ -119,7 +118,7 @@ internal fun Route.podcastAudioRoutes() {
             }
         } catch (e: Exception) {
             if (e is CancellationException) currentCoroutineContext().ensureActive()
-            audioLog.info("publisher audio failed host={}: {}", host, e.javaClass.simpleName)
+            audioLog.info("publisher audio failed: {}", e.javaClass.simpleName)
             slot.release()
             // Once the answer has started, all that can be done is to end it
             if (!committed) {
