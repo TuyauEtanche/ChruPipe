@@ -137,6 +137,8 @@ object PlaybackHub {
     private val lock = Any()
     /** When each device was last used, per profile. Outlives its connection: reconnecting by itself isn't use. */
     private val lastUsed = HashMap<Int, LinkedHashMap<String, Long>>()
+    /** Per profile: devices that play together on purpose, so one starting pauses none of its group. Outlives a reconnect */
+    private val together = HashMap<Int, List<Set<String>>>()
     private var clock: () -> Long = System::currentTimeMillis
     private val startedAt = System.currentTimeMillis()
     /** Set by [reset] so tests see a "restarted server" */
@@ -173,6 +175,7 @@ object PlaybackHub {
             profiles.values.forEach(::close)
             profiles.clear()
             lastUsed.clear()
+            this.together.clear()
             versions.clear()
             readChoice = together ?: storedChoice
             clock = now ?: System::currentTimeMillis
@@ -389,7 +392,34 @@ object PlaybackHub {
         synchronized(lock) {
             profiles.remove(userId)?.let(::close)
             lastUsed.remove(userId)
+            this.together.remove(userId)
             versions.remove(userId)
+        }
+    }
+
+    // ── For what is built on top (watch parties) ────────────────
+
+    /** Every connected device that isn't a TV, hidden ones included, as (profile, device) */
+    fun connectedDevices(): List<Pair<Int, String>> = synchronized(lock) {
+        profiles.values.flatMap { profile ->
+            val playing = profile.devices.filterValues { !it.away && it.kind != "tv" }.keys
+            (playing + profile.hiddenDevices.keys).map { profile.userId to it }
+        }
+    }
+
+    /** Sends a ready-made event to one device's stream. [data] is one line of JSON */
+    fun sendEvent(userId: Int, deviceId: String, event: String, data: String) {
+        synchronized(lock) {
+            val profile = profiles[userId] ?: return
+            val connection = profile.devices[deviceId]?.connection ?: profile.hiddenDevices[deviceId] ?: return
+            connection.events.trySend(sse(event, data))
+        }
+    }
+
+    /** Replaces the profile's groups of devices that play together */
+    fun setTogether(userId: Int, groups: List<Set<String>>) {
+        synchronized(lock) {
+            if (groups.isEmpty()) together.remove(userId) else together[userId] = groups
         }
     }
 
@@ -561,8 +591,9 @@ object PlaybackHub {
     ) {
         val starter = profile.devices[deviceId] ?: return
         val paused = mutableListOf<PausedDevice>()
+        val group = this.together[profile.userId]?.firstOrNull { deviceId in it }.orEmpty()
         profile.devices.forEach { (id, other) ->
-            if (id == deviceId) return@forEach
+            if (id == deviceId || id in group) return@forEach
             val watching = other.state?.let { it.playing && it.video != null } == true
             // A device that was active may be about to start, without having said so
             val due = watching || (together == null && id == previous)
