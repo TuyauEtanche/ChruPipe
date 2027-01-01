@@ -91,14 +91,14 @@ class MovieCatalogueTest {
                 assertEquals(listOf("tt0013442"), owner.ok("/movies/search?q=nosfer").strings("titles", "id"))
                 // Any order, any case, no accents; every word must start one of the title's
                 assertEquals(listOf("tt0013257"), owner.ok("/movies/search?q=HAXAN").strings("titles", "id"))
-                assertEquals(listOf("tt0063350"), owner.ok("/movies/search?q=dead%20nig").strings("titles", "id"))
+                assertEquals(listOf("tt0000417"), owner.ok("/movies/search?q=moon%20tri").strings("titles", "id"))
                 assertEquals(emptyList(), owner.ok("/movies/search?q=osferatu").strings("titles", "id"))
 
                 owner.added(addon)
                 val found = owner.ok("/movies/search?q=nosfer")
                 assertEquals(listOf("Nosferatu"), found.strings("titles", "name"))
                 assertEquals(listOf("https://img.example.com/n.jpg"), found.strings("titles", "poster"))
-                assertFalse("runtime" in owner.ok("/movies/title/movie/tt0017136").jsonObject.filterValues { it !is JsonNull })
+                assertFalse("runtime" in owner.ok("/movies/title/movie/tt0017925").jsonObject.filterValues { it !is JsonNull })
             }
         }
     }
@@ -119,7 +119,7 @@ class MovieCatalogueTest {
 
                 val film = owner.ok("/movies/title/movie/$GENERAL").jsonObject
                 assertEquals("The General", film["name"]!!.jsonPrimitive.content)
-                assertContains(film["free"]!!.jsonObject["why"]!!.jsonPrimitive.content, "Public domain")
+                assertContains(film["free"]!!.jsonObject["why"]!!.jsonPrimitive.content, "Canada")
                 assertEquals(HttpStatusCode.NotFound, owner.get("/movies/title/movie/$PAID").status)
                 val pioneer = owner.ok("/movies/title/series/tt1748166")
                 assertEquals((1..6).map { "tt1748166:1:$it" }, pioneer.strings("episodes", "id"))
