@@ -1,6 +1,6 @@
 /** What every test gets: the runner's session, a clean test profile and the watch on Dev's answers */
 import { readFileSync } from 'node:fs'
-import { test as base, expect, type APIRequestContext, type BrowserContext, type Page, type TestInfo } from '@playwright/test'
+import { test as base, expect, type APIRequestContext, type BrowserContext, type Page, type Request, type TestInfo } from '@playwright/test'
 
 export interface Session {
   url: string
@@ -45,9 +45,34 @@ export async function knownFailure(testInfo: TestInfo, issue: number, assertion:
   return true
 }
 
+/** Pages whose last report to the other devices said their song or episode plays */
+const sounding = new WeakSet<Page>()
+const playingReported = (request: Request) =>
+  (request.postDataJSON() as { audio?: { playing?: boolean } | null } | null)?.audio?.playing === true
+const isAudioReport = (url: string) => new URL(url).pathname === '/api/connect/audio'
+
+/**
+ * Stops a page's sound before it closes. A device that goes while its song plays stays listed for 30 s (it may only
+ * be a locked phone), and the next test waits until none is listed.
+ */
+async function hush(page: Page) {
+  if (!sounding.has(page)) return
+  // Both under one catch: a page that is closed or stuck fails neither this test nor the next one
+  await Promise.all([
+    page.waitForResponse(r => isAudioReport(r.url()) && !playingReported(r.request()), { timeout: 5000 }),
+    page.evaluate(() => (window as unknown as { __media: Set<HTMLMediaElement> }).__media.forEach(m => m.pause())),
+  ]).catch(() => {}) // Closing goes on: the next test then waits the 30 s
+}
+
 /** Records, on every page of a context, what Dev answered and what the app threw */
 export async function watch(context: BrowserContext, seen: Watch, origin = new URL(session.url).origin) {
   context.on('page', page => page.on('pageerror', e => seen.pageErrors.push(e.message)))
+  context.on('request', request => {
+    if (!isAudioReport(request.url())) return
+    const page = request.frame().page()
+    if (playingReported(request)) sounding.add(page)
+    else sounding.delete(page)
+  })
   context.on('response', async response => {
     const url = new URL(response.url())
     if (url.origin !== origin || !url.pathname.startsWith('/api/')) return
@@ -198,9 +223,11 @@ export const test = base.extend<{ seen: Watch; newDevice: () => Promise<Page>; c
       return context.newPage()
     })
     for (const context of opened) {
+      // After the failure notes are read, or the pause would be among them
       if (testInfo.status !== testInfo.expectedStatus) {
         for (const page of context.pages()) await noteCalls(page, 'second device', testInfo)
       }
+      for (const page of context.pages()) await hush(page)
       await context.close()
     }
   },
@@ -208,6 +235,7 @@ export const test = base.extend<{ seen: Watch; newDevice: () => Promise<Page>; c
   page: async ({ page }, use, testInfo) => {
     await use(page)
     await noteFailure(page, testInfo)
+    await hush(page)
   },
   clean: [async ({ context }, use) => {
     await forgetEarlierDevices(context.request)
