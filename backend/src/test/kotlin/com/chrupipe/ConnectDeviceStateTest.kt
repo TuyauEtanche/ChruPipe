@@ -82,6 +82,7 @@ class ConnectDeviceStateTest {
 
     @Test
     fun `two devices each keep their own state, and both are in the snapshot`() {
+        PlaybackHub.reset { 1_000_000L }
         val laptop = join("laptop-0001")
         join("phone-00001")
         PlaybackHub.report(1, "laptop-0001", playing(first, 10.0), takeOver = true)
@@ -89,8 +90,8 @@ class ConnectDeviceStateTest {
 
         assertEquals("v1", stateOf("laptop-0001")!!.video!!.videoId)
         assertEquals("v2", stateOf("phone-00001")!!.video!!.videoId)
-        // The server doesn't mark the other one paused: its own report says so
-        assertTrue(stateOf("laptop-0001")!!.playing)
+        // A device that can't ask keeps the old rule, and the server marks the one it pauses (#162)
+        assertFalse(stateOf("laptop-0001")!!.playing)
         val sent = laptop.lastSnapshot()["devices"]!!.jsonArray.map { it.jsonObject["state"]!!.jsonObject["position"]!!.jsonPrimitive.double }
         assertEquals(listOf(10.0, 20.0), sent)
     }
