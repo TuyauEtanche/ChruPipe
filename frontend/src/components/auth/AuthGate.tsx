@@ -37,6 +37,8 @@ interface AuthContextValue {
   offline: boolean
   /** Set when this device reaches the server through Tailscale sign-in */
   tailscale?: TailscaleStatus | null
+  /** Where the server's own copy of Stremio is, if it has one (#321) */
+  stremioUrl?: string | null
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
@@ -224,7 +226,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   if (prefsFor !== user.id) return <Splash />
 
   return (
-    <AuthContext.Provider value={{ user, signOut, offline: false, tailscale }}>
+    <AuthContext.Provider value={{ user, signOut, offline: false, tailscale, stremioUrl: status.stremioUrl }}>
       {children}
     </AuthContext.Provider>
   )

@@ -255,6 +255,15 @@ fun Route.adminOnly(build: Route.() -> Unit): Route {
     return route
 }
 
+/** Set by configureRouting: where this server's own copy of Stremio is, if it has one */
+val StremioUrlKey = AttributeKey<String>("ChruPipeStremioUrl")
+
+/** [value] when it's a plain web address, so that a mistyped setting can't become a harmful link */
+internal fun webAddressOrNull(value: String?): String? = value?.trim()?.takeIf { address ->
+    runCatching { java.net.URI(address) }.getOrNull()
+        ?.let { it.scheme?.lowercase() in setOf("http", "https") && !it.host.isNullOrEmpty() && it.userInfo == null } == true
+}
+
 fun Route.authRoutes() {
     route("/auth") {
         get("/status") {
@@ -263,7 +272,8 @@ fun Route.authRoutes() {
                 AuthStatus(
                     needsSetup = UserRepository.count() == 0L,
                     user = user,
-                    tailscale = call.tailscaleStatus(user)
+                    tailscale = call.tailscaleStatus(user),
+                    stremioUrl = user?.let { call.application.attributes.getOrNull(StremioUrlKey) }
                 )
             )
         }

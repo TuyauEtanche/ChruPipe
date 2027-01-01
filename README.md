@@ -462,6 +462,7 @@ so re-run `docker compose up -d` after changing it (a plain `restart` will not p
 | `APP_ENV` | No | `dev` marks the development copy (DEV badge, `[DEV]` tab title). |
 | `HTTP_PUBLISH` | No | Where the web app is served (default `3000`; e.g. `192.168.1.43:3001`). |
 | `TAILSCALE_SIGN_IN` | No | `on` lets people sign in with their Tailscale account. Anything else: the identity headers are ignored. |
+| `STREMIO_URL` | No | Address of your own copy of Stremio (e.g. `https://my.fqdn.tld:8600`). Signed-in people get a Stremio link in the account menu. Empty: no link. |
 | `TAILSCALE_PORT` | No | Local-only port for Tailscale Serve (default: a free one picked by Docker). |
 | `BACKEND_PORT` | No | Local-only backend port on the host (default `8080`). |
 | `CONTAINER_PREFIX` | No | Container name prefix (default `chrupipe`). |

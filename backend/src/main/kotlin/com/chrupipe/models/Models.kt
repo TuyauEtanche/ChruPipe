@@ -404,7 +404,8 @@ data class DownloadAccessRequest(val canDownload: Boolean, val downloadQuotaMb: 
 data class AuthStatus(
     val needsSetup: Boolean,
     val user: UserModel? = null,
-    val tailscale: TailscaleStatus? = null  // null unless this request came in through Tailscale sign-in
+    val tailscale: TailscaleStatus? = null,  // null unless this request came in through Tailscale sign-in
+    val stremioUrl: String? = null  // STREMIO_URL, only when signed in
 )
 
 @Serializable

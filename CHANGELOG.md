@@ -6,6 +6,12 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.88.0 — 2027-01-01
+
+- New: a **Stremio** link in the account menu, for servers that run their own
+  copy of Stremio. Set its address with `STREMIO_URL`; without it, nothing
+  changes. Stremio stays a separate app and opens in its own tab.
+
 ## 2.87.1 — 2027-01-01
 
 - Fixed: after picking another device, a video opened from a link or by
