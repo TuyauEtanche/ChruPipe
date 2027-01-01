@@ -169,6 +169,27 @@ describe('the other device drops the video this page is the remote for (#162)', 
   })
 })
 
+describe('a video moved back here (#162)', () => {
+  const state = (videoId: string) => ({ video: { videoId, title: 'T', thumbnailUrl: '', duration: 100 }, position: 0, playing: true, updatedAt: 0 })
+
+  it('keeps its player when the other device then starts another video', async () => {
+    anotherDeviceIsActive({ playback: state(VIDEO_A) })
+    await open()
+    expect(videoElement()).toBeNull()
+    await act(async () => thisDeviceIsActive())
+    await settle()
+    const element = video()
+    await act(async () => { await element.play() })
+
+    await act(async () => anotherDeviceIsActive({ videosGoTo: null, playback: state(VIDEO_B) }))
+    await settle()
+
+    expect(videoElement()).toBe(element)
+    expect(element.paused).toBe(false)
+    expect(text()).not.toContain('Playing on')
+  })
+})
+
 describe('this device and another', () => {
   it('sends nothing when the other device already plays this video, and shows the remote card', async () => {
     anotherDeviceIsActive({ videosGoTo: null, playback: { playing: true, video: { videoId: VIDEO_A, title: 'T', thumbnailUrl: '', duration: 100 } } })

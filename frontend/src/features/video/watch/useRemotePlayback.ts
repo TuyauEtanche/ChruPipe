@@ -28,6 +28,8 @@ export function useRemoteTarget({ contentKey, refetch, playerPaused }: {
   // comes back stays paused, or sound would start on a device nobody touched
   const movedHere = useConnectStore(s => s.activeDeviceId === s.deviceId)
   const heldPaused = remoteFor === contentKey && !remoteActive && pendingLoadId !== contentKey && !movedHere
+  // It plays here now: another device starting something later doesn't make this page a remote again
+  useEffect(() => { if (movedHere) setRemoteFor(null) }, [movedHere])
   // What was decided for another video says nothing about this one, also when coming back to it
   useEffect(() => setRemoteFor(decided => decided === contentKey ? decided : null), [contentKey])
 
