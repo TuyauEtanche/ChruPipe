@@ -99,6 +99,8 @@ data class MovieSource(
     val size: Long? = null,
     /** The file's name doesn't look like this title: listed last, and never picked without being asked for */
     val other: Boolean = false,
+    /** The add-on sent subtitles with it */
+    val subtitles: Boolean = false,
 )
 
 /** A page on an official service where the title can be watched */

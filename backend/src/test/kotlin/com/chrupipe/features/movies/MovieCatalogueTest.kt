@@ -166,7 +166,8 @@ class MovieCatalogueTest {
                 """{"name":"Mkv 1080p","url":"$url/The.General.1926.mkv"}""",
                 """{"name":"Hevc 1080p","url":"$url/TheGeneral.x265.mp4","behaviorHints":{"videoSize":5}}""",
                 """{"name":"Four K","title":"2160p","url":"$url/the.general.4k.mp4"}""",
-                """{"name":"Seven twenty","url":"$url/general.720p.mp4"}""",
+                """{"name":"Seven twenty","url":"$url/general.720p.mp4","subtitles":[{"lang":"eng","url":"$url/s.srt"}]}""",
+                """{"name":"Surround 1080p","url":"$url/The_General_AC3.mp4"}""",
                 """{"name":"Full 1080p","url":"$url/general.1080p.mp4"}""",
                 """{"name":"See $url","url":"$url/token123"}""",
                 """{"name":"Service","externalUrl":"https://service.example.com/watch"}""",
@@ -182,16 +183,19 @@ class MovieCatalogueTest {
                 for (secret in listOf("hidden-place", "video.example.com", "token123", KEY)) assertFalse(secret in text, text)
                 val answer = response.json()
                 assertEquals(
-                    listOf("Full 1080p", "Seven twenty", "Four K 2160p", "Hevc 1080p", "Mkv 1080p", "Unknown quality",
+                    listOf("Full 1080p", "Seven twenty", "Four K 2160p", "Surround 1080p", "Hevc 1080p", "Mkv 1080p", "Unknown quality",
                         "Old container", "Wrong film 1080p", "Wrong year 1080p"),
                     answer.strings("sources", "label"),
                 )
                 assertEquals(
-                    listOf("direct", "direct", "direct", "direct", "convert", "convert", "convert", "direct", "direct"),
+                    listOf("direct", "direct", "direct", "direct", "direct", "convert", "convert", "convert", "direct", "direct"),
                     answer.strings("sources", "kind"),
                 )
-                assertEquals(List(7) { "false" } + List(2) { "true" }, answer.strings("sources", "other"))
-                assertEquals(9, answer.strings("sources", "id").toSet().size)
+                assertEquals(List(8) { "false" } + List(2) { "true" }, answer.strings("sources", "other"))
+                assertEquals(10, answer.strings("sources", "id").toSet().size)
+                assertEquals(
+                    List(10) { it == 1 }.map { it.toString() }, answer.strings("sources", "subtitles"),
+                )
                 assertEquals(listOf("service.example.com"), answer.strings("links", "host"))
                 assertEquals(listOf("dQw4w9WgXcQ"), answer.jsonObject["videos"]!!.jsonArray.map { it.jsonPrimitive.content })
             }

@@ -209,7 +209,7 @@ internal object MovieService {
         MovieSources(
             sources = SourceRules.order(playable, other) { it.found as SourceRules.Playable }.take(SourceRules.MAX_SOURCES).map {
                 val source = it.found as SourceRules.Playable
-                MovieSource(it.id, source.label, if (source.direct) "direct" else "convert", source.size, other(it))
+                MovieSource(it.id, source.label, if (source.direct) "direct" else "convert", source.size, other(it), source.subtitles.isNotEmpty())
             },
             links = found.mapNotNull { it.found as? SourceRules.Service }.distinctBy { it.url }.take(20)
                 .map { MovieLink(it.name, it.host, it.url) },

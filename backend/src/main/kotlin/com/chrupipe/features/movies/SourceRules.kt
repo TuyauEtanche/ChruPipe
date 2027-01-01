@@ -24,6 +24,7 @@ internal object SourceRules {
     }
 
     private val VIDEO_NAME = Regex("\\.(mp4|m4v|mkv|webm|avi|ogv|mov|mpe?g|ts)$", RegexOption.IGNORE_CASE)
+    private val NOT_ON_IPHONE = Regex("(?<![a-z0-9])(e-?ac-?3|ac-?3|ddp|dts(-?hd)?|av1)(?![a-z])", RegexOption.IGNORE_CASE)
     private val HEVC = Regex("hevc|h[ ._]?265|x265", RegexOption.IGNORE_CASE)
 
     sealed interface Found
@@ -40,7 +41,16 @@ internal object SourceRules {
         val file: String?,
         /** A container converted less readily than mkv */
         val old: Boolean,
+        /** An MP4 with nothing marked that an iPhone can't play as it is */
+        val plain: Boolean,
+        // Kept to find and fetch matching subtitles later; their addresses are treated like the source's
+        val subtitles: List<Subtitle>,
+        val videoHash: String?,
     ) : Found
+
+    class Subtitle(val language: String, val address: String)
+
+    private const val MAX_SUBTITLES = 50
 
     class Service(val name: String, val host: String, val url: String) : Found
 
@@ -52,7 +62,7 @@ internal object SourceRules {
         val hints = json["behaviorHints"].obj()
         val texts = listOfNotNull(json["name"].string(), json["title"].string(), json["description"].string())
         val url = json["url"].string()?.trim()
-        if (url != null) return playable(url, texts, hints, secret, allowed)
+        if (url != null) return playable(url, texts, hints, subtitles(json, allowed), secret, allowed)
         val external = json["externalUrl"].string()
         if (external != null) {
             val link = secret.httpsLink(external) ?: return null
@@ -64,10 +74,24 @@ internal object SourceRules {
         return json["ytId"].string()?.takeIf(YouTubeIds::isVideoId)?.let(::YouTube)
     }
 
-    private fun playable(url: String, texts: List<String>, hints: JsonObject?, secret: Secret, allowed: (String) -> Boolean): Playable? {
-        if (url.length > 4 * MAX_LINK) return null
+    private fun isFetchable(url: String, allowed: (String) -> Boolean): Boolean {
+        if (url.length > 4 * MAX_LINK) return false
         val scheme = url.substringBefore("://", "").lowercase()
-        if ((scheme != "http" && scheme != "https") || !allowed(url)) return null
+        return (scheme == "http" || scheme == "https") && allowed(url)
+    }
+
+    private fun subtitles(json: JsonObject, allowed: (String) -> Boolean): List<Subtitle> =
+        json["subtitles"].list().asSequence().mapNotNull { entry ->
+            val subtitle = entry.obj() ?: return@mapNotNull null
+            val url = subtitle["url"].string()?.trim()?.takeIf { isFetchable(it, allowed) } ?: return@mapNotNull null
+            cleanText(subtitle["lang"].string(), 40)?.let { Subtitle(it, url) }
+        }.take(MAX_SUBTITLES).toList()
+
+    private fun playable(
+        url: String, texts: List<String>, hints: JsonObject?, subtitles: List<Subtitle>,
+        secret: Secret, allowed: (String) -> Boolean,
+    ): Playable? {
+        if (!isFetchable(url, allowed)) return null
         // Links that only work with headers of the add-on's choosing are left out for now
         if (hints?.get("proxyHeaders") != null) return null
         val path = runCatching { URI(url).path }.getOrNull().orEmpty().lowercase()
@@ -88,11 +112,15 @@ internal object SourceRules {
             // A link's last part counts only when it reads as a video's name: many are just a code
             file = (hints?.get("filename").string() ?: path.substringAfterLast('/').takeIf { VIDEO_NAME.containsMatchIn(it) })?.take(500),
             old = named.endsWith(".ogv") || named.endsWith(".avi"),
+            plain = mp4 && hints?.get("notWebReady")?.flag() != true && !HEVC.containsMatchIn(about) &&
+                !NOT_ON_IPHONE.containsMatchIn(about),
+            subtitles = subtitles,
+            videoHash = cleanText(hints?.get("videoHash").string(), 64),
         )
     }
 
-    /** Best first, and those that look like another film last. The sort keeps the add-ons' order among equals. */
+    /** Best first (what an iPhone plays as it is, then other direct files, then those to convert), and those that look like another film last. The sort keeps the add-ons' order among equals. */
     fun <T> order(items: List<T>, other: (T) -> Boolean = { false }, of: (T) -> Playable): List<T> = items.sortedWith(
-        compareBy<T> { other(it) }.thenBy { !of(it).direct }.thenBy { of(it).old }.thenBy { of(it).hevc }.thenBy { of(it).resolution }
+        compareBy<T> { other(it) }.thenBy { !of(it).plain }.thenBy { !of(it).direct }.thenBy { of(it).old }.thenBy { of(it).hevc }.thenBy { of(it).resolution }
     )
 }
