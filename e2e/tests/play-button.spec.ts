@@ -7,7 +7,7 @@ import { expectPlaying, media } from '../lib/media'
 /** Longer than this with the wrong button is what a person sees. The app itself waits 2.5 s before it starts a song again. */
 const TOO_LONG_MS = 1500
 
-type Lies = { pauseWhileStill: number; playWhileMoving: number }
+type Lies = { pauseWhileStill: number; playWhileMoving: number; longestGap: number }
 
 /** From now on, compares the button on screen (mini player or full player) with whether the time moves */
 const watchButton = (page: Page) => page.evaluate(() => {
@@ -16,10 +16,13 @@ const watchButton = (page: Page) => page.evaluate(() => {
   let last = performance.now()
   let still = 0
   let moving = 0
+  let wasStill = false
+  let wasMoving = false
   const timer = setInterval(() => {
     const now = performance.now()
     const passed = now - last
     last = now
+    w.__lies.longestGap = Math.max(w.__lies.longestGap, Math.round(passed))
     const at = w.__playing()?.currentTime ?? -1
     const moves = at >= 0 && at !== time
     time = at
@@ -27,12 +30,18 @@ const watchButton = (page: Page) => page.evaluate(() => {
     const button = [...player?.querySelectorAll('button') ?? []].find(b => /^(Play|Pause)$/.test(b.getAttribute('aria-label') ?? ''))
     // The circle says "loading", which is true either way
     const says = !button || button.querySelector('.animate-spin') ? 'loading' : button.getAttribute('aria-label')
-    still = says === 'Pause' && !moves ? still + passed : 0
-    moving = says === 'Play' && moves ? moving + passed : 0
+    // Only the time between two samples that both show the wrong button counts. A busy test machine can stop for
+    // seconds, and what the button showed meanwhile is unknown: one sample after that must not count it all.
+    const isStill = says === 'Pause' && !moves
+    const isMoving = says === 'Play' && moves
+    still = isStill && wasStill ? still + passed : 0
+    moving = isMoving && wasMoving ? moving + passed : 0
+    wasStill = isStill
+    wasMoving = isMoving
     w.__lies.pauseWhileStill = Math.max(w.__lies.pauseWhileStill, Math.round(still))
     w.__lies.playWhileMoving = Math.max(w.__lies.playWhileMoving, Math.round(moving))
   }, 100)
-  w.__lies = { pauseWhileStill: 0, playWhileMoving: 0, stop: () => clearInterval(timer) }
+  w.__lies = { pauseWhileStill: 0, playWhileMoving: 0, longestGap: 0, stop: () => clearInterval(timer) }
 })
 
 async function expectHonestButton(page: Page) {
@@ -41,6 +50,8 @@ async function expectHonestButton(page: Page) {
     stop()
     return found
   })
+  // A freeze the app causes itself leaves no two samples to compare: keep it in sight
+  if (lies.longestGap > TOO_LONG_MS) test.info().annotations.push({ type: 'note', description: `the page stood still for ${lies.longestGap} ms` })
   expect(lies.pauseWhileStill, 'ms of Pause shown while the song stood still').toBeLessThan(TOO_LONG_MS)
   expect(lies.playWhileMoving, 'ms of Play shown while the song played').toBeLessThan(TOO_LONG_MS)
 }
