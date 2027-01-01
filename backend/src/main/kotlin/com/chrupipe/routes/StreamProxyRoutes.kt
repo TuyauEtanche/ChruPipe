@@ -439,231 +439,247 @@ fun Route.streamProxyRoutes() {
             return@get call.respond(HttpStatusCode.Forbidden, "URL not allowed")
         }
 
-        val userId = call.userId
-        val slot = ProxyStreamLimiter.Slot(userId)
-        if (!ProxyStreamLimiter.tryAcquire(userId)) {
-            call.response.headers.append(HttpHeaders.RetryAfter, "5")
-            return@get call.respond(HttpStatusCode.TooManyRequests, "Too many simultaneous streams")
-        }
+        call.relayMedia(
+            rawUrl, call.userId, site = "https://soundcloud.com",
+            accept = call.request.headers[HttpHeaders.Accept], title = call.parameters["title"],
+        )
+    }
+}
 
-        val rangeHeader = call.request.headers[HttpHeaders.Range]
-        // A long range of a YouTube audio file: only its first piece is asked for here, the rest follows in writeTo
-        val pieceBytes = proxyPieceBytes
-        val asked = AskedRange.parse(rangeHeader)
-            ?.takeIf { (it.last == null || it.last - it.first >= pieceBytes) && proxyInPieces(rawUrl) }
-        val firstRange = if (asked == null) rangeHeader else "bytes=${asked.first}-${asked.first + pieceBytes - 1}"
-        val began = System.nanoTime()
-        val host = hostOf(rawUrl)
-        var committed = false
+/**
+ * Streams [rawUrl] to the caller as it arrives, with ranges: every hop checked, media types only, at most
+ * [ProxyStreamLimiter.limit] at once for [userId]. Nothing of the viewer's request goes on but the range and
+ * [accept]. [site] is sent as the page asking, [title] names the file. The caller has checked [rawUrl] itself.
+ */
+internal suspend fun ApplicationCall.relayMedia(
+    rawUrl: String, userId: Int, site: String? = null, accept: String? = null, title: String? = null,
+) {
+    val call = this
+    val slot = ProxyStreamLimiter.Slot(userId)
+    if (!ProxyStreamLimiter.tryAcquire(userId)) {
+        call.response.headers.append(HttpHeaders.RetryAfter, "5")
+        return call.respond(HttpStatusCode.TooManyRequests, "Too many simultaneous streams")
+    }
 
-        try {
-          try {
-            val served = fetchChecked(
-                rawUrl,
-                firstHeaders = {
-                    baseProxyHeaders()
-                    firstRange?.let { append(HttpHeaders.Range, it) }
-                    call.request.headers[HttpHeaders.Accept]?.let { append(HttpHeaders.Accept, it) }
-                    // Never forward the browser's cookies (they include the
-                    // ChruPipe session) or its Origin/Referer to the upstream site.
-                    append("Referer", "https://soundcloud.com/")
-                    append("Origin", "https://soundcloud.com")
-                },
-                hopHeaders = {
-                    baseProxyHeaders()
-                    firstRange?.let { append(HttpHeaders.Range, it) }
-                },
-            ) { upstream ->
-                // Runs INSIDE the engine's execute { } block: headers go out as soon as they
-                // arrive and the body is forwarded as it comes, never held whole in memory.
-                val headersAt = System.nanoTime()
-                // A refused link (expired or revoked) must not be handed out again from the lookup cache
-                if (upstream.status.value == 403 || upstream.status.value == 410) {
-                    val dropped = VideoLookup.streamCache.dropByStreamUrl(rawUrl)
-                    proxyLog.info("proxy host={} status={} dropped {} cached lookup(s)", hostForLog(host), upstream.status.value, dropped)
+    val rangeHeader = call.request.headers[HttpHeaders.Range]
+    // A long range of a YouTube audio file: only its first piece is asked for here, the rest follows in writeTo
+    val pieceBytes = proxyPieceBytes
+    val asked = AskedRange.parse(rangeHeader)
+        ?.takeIf { (it.last == null || it.last - it.first >= pieceBytes) && proxyInPieces(rawUrl) }
+    val firstRange = if (asked == null) rangeHeader else "bytes=${asked.first}-${asked.first + pieceBytes - 1}"
+    val began = System.nanoTime()
+    val host = hostOf(rawUrl)
+    var committed = false
+
+    try {
+      try {
+        val served = fetchChecked(
+            rawUrl,
+            firstHeaders = {
+                baseProxyHeaders()
+                firstRange?.let { append(HttpHeaders.Range, it) }
+                accept?.let { append(HttpHeaders.Accept, it) }
+                // Never forward the browser's cookies (they include the
+                // ChruPipe session) or its Origin/Referer to the upstream site.
+                if (site != null) {
+                    append("Referer", "$site/")
+                    append("Origin", site)
                 }
-                val body = upstream.bodyAsChannel()
-                // Only pass through media-like types. Anything else (e.g. an HTML
-                // page) is sent as an opaque download type so it can never run as a
-                // page on ChruPipe's own address.
-                val contentType = upstream.headers[HttpHeaders.ContentType]
-                        ?.let { runCatching { ContentType.parse(it) }.getOrNull() }
-                        ?.takeIf(::isProxyableContentType)
-                        ?: ContentType.Application.OctetStream
+            },
+            hopHeaders = {
+                baseProxyHeaders()
+                firstRange?.let { append(HttpHeaders.Range, it) }
+            },
+        ) { upstream ->
+            // Runs INSIDE the engine's execute { } block: headers go out as soon as they
+            // arrive and the body is forwarded as it comes, never held whole in memory.
+            val headersAt = System.nanoTime()
+            // A refused link (expired or revoked) must not be handed out again from the lookup cache
+            if (upstream.status.value == 403 || upstream.status.value == 410) {
+                val dropped = VideoLookup.streamCache.dropByStreamUrl(rawUrl)
+                proxyLog.info("proxy host={} status={} dropped {} cached lookup(s)", hostForLog(host), upstream.status.value, dropped)
+            }
+            val body = upstream.bodyAsChannel()
+            // Only pass through media-like types. Anything else (e.g. an HTML
+            // page) is sent as an opaque download type so it can never run as a
+            // page on ChruPipe's own address.
+            val contentType = upstream.headers[HttpHeaders.ContentType]
+                    ?.let { runCatching { ContentType.parse(it) }.getOrNull() }
+                    ?.takeIf(::isProxyableContentType)
+                    ?: ContentType.Application.OctetStream
 
-                // Say "bytes" only when the source honours ranges. A source that ignored
-                // the Range header (answered 200 to it) must not be advertised as
-                // seekable, or players would ask for a byte offset and get the file
-                // from the start. With no Range asked and nothing said, keep "bytes".
-                val upstreamAcceptRanges = upstream.headers[HttpHeaders.AcceptRanges]
-                    ?: if (rangeHeader != null && upstream.status != HttpStatusCode.PartialContent) "none" else null
-                // With more pieces to come, the browser is told about the whole range it asked for
-                val piece = if (asked != null && upstream.status == HttpStatusCode.PartialContent)
-                    SentRange.parse(upstream.headers[HttpHeaders.ContentRange])?.takeIf { it.first == asked.first } else null
-                val whole = piece?.let { SentRange(it.first, minOf(asked?.last ?: Long.MAX_VALUE, it.total - 1), it.total) }
-                    ?.takeIf { it.last > piece.last }
-                val answerLength = whole?.let { it.last - it.first + 1 } ?: upstream.contentLength()
-                val upstreamContentRange = whole?.let { "bytes ${it.first}-${it.last}/${it.total}" }
-                    ?: upstream.headers[HttpHeaders.ContentRange]
-                val titleParam = call.parameters["title"]
+            // Say "bytes" only when the source honours ranges. A source that ignored
+            // the Range header (answered 200 to it) must not be advertised as
+            // seekable, or players would ask for a byte offset and get the file
+            // from the start. With no Range asked and nothing said, keep "bytes".
+            val upstreamAcceptRanges = upstream.headers[HttpHeaders.AcceptRanges]
+                ?: if (rangeHeader != null && upstream.status != HttpStatusCode.PartialContent) "none" else null
+            // With more pieces to come, the browser is told about the whole range it asked for
+            val piece = if (asked != null && upstream.status == HttpStatusCode.PartialContent)
+                SentRange.parse(upstream.headers[HttpHeaders.ContentRange])?.takeIf { it.first == asked.first } else null
+            val whole = piece?.let { SentRange(it.first, minOf(asked?.last ?: Long.MAX_VALUE, it.total - 1), it.total) }
+                ?.takeIf { it.last > piece.last }
+            val answerLength = whole?.let { it.last - it.first + 1 } ?: upstream.contentLength()
+            val upstreamContentRange = whole?.let { "bytes ${it.first}-${it.last}/${it.total}" }
+                ?: upstream.headers[HttpHeaders.ContentRange]
+            val titleParam = title
 
-                // An answer with no body (a 410, a 204...) may be finished by the engine without ever reaching writeTo, so its
-                // slot goes back now, before the answer exists; otherwise it would be released only after the browser saw the end.
-                if (upstream.contentLength() == 0L || upstream.status.value == 204 || upstream.status.value == 304) slot.release()
+            // An answer with no body (a 410, a 204...) may be finished by the engine without ever reaching writeTo, so its
+            // slot goes back now, before the answer exists; otherwise it would be released only after the browser saw the end.
+            if (upstream.contentLength() == 0L || upstream.status.value == 204 || upstream.status.value == 304) slot.release()
 
-                committed = true
-                call.respond(object : OutgoingContent.WriteChannelContent() {
-                    override val status: HttpStatusCode? = upstream.status
-                    override val contentType: ContentType = contentType
-                    override val contentLength: Long? = answerLength
+            committed = true
+            call.respond(object : OutgoingContent.WriteChannelContent() {
+                override val status: HttpStatusCode? = upstream.status
+                override val contentType: ContentType = contentType
+                override val contentLength: Long? = answerLength
 
-                    override val headers: Headers = Headers.build {
-                        // Defence in depth: no sniffing, no scripts, no framing
-                        append("X-Content-Type-Options", "nosniff")
-                        append("Content-Security-Policy", "sandbox; default-src 'none'; media-src 'self'")
-                        if (titleParam != null && titleParam.isNotBlank()) {
-                            val ext = contentType.contentSubtype.takeIf { it.isNotBlank() } ?: "mp4"
-                            val safeTitle = titleParam.replace(Regex("[^a-zA-Z0-9._-]"), "_").take(100)
-                            append(HttpHeaders.ContentDisposition, "inline; filename=\"$safeTitle.$ext\"")
-                        }
-                        append(HttpHeaders.AcceptRanges, upstreamAcceptRanges ?: "bytes")
-                        if (upstreamContentRange != null) {
-                            append(HttpHeaders.ContentRange, upstreamContentRange)
-                        }
+                override val headers: Headers = Headers.build {
+                    // Defence in depth: no sniffing, no scripts, no framing
+                    append("X-Content-Type-Options", "nosniff")
+                    append("Content-Security-Policy", "sandbox; default-src 'none'; media-src 'self'")
+                    if (titleParam != null && titleParam.isNotBlank()) {
+                        val ext = contentType.contentSubtype.takeIf { it.isNotBlank() } ?: "mp4"
+                        val safeTitle = titleParam.replace(Regex("[^a-zA-Z0-9._-]"), "_").take(100)
+                        append(HttpHeaders.ContentDisposition, "inline; filename=\"$safeTitle.$ext\"")
                     }
+                    append(HttpHeaders.AcceptRanges, upstreamAcceptRanges ?: "bytes")
+                    if (upstreamContentRange != null) {
+                        append(HttpHeaders.ContentRange, upstreamContentRange)
+                    }
+                }
 
-                    override suspend fun writeTo(channel: ByteWriteChannel) {
-                        var sent = 0L
-                        var firstByteAt = 0L
-                        val declared = answerLength
-                        // A browser that leaves while the upstream is silent produces no failed write, so
-                        // the closing of its connection is what must cancel the upstream read. (Netty is the
-                        // production engine; other hosts, such as the in-process test host, only notice on a write.)
-                        val nettyChannel = ((call as? io.ktor.server.routing.RoutingApplicationCall)?.engineCall ?: call)
-                            .let { it as? io.ktor.server.netty.NettyApplicationCall }?.context?.channel()
-                        val gone = java.util.concurrent.atomic.AtomicBoolean(false)
-                        val morePieces = java.util.concurrent.atomic.AtomicReference<kotlinx.coroutines.Job?>(null)
-                        val onBrowserGone = io.netty.channel.ChannelFutureListener {
-                            gone.set(true)
-                            runCatching { body.cancel(null) }
-                            morePieces.get()?.cancel()
+                override suspend fun writeTo(channel: ByteWriteChannel) {
+                    var sent = 0L
+                    var firstByteAt = 0L
+                    val declared = answerLength
+                    // A browser that leaves while the upstream is silent produces no failed write, so
+                    // the closing of its connection is what must cancel the upstream read. (Netty is the
+                    // production engine; other hosts, such as the in-process test host, only notice on a write.)
+                    val nettyChannel = ((call as? io.ktor.server.routing.RoutingApplicationCall)?.engineCall ?: call)
+                        .let { it as? io.ktor.server.netty.NettyApplicationCall }?.context?.channel()
+                    val gone = java.util.concurrent.atomic.AtomicBoolean(false)
+                    val morePieces = java.util.concurrent.atomic.AtomicReference<kotlinx.coroutines.Job?>(null)
+                    val onBrowserGone = io.netty.channel.ChannelFutureListener {
+                        gone.set(true)
+                        runCatching { body.cancel(null) }
+                        morePieces.get()?.cancel()
+                    }
+                    if (nettyChannel != null) proxyCloseWatch.attach(nettyChannel, onBrowserGone)
+                    try {
+                        val buffer = ByteArray(8192)
+                        suspend fun forward(from: ByteReadChannel) {
+                            while (!from.isClosedForRead) {
+                                val read = from.readAvailable(buffer, 0, buffer.size)
+                                if (read <= 0) break
+                                if (firstByteAt == 0L) firstByteAt = System.nanoTime()
+                                sent += read
+                                // With a declared length the engine ends the response when the last byte is written, which can be
+                                // before this function returns: give the slot back before that last write, not after it
+                                if (declared != null && sent >= declared) slot.release()
+                                channel.writeFully(buffer, 0, read)
+                                channel.flush()
+                            }
                         }
-                        if (nettyChannel != null) proxyCloseWatch.attach(nettyChannel, onBrowserGone)
-                        try {
-                            val buffer = ByteArray(8192)
-                            suspend fun forward(from: ByteReadChannel) {
-                                while (!from.isClosedForRead) {
-                                    val read = from.readAvailable(buffer, 0, buffer.size)
-                                    if (read <= 0) break
-                                    if (firstByteAt == 0L) firstByteAt = System.nanoTime()
-                                    sent += read
-                                    // With a declared length the engine ends the response when the last byte is written, which can be
-                                    // before this function returns: give the slot back before that last write, not after it
-                                    if (declared != null && sent >= declared) slot.release()
-                                    channel.writeFully(buffer, 0, read)
+                        if (whole == null && upstream.status.isSuccess() && ReadAhead.wants(declared) && ReadAhead.tryAcquire()) {
+                            try {
+                                // Where this answer lies in the file, to pick it up again after a break
+                                val part = SentRange.parse(upstream.headers[HttpHeaders.ContentRange])
+                                    ?.takeIf { upstream.status == HttpStatusCode.PartialContent }
+                                val repeatable = (upstream.status == HttpStatusCode.OK && (declared != null || proxyRepeatable(rawUrl))) || part != null
+                                readAhead(
+                                    url = rawUrl, body = body,
+                                    // A part without a length still ends where its Content-Range says
+                                    size = declared ?: part?.let { it.last - it.first + 1 },
+                                    start = part?.first ?: 0L, total = part?.total ?: declared,
+                                    attempts = if (repeatable) RESUME_ATTEMPTS else 0, gone = gone::get,
+                                    started = { morePieces.set(it) },
+                                    firstByte = { if (firstByteAt == 0L) firstByteAt = System.nanoTime() },
+                                ) { bytes ->
+                                    sent += bytes.size
+                                    if (declared != null && sent >= declared) slot.release()   // before the last write, as in forward
+                                    channel.writeFully(bytes, 0, bytes.size)
                                     channel.flush()
                                 }
+                            } finally {
+                                ReadAhead.release()
                             }
-                            if (whole == null && upstream.status.isSuccess() && ReadAhead.wants(declared) && ReadAhead.tryAcquire()) {
-                                try {
-                                    // Where this answer lies in the file, to pick it up again after a break
-                                    val part = SentRange.parse(upstream.headers[HttpHeaders.ContentRange])
-                                        ?.takeIf { upstream.status == HttpStatusCode.PartialContent }
-                                    val repeatable = (upstream.status == HttpStatusCode.OK && (declared != null || proxyRepeatable(rawUrl))) || part != null
-                                    readAhead(
-                                        url = rawUrl, body = body,
-                                        // A part without a length still ends where its Content-Range says
-                                        size = declared ?: part?.let { it.last - it.first + 1 },
-                                        start = part?.first ?: 0L, total = part?.total ?: declared,
-                                        attempts = if (repeatable) RESUME_ATTEMPTS else 0, gone = gone::get,
-                                        started = { morePieces.set(it) },
-                                        firstByte = { if (firstByteAt == 0L) firstByteAt = System.nanoTime() },
-                                    ) { bytes ->
-                                        sent += bytes.size
-                                        if (declared != null && sent >= declared) slot.release()   // before the last write, as in forward
-                                        channel.writeFully(bytes, 0, bytes.size)
-                                        channel.flush()
-                                    }
-                                } finally {
-                                    ReadAhead.release()
+                        } else forward(body)
+                        if (whole != null) coroutineScope {
+                            // Cancelled as a whole when the browser leaves, also while a piece's answer is still awaited
+                            morePieces.set(coroutineContext.job)
+                            while (!gone.get() && whole.first + sent <= whole.last) {
+                                val from = whole.first + sent
+                                val to = minOf(from + pieceBytes - 1, whole.last)
+                                val before = sent
+                                val pieceHeaders: HeadersBuilder.() -> Unit = {
+                                    baseProxyHeaders()
+                                    append(HttpHeaders.Range, "bytes=$from-$to")
                                 }
-                            } else forward(body)
-                            if (whole != null) coroutineScope {
-                                // Cancelled as a whole when the browser leaves, also while a piece's answer is still awaited
-                                morePieces.set(coroutineContext.job)
-                                while (!gone.get() && whole.first + sent <= whole.last) {
-                                    val from = whole.first + sent
-                                    val to = minOf(from + pieceBytes - 1, whole.last)
-                                    val before = sent
-                                    val pieceHeaders: HeadersBuilder.() -> Unit = {
-                                        baseProxyHeaders()
-                                        append(HttpHeaders.Range, "bytes=$from-$to")
+                                fetchChecked(rawUrl, pieceHeaders, pieceHeaders) { next ->
+                                    val got = SentRange.parse(next.headers[HttpHeaders.ContentRange])
+                                    // Anything but exactly the next bytes of the same file must not be glued on
+                                    if (next.status != HttpStatusCode.PartialContent || got == null ||
+                                        got.first != from || got.last > to || got.total != whole.total
+                                    ) {
+                                        if (next.status.value == 403 || next.status.value == 410) VideoLookup.streamCache.dropByStreamUrl(rawUrl)
+                                        throw IOException("next piece refused (${next.status.value})")
                                     }
-                                    fetchChecked(rawUrl, pieceHeaders, pieceHeaders) { next ->
-                                        val got = SentRange.parse(next.headers[HttpHeaders.ContentRange])
-                                        // Anything but exactly the next bytes of the same file must not be glued on
-                                        if (next.status != HttpStatusCode.PartialContent || got == null ||
-                                            got.first != from || got.last > to || got.total != whole.total
-                                        ) {
-                                            if (next.status.value == 403 || next.status.value == 410) VideoLookup.streamCache.dropByStreamUrl(rawUrl)
-                                            throw IOException("next piece refused (${next.status.value})")
-                                        }
-                                        forward(next.bodyAsChannel())
-                                    }
-                                    if (sent == before) throw IOException("empty piece")
+                                    forward(next.bodyAsChannel())
                                 }
+                                if (sent == before) throw IOException("empty piece")
                             }
-                        } catch (e: Exception) {
-                            // Our own cancellation passes through; a cancellation that came from the upstream call is a failure like any other
-                            if (e is CancellationException) currentCoroutineContext().ensureActive()
-                            // The browser can cancel a range request or switch quality
-                            // while this coroutine is writing. A closed response channel
-                            // is an expected client disconnect, not an upstream failure.
-                            if (channel.isClosedForWrite || (morePieces.get() != null && gone.get())) return
-                            proxyLog.warn("proxy stream interrupted host={}: {}", hostForLog(host), e.javaClass.simpleName)
-                            // Not `e`: Ktor's own exception text can carry the full signed request URL
-                            channel.close(IOException("upstream interrupted"))
-                            // A chunked answer has no length to come up short of, so end the connection:
-                            // the browser must see a failed transfer, never a clean-looking short file
-                            nettyChannel?.close()
-                        } finally {
-                            // The listener lives only as long as this response: a keep-alive connection serves many
-                            if (nettyChannel != null) proxyCloseWatch.detach(nettyChannel, onBrowserGone)
-                            // Whatever ended the stream, the upstream body is cancelled so its connection closes now
-                            runCatching { body.cancel(null) }
-                            // The slot goes back before the end of the response is sent, so the browser's next request finds it free
-                            slot.release()
-                            // Measurement for the music start time (P1): the host only, never the signed link
-                            val end = System.nanoTime()
-                            proxyLog.info("proxy host={} range={} status={} upstreamHeaders={}ms firstByte={}ms bytes={} total={}ms",
-                                hostForLog(host), rangeHeader ?: "none", upstream.status.value,
-                                (headersAt - began) / 1_000_000,
-                                if (firstByteAt == 0L) -1 else (firstByteAt - began) / 1_000_000, sent, (end - began) / 1_000_000)
                         }
+                    } catch (e: Exception) {
+                        // Our own cancellation passes through; a cancellation that came from the upstream call is a failure like any other
+                        if (e is CancellationException) currentCoroutineContext().ensureActive()
+                        // The browser can cancel a range request or switch quality
+                        // while this coroutine is writing. A closed response channel
+                        // is an expected client disconnect, not an upstream failure.
+                        if (channel.isClosedForWrite || (morePieces.get() != null && gone.get())) return
+                        proxyLog.warn("proxy stream interrupted host={}: {}", hostForLog(host), e.javaClass.simpleName)
+                        // Not `e`: Ktor's own exception text can carry the full signed request URL
+                        channel.close(IOException("upstream interrupted"))
+                        // A chunked answer has no length to come up short of, so end the connection:
+                        // the browser must see a failed transfer, never a clean-looking short file
+                        nettyChannel?.close()
+                    } finally {
+                        // The listener lives only as long as this response: a keep-alive connection serves many
+                        if (nettyChannel != null) proxyCloseWatch.detach(nettyChannel, onBrowserGone)
+                        // Whatever ended the stream, the upstream body is cancelled so its connection closes now
+                        runCatching { body.cancel(null) }
+                        // The slot goes back before the end of the response is sent, so the browser's next request finds it free
+                        slot.release()
+                        // Measurement for the music start time (P1): the host only, never the signed link
+                        val end = System.nanoTime()
+                        proxyLog.info("proxy host={} range={} status={} upstreamHeaders={}ms firstByte={}ms bytes={} total={}ms",
+                            hostForLog(host), rangeHeader ?: "none", upstream.status.value,
+                            (headersAt - began) / 1_000_000,
+                            if (firstByteAt == 0L) -1 else (firstByteAt - began) / 1_000_000, sent, (end - began) / 1_000_000)
                     }
-                })
-                true
-            }
-            if (served == null) { slot.release(); call.respond(HttpStatusCode.Forbidden, "URL not allowed") }
-        } catch (e: Exception) {
-            if (e is CancellationException) currentCoroutineContext().ensureActive()
-            if (!committed) slot.release()      // before the error answer is written
-            if (committed) {
-                // The response has started; the engine ends it. Nothing more can be answered.
-                proxyLog.debug("proxy ended after commit host={}: {}", hostForLog(host), e.javaClass.simpleName)
-                return@get
-            }
-            if (e.isBlockedAddress()) {
-                proxyLog.warn("proxy refused address host={}", hostForLog(host))
-                return@get call.respond(HttpStatusCode.Forbidden, "URL not allowed")
-            }
-            proxyLog.warn("proxy failed host={}: {}", hostForLog(host), e.javaClass.simpleName)
-            // Generic on purpose: exception text can carry the signed link or internal request details
-            call.respond(HttpStatusCode.BadGateway, "Failed to fetch upstream resource")
+                }
+            })
+            true
         }
-        } finally {
-            slot.release()
+        if (served == null) { slot.release(); call.respond(HttpStatusCode.Forbidden, "URL not allowed") }
+    } catch (e: Exception) {
+        if (e is CancellationException) currentCoroutineContext().ensureActive()
+        if (!committed) slot.release()      // before the error answer is written
+        if (committed) {
+            // The response has started; the engine ends it. Nothing more can be answered.
+            proxyLog.debug("proxy ended after commit host={}: {}", hostForLog(host), e.javaClass.simpleName)
+            return
         }
+        if (e.isBlockedAddress()) {
+            proxyLog.warn("proxy refused address host={}", hostForLog(host))
+            return call.respond(HttpStatusCode.Forbidden, "URL not allowed")
+        }
+        proxyLog.warn("proxy failed host={}: {}", hostForLog(host), e.javaClass.simpleName)
+        // Generic on purpose: exception text can carry the signed link or internal request details
+        call.respond(HttpStatusCode.BadGateway, "Failed to fetch upstream resource")
+    }
+    } finally {
+        slot.release()
     }
 }
 

@@ -6,6 +6,12 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.94.0 — 2027-01-01
+
+- Server groundwork for playing a film (#328): a short-lived ticket streams one
+  source, and a size named in a source's label is read. Nothing shows in the app yet.
+- Privacy: two rare cases where a log line could still quote a page address are closed.
+
 ## 2.93.2 — 2027-01-01
 
 - Nothing changes in use: the video player's controls, fullscreen and picture in

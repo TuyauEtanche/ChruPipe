@@ -1,5 +1,6 @@
 package com.chrupipe.features.movies
 
+import com.chrupipe.routes.relayMedia
 import com.chrupipe.routes.userId
 import io.ktor.http.*
 import io.ktor.server.application.*
@@ -160,6 +161,17 @@ private fun Route.ownAddonRoutes() {
     delete("/addons/{id}") { call.removeAddon(call.userId) }
 }
 
+/** What a ticket plays. Outside the sign-in: the ticket is the key (see [PlayTickets]). */
+fun Route.movieFileRoutes() {
+    get("/movies/file/{ticket}") {
+        val ticket = PlayTickets.use(call.parameters["ticket"]!!)
+        if (ticket == null) {
+            return@get call.refuse(HttpStatusCode.Gone, "Ask to play it again")
+        }
+        call.relayMedia(ticket.source.address, ticket.profile)
+    }
+}
+
 /** Films and shows (inside sideEnabled(Sides.MOVIES)) */
 fun Route.movieRoutes() {
     route("/movies") {
@@ -191,6 +203,20 @@ fun Route.movieRoutes() {
             if (type !in TYPES || !isUsableId(id)) return@get call.refuse(HttpStatusCode.BadRequest, "Invalid title")
             call.respond(MovieService.details(call.userId, type, id)
                 ?: return@get call.refuse(HttpStatusCode.NotFound, "No add-on knows this title"))
+        }
+
+        post("/play") {
+            val request = runCatching { call.receive<PlayRequest>() }.getOrNull()
+            if (request == null || request.type !in TYPES || !isUsableId(request.videoId)) {
+                return@post call.refuse(HttpStatusCode.BadRequest, "Invalid title")
+            }
+            val choices = MovieService.find(call.userId, request.type, request.videoId).choices
+            // A source that is no longer offered: the first of the order instead
+            val choice = choices.firstOrNull { it.id == request.sourceId } ?: choices.firstOrNull()
+                ?: return@post call.refuse(HttpStatusCode.NotFound, "No source to play")
+            val free = FreeTitles.playable(request.type, request.videoId) != null
+            val ticket = PlayTickets.create(call.userId, choice.addon, free, choice.source)
+            call.respond(PlayAnswer(ticket, if (choice.source.direct) "direct" else "convert", choice.id, choice.source.label))
         }
 
         get("/sources/{type}/{videoId}") {

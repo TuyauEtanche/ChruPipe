@@ -209,6 +209,7 @@ object UserRepository {
         HiddenVideosRepository.deleteAll(userId)
         SyncedValuesRepository.deleteAll(userId)
         com.chrupipe.features.movies.AddonRepository.deleteAll(userId)
+        com.chrupipe.features.movies.PlayTickets.endProfile(userId)
         SessionsTable.deleteWhere { SessionsTable.userId eq userId }
         TailscaleLoginsTable.deleteWhere { TailscaleLoginsTable.userId eq userId }
         UsersTable.deleteWhere { UsersTable.id eq userId }
@@ -286,12 +287,17 @@ object UserRepository {
     }
 
     fun deleteSession(token: String) = transaction {
-        SessionsTable.deleteWhere { SessionsTable.tokenHash eq sha256(token) }
+        val hash = sha256(token)
+        // Signing out also ends what the profile was playing
+        SessionsTable.select(SessionsTable.userId).where { SessionsTable.tokenHash eq hash }.firstOrNull()
+            ?.let { com.chrupipe.features.movies.PlayTickets.endProfile(it[SessionsTable.userId]) }
+        SessionsTable.deleteWhere { SessionsTable.tokenHash eq hash }
     }
 
     /** Signs a user out everywhere except (optionally) the current session */
     fun deleteOtherSessions(userId: Int, keepToken: String?) = transaction {
         val keep = keepToken?.let(::sha256)
+        com.chrupipe.features.movies.PlayTickets.endProfile(userId)
         SessionsTable.deleteWhere {
             if (keep == null) SessionsTable.userId eq userId
             else (SessionsTable.userId eq userId) and (SessionsTable.tokenHash neq keep)

@@ -31,6 +31,13 @@ test('archive HLS playlists and segments reach the backend with the /api prefix 
   assert.ok(timeout >= 120, `read timeout ${timeout}s is shorter than a cold segment can take`)
 })
 
+test('a playing film is streamed, never buffered or cut off while paused', () => {
+  const b = block('location ^~ /api/movies/file/')
+  assert.match(b, /rewrite \^\/api\/\(\.\*\)\$ \/\$1 break;/)
+  assert.match(b, /proxy_buffering off;/)
+  assert.match(b, /send_timeout 900s;/)
+})
+
 test('the backend gives out the HLS link under /api (the page cannot reach /archive/...)', () => {
   const routes = readFileSync(join(root, 'backend/src/main/kotlin/com/chrupipe/features/archive/ArchiveRoutes.kt'), 'utf8')
   assert.match(routes, /val hlsUrl = "\/api\/archive\/hls\//)
@@ -73,7 +80,7 @@ test('the access log has only time, method, area, status, bytes and duration', (
   assert.deepEqual(format[1].match(/\$\w+/g), ['$time_iso8601', '$request_method', '$log_area', '$status', '$body_bytes_sent', '$request_time'])
   assert.equal(code.match(/log_format/g).length, 1)
   assert.deepEqual(code.match(/access_log [^;]*;/g), ['access_log /var/log/nginx/access.log private;'])
-  assert.deepEqual(code.match(/error_log [^;]*;/g), ['error_log /var/log/nginx/error.log crit;'])
+  assert.deepEqual(code.match(/error_log [^;]*;/g), ['error_log /var/log/nginx/error.log alert;'])
 })
 
 test('the logged area is a name from a fixed list, read before any rewrite', () => {

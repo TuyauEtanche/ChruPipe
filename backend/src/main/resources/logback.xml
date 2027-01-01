@@ -9,8 +9,8 @@
         <appender-ref ref="STDOUT"/>
     </root>
 
-    <!-- Exposed's warnings quote a failed statement with its values (titles, search words): replaced by the error's code -->
-    <turboFilter class="com.chrupipe.util.DatabaseLogFilter"/>
+    <!-- Exposed quotes a failed statement with its values, and Ktor a failed request with its path: both replaced -->
+    <turboFilter class="com.chrupipe.util.PrivateLogFilter"/>
 
     <!-- Reduce noise from Exposed SQL -->
     <logger name="Exposed" level="WARN"/>

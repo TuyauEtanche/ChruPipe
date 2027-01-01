@@ -7,6 +7,13 @@ import org.jetbrains.exposed.sql.Database
 import org.jetbrains.exposed.sql.transactions.TransactionManager
 import org.jetbrains.exposed.sql.transactions.transaction
 import java.io.File
+import java.net.URL
+import java.net.HttpURLConnection
+import kotlinx.coroutines.runBlocking
+import io.ktor.server.routing.routing
+import io.ktor.server.routing.get
+import io.ktor.server.netty.Netty
+import io.ktor.server.engine.embeddedServer
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -45,5 +52,23 @@ class LogSafetyTest {
         assertEquals("other", hostForLog("feeds.a-show.example.com"))
         assertEquals("other", hostForLog("notyoutube.com"))
         assertEquals("other", hostForLog(null))
+    }
+
+    @Test
+    fun `Ktor's line for an error nothing caught holds neither the path nor the message`() {
+        val server = embeddedServer(Netty, port = 0) {
+            routing { get("/zz/{word}") { throw AssertionError("ZZMESSAGE") } }
+        }.start()
+        try {
+            val port = runBlocking { server.resolvedConnectors().first().port }
+            val lines = collectingLogs {
+                (URL("http://127.0.0.1:$port/zz/ZZPATH").openConnection() as HttpURLConnection).responseCode
+                Thread.sleep(300)
+            }
+            assertTrue(lines.any { "a request failed: java.lang.AssertionError" in it }, lines.joinToString("\n"))
+            assertFalse(lines.any { "ZZPATH" in it || "ZZMESSAGE" in it }, lines.joinToString("\n"))
+        } finally {
+            server.stop(0, 0)
+        }
     }
 }
