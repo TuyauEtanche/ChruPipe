@@ -19,6 +19,8 @@ export const partyApi = {
   join: (id: string, deviceId: string) => post(at(id, 'join'), { deviceId }),
   leave: (id: string, deviceId: string) => post(at(id, 'leave'), { deviceId }),
   end: (id: string, deviceId: string) => post(at(id, 'end'), { deviceId }),
+  video: (id: string, deviceId: string, item: PartyItem, from: string) =>
+    post(at(id, 'video'), { deviceId, item, from }, PLAYBACK_TIMEOUT_MS),
   do: (id: string, deviceId: string, action: PartyAction, extra: { position?: number; speed?: number }) =>
     post(at(id, 'do'), { deviceId, action, ...extra }, PLAYBACK_TIMEOUT_MS),
   report: (id: string, deviceId: string, report: PartyReport) => post(at(id, 'report'), { deviceId, ...report }, PLAYBACK_TIMEOUT_MS),

@@ -4,7 +4,6 @@
  * the server. A pause nobody here asked for (phone locked, a call) only takes this device out until it comes back.
  */
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
-import { useNavigate } from 'react-router-dom'
 import { useConnectStore } from '../connect/useConnectStore'
 import { playOrMute } from '../connect/playOrMute'
 import { showMessage } from '../components/ui/snackbarStore'
@@ -12,10 +11,9 @@ import { expectedPosition, isReady, keepInStep, RATE_STEP } from '../sync/keepIn
 import { startPlaying, stopPlaying } from '../utils/leader'
 import { onViewerIntent } from '../utils/viewerIntent'
 import { partyClock } from './clock'
-import { itemPath } from './items'
 import { partyApi, type PartyAction, type PartyReport } from './partyApi'
 import { usePartyStore } from './partyStore'
-import { joinParty, leaveParty, notFound, partyGone, timed } from './session'
+import { notFound, partyGone, timed } from './session'
 import type { PartyView } from './types'
 
 const TICK_MS = 500
@@ -34,9 +32,6 @@ const PLACED_WITHIN_S = 1
 const JUMP_LANDS_WITHIN_MS = 3_000
 const RATES = [1 - RATE_STEP, 1, 1 + RATE_STEP]
 
-/** Pages holding each party: the last one to go leaves it */
-const holders = new Map<string, number>()
-
 interface Options {
   /** The player that sounds: the <video>, or a locked video's sound */
   leaderRef: RefObject<HTMLMediaElement>
@@ -44,6 +39,8 @@ interface Options {
   /** The party this page's video belongs to, or null */
   party: PartyView | null
   safari: boolean
+  /** This video can't be had here (unavailable): the others are not kept waiting */
+  cannotPlay: boolean
 }
 
 const fresh = () => ({
@@ -56,8 +53,9 @@ const fresh = () => ({
   sent: { key: '', at: 0 },
 })
 
-export function usePartyPlayer({ leaderRef, leaderKey, party, safari }: Options) {
-  const navigate = useNavigate()
+export function usePartyPlayer({ leaderRef, leaderKey, party, safari, cannotPlay }: Options) {
+  const cannotPlayRef = useRef(cannotPlay)
+  cannotPlayRef.current = cannotPlay
   const id = party?.id ?? null
   const partyRef = useRef(party)
   partyRef.current = party
@@ -108,7 +106,7 @@ export function usePartyPlayer({ leaderRef, leaderKey, party, safari }: Options)
       m.places = 0
       if (playback.phase === 'gathering') { m.lastJump = null; m.factor = 1 }
     }
-    if (m.away) { send('away', position); return }
+    if (m.away || cannotPlayRef.current) { send('away', position); return }
     if (!element || element.readyState < HTMLMediaElement.HAVE_METADATA) { m.dataSince = null; send('loading', position); return }
     if (element.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) m.dataSince = null
     else m.dataSince ??= Date.now()
@@ -333,34 +331,6 @@ export function usePartyPlayer({ leaderRef, leaderKey, party, safari }: Options)
       },
     })
   }, [id, leaderRef, act, back, stopHere])
-
-  // The page closed, or shows another video: that is leaving
-  useEffect(() => {
-    if (!id) return
-    holders.set(id, (holders.get(id) ?? 0) + 1)
-    return () => {
-      holders.set(id, holders.get(id)! - 1)
-      // A moment later: the same page may be taking hold again
-      window.setTimeout(() => {
-        if (holders.get(id) || usePartyStore.getState().mine?.id !== id) return
-        leaveParty(id)
-        showMessage('You left the party', {
-          action: {
-            label: 'Rejoin',
-            run: () => void joinParty(id).then(view => { if (view) navigate(itemPath(view.item)!) }),
-          },
-        })
-      }, 0)
-    }
-  }, [id, navigate])
-
-  // The server no longer has this device in it
-  const previous = useRef(id)
-  useEffect(() => {
-    const before = previous.current
-    previous.current = id
-    if (before && !id && !usePartyStore.getState().mine) partyGone(before)
-  }, [id])
 
   return { away: Boolean(id) && away, asking, back }
 }

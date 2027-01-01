@@ -6,6 +6,12 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.92.0 — 2027-01-01
+
+- In a watch party (#323), the next video now follows for everyone: whatever
+  the host opens, by Up next, the queue or a tap. Opening a live video or
+  another service asks first, because the party can't come along.
+
 ## 2.91.0 — 2027-01-01
 
 - New: **Watch together** (#323). Press it under a YouTube video to start a

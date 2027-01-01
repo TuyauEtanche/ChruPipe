@@ -2,7 +2,7 @@
 import type { Page } from '@playwright/test'
 import { content } from '../content'
 import { test, expect } from '../lib/fixtures'
-import { pauseVideo, resumeVideo } from '../lib/app'
+import { goInApp, pauseVideo, resumeVideo } from '../lib/app'
 import { expectPlaying, media } from '../lib/media'
 
 const line = (page: Page) => page.getByRole('status').filter({ hasText: /^(Watching with|Starting…|Waiting for|.+ stepped away)/ })
@@ -82,6 +82,18 @@ test('one stepping away does not stop the other, and can come back', async ({ pa
   await together(second)
   await second.getByRole('button', { name: 'Watch together' }).click()
   await sheet(second).getByRole('button', { name: 'Leave' }).click()
+})
+
+test('the next video the host opens plays for both', async ({ page, newDevice }) => {
+  const second = await newDevice()
+  await party(page, second)
+  // Inside the app: a page load would leave the party
+  await goInApp(page, `/watch/${content.nextVideo}`)
+  await expect(second).toHaveURL(new RegExp(content.nextVideo), { timeout: 30_000 })
+  await together(page)
+  await together(second)
+  await close(page, second)
+  await end(page)
 })
 
 test('they stay together over two minutes', { tag: '@full' }, async ({ page, newDevice }) => {
