@@ -146,6 +146,61 @@ describe('a video opened while another device plays (#162)', () => {
   })
 })
 
+describe('a page opened by its address, before the list of devices (#162)', () => {
+  const listArrives = async (extra: { activeDeviceId: string | null; videosGoTo?: string; state: unknown }) => {
+    await act(async () => {
+      useConnectStore.setState({ enabled: true, connected: true, deviceId: 'this-device' })
+      useConnectStore.getState().applySnapshot({ devices: [OTHER_DEVICE], serverTime: 0, ...extra } as never)
+    })
+    await settle()
+  }
+  const openBeforeTheList = async () => {
+    useConnectStore.setState({ devicesKnown: false })
+    await open()
+    // Fetched at once: only the list of devices is waited for
+    expect(loads()).toHaveLength(1)
+    expect(videoElement()).toBeNull()
+    expect(text()).toContain('Loading video')
+    expect(commands()).toEqual([])
+  }
+
+  it('sends the video to the picked device once the list is there', async () => {
+    await openBeforeTheList()
+    await listArrives({ activeDeviceId: OTHER_DEVICE.id, videosGoTo: OTHER_DEVICE.id, state: null })
+    expect(commands()).toEqual([{ deviceId: OTHER_DEVICE.id, command: expect.objectContaining({ type: 'load', play: true }) }])
+    expect(videoElement()).toBeNull()
+    expect(text()).toContain(`Playing on ${OTHER_DEVICE.name}`)
+  })
+
+  it('is the remote when the other device already plays this video', async () => {
+    await openBeforeTheList()
+    await listArrives({
+      activeDeviceId: OTHER_DEVICE.id,
+      state: { playing: true, position: 12, updatedAt: 0, video: { videoId: VIDEO_A, title: 'T', thumbnailUrl: '', duration: 100 } },
+    })
+    expect(commands()).toEqual([])
+    expect(videoElement()).toBeNull()
+    expect(text()).toContain(`Playing on ${OTHER_DEVICE.name}`)
+  })
+
+  it('plays here when there is nothing more to wait for', async () => {
+    await openBeforeTheList()
+    await act(async () => useConnectStore.getState().setDevicesKnown())
+    await settle()
+    expect(videoElement()).not.toBeNull()
+    expect(commands()).toEqual([])
+  })
+
+  it('does not wait for a second video, also with the connection gone', async () => {
+    thisDeviceIsActive()
+    await open()
+    await act(async () => useConnectStore.setState({ connected: false, devices: [] }))
+    await goTo(`/watch/${VIDEO_B}`)
+    expect(videoElement()).not.toBeNull()
+    expect(text()).not.toContain('Loading video')
+  })
+})
+
 describe('the other device drops the video this page is the remote for (#162)', () => {
   const there = { video: { videoId: VIDEO_A, title: 'T', thumbnailUrl: '', duration: 100 }, position: 40, playing: true, updatedAt: 0 }
 

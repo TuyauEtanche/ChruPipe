@@ -31,6 +31,11 @@ interface ConnectState {
   deviceName: string
   deviceKind: DeviceKind
   connected: boolean
+  /**
+   * The devices are known, or won't be waited for: false while the page loads, then true for good. A video opened by
+   * its address waits for this, as where it plays depends on them.
+   */
+  devicesKnown: boolean
   devices: ConnectDevice[]
   activeDeviceId: string | null
   playback: PlaybackState | null
@@ -50,6 +55,7 @@ interface ConnectState {
   setEnabled: (enabled: boolean) => void
   setDeviceName: (name: string) => void
   setConnected: (connected: boolean) => void
+  setDevicesKnown: () => void
   applySnapshot: (snapshot: ConnectSnapshot, receivedAt?: number) => void
   setPlayer: (handler: PlayerHandler | null) => void
   setPendingLoad: (load: PendingLoad | null) => void
@@ -64,6 +70,7 @@ export const useConnectStore = create<ConnectState>((set) => ({
   deviceName: getDeviceName(),
   deviceKind: getDeviceKind(),
   connected: false,
+  devicesKnown: false,
   devices: [],
   activeDeviceId: null,
   playback: null,
@@ -84,7 +91,9 @@ export const useConnectStore = create<ConnectState>((set) => ({
     set({ deviceName: getDeviceName() })
   },
   setConnected: (connected) => set({ connected }),
+  setDevicesKnown: () => set({ devicesKnown: true }),
   applySnapshot: (snapshot, receivedAt = Date.now()) => set({
+    devicesKnown: true,
     devices: snapshot.devices,
     activeDeviceId: snapshot.activeDeviceId,
     playback: snapshot.state,

@@ -6,6 +6,11 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.87.1 — 2027-01-01
+
+- Fixed: after picking another device, a video opened from a link or by
+  refreshing the page could play here instead of on that device.
+
 ## 2.87.0 — 2027-01-01
 
 - New: when two of your devices play at once, StaveCast asks: **Pause it

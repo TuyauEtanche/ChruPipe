@@ -81,7 +81,12 @@ export default function Watch() {
     ''
 
   // ─── Data fetching ────────────────────────────────────────
-  const { data: stream, isLoading, isError, error: streamError, refetch, dataUpdatedAt } = useStream(contentUrl)
+  const { data: fetched, isLoading: fetching, isError, error: streamError, refetch, dataUpdatedAt } = useStream(contentUrl)
+  // Where a video plays depends on the other devices. Opened by its address, it can arrive before their list: until
+  // then the page counts as still loading, and nothing below sees the video (#162)
+  const devicesKnown = useConnectStore(s => s.devicesKnown)
+  const stream = devicesKnown ? fetched : undefined
+  const isLoading = fetching || !devicesKnown
   const { data: comments } = useComments(contentUrl)
   const { data: watchlist } = useWatchlist()
   const { data: subscriptions } = useSubscriptions()

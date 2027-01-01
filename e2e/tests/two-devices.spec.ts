@@ -2,7 +2,7 @@
 import type { Page } from '@playwright/test'
 import { content } from '../content'
 import { test, expect } from '../lib/fixtures'
-import { playSongList } from '../lib/app'
+import { makeSongList } from '../lib/app'
 import { expectPlaying, media } from '../lib/media'
 
 const bar = (page: Page) => page.getByRole('region', { name: 'Another device is playing' })
@@ -45,7 +45,8 @@ test('"Pause it there" stops the other, Undo and the switch work', async ({ page
   await expectPlaying(page, { video: true })
   await expectPlaying(second, { video: true })
 
-  await second.getByRole('button', { name: 'Play on another device' }).click()
+  // While two play, the button says so; the bar's name starts the same and goes on
+  await second.getByRole('button', { name: '2 devices playing', exact: true }).click()
   const picker = second.getByRole('dialog', { name: 'Choose a device' })
   const one = picker.getByRole('switch', { name: 'Play on one device at a time' })
   await expect(one).not.toBeChecked()
@@ -55,9 +56,11 @@ test('"Pause it there" stops the other, Undo and the switch work', async ({ page
   await picker.getByRole('button', { name: 'Close' }).click()
 
   // A song on the first stops the video on the second, and Undo there plays both
-  await playSongList(page, 1)
-  await expect.poll(() => media(second), { message: 'the song did not stop the video' }).toBeNull()
+  // The message lasts 5 s, so no waiting for the song to get going before Undo
+  await page.goto(`/music/playlist/${await makeSongList(page, 1)}`)
+  await page.getByRole('main').getByRole('button', { name: 'Play', exact: true }).click()
   await expect(page.getByRole('status').filter({ hasText: 'Paused on' })).toBeVisible()
+  await expect.poll(() => media(second), { message: 'the song did not stop the video' }).toBeNull()
   await page.getByRole('button', { name: 'Undo' }).click()
   await expectPlaying(second, { video: true })
   await expectPlaying(page)
@@ -69,6 +72,12 @@ test('a picked idle device gets the next video opened', async ({ page, newDevice
   await page.goto('/')
   await page.getByRole('button', { name: /devices connected\. Choose a device/ }).click()
   await page.getByRole('dialog', { name: 'Choose a device' }).getByRole('button').filter({ hasText: 'Connected' }).first().click()
+  // By its address, as from a link: the list of devices may arrive after the video
   await page.goto(`/watch/${content.video}`)
+  await expectPlaying(second, { video: true })
+
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Play here instead' })).toBeVisible()
+  await expect.poll(() => media(page), { message: 'the reloaded page plays too' }).toBeNull()
   await expectPlaying(second, { video: true })
 })
