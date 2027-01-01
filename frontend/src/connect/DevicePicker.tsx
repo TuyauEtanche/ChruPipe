@@ -31,6 +31,7 @@ export default function DevicePicker({ onClose }: { onClose: () => void }) {
     setError(null)
     try {
       await connectApi.transfer(device.id)
+      useConnectStore.getState().setPicked(device.id)
       close()
     } catch (e) {
       setError(apiErrorMessage(e, "Couldn't switch devices"))

@@ -39,6 +39,7 @@ import { isFloating, usePictureInPicture } from './usePictureInPicture'
 import { useRotateFullscreen } from './useRotateFullscreen'
 import { useAnimatedFullscreen } from './useAnimatedFullscreen'
 import { startSecondsParam } from '../../podcast/podcast'
+import { useConnectStore } from '../../../connect/useConnectStore'
 import RemotePlayerCard from '../../../connect/RemotePlayerCard'
 import DevicePicker from '../../../connect/DevicePicker'
 import TapForSound from '../../../connect/TapForSound'
@@ -171,6 +172,25 @@ export default function Watch() {
     thumbnailUrl: stream.thumbnailUrl,
     duration: stream.duration,
   } : null, [stream, contentKey, contentUrl])
+  const isRestoredRef = useRef<() => boolean>(() => false)
+  const startAt = startSecondsParam(searchParams.get('t'))
+  /** Where the video is or will start, or null while History hasn't said */
+  const place = () => {
+    const sent = useConnectStore.getState().pendingLoad
+    if (sent?.videoId === contentKey && sent.position != null) return sent.position
+    if (!isRestoredRef.current()) return startAt
+    const leader = leaderRef.current
+    if (!leader || leader.readyState < HTMLMediaElement.HAVE_METADATA) {
+      if (pendingPlaybackPositionRef.current !== null) return pendingPlaybackPositionRef.current
+    }
+    return leader ? leader.currentTime : null
+  }
+  const putAt = (position: number) => {
+    const leader = leaderRef.current
+    placedKeyRef.current = isRestoredRef.current() ? null : contentKey
+    if (leader && leader.readyState >= HTMLMediaElement.HAVE_METADATA) leader.currentTime = position
+    else pendingPlaybackPositionRef.current = position
+  }
   const { applyPendingLoad, connectEnabled } = useRemotePlayback({
     videoRef: leaderRef,
     videoElementKey: leaderKey,
@@ -179,7 +199,7 @@ export default function Watch() {
     captions: stream && stream.subtitles.length > 0 ? { on: subtitlesEnabled, set: setSubtitlesEnabled } : null,
     streamAgeMs: () => Date.now() - dataUpdatedAtRef.current,
     contentKey, listId, listIndex, listResume,
-    target: remoteTarget,
+    target: remoteTarget, place, putAt,
   })
   const [showDevicePicker, setShowDevicePicker] = useState(false)
 
@@ -199,13 +219,14 @@ export default function Watch() {
         url: contentUrl && contentUrl.startsWith('http') ? contentUrl : undefined,
       }
     : null
-  const { onTimeUpdate: handleTimeUpdate, saveProgress } = useWatchProgress(leaderRef, progressInfo, {
+  const { onTimeUpdate: handleTimeUpdate, saveProgress, isRestored } = useWatchProgress(leaderRef, progressInfo, {
     pendingPositionRef: pendingPlaybackPositionRef,
     elementKey: leaderKey,
     sourceKey: playbackUrl,
-    startAt: startSecondsParam(searchParams.get('t')),
+    startAt,
     placedKeyRef,
   })
+  isRestoredRef.current = isRestored
   useNextWhileLocked({
     videoRef, leaderRef, leaderKey, videoElementKey, leadingRef: soundLeadsRef, recordRef: nextRecordRef,
     allowed: soundAllowed, audioOnly: backgroundAudioMode, languages: soundLanguages,

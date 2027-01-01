@@ -28,9 +28,11 @@ interface Options {
   reload?: (position: number, play: boolean) => void
   /** How long ago this page fetched its video links */
   streamAgeMs?: () => number
+  /** Where the video is, or is about to go once it has loaded; null until its saved position is known */
+  place?: () => number | null
 }
 
-export function usePlayerBridge({ videoRef, videoElementKey, video, captions, reload, streamAgeMs }: Options) {
+export function usePlayerBridge({ videoRef, videoElementKey, video, captions, reload, streamAgeMs, place }: Options) {
   const enabled = useConnectStore(s => s.enabled)
   const deviceId = useConnectStore(s => s.deviceId)
   const blockedRef = useRef(false)
@@ -42,6 +44,8 @@ export function usePlayerBridge({ videoRef, videoElementKey, video, captions, re
   reloadRef.current = reload
   const ageRef = useRef(streamAgeMs)
   ageRef.current = streamAgeMs
+  const placeRef = useRef(place)
+  placeRef.current = place
   const watchdog = useRef<ReturnType<typeof setTimeout>>()
   const lastReload = useRef(0)
 
@@ -72,9 +76,11 @@ export function usePlayerBridge({ videoRef, videoElementKey, video, captions, re
     const element = videoRef.current
     const info = videoInfo.current
     if (!enabled || !element || !info) return
+    const known = placeRef.current?.()
     connectApi.report(deviceId, {
       video: info,
-      position: Number.isFinite(element.currentTime) ? element.currentTime : 0,
+      ...(known === null ? { starting: true } : {}),
+      position: known != null ? known : Number.isFinite(element.currentTime) ? element.currentTime : 0,
       playing: !element.paused && !element.ended,
       volume: element.volume,
       muted: element.muted && !mutedByApp(element),
@@ -137,7 +143,9 @@ export function usePlayerBridge({ videoRef, videoElementKey, video, captions, re
     }
   }, [enabled, videoElementKey, report, videoRef])
 
-  useEffect(() => { report(false) }, [captions?.on, report])
+  // Also when a video opens, before it plays: moved to another device now, it's this one that goes
+  const videoId = video?.videoId
+  useEffect(() => { report(false) }, [captions?.on, videoId, videoElementKey, report])
 
   // Carry out commands from other devices
   useEffect(() => {

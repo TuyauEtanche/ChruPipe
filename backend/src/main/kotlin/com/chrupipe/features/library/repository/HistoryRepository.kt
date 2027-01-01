@@ -42,6 +42,17 @@ object HistoryRepository {
             }
     }
 
+    /** Where to resume a video, by the app's rule (useWatchProgress.ts): not under 10 s, nor when watched to the end */
+    fun resumePosition(userId: Int, videoId: String): Long? = readTransaction {
+        HistoryTable.selectAll()
+            .where { (HistoryTable.videoId eq videoId) and (HistoryTable.userId eq userId) }
+            .firstOrNull()
+            ?.let { row ->
+                val duration = row[HistoryTable.duration]
+                row[HistoryTable.watchedSeconds].takeIf { it > 10 && (duration <= 0 || it < duration - 15) }
+            }
+    }
+
     /**
      * History doesn't store where a video is from, so the id tells: an Archive
      * one is "<source>:<key>". A web link (another site) is not, and everything
@@ -73,22 +84,24 @@ object HistoryRepository {
         ) return@transaction Notice.NONE
         val seconds = if (request.watchedSeconds < 0) previous?.get(HistoryTable.watchedSeconds) ?: 0 else request.watchedSeconds
         val url = request.url.ifBlank { previous?.get(HistoryTable.url) ?: "" }
+        // What the player doesn't know (yet) is kept
+        val duration = if (request.duration > 0) request.duration else previous?.get(HistoryTable.duration) ?: request.duration
         // Remove old entry for same video if exists (update to latest watch)
         HistoryTable.deleteWhere { (HistoryTable.videoId eq request.videoId) and (HistoryTable.userId eq userId) }
         HistoryTable.insert {
             it[HistoryTable.userId] = userId
             it[HistoryTable.url] = url
             it[videoId] = request.videoId
-            it[title] = request.title
-            it[uploader] = request.uploader
-            it[thumbnailUrl] = request.thumbnailUrl
-            it[duration] = request.duration
+            it[title] = request.title.ifBlank { previous?.get(HistoryTable.title) ?: "" }
+            it[uploader] = request.uploader.ifBlank { previous?.get(HistoryTable.uploader) ?: "" }
+            it[thumbnailUrl] = request.thumbnailUrl.ifBlank { previous?.get(HistoryTable.thumbnailUrl) ?: "" }
+            it[HistoryTable.duration] = duration
             it[watchedAt] = savedAt
             it[watchedSeconds] = seconds
         }
         val watchedMarkChanged = previous != null &&
             Watched.isWatched(previous[HistoryTable.watchedSeconds], previous[HistoryTable.duration]) !=
-            Watched.isWatched(seconds, request.duration)
+            Watched.isWatched(seconds, duration)
         if (previous == null || opened || watchedMarkChanged) Notice.NOW else Notice.LATER
     }
 

@@ -77,7 +77,7 @@ export function useWatchProgress(
   info: WatchProgressInfo | null,
   { pendingPositionRef, elementKey, sourceKey, resolveEntry, startAt, placedKeyRef }: WatchProgressOptions,
 ) {
-  const { data: history, isFetchedAfterMount: historyFresh } = useHistory()
+  const { data: history, isFetchedAfterMount: historyFresh, isError: historyFailed } = useHistory()
   const addToHistory = useAddToHistory()
   const restoredHistoryForRef = useRef<string | null>(null)
   const lastSavedSecondRef = useRef<number | null>(null)
@@ -118,7 +118,10 @@ export function useWatchProgress(
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sourceKey, history, historyFresh, key])
+  }, [sourceKey, elementKey, history, historyFresh, key])
+
+  /** Whether the video is where it was left (or has moved, when History can't be read), so its position means something */
+  const isRestored = () => restoredHistoryForRef.current === key || (historyFailed && (videoRef.current?.currentTime ?? 0) > 0)
 
   // ─── Add to History when the video first loads ───────────
   const addToHistoryMutate = addToHistory.mutate
@@ -195,5 +198,5 @@ export function useWatchProgress(
     }
   }, [elementKey, saveProgress, videoRef])
 
-  return { onTimeUpdate, saveProgress }
+  return { onTimeUpdate, saveProgress, isRestored }
 }

@@ -19,12 +19,14 @@ fun ApplicationCall.libraryChanged(vararg topics: LibraryTopic) =
     PlaybackHub.libraryChanged(userId, topics.toSet(), deviceId())
 
 /** For position saves, [LibraryTopic.HISTORY] or [LibraryTopic.PODCAST_PROGRESS]. Never fails the save. */
-fun ApplicationCall.positionSaved(topic: LibraryTopic, notice: Notice) {
+fun ApplicationCall.positionSaved(topic: LibraryTopic, notice: Notice) = positionSaved(userId, topic, notice, deviceId())
+
+internal fun positionSaved(userId: Int, topic: LibraryTopic, notice: Notice, by: String?) {
     if (notice == Notice.NONE) return
     runCatching {
-        if (notice == Notice.NOW) PlaybackHub.quiet.now(userId, topic, deviceId())
+        if (notice == Notice.NOW) PlaybackHub.quiet.now(userId, topic, by)
         else PlaybackHub.quiet.later(
-            userId, topic, deviceId(),
+            userId, topic, by,
             if (topic == LibraryTopic.HISTORY) HISTORY_QUIET_MS else PODCAST_QUIET_MS,
         )
     }

@@ -39,6 +39,8 @@ interface ConnectState {
   pendingLoad: PendingLoad | null
   /** Playing muted because the browser wouldn't start sound by itself */
   needsTapForSound: boolean
+  /** The device someone just picked on this page, and when; the watch page uses it once (useRemotePlayback) */
+  picked: { deviceId: string; at: number } | null
 
   setEnabled: (enabled: boolean) => void
   setDeviceName: (name: string) => void
@@ -47,6 +49,7 @@ interface ConnectState {
   setPlayer: (handler: PlayerHandler | null) => void
   setPendingLoad: (load: PendingLoad | null) => void
   setNeedsTapForSound: (needed: boolean) => void
+  setPicked: (deviceId: string | null) => void
 }
 
 export const useConnectStore = create<ConnectState>((set) => ({
@@ -62,6 +65,7 @@ export const useConnectStore = create<ConnectState>((set) => ({
   player: null,
   pendingLoad: null,
   needsTapForSound: false,
+  picked: null,
 
   setEnabled: (enabled) => {
     saveConnectEnabled(enabled)
@@ -81,6 +85,7 @@ export const useConnectStore = create<ConnectState>((set) => ({
   setPlayer: (player) => set({ player }),
   setPendingLoad: (pendingLoad) => set({ pendingLoad }),
   setNeedsTapForSound: (needsTapForSound) => set({ needsTapForSound }),
+  setPicked: (deviceId) => set({ picked: deviceId ? { deviceId, at: Date.now() } : null }),
 }))
 
 /** The device playing right now, if it's another one than this */

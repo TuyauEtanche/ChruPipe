@@ -21,6 +21,8 @@ export interface PlaybackState {
   updatedAt: number
   /** Playback speed on that device. Absent from an older server or device. */
   speed?: number
+  /** This page has only just opened the video and doesn't know yet where it was left: the server looks it up */
+  starting?: boolean
 }
 
 export interface ConnectDevice {
