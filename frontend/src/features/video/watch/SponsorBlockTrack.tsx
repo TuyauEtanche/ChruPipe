@@ -14,6 +14,7 @@ import { useEffect, useRef, useState, type RefObject } from 'react'
 import { SkipForward, Undo2, X } from 'lucide-react'
 import type { SponsorSegment } from '../../../api/sponsorblock'
 import type { SponsorCategory } from '../../../store/useAppStore'
+import { viewerSeek } from '../../../utils/viewerIntent'
 
 /** The colours SponsorBlock itself uses, so they're familiar */
 export const SPONSOR_COLORS: Record<SponsorCategory, string> = {
@@ -80,7 +81,7 @@ export default function SponsorBlockTrack({ videoRef, videoKey, segments, onSkip
       // Inside a segment → skip it (0.5s margin so we don't loop at the edge)
       const inside = active.find(s => t >= s.startTime && t < s.endTime - 0.5)
       if (inside) {
-        video.currentTime = inside.endTime
+        viewerSeek(video, inside.endTime)
         setUpcoming(null)
         setJustSkipped(inside)
         onSkipRef.current?.(inside)
@@ -122,7 +123,7 @@ export default function SponsorBlockTrack({ videoRef, videoKey, segments, onSkip
     ignored.current.add(seg.UUID)
     setJustSkipped(null)
     const video = videoRef.current
-    if (video) video.currentTime = seg.startTime
+    if (video) viewerSeek(video, seg.startTime)
   }
 
   const notice = upcoming ?? justSkipped

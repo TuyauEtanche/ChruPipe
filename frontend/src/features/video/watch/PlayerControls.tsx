@@ -35,7 +35,8 @@ import { chapterAt } from './chapters'
 import { SPONSOR_COLORS } from './SponsorBlockTrack'
 import { usePictureInPicture } from './usePictureInPicture'
 import { enterFullscreen, exitFullscreen, fractionAcross, isTurned, wantsSideways } from './rotateFullscreen'
-import { mutedByApp, startPlaying, stopPlaying, viewerOwnsMute } from '../../../utils/leader'
+import { mutedByApp, viewerOwnsMute } from '../../../utils/leader'
+import { viewerPause, viewerPlay, viewerSeek } from '../../../utils/viewerIntent'
 
 type WebKitVideo = HTMLVideoElement & {
   webkitShowPlaybackTargetPicker?: () => void
@@ -179,15 +180,15 @@ export default function PlayerControls({
   const togglePlay = useCallback(() => {
     const video = videoRef.current
     if (!video) return
-    if (video.paused || video.ended) void startPlaying(video).catch(() => {})
-    else stopPlaying(video, { meant: true })
+    if (video.paused || video.ended) viewerPlay(video)
+    else viewerPause(video)
   }, [videoRef])
 
   const seekBy = useCallback((delta: number) => {
     const video = videoRef.current
     if (!video) return
     const end = Number.isFinite(video.duration) ? video.duration : Infinity
-    video.currentTime = Math.min(end, Math.max(0, video.currentTime + delta))
+    viewerSeek(video, Math.min(end, Math.max(0, video.currentTime + delta)))
     setSeekFlash(delta < 0 ? 'back' : 'forward')
     window.setTimeout(() => setSeekFlash(null), 500)
   }, [videoRef])
@@ -341,7 +342,7 @@ export default function PlayerControls({
     if (scrubTime === null) return
     const target = timeAt(e)
     setScrubTime(null)
-    if (videoRef.current) videoRef.current.currentTime = target
+    if (videoRef.current) viewerSeek(videoRef.current, target)
     setTime(target)
   }
 

@@ -464,6 +464,19 @@ class PartyHubTest {
         assertEquals("playing", two.view().playback.phase)
     }
 
+    @Test
+    fun `the hub's number rises with an end, and over a reset`() {
+        val two = Two()
+        fun seq() = PartyHub.overview(3, null).seq
+        val before = seq()
+        assertTrue(before >= two.view().seq)
+        PartyHub.end(1, phone, two.id)
+        val ended = seq()
+        assertTrue(ended > before)
+        PartyHub.reset(schedule = { _, _ -> {} }, now = { now })
+        assertTrue(seq() > ended)
+    }
+
     // ── Events ──────────────────────────────────────────────────
 
     @Test

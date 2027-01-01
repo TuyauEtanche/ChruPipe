@@ -33,12 +33,12 @@ data class PartyView(
 @Serializable
 data class OpenParty(val id: String, val host: String, val item: PartyItem, val members: Int)
 
-/** The `party` event on /connect/events */
+/** The `party` event on /connect/events. The app drops one whose [seq] is older than what it has */
 @Serializable
-data class PartyNotice(val open: List<OpenParty>, val mine: PartyView? = null)
+data class PartyNotice(val seq: Long, val open: List<OpenParty>, val mine: PartyView? = null)
 
 @Serializable
-data class PartyOverview(val serverTime: Long, val open: List<OpenParty>, val mine: PartyView? = null)
+data class PartyOverview(val serverTime: Long, val seq: Long, val open: List<OpenParty>, val mine: PartyView? = null)
 
 @Serializable
 data class PartyTime(val serverTime: Long)

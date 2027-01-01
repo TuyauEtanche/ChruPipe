@@ -45,6 +45,7 @@ import VideoConnect from './features/video/VideoConnect'
 import MusicConnect from './features/music/MusicConnect'
 import PodcastConnect from './features/podcast/PodcastConnect'
 import { addActivity } from './connect/registry'
+import { usePartyEvents } from './party/usePartyEvents'
 import { startAudioConnect } from './player/audioConnect'
 import { useMusicStore } from './player/useMusicStore'
 import ConnectBar    from './components/layout/ConnectBar'
@@ -102,6 +103,7 @@ export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const mode = useModeStore(s => s.mode)
   const musicMode = mode === 'music'
+  usePartyEvents()
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark')

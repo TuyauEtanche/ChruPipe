@@ -112,7 +112,8 @@ object PartyHub {
     private val told = HashMap<Pair<Int, String>, Any>()
     /** Profiles [PlaybackHub] was given groups for, so they can be taken back */
     private var grouped = emptySet<Int>()
-    private var seq = 0L
+    /** Rises with every change of any party, ends included. From the time, so that it also rises over a restart */
+    private var seq = System.currentTimeMillis()
     private var dirty = false
     private var cancelTimer: (() -> Unit)? = null
     private var clock: () -> Long = System::currentTimeMillis
@@ -143,9 +144,9 @@ object PartyHub {
             limits.clear()
             told.clear()
             grouped = emptySet()
-            seq = 0
             dirty = false
             clock = now ?: System::currentTimeMillis
+            seq = maxOf(seq + 1, clock())
             this.schedule = schedule ?: timerSchedule
         }
     }
@@ -157,7 +158,7 @@ object PartyHub {
     fun overview(userId: Int, deviceId: String?): PartyOverview = change {
         settleAll()
         val mine = deviceId?.let { partyOf(userId, it) }
-        PartyOverview(clock(), openFor(userId), mine?.let { viewFor(it.first, it.second) })
+        PartyOverview(clock(), seq, openFor(userId), mine?.let { viewFor(it.first, it.second) })
     }
 
     // ── Coming and going ────────────────────────────────────────
@@ -346,6 +347,7 @@ object PartyHub {
     private fun close(party: Party) {
         if (parties.remove(party.id) == null) return
         party.members.keys.forEach { limits.remove("do:$it"); limits.remove("report:$it") }
+        seq++
         dirty = true
         log.info("A watch party ended")
     }
@@ -565,7 +567,7 @@ object PartyHub {
                     val open = openFor(userId)
                     val news = Triple(open, mine?.id, mine?.seq)
                     if (told.put(userId to deviceId, news) != news) {
-                        events += Triple(userId, deviceId, json.encodeToString(PartyNotice(open, mine)))
+                        events += Triple(userId, deviceId, json.encodeToString(PartyNotice(seq, open, mine)))
                     }
                 }
                 told.keys.retainAll(devices.toSet())
