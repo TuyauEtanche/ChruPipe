@@ -12,6 +12,8 @@ import { thumbnailUrl } from '../utils/playback'
 import { next, setNowPlayingOpen, toggle } from './player'
 import { musicLog } from './diagnostics'
 import { DevicesButton } from './DevicesButton'
+import { useConnectStore } from '../connect/useConnectStore'
+import { devicesPlaying } from '../connect/twoDevices'
 import { PublisherBadge, SkipButton } from './PlayerButtons'
 import { isPublisherAudio } from './playbackKind'
 import { selectCurrentTrack, useMusicStore } from './useMusicStore'
@@ -41,6 +43,8 @@ export default function MiniPlayer() {
   const liked = useIsLiked(track?.id)
   const toggleLike = useToggleLike()
   const banner = useBottomBanner()
+  const playingCount = useConnectStore(devicesPlaying)
+  const several = playingCount > 1 && !error && !needsTap
   const touch = useRef({ at: 0, noticed: 0 })
 
   // An iPhone took seconds to show the player while a song loaded (#282). The log splits that time: drawn by React,
@@ -102,7 +106,7 @@ export default function MiniPlayer() {
               <span className="flex items-center gap-1.5">
                 {isPublisherAudio(track) && <PublisherBadge />}
                 <span className={`truncate text-xs ${error ? 'text-amber-400' : 'text-neutral-400'}`}>
-                  {error ?? (needsTap ? 'Tap play to start' : track.artist)}
+                  {error ?? (needsTap ? 'Tap play to start' : several ? <span className="text-red-400">{playingCount} devices playing</span> : track.artist)}
                 </span>
               </span>
             </span>

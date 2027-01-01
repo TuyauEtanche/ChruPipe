@@ -5,6 +5,7 @@
  */
 import { create } from 'zustand'
 import type { ConnectCommand, ConnectDevice, ConnectSnapshot, PlaybackState } from './types'
+import { othersPlaying, playingOn } from './twoDevices'
 import {
   getDeviceId, getDeviceKind, getDeviceName, isConnectEnabled, saveConnectEnabled, saveDeviceName,
   type DeviceKind,
@@ -33,6 +34,10 @@ interface ConnectState {
   devices: ConnectDevice[]
   activeDeviceId: string | null
   playback: PlaybackState | null
+  /** The device picked for the next video, while nothing plays on it yet */
+  videosGoTo: string | null
+  /** The video on this page was paused because another device started something */
+  pausedBy: { deviceId: string; videoId: string } | null
   /** server time − this device's time, for live progress */
   serverOffset: number
   player: PlayerHandler | null
@@ -50,6 +55,7 @@ interface ConnectState {
   setPendingLoad: (load: PendingLoad | null) => void
   setNeedsTapForSound: (needed: boolean) => void
   setPicked: (deviceId: string | null) => void
+  setPausedBy: (pausedBy: ConnectState['pausedBy']) => void
 }
 
 export const useConnectStore = create<ConnectState>((set) => ({
@@ -61,6 +67,8 @@ export const useConnectStore = create<ConnectState>((set) => ({
   devices: [],
   activeDeviceId: null,
   playback: null,
+  videosGoTo: null,
+  pausedBy: null,
   serverOffset: 0,
   player: null,
   pendingLoad: null,
@@ -69,7 +77,7 @@ export const useConnectStore = create<ConnectState>((set) => ({
 
   setEnabled: (enabled) => {
     saveConnectEnabled(enabled)
-    set(enabled ? { enabled } : { enabled, connected: false, devices: [], activeDeviceId: null, playback: null })
+    set(enabled ? { enabled } : { enabled, connected: false, devices: [], activeDeviceId: null, playback: null, videosGoTo: null, pausedBy: null })
   },
   setDeviceName: (name) => {
     saveDeviceName(name)
@@ -80,18 +88,34 @@ export const useConnectStore = create<ConnectState>((set) => ({
     devices: snapshot.devices,
     activeDeviceId: snapshot.activeDeviceId,
     playback: snapshot.state,
+    videosGoTo: snapshot.videosGoTo ?? null,
     serverOffset: snapshot.serverTime ? snapshot.serverTime - receivedAt : 0,
   }),
   setPlayer: (player) => set({ player }),
   setPendingLoad: (pendingLoad) => set({ pendingLoad }),
   setNeedsTapForSound: (needsTapForSound) => set({ needsTapForSound }),
   setPicked: (deviceId) => set({ picked: deviceId ? { deviceId, at: Date.now() } : null }),
+  setPausedBy: (pausedBy) => set({ pausedBy }),
 }))
 
 /** The device playing right now, if it's another one than this */
 export function selectRemoteActive(s: ConnectState): ConnectDevice | null {
   if (!s.enabled || !s.connected || !s.activeDeviceId || s.activeDeviceId === s.deviceId) return null
   return s.devices.find(d => d.id === s.activeDeviceId) ?? null
+}
+
+/**
+ * The other device this page's video belongs on: one that was picked and waits for it, or one that is playing this
+ * very video now. Otherwise a video opened here plays here, whatever other devices do.
+ */
+export function opensThere(
+  s: Pick<ConnectState, 'enabled' | 'connected' | 'devices' | 'activeDeviceId' | 'deviceId' | 'playback' | 'videosGoTo'>,
+  videoId: string,
+): ConnectDevice | null {
+  const remote = selectRemoteActive(s as ConnectState)
+  if (!remote) return null
+  if (s.videosGoTo === remote.id) return remote
+  return s.playback?.playing && s.playback.video?.videoId === videoId ? remote : null
 }
 
 /** A paused song or episode on another device is offered for this long */
@@ -120,15 +144,19 @@ export function selectRemoteAudio(
 /**
  * What the connection bar shows. Nothing while this device is alone (or
  * remote playback is off); with two or more devices connected, always one of:
+ *   several        a video plays here and another device plays too
  *   remotePlaying  another device has a video ("Playing on …")
  *   remoteTarget   another device is picked but idle ("Connected to …")
  *   here           this device is the active one
  *   idle           devices connected, none picked
  */
-export type BarMode = 'remotePlaying' | 'remoteTarget' | 'here' | 'idle'
+export type BarMode = 'several' | 'remotePlaying' | 'remoteTarget' | 'here' | 'idle'
 
 export function selectBarMode(s: Pick<ConnectState, 'enabled' | 'connected' | 'devices' | 'activeDeviceId' | 'deviceId' | 'playback'>): BarMode | null {
   if (!s.enabled || !s.connected || s.devices.length < 2) return null
+  const mine = s.devices.find(d => d.id === s.deviceId)
+  // A video playing here stays "here", whatever the active device is
+  if (mine && playingOn(mine)?.kind === 'video') return othersPlaying(s).length > 0 ? 'several' : 'here'
   if (!s.activeDeviceId || !s.devices.some(d => d.id === s.activeDeviceId)) return 'idle'
   if (s.activeDeviceId === s.deviceId) return 'here'
   return s.playback?.video ? 'remotePlaying' : 'remoteTarget'

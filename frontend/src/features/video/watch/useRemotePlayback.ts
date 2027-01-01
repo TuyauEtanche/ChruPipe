@@ -5,18 +5,33 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { connectApi } from '../../../api/client'
 import { usePlayerBridge } from '../../../connect/usePlayerBridge'
-import { selectRemoteActive, useConnectStore } from '../../../connect/useConnectStore'
+import { opensThere, selectRemoteActive, useConnectStore } from '../../../connect/useConnectStore'
 import { livePosition } from '../../../connect/position'
 import type { ConnectVideo, PlaybackState } from '../../../connect/types'
 
 /** Which device this video plays on. Call before the source is set up. */
-export function useRemoteTarget({ contentKey, refetch }: { contentKey: string; refetch: () => Promise<unknown> }) {
+export function useRemoteTarget({ contentKey, refetch, playerPaused }: {
+  contentKey: string
+  refetch: () => Promise<unknown>
+  /** Whether this page's player is paused, read when another device takes the video */
+  playerPaused: () => boolean
+}) {
+  const pausedNow = useRef(playerPaused)
+  pausedNow.current = playerPaused
   // Bumped to rebuild the player from freshly fetched links (see reloadStream)
   const [reloadNonce, setReloadNonce] = useState(0)
   const remoteActive = useConnectStore(selectRemoteActive)
   const pendingLoadId = useConnectStore(s => s.pendingLoad?.videoId)
   const [remoteFor, setRemoteFor] = useState<string | null>(null)
   const showRemote = Boolean(remoteActive && remoteFor === contentKey && pendingLoadId !== contentKey)
+  // This page was the remote, the other device no longer has the video, and it wasn't moved here: the player that
+  // comes back stays paused, or sound would start on a device nobody touched
+  const movedHere = useConnectStore(s => s.activeDeviceId === s.deviceId)
+  const heldPaused = remoteFor === contentKey && !remoteActive && pendingLoadId !== contentKey && !movedHere
+  // It plays here now: another device starting something later doesn't make this page a remote again
+  useEffect(() => { if (movedHere) setRemoteFor(null) }, [movedHere])
+  // What was decided for another video says nothing about this one, also when coming back to it
+  useEffect(() => setRemoteFor(decided => decided === contentKey ? decided : null), [contentKey])
 
   // The video moved to another device while this page was open: become its remote. Only a change counts, because a
   // page that was just handed the video can still see the old device marked as playing it. The paused player stays
@@ -27,7 +42,8 @@ export function useRemoteTarget({ contentKey, refetch }: { contentKey: string; r
   useEffect(() => {
     const previous = previousRef.current
     previousRef.current = { contentKey, takenBy }
-    if (takenBy && previous.contentKey === contentKey && previous.takenBy !== takenBy) setMovedFor(contentKey)
+    // Both devices may play the same video now: it only moved if this player was paused for it
+    if (takenBy && previous.contentKey === contentKey && previous.takenBy !== takenBy && pausedNow.current()) setMovedFor(contentKey)
   }, [contentKey, takenBy])
   const movedAway = Boolean(takenBy && movedFor === contentKey && pendingLoadId !== contentKey && !showRemote)
 
@@ -42,7 +58,7 @@ export function useRemoteTarget({ contentKey, refetch }: { contentKey: string; r
     await refetch()
     setReloadNonce(n => n + 1)
   }, [contentKey, refetch])
-  return { remoteActive, showRemote, movedAway, reloadNonce, reloadStream, setRemoteFor }
+  return { remoteActive, showRemote, movedAway, heldPaused, reloadNonce, reloadStream, setRemoteFor }
 }
 
 /** A pick older than this was for something else */
@@ -86,8 +102,9 @@ export function useRemotePlayback({
   latest.current = { place, putAt }
   const connectEnabled = useConnectStore(s => s.enabled)
   const connectDecidedRef = useRef<string | null>(null)
-  // Like Spotify: while another of your devices is playing, opening a video
-  // plays it there, and this page becomes its remote
+  // A video opened here plays here. It goes to another device only if that one was picked and waits, and this
+  // page is that one's remote if it plays this very video (see opensThere)
+  const videosGoTo = useConnectStore(s => s.videosGoTo)
   const remoteId = remoteActive?.id
   const pick = useConnectStore(s => s.picked)
   useEffect(() => {
@@ -98,13 +115,13 @@ export function useRemotePlayback({
     if (picked) connect.setPicked(null)
     if (connectDecidedRef.current === contentKey) {
       // A device picked before this video started here: there was nothing to move yet, so send it now
-      if (!picked || connect.playback?.video || !videoRef.current?.paused) return
+      if (!picked || connect.videosGoTo !== remoteId || !videoRef.current?.paused) return
     }
     connectDecidedRef.current = contentKey
-    const remote = selectRemoteActive(connect)
+    const remote = opensThere(connect, contentKey)
     if (!remote || connect.pendingLoad?.videoId === contentKey) return
     setRemoteFor(contentKey)
-    if (connect.playback?.video?.videoId !== contentKey) {
+    if (!(connect.playback?.playing && connect.playback.video?.videoId === contentKey)) {
       connectApi.command({
         type: 'load', video, play: true,
         // Not known yet: the server looks it up
@@ -114,7 +131,7 @@ export function useRemotePlayback({
       }, remote.id).catch(() => setRemoteFor(null))
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [video, contentKey, listId, listIndex, listResume, remoteId, pick])
+  }, [video, contentKey, listId, listIndex, listResume, remoteId, pick, videosGoTo])
 
   // The device that played this video went away: carry on from where it was, not from where this page was
   const elsewhere = showRemote || movedAway

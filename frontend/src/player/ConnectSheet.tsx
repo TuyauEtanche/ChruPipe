@@ -22,7 +22,8 @@ import type { AudioState, ConnectDevice } from '../connect/types'
 import { useModeStore } from '../mode/appMode'
 import { canPickSpeaker, pickSpeaker, setConnectOpen } from './player'
 import { selectCurrentTrack, useMusicStore } from './useMusicStore'
-import { otherDevices, thisDeviceLabel, type OtherDevice } from './connectSheetState'
+import { otherDevices, shows, thisDeviceLabel, type OtherDevice } from './connectSheetState'
+import OneDeviceSwitch from '../connect/OneDeviceSwitch'
 
 /** Another device's song or episode: play, pause and the position slider */
 function SoundRow({ row: { device, detail }, sound }: { row: OtherDevice; sound: AudioState }) {
@@ -55,6 +56,32 @@ function SoundRow({ row: { device, detail }, sound }: { row: OtherDevice; sound:
   )
 }
 
+/** Another device's video, or just the device: play, pause and bring it here */
+function VideoRow({ row: { device, detail, hasVideo, video }, myId, onMove }: { row: OtherDevice; myId: string; onMove: () => void }) {
+  return (
+    <li className="rounded-xl px-2 py-2.5">
+      <div className="flex items-center gap-3">
+        <RowText device={device} detail={detail} lit={hasVideo} />
+        {video && !device.away && (
+          <button type="button"
+            onClick={() => { connectApi.command({ type: video.playing ? 'pause' : 'play' }, device.id).catch(() => {}) }}
+            aria-label={video.playing ? `Pause on ${device.name}` : `Play on ${device.name}`}
+            className="rounded-full p-2 hover:bg-neutral-800">
+            {video.playing ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" />}
+          </button>
+        )}
+      </div>
+      {video && !device.away && (
+        <button type="button" onClick={() => { connectApi.transfer(myId, undefined, device.id).catch(() => {}); onMove() }}
+          aria-label={`Move it here from ${device.name}`}
+          className="ml-[34px] mt-1 min-h-11 rounded-full bg-neutral-800 px-4 text-xs font-semibold hover:bg-neutral-700">
+          Move it here
+        </button>
+      )}
+    </li>
+  )
+}
+
 function RowText({ device, detail, lit }: { device: ConnectDevice; detail: string; lit: boolean }) {
   return (
     <>
@@ -76,6 +103,7 @@ export default function ConnectSheet() {
   const myName = useConnectStore(s => s.deviceName)
   const myKind = useConnectStore(s => s.deviceKind)
   const activeId = useConnectStore(s => s.activeDeviceId)
+  const me = devices.find(d => d.id === myId)
   const playback = useConnectStore(s => s.playback)
   const videos = useModeStore(s => s.mode) !== 'music'
   const [picker, setPicker] = useState(false)
@@ -85,6 +113,11 @@ export default function ConnectSheet() {
   if (!open) return <>{null}{devicePicker}</>
   const others = enabled ? otherDevices(devices, myId, activeId, playback) : []
   const speakers = canPickSpeaker()
+  // What plays here, a video too
+  const mine = me?.state?.video ? me.state : null
+  const showsVideo = mine && (mine.playing || !track || shows(me?.audio ?? null, mine) === 'video')
+  const here = showsVideo ? `${mine.playing ? '' : 'Paused: '}${mine.video!.title || 'A video'}`
+    : track ? `${track.title} — ${track.artist}` : 'Music plays here'
 
   return (
     <>
@@ -98,12 +131,14 @@ export default function ConnectSheet() {
           </button>
         </div>
 
+        <OneDeviceSwitch />
+
         {/* This device */}
         <div className="flex items-center gap-4 rounded-2xl bg-neutral-800 p-4" data-testid="this-device">
           <span className="min-w-0 flex-1">
             <span className="block text-xl font-bold">{thisDeviceLabel(myName)}</span>
             <span className="block truncate text-sm text-red-400">
-              {track ? `${track.title} — ${track.artist}` : 'Music plays here'}
+              {here}
             </span>
           </span>
           <span className="shrink-0 text-red-400"><DeviceIcon kind={myKind} size={36} /></span>
@@ -113,19 +148,8 @@ export default function ConnectSheet() {
         <div className="mt-4">
           {others.length > 0 && (
             <ul className="space-y-1">
-              {others.map(row => row.sound ? <SoundRow key={row.device.id} row={row} sound={row.sound} /> : (
-                <li key={row.device.id} className="flex items-center gap-3 rounded-xl px-2 py-2.5">
-                  <RowText device={row.device} detail={row.detail} lit={row.hasVideo} />
-                  {row.hasVideo && playback && (
-                    <button type="button"
-                      onClick={() => { connectApi.command({ type: playback.playing ? 'pause' : 'play' }).catch(() => {}) }}
-                      aria-label={playback.playing ? `Pause on ${row.device.name}` : `Play on ${row.device.name}`}
-                      className="rounded-full p-2 hover:bg-neutral-800">
-                      {playback.playing ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" />}
-                    </button>
-                  )}
-                </li>
-              ))}
+              {others.map(row => row.sound ? <SoundRow key={row.device.id} row={row} sound={row.sound} />
+                : <VideoRow key={row.device.id} row={row} myId={myId} onMove={close} />)}
             </ul>
           )}
           <p className="px-2 pt-2 text-xs text-neutral-400">

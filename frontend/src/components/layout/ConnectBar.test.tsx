@@ -88,3 +88,20 @@ describe("ConnectBar with another device's song (#162)", () => {
     expect(useMusicStore.getState().connectOpen).toBe(true)
   })
 })
+
+describe('ConnectBar with two devices playing (#162)', () => {
+  it('says so, and opens the Devices sheet', () => {
+    const state = (title: string) => ({ video: { videoId: title, title }, position: 0, playing: true, volume: 1, muted: false, captions: false, blocked: false, updatedAt: 1 })
+    act(() => useConnectStore.setState({
+      devices: [
+        { id: 'me-000000', name: 'Phone', kind: 'phone', isActive: false, state: state('a') },
+        { id: 'laptop-01', name: 'Laptop', kind: 'computer', isActive: true, state: state('b') },
+      ],
+    }))
+    const bar = host.querySelector<HTMLButtonElement>('[aria-label="2 devices playing. Open Devices"]')!
+    expect(bar.textContent).toContain('Laptop')
+    act(() => bar.click())
+    expect(useMusicStore.getState().connectOpen).toBe(true)
+    useMusicStore.setState({ connectOpen: false })
+  })
+})

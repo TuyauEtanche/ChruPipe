@@ -24,6 +24,8 @@ export const SNAPSHOT_MS = 5000
 export const RECONNECT_GAP_MS = 30_000
 /** Coming back after this long, say something even with nothing playing: it tests the connection */
 export const AWAY_MS = 20_000
+/** A track that ran out and is followed by another within this long is one queue going on, not a new start */
+export const NEXT_TRACK_MS = 10_000
 
 export function startAudioConnect(): () => void {
   let done = 0
@@ -37,6 +39,12 @@ export function startAudioConnect(): () => void {
   let lastReconnect = -Infinity
   let hiddenAt: number | null = null
   let snapshots = 0
+  /** Whether the last state we wanted to send was playing */
+  let wasPlaying = false
+  /** When a track ran out, if that is why it no longer plays */
+  let ranOutAt: number | null = null
+  /** Playing was started here, and no report saying so has been answered yet */
+  let started = false
   let later: ReturnType<typeof setTimeout> | undefined
   let laterDue = 0
   let watchdog: ReturnType<typeof setTimeout> | undefined
@@ -82,13 +90,16 @@ export function startAudioConnect(): () => void {
     if (stopped || !enabled) return
     if (busy) { again = true; return }
     const audio = current()
+    noticeStart(audio)
     if (!audio && !shown && !owed) return
     busy = true
     lastSent = Date.now()
     if (audio) shown = true
     const seen = snapshots
     try {
-      const answer = await connectApi.audio(deviceId, audio, done)
+      const takeOver = started
+      const answer = await connectApi.audio(deviceId, audio, done, ...(takeOver ? [true] : []))
+      if (takeOver) started = false
       owed = false
       if (!audio) shown = false
       if (!answer.connected) reconnect()
@@ -102,6 +113,21 @@ export function startAudioConnect(): () => void {
     } finally {
       busy = false
       if (again) { again = false; report() }
+    }
+  }
+
+  // The next song in a queue, a reconnect and the 5 s report are not starts
+  const noticeStart = (audio: ReturnType<typeof current>) => {
+    if (audio?.playing) {
+      if (!wasPlaying || (ranOutAt !== null && Date.now() - ranOutAt > NEXT_TRACK_MS)) started = true
+      wasPlaying = true
+      ranOutAt = null
+    } else if (wasPlaying && audio && audio.item.duration > 0 && audio.position >= audio.item.duration - 1.5) {
+      ranOutAt ??= Date.now()
+    } else {
+      wasPlaying = false
+      started = false
+      ranOutAt = null
     }
   }
 

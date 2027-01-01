@@ -392,7 +392,8 @@ describe('the element being replaced or going away', () => {
     settle()
     media.emit('pause')
     await advance(20_000)
-    expect(reports()).not.toHaveBeenCalled()
+    // Only that the page closed
+    expect(reports().mock.calls.map(call => [call[1].video, call[2]])).toEqual([[null, false]])
     expect(reload).not.toHaveBeenCalled()
     expect(useConnectStore.getState().player).toBeNull()
   })

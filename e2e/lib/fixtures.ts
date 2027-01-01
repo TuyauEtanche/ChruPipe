@@ -143,7 +143,9 @@ export async function reset(request: APIRequestContext) {
     if (listId) await api(request, 'DELETE', `/music/saved/${encodeURIComponent(listId)}`)
   }
   // The sides are the profile's own setting: only Videos and Music unless a test turns Archive on
-  const { user } = await api<{ user: { enabledSides?: string[] } }>(request, 'GET', '/auth/status')
+  const { user } = await api<{ user: { id: number; enabledSides?: string[] } }>(request, 'GET', '/auth/status')
+  // The answer to "two devices play" is the profile's: one test's must not change the next
+  await api(request, 'PUT', '/synced/playback.together', { profile: user.id, value: null, ageMs: 0 })
   if (user.enabledSides?.includes('archive')) await api(request, 'PUT', '/profile/sides/archive', { enabled: false })
   // Copies on the server count against the profile's space, so none may stay. (Copies made for a phone are not
   // listed: the app deletes them once it has them, and the server a day later.)

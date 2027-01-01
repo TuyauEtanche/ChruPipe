@@ -11,6 +11,7 @@ import { logConnection, logConnectionEvent } from './connectionLog'
 import { syncedValues } from './syncedValues'
 import { onReconnectRequest, openLoad, publishAudioCommands, publishSnapshot, publishStreamOpen } from './registry'
 import { libraryNotices } from './libraryNotices'
+import { showPaused, type Paused } from './twoDevicesActions'
 import type { AudioCommand, ConnectCommand, ConnectSnapshot } from './types'
 
 const RETRY_MS = 10_000
@@ -34,6 +35,8 @@ export default function ConnectProvider() {
     const store = useConnectStore.getState
     const params = new URLSearchParams({ deviceId, name: deviceName, kind: deviceKind })
     if (!enabled) params.set('playback', 'off')
+    // This device can ask "Pause it there or keep both"
+    else params.set('choice', '1')
     // Off: the store keeps showing no connection and no devices
     const setConnected = (connected: boolean) => { if (enabled) store().setConnected(connected) }
     const source = new EventSource(`/api/connect/events?${params}`)
@@ -85,6 +88,11 @@ export default function ConnectProvider() {
     source.addEventListener('command', event => {
       logConnectionEvent('command')
       if (enabled) handleCommand(JSON.parse((event as MessageEvent).data) as ConnectCommand)
+    })
+
+    source.addEventListener('paused', event => {
+      logConnectionEvent('command')
+      if (enabled) showPaused((JSON.parse((event as MessageEvent).data) as { devices: Paused[] }).devices)
     })
 
     source.addEventListener('audio', event => {
