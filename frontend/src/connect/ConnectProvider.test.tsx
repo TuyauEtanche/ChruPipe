@@ -4,7 +4,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import ConnectProvider from './ConnectProvider'
 import { libraryNotices } from './libraryNotices'
-import { onSnapshot } from './registry'
+import { onPartyEvent, onSnapshot } from './registry'
 import { useConnectStore } from './useConnectStore'
 
 vi.mock('./useDeviceActivity', () => ({ useDeviceActivity: () => {} }))
@@ -115,5 +115,17 @@ describe('ConnectProvider says when the devices are known (#162)', () => {
     vi.stubGlobal('EventSource', undefined)
     act(() => root.render(<ConnectProvider />))
     expect(known()).toBe(true)
+  })
+})
+
+describe('watch party events', () => {
+  it.each([true, false])('are passed on with remote playback on or off (%s)', enabled => {
+    useConnectStore.setState({ enabled })
+    const heard = vi.fn()
+    const undo = onPartyEvent(heard)
+    act(() => root.render(<ConnectProvider />))
+    act(() => FakeEventSource.last.emit('party', { open: [], mine: null }))
+    expect(heard).toHaveBeenCalledWith({ open: [], mine: null })
+    undo()
   })
 })

@@ -9,7 +9,7 @@ import { useConnectStore } from './useConnectStore'
 import { useDeviceActivity } from './useDeviceActivity'
 import { logConnection, logConnectionEvent } from './connectionLog'
 import { syncedValues } from './syncedValues'
-import { onReconnectRequest, openLoad, publishAudioCommands, publishSnapshot, publishStreamOpen } from './registry'
+import { onReconnectRequest, openLoad, publishAudioCommands, publishPartyEvent, publishSnapshot, publishStreamOpen } from './registry'
 import { libraryNotices } from './libraryNotices'
 import { showPaused, type Paused } from './twoDevicesActions'
 import type { AudioCommand, ConnectCommand, ConnectSnapshot } from './types'
@@ -93,6 +93,11 @@ export default function ConnectProvider() {
       syncedValues.noticed(snapshot.valuesRevision)
       libraryNotices.noticed(snapshot.library)
       publishSnapshot(snapshot)
+    })
+    // Also with remote playback off: a party is joined on this device, not controlled from another
+    source.addEventListener('party', event => {
+      logConnectionEvent('snapshot')
+      publishPartyEvent(JSON.parse((event as MessageEvent).data))
     })
     source.addEventListener('command', event => {
       logConnectionEvent('command')

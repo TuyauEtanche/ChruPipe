@@ -83,6 +83,18 @@ export function publishAudioCommands(commands: AudioCommand[]): void {
   audioCommandListeners.forEach(listener => safely(() => listener(commands)))
 }
 
+const partyListeners = new Set<(notice: unknown) => void>()
+
+/** The watch parties this device may see, and its own */
+export function onPartyEvent(listener: (notice: unknown) => void): () => void {
+  partyListeners.add(listener)
+  return () => { partyListeners.delete(listener) }
+}
+
+export function publishPartyEvent(notice: unknown): void {
+  partyListeners.forEach(listener => safely(() => listener(notice)))
+}
+
 export function publishStreamOpen(): void {
   streamOpenListeners.forEach(listener => safely(listener))
 }

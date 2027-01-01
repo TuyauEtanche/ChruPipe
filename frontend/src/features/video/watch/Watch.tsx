@@ -16,7 +16,7 @@
  * - Related videos sidebar
  */
 
-import { startPlaying } from '../../../utils/leader'
+import { viewerPlay, viewerSeek } from '../../../utils/viewerIntent'
 import { isVisible } from '../../../utils/visibleVideos'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { useEffect, useRef, useState, useMemo } from 'react'
@@ -577,7 +577,7 @@ export default function Watch() {
             currentTime={playheadSecond}
             onSeek={seconds => {
               const video = videoRef.current
-              if (video) { video.currentTime = seconds; startPlaying(video).catch(() => {}) }
+              if (video) { viewerSeek(video, seconds); viewerPlay(video) }
             }}
           />
 

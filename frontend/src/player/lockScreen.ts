@@ -5,7 +5,8 @@
  */
 import { musicLog } from './diagnostics'
 import { ALL_SESSION_ACTIONS, type SessionAction } from './mediaSessionPlan'
-import { onStateSent, startPlaying, stopPlaying } from '../utils/leader'
+import { onStateSent } from '../utils/leader'
+import { viewerPause, viewerPlay, viewerSeek } from '../utils/viewerIntent'
 
 export interface VideoInfo {
   title: string
@@ -69,11 +70,11 @@ export function holdLockScreen(video: HTMLMediaElement, info?: VideoInfo) {
   const seekTo = (seconds: number) => {
     const at = Math.min(Math.max(0, seconds), lengthOf(video, info) || Infinity)
     musicLog('lock screen: video seek', { from: video.currentTime, to: at })
-    video.currentTime = at
+    viewerSeek(video, at)
   }
   setHandlers({
-    play: () => { startPlaying(video).catch(() => {}) },
-    pause: () => stopPlaying(video, { meant: true }),
+    play: () => viewerPlay(video),
+    pause: () => viewerPause(video),
     ...(info.live ? {} : {
       seekto: d => { if (d.seekTime != null) seekTo(d.seekTime) },
       seekforward: d => seekTo(video.currentTime + (d.seekOffset || JUMP_S)),

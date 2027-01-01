@@ -6,6 +6,12 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.90.0 — 2027-01-01
+
+- Groundwork for watching YouTube videos together (#323): the app can keep a
+  player in step with a watch party. Nothing shows yet, and nothing changes
+  without a party.
+
 ## 2.89.0 — 2027-01-01
 
 - Groundwork for watching YouTube videos together (#323): the server can now

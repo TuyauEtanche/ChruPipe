@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, type RefObject } from 'react'
 import { connectApi } from '../api/client'
 import { useConnectStore } from './useConnectStore'
 import { mutedByApp, startPlaying, stopPlaying } from '../utils/leader'
+import { viewerPause, viewerPlay, viewerSeek } from '../utils/viewerIntent'
 import type { ConnectCommand, ConnectVideo } from './types'
 
 const REPORT_EVERY_MS = 5_000
@@ -187,16 +188,18 @@ export function usePlayerBridge({ videoRef, videoElementKey, video, captions, re
       }
       if (!element) return true
       switch (command.type) {
-        case 'play': tryPlay(element); watchProgress(element.currentTime); break
+        case 'play': viewerPlay(element, () => { tryPlay(element); watchProgress(element.currentTime) }); break
         case 'pause': {
           const videoId = videoInfo.current?.videoId
           useConnectStore.getState().setPausedBy(command.by && videoId ? { deviceId: command.by, videoId } : null)
-          stopPlaying(element, { meant: true })
+          // With `by`, another device started something: nobody asked this video to pause
+          if (command.by) stopPlaying(element, { meant: true })
+          else viewerPause(element)
           break
         }
-        case 'stop': stopPlaying(element, { meant: true }); break
-        case 'seek': element.currentTime = Math.max(0, command.position); break
-        case 'skip': element.currentTime = Math.max(0, element.currentTime + command.delta); break
+        case 'stop': viewerPause(element); break
+        case 'seek': viewerSeek(element, Math.max(0, command.position)); break
+        case 'skip': viewerSeek(element, Math.max(0, element.currentTime + command.delta)); break
         case 'volume':
           element.volume = Math.min(1, Math.max(0, command.volume))
           // Unmuting without a tap here would make the browser pause it
