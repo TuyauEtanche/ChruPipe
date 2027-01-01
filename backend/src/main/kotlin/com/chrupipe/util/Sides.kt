@@ -7,5 +7,6 @@ package com.chrupipe.util
  */
 object Sides {
     const val ARCHIVE = "archive"
-    val OPTIONAL = listOf(ARCHIVE)
+    const val MOVIES = "movies"
+    val OPTIONAL = listOf(ARCHIVE, MOVIES)
 }

@@ -208,6 +208,7 @@ object UserRepository {
         PopularHiddenRepository.deleteAll(userId)
         HiddenVideosRepository.deleteAll(userId)
         SyncedValuesRepository.deleteAll(userId)
+        com.chrupipe.features.movies.AddonRepository.deleteAll(userId)
         SessionsTable.deleteWhere { SessionsTable.userId eq userId }
         TailscaleLoginsTable.deleteWhere { TailscaleLoginsTable.userId eq userId }
         UsersTable.deleteWhere { UsersTable.id eq userId }

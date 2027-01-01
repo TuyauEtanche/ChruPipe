@@ -26,6 +26,7 @@ import com.chrupipe.features.podcast.PodcastShowEpisodesTable
 import com.chrupipe.features.podcast.PodcastShowsTable
 import com.chrupipe.features.podcast.PodcastSubscriptionsTable
 import com.chrupipe.features.podcast.PodcastUserStateTable
+import com.chrupipe.features.movies.MovieAddonsTable
 import com.chrupipe.features.music.MusicLikesTable
 import com.chrupipe.features.music.MusicPlaylistsTable
 import com.chrupipe.features.music.MusicPlaylistItemsTable
@@ -139,7 +140,8 @@ object DatabaseFactory {
                 PodcastResetTombstonesTable,
                 PodcastSavedTable,
                 PodcastHistoryTable,
-                SyncedValuesTable
+                SyncedValuesTable,
+                MovieAddonsTable
             )
         }
 
