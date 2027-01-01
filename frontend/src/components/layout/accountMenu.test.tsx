@@ -11,8 +11,8 @@ import type { AppMode } from '../../mode/appMode'
 // Static rendering only ever sees a store's first state
 const prefs = vi.hoisted(() => ({ theme: 'dark', toggleTheme: () => {} }))
 vi.mock('../../store/useAppStore', () => ({ useAppStore: (select: (s: object) => unknown) => select(prefs) }))
-const auth = vi.hoisted(() => ({ isAdmin: false }))
-vi.mock('../auth/AuthGate', () => ({ useAuth: () => ({ user: { id: 1, username: 'sam', isAdmin: auth.isAdmin } }) }))
+const auth = vi.hoisted(() => ({ isAdmin: false, stremioUrl: null as string | null }))
+vi.mock('../auth/AuthGate', () => ({ useAuth: () => ({ user: { id: 1, username: 'sam', isAdmin: auth.isAdmin }, stremioUrl: auth.stremioUrl }) }))
 vi.mock('../../features/music/desktop/LibraryPanel', () => ({ default: () => null }))
 const screen = vi.hoisted(() => ({ wide: false }))
 vi.mock('../../hooks/useMediaQuery', () => ({ useMediaQuery: () => screen.wide }))
@@ -24,7 +24,7 @@ vi.mock('../../mode/appMode', async original => ({
   useModeStore: (select: (s: { mode: string }) => unknown) => select(side),
 }))
 
-beforeEach(() => { auth.isAdmin = false })
+beforeEach(() => { auth.isAdmin = false; auth.stremioUrl = null })
 
 const render = (node: JSX.Element) => renderToStaticMarkup(<MemoryRouter>{node}</MemoryRouter>)
 /** The sliding menu on phones: the second <aside> (the first is the computer's page menu) */
@@ -77,6 +77,7 @@ describe('the account menu', () => {
 
   it('every row of the phone menu is at least 44 px to tap', () => {
     auth.isAdmin = true
+    auth.stremioUrl = 'https://stremio.example:8600'
     for (const mode of Object.keys(PAGES) as (keyof typeof PAGES)[]) {
       const html = drawer(mode)
       // The logo link at the top is taller already (a 36 px picture plus padding)
@@ -90,6 +91,12 @@ describe('the account menu', () => {
     expect(shared()).not.toContain('href="/admin"')
     auth.isAdmin = true
     expect(shared()).toContain('href="/admin"')
+  })
+
+  it('links to Stremio in a new tab, only when the server has a copy', () => {
+    expect(shared()).not.toContain('Stremio')
+    auth.stremioUrl = 'https://stremio.example:8600'
+    expect(shared()).toMatch(/<a href="https:\/\/stremio\.example:8600" target="_blank" rel="noopener noreferrer"/)
   })
 
   it('offers the other theme', () => {

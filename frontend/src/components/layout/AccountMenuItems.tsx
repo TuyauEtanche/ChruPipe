@@ -1,10 +1,10 @@
 /**
  * The part of the account menu that is the same on every side: On this device,
- * Settings, Admin (admins only), the theme and the version. Used by the sliding
+ * Stremio (when the server has its own copy), Settings, Admin (admins only), the theme and the version. Used by the sliding
  * menu on phones (Sidebar) and the profile circle's menu on computers.
  */
 import { Link } from 'react-router-dom'
-import { MonitorSmartphone, Moon, Settings, ShieldCheck, Sun } from 'lucide-react'
+import { Clapperboard, ExternalLink, MonitorSmartphone, Moon, Settings, ShieldCheck, Sun } from 'lucide-react'
 import { useAuth } from '../auth/AuthGate'
 import VersionButton from '../updates/VersionButton'
 import { useAppStore } from '../../store/useAppStore'
@@ -13,7 +13,7 @@ const ITEM = 'mx-2 flex min-h-11 md:min-h-0 items-center gap-3 rounded-lg px-4 p
 
 /** `onNavigate` closes the menu; changing the theme leaves it open */
 export default function AccountMenuItems({ onNavigate }: { onNavigate: () => void }) {
-  const { user } = useAuth()
+  const { user, stremioUrl } = useAuth()
   const theme = useAppStore(s => s.theme)
   const toggleTheme = useAppStore(s => s.toggleTheme)
   return (
@@ -21,6 +21,14 @@ export default function AccountMenuItems({ onNavigate }: { onNavigate: () => voi
       <Link to="/offline" onClick={onNavigate} className={ITEM}>
         <MonitorSmartphone size={18} /> On this device
       </Link>
+      {stremioUrl && (
+        // A separate app, so it opens beside StaveCast
+        <a href={stremioUrl} target="_blank" rel="noopener noreferrer" onClick={onNavigate} className={ITEM}>
+          <Clapperboard size={18} /> Stremio
+          <ExternalLink size={14} className="ml-auto text-neutral-500" aria-hidden="true" />
+          <span className="sr-only">(opens in a new tab)</span>
+        </a>
+      )}
       <Link to="/settings" onClick={onNavigate} className={ITEM}>
         <Settings size={18} /> Settings
       </Link>

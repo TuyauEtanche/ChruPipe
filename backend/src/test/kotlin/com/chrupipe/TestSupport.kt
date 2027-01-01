@@ -28,6 +28,7 @@ fun tempDatabase(): File = Files.createTempDirectory("chrupipe-test").toFile()
 fun withApi(
     dbFile: File = tempDatabase(),
     tailscaleSignIn: Boolean = false,
+    stremioUrl: String? = null,
     block: suspend ApplicationTestBuilder.() -> Unit,
 ) = testApplication {
     DatabaseFactory.init(dbFile)
@@ -35,7 +36,7 @@ fun withApi(
     application {
         configureSerialization()
         configureStatusPages()
-        configureRouting(tailscaleSignIn = tailscaleSignIn)
+        configureRouting(tailscaleSignIn = tailscaleSignIn, stremioUrl = stremioUrl)
     }
     block()
 }

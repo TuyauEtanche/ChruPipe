@@ -43,12 +43,15 @@ import com.chrupipe.features.video.youtubePlaylistRoutes
 /**
  * @param devTests where the development copy keeps test results; null leaves those routes out
  * @param tailscaleSignIn whether to read Tailscale's identity headers (`TAILSCALE_SIGN_IN=on`)
+ * @param stremioUrl address of the owner's own Stremio (`STREMIO_URL`), linked from the app's menu
  */
 fun Application.configureRouting(
     devTests: (() -> File)? = devTestsFromEnvironment(),
     tailscaleSignIn: Boolean = System.getenv("TAILSCALE_SIGN_IN") == "on",
+    stremioUrl: String? = System.getenv("STREMIO_URL"),
 ) {
     attributes.put(TailscaleSignInKey, tailscaleSignIn)
+    webAddressOrNull(stremioUrl)?.let { attributes.put(StremioUrlKey, it) }
     routing {
         // Refuse state-changing requests that didn't come from the app itself
         requireCsrfHeader()

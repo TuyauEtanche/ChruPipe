@@ -336,6 +336,8 @@ export interface AuthStatus {
   user: UserModel | null
   /** Set when this request came in through Tailscale sign-in (#290) */
   tailscale?: TailscaleStatus | null
+  /** The server's own copy of Stremio (#321), only when signed in */
+  stremioUrl?: string | null
 }
 
 export interface TailscaleStatus {

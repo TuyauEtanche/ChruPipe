@@ -50,6 +50,8 @@ services:
       - SESSION_COOKIE_NAME=${SESSION_COOKIE_NAME:-chrupipe_session}
       # "on" lets people sign in with their Tailscale account (see the README)
       - TAILSCALE_SIGN_IN=${TAILSCALE_SIGN_IN:-}
+      # Address of your own Stremio; adds a link to the account menu
+      - STREMIO_URL=${STREMIO_URL:-}
 
     # Automatically restart unless explicitly stopped.
     restart: unless-stopped
