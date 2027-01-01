@@ -15,7 +15,7 @@ import { contentUrlOf } from '../../../utils/playback'
 import { wasPausedOnPurpose } from '../../../utils/pauseOnPurpose'
 import type { UpNext } from '../queue/queue'
 import { findSoundPlaylist } from './soundPlaylist'
-import { isFloating } from './usePictureInPicture'
+import { isFloating } from '../../../player/video/usePictureInPicture'
 import type { StreamModel } from '../../../types'
 
 /** How long before the end it is looked up on a page that is shown */

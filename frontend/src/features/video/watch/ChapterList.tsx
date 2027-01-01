@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { ChevronDown, ListVideo } from 'lucide-react'
 import clsx from 'clsx'
 import type { Chapter } from '../../../types'
-import { chapterAt } from './chapters'
+import { chapterAt } from '../../../player/video/chapters'
 
 function clock(seconds: number) {
   const h = Math.floor(seconds / 3600), m = Math.floor((seconds % 3600) / 60), s = Math.floor(seconds % 60)

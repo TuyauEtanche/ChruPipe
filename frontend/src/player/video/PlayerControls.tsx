@@ -29,17 +29,24 @@ import {
   RotateCcw, RotateCw, Subtitles,
 } from 'lucide-react'
 import clsx from 'clsx'
-import type { SponsorSegment } from '../../../api/sponsorblock'
-import type { Chapter } from '../../../types'
+import type { Chapter } from '../../types'
 import { chapterAt } from './chapters'
-import { SPONSOR_COLORS } from './SponsorBlockTrack'
 import { usePictureInPicture } from './usePictureInPicture'
 import { enterFullscreen, exitFullscreen, fractionAcross, isTurned, wantsSideways } from './rotateFullscreen'
-import { mutedByApp, viewerOwnsMute } from '../../../utils/leader'
-import { viewerPause, viewerPlay, viewerSeek } from '../../../utils/viewerIntent'
+import { mutedByApp, viewerOwnsMute } from '../../utils/leader'
+import { viewerPause, viewerPlay, viewerSeek } from '../../utils/viewerIntent'
 
 type WebKitVideo = HTMLVideoElement & {
   webkitShowPlaybackTargetPicker?: () => void
+}
+
+/** A coloured stretch of the progress bar, such as a part that is skipped */
+export interface TimelineMark {
+  id: string
+  label: string
+  startTime: number
+  endTime: number
+  color: string
 }
 
 interface Props {
@@ -50,7 +57,7 @@ interface Props {
   shellRef: RefObject<HTMLDivElement>
   fullscreen: boolean
   onFullscreenChange: (fullscreen: boolean) => void
-  segments?: SponsorSegment[]
+  segments?: TimelineMark[]
   /** CC button, shown when the video has subtitles */
   captions?: { on: boolean; toggle: () => void }
   /** Chapters: marked on the progress bar, current one named next to the time */
@@ -433,13 +440,13 @@ export default function PlayerControls({
               {/* SponsorBlock segments, on top so they stay visible once played */}
               {segments.map(seg => (
                 <div
-                  key={seg.UUID}
+                  key={seg.id}
                   className="absolute inset-y-0"
-                  title={seg.category}
+                  title={seg.label}
                   style={{
                     left: `${pct(seg.startTime)}%`,
                     width: `max(2px, ${pct(seg.endTime) - pct(seg.startTime)}%)`,
-                    background: SPONSOR_COLORS[seg.category],
+                    background: seg.color,
                   }}
                 />
               ))}
