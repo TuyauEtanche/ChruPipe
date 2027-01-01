@@ -6,7 +6,8 @@
 import { useCallback, useEffect, useRef, type RefObject } from 'react'
 import { connectApi } from '../api/client'
 import { useConnectStore } from './useConnectStore'
-import { mutedByApp, startPlaying, stopPlaying } from '../utils/leader'
+import { playOrMute } from './playOrMute'
+import { mutedByApp, stopPlaying } from '../utils/leader'
 import { viewerPause, viewerPlay, viewerSeek } from '../utils/viewerIntent'
 import type { ConnectCommand, ConnectVideo } from './types'
 
@@ -31,9 +32,11 @@ interface Options {
   streamAgeMs?: () => number
   /** Where the video is, or is about to go once it has loaded; null until its saved position is known */
   place?: () => number | null
+  /** Whether a start here pauses the profile's other devices; always, unless said otherwise */
+  takesOver?: () => boolean
 }
 
-export function usePlayerBridge({ videoRef, videoElementKey, video, captions, reload, streamAgeMs, place }: Options) {
+export function usePlayerBridge({ videoRef, videoElementKey, video, captions, reload, streamAgeMs, place, takesOver }: Options) {
   const enabled = useConnectStore(s => s.enabled)
   const deviceId = useConnectStore(s => s.deviceId)
   const blockedRef = useRef(false)
@@ -47,6 +50,8 @@ export function usePlayerBridge({ videoRef, videoElementKey, video, captions, re
   ageRef.current = streamAgeMs
   const placeRef = useRef(place)
   placeRef.current = place
+  const takesOverRef = useRef(takesOver)
+  takesOverRef.current = takesOver
   const watchdog = useRef<ReturnType<typeof setTimeout>>()
   const lastReload = useRef(0)
   const reported = useRef(false)
@@ -106,24 +111,11 @@ export function usePlayerBridge({ videoRef, videoElementKey, video, captions, re
     }, 0)
   }, [])
 
-  /**
-   * Starts playback sent from another device. Browsers (Safari on iPhone in
-   * particular) only allow sound right after a tap on the page, and this
-   * comes from the server a moment after the tap on the other device. If
-   * sound is refused, play muted (always allowed) and ask for one tap, so
-   * the video still continues instead of sitting paused.
-   */
+  /** Starts playback sent from another device */
   const tryPlay = useCallback((element: HTMLMediaElement) => {
-    const notAllowed = (error: unknown) => (error as { name?: string })?.name === 'NotAllowedError'
-    startPlaying(element).catch((error: unknown) => {
-      if (!notAllowed(error)) return
-      element.muted = true
-      startPlaying(element)
-        .then(() => useConnectStore.getState().setNeedsTapForSound(true))
-        .catch(() => {
-          blockedRef.current = true
-          report(true)
-        })
+    playOrMute(element, () => {
+      blockedRef.current = true
+      report(true)
     })
   }, [report])
 
@@ -135,7 +127,7 @@ export function usePlayerBridge({ videoRef, videoElementKey, video, captions, re
     const onPlay = () => {
       blockedRef.current = false
       useConnectStore.getState().setPausedBy(null)
-      report(true)
+      report(takesOverRef.current?.() ?? true)
     }
     const onChange = () => report(false)
     const onVolume = () => {
@@ -150,7 +142,7 @@ export function usePlayerBridge({ videoRef, videoElementKey, video, captions, re
     element.addEventListener('ratechange', onChange)
     element.addEventListener('volumechange', onVolume)
     const timer = setInterval(() => { if (!element.paused) report(false) }, REPORT_EVERY_MS)
-    if (!element.paused) report(true)
+    if (!element.paused) report(takesOverRef.current?.() ?? true)
     return () => {
       clearTimeout(volumeTimer)
       clearInterval(timer)

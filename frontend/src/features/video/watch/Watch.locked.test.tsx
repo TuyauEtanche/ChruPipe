@@ -19,6 +19,8 @@ import { useAppStore } from '../../../store/useAppStore'
 import { useConnectStore } from '../../../connect/useConnectStore'
 import { mutedByApp, stopPlaying } from '../../../utils/leader'
 import { unlockOnFirstTap } from './lockedSound'
+import { usePartyStore } from '../../../party/partyStore'
+import type { PartyView } from '../../../party/types'
 
 setupWatchHarness()
 
@@ -503,5 +505,36 @@ describe('a decoding error while the sound leads (#271)', () => {
     await unlock()
     await settle()
     expect(player.recoverMediaError).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('in a watch party', () => {
+  const party = (seq: number, phase: 'playing' | 'paused', position: number): PartyView => ({
+    id: 'p1', item: { kind: 'youtube', id: VIDEO_A, title: 'T', duration: 100 },
+    playback: { phase, position, at: Date.now(), speed: 1 }, rev: seq, seq, serverTime: Date.now(),
+    hostId: 'm1', you: 'm1', members: [{ id: 'm1', name: 'Me', status: 'playing' }],
+  })
+  const original = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'readyState')!
+  beforeEach(() => {
+    Object.defineProperty(HTMLMediaElement.prototype, 'readyState', { configurable: true, get: () => 4 })
+    return () => {
+      Object.defineProperty(HTMLMediaElement.prototype, 'readyState', original)
+      usePartyStore.setState({ mine: null })
+    }
+  })
+
+  it('keeps the leading sound in the party, and the lock does not drop out of it', async () => {
+    await watching()
+    await act(async () => usePartyStore.setState({ mine: party(1, 'playing', 30), noticeSeq: 1 }))
+    await tick(600)
+    await lock()
+    await tick(2_000)
+    expect(sound().paused).toBe(false)
+    expect(text()).not.toContain('You dropped out')
+    expect(requests('POST', '/party/p1/do')).toEqual([])
+    await act(async () => usePartyStore.getState().applyView(party(2, 'paused', 35)))
+    await tick(600)
+    expect(sound().paused).toBe(true)
+    expect(sound().currentTime).toBe(35)
   })
 })

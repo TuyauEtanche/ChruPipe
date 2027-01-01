@@ -4,6 +4,7 @@ import { onPartyEvent, onStreamOpen } from '../connect/registry'
 import { useConnectStore } from '../connect/useConnectStore'
 import { partyApi } from './partyApi'
 import { usePartyStore } from './partyStore'
+import { rejoinAfterReload } from './session'
 import type { PartyNotice } from './types'
 
 export function usePartyEvents() {
@@ -15,7 +16,15 @@ export function usePartyEvents() {
       partyApi.overview(useConnectStore.getState().deviceId)
         .then(applyNotice)
         .catch(() => { /* the next event or connection catches up */ })
+      rejoinAfterReload()
     })
-    return () => { undoEvent(); undoOpen() }
+    // The profile's own devices in the party are meant to play at once
+    const undoParty = usePartyStore.subscribe((state, before) => {
+      if (state.mine === before.mine) return
+      const devices = state.mine?.members.flatMap(m => (m.deviceId ? [m.deviceId] : [])) ?? []
+      const current = useConnectStore.getState().partyDevices
+      if (devices.join() !== current.join()) useConnectStore.setState({ partyDevices: devices })
+    })
+    return () => { undoEvent(); undoOpen(); undoParty() }
   }, [])
 }

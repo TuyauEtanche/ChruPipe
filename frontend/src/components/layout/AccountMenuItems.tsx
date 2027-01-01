@@ -7,6 +7,7 @@ import { Link } from 'react-router-dom'
 import { Clapperboard, ExternalLink, MonitorSmartphone, Moon, Settings, ShieldCheck, Sun } from 'lucide-react'
 import { useAuth } from '../auth/AuthGate'
 import VersionButton from '../updates/VersionButton'
+import PartyMenuItems from '../../party/PartyMenuItems'
 import { useAppStore } from '../../store/useAppStore'
 
 const ITEM = 'mx-2 flex min-h-11 md:min-h-0 items-center gap-3 rounded-lg px-4 py-2.5 text-sm font-medium text-neutral-300 hover:bg-neutral-800 hover:text-primary'
@@ -18,6 +19,7 @@ export default function AccountMenuItems({ onNavigate }: { onNavigate: () => voi
   const toggleTheme = useAppStore(s => s.toggleTheme)
   return (
     <>
+      <PartyMenuItems className={ITEM} onNavigate={onNavigate} />
       <Link to="/offline" onClick={onNavigate} className={ITEM}>
         <MonitorSmartphone size={18} /> On this device
       </Link>

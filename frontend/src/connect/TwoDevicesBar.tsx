@@ -1,15 +1,18 @@
 /** "Also playing on (device)": Pause it there, or Keep both (#162). Takes its own space, and no focus. */
 import { X } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { useTwoDevicesBar } from './useTwoDevicesBar'
 import { keepBoth, pauseItThere } from './twoDevicesActions'
 import { playingOn } from './twoDevices'
 
 const button = 'min-h-11 flex-1 rounded-full bg-neutral-700 px-3 text-sm font-semibold hover:bg-neutral-600'
 
-/** [onChange] opens the Devices sheet, from the message after "Keep both" */
-export default function TwoDevicesBar({ onChange, className = '' }: { onChange: () => void; className?: string }) {
+/** [onChange] opens the Devices sheet, from the message after "Keep both". [otherwise] takes its place while unused. */
+export default function TwoDevicesBar({ onChange, className = '', otherwise = null }: {
+  onChange: () => void; className?: string; otherwise?: ReactNode
+}) {
   const { others, notNow } = useTwoDevicesBar()
-  if (others.length === 0) return null
+  if (others.length === 0) return <>{otherwise}</>
   const several = others.length > 1
   return (
     <section aria-label="Another device is playing"

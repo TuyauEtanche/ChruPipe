@@ -17,6 +17,8 @@ interface PartyState {
   /** Any other answer about one's own party */
   applyView: (view: PartyView) => void
   dismiss: (id: string) => void
+  /** This device left, or the server no longer knows the party */
+  exit: (id: string) => void
 }
 
 export const usePartyStore = create<PartyState>(set => ({
@@ -36,4 +38,7 @@ export const usePartyStore = create<PartyState>(set => ({
   // Never puts a device back into a party it has left
   applyView: view => set(state => (state.mine?.id === view.id && view.seq >= state.mine.seq ? { mine: view } : state)),
   dismiss: id => set(state => (state.dismissed.includes(id) ? state : { dismissed: [...state.dismissed, id] })),
+  // News from before leaving must not put this device back
+  exit: id => set(state => (state.mine?.id === id
+    ? { mine: null, noticeSeq: Math.max(state.noticeSeq, state.mine.seq + 1) } : state)),
 }))

@@ -69,6 +69,13 @@ import { useLockedSound } from './useLockedSound'
 import { isSafariEngine } from './lockedSound'
 import { useNextWhileLocked, type NextRecord } from './useNextWhileLocked'
 import { contentUrlOf } from '../../../utils/playback'
+import { usePartyStore } from '../../../party/partyStore'
+import { usePartyPlayer } from '../../../party/usePartyPlayer'
+import WatchTogether from '../../../party/WatchTogether'
+import PartyLine from '../../../party/PartyLine'
+
+/** One object, so that SponsorBlock doesn't start over at every render */
+const NO_SEGMENTS: never[] = []
 
 export default function Watch() {
   const { id } = useParams<{ id: string }>()
@@ -133,7 +140,13 @@ export default function Watch() {
   const playerPausedRef = useRef<() => boolean>(() => true)
   const remoteTarget = useRemoteTarget({ contentKey, refetch, playerPaused: () => playerPausedRef.current() })
   const remoteNext = useRemoteNext()
-  const { remoteActive, showRemote, movedAway, heldPaused, reloadNonce } = remoteTarget
+  const { remoteActive, reloadNonce } = remoteTarget
+  // In a watch party for this video, it plays here whatever other devices do, and starts when the party does (#323)
+  const party = usePartyStore(s => (s.mine && s.mine.item.id === contentKey ? s.mine : null))
+  const inParty = Boolean(party)
+  const showRemote = !inParty && remoteTarget.showRemote
+  const movedAway = !inParty && remoteTarget.movedAway
+  const heldPaused = inParty || remoteTarget.heldPaused
 
   const keepPlayingLocked = useAppStore(s => s.keepPlayingLocked)
   const [safari] = useState(isSafariEngine)
@@ -153,7 +166,7 @@ export default function Watch() {
     hlsFallbackNotice, mediaError, findingSound, backgroundAudioMode, pendingPlaybackPositionRef,
     handleError, handleVolumeChange, handleRateChange, handleBackgroundAudio,
     soundLanguages, stopLoad, startLoad,
-  } = useWatchSource({ videoRef, stream, contentKey, reloadNonce, showRemote, movedAway, heldPaused, leadingRef: soundLeadsRef, stayPausedRef })
+  } = useWatchSource({ videoRef, stream, contentKey, reloadNonce, showRemote, movedAway, heldPaused, leadingRef: soundLeadsRef, stayPausedRef, sharedSpeed: inParty })
 
   // While the phone is locked a sound-only element may lead instead of the <video> (#245). What follows playback
   // (progress, the lock screen, other devices, Up next, SponsorBlock) takes the leader; the picture's own controls
@@ -208,7 +221,7 @@ export default function Watch() {
     captions: stream && stream.subtitles.length > 0 ? { on: subtitlesEnabled, set: setSubtitlesEnabled } : null,
     streamAgeMs: () => Date.now() - dataUpdatedAtRef.current,
     contentKey, listId, listIndex, listResume,
-    target: remoteTarget, place, putAt,
+    target: { ...remoteTarget, showRemote, movedAway }, place, putAt, partyId: party?.id ?? null,
   })
   const [showDevicePicker, setShowDevicePicker] = useState(false)
   const myDeviceId = useConnectStore(s => s.deviceId)
@@ -220,8 +233,15 @@ export default function Watch() {
   const { ids: hiddenIds, ready: hiddenReady } = useHiddenIds()
   const { upNext, playUpNext, cancelUpNext, pickNext, openNext, skipping, skipped, queue, playlistCtx, playlistPos, playheadSecond } = useUpNext({
     videoRef: leaderRef, videoElementKey: leaderKey, stream, contentKey, listId, listIndex, listResume, hiddenIds,
-    unavailable: !stream && videoUnavailableReason(streamError) !== null,
+    unavailable: !inParty && !stream && videoUnavailableReason(streamError) !== null,
+    off: inParty,
   })
+
+  const { away, asking, back } = usePartyPlayer({ leaderRef, leaderKey, party, safari })
+  // The party says where the video is, not History
+  useEffect(() => {
+    if (inParty && !isRestoredRef.current()) placedKeyRef.current = contentKey
+  }, [inParty, contentKey])
 
   // Resume position, saving progress and adding to History: see hooks/useWatchProgress
   const progressInfo = stream && contentKey
@@ -241,7 +261,7 @@ export default function Watch() {
   isRestoredRef.current = isRestored
   useNextWhileLocked({
     videoRef, leaderRef, leaderKey, videoElementKey, leadingRef: soundLeadsRef, recordRef: nextRecordRef,
-    allowed: soundAllowed, audioOnly: backgroundAudioMode, languages: soundLanguages,
+    allowed: soundAllowed && !inParty, audioOnly: backgroundAudioMode, languages: soundLanguages,
     stream, contentUrl, upNext, pickNext, openNext, startNext, saveProgress, mutedByViewer, soundWaits,
     pendingPositionRef: pendingPlaybackPositionRef,
   })
@@ -432,7 +452,8 @@ export default function Watch() {
           <SponsorBlockTrack
             videoRef={leaderRef}
             videoKey={leaderKey}
-            segments={segments}
+            // In a party only the host skips, and that moves everyone
+            segments={party && party.hostId !== party.you ? NO_SEGMENTS : segments}
             onSkip={() => setSkippedCount(c => c + 1)}
           />
         )}
@@ -464,7 +485,9 @@ export default function Watch() {
           </div>
         )}
 
-        {!remoteCard && <PausedElsewhere contentKey={contentKey} playerRef={leaderRef} />}
+        {party && <PartyLine party={party} away={away} asking={asking} onBack={back} />}
+
+        {!remoteCard && !party && <PausedElsewhere contentKey={contentKey} playerRef={leaderRef} />}
 
         {/* ── Player toolbar ─────────────────────────────── */}
         <div className="mt-3 flex items-center gap-2 flex-wrap">
@@ -509,6 +532,14 @@ export default function Watch() {
           </button>
 
 
+
+          {stream.service === 'youtube' && !stream.isLive && (party || (!showRemote && !movedAway)) && (
+            <WatchTogether
+              party={party}
+              item={{ kind: 'youtube', id: contentKey, title: stream.title, duration: stream.duration }}
+              position={() => leaderRef.current?.currentTime ?? 0}
+            />
+          )}
 
           {/* SponsorBlock indicator (read-only — configure in Settings) */}
           {sponsorBlockEnabled && (

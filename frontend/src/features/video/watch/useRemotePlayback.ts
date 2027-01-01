@@ -84,19 +84,29 @@ interface Options {
   place: () => number | null
   /** Puts the video where another device left it */
   putAt: (position: number) => void
+  /** The watch party this video is watched in: it plays here, whatever other devices do */
+  partyId: string | null
 }
 
 /** Connects the <video> to the other devices, and sends the video to the one that is playing */
 export function useRemotePlayback({
-  videoRef, videoElementKey, soundLeads, video, captions, streamAgeMs, contentKey, listId, listIndex, listResume, target, place, putAt,
+  videoRef, videoElementKey, soundLeads, video, captions, streamAgeMs, contentKey, listId, listIndex, listResume, target, place, putAt, partyId,
 }: Options) {
+  // In a party only the first start after joining takes over, or every resume would pause the other devices again
+  const tookOver = useRef<string | null>(null)
+  const takesOver = () => {
+    if (!partyId) return true
+    if (tookOver.current === partyId) return false
+    tookOver.current = partyId
+    return true
+  }
   const { reloadStream, setRemoteFor, showRemote, movedAway, reloadNonce, remoteActive } = target
   const { applyPendingLoad } = usePlayerBridge({
     videoRef, videoElementKey, video, captions,
     // A command for the sound must never rebuild the hidden video
     reload: soundLeads ? undefined : reloadStream,
     streamAgeMs: soundLeads ? () => 0 : streamAgeMs,
-    place,
+    place, takesOver,
   })
   const latest = useRef({ place, putAt })
   latest.current = { place, putAt }
@@ -109,6 +119,8 @@ export function useRemotePlayback({
   const pick = useConnectStore(s => s.picked)
   useEffect(() => {
     if (!video) return
+    // Watched in a party: decided, so that the video doesn't move elsewhere when the party ends
+    if (partyId) { connectDecidedRef.current = contentKey; return }
     const connect = useConnectStore.getState()
     // Only a pick made on this page: a device can also become the active one by reconnecting, or by a pick elsewhere
     const picked = Boolean(pick && pick.deviceId === remoteId && Date.now() - pick.at < PICK_MS)
@@ -131,7 +143,7 @@ export function useRemotePlayback({
       }, remote.id).catch(() => setRemoteFor(null))
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [video, contentKey, listId, listIndex, listResume, remoteId, pick, videosGoTo])
+  }, [video, contentKey, listId, listIndex, listResume, remoteId, pick, videosGoTo, partyId])
 
   // The device that played this video went away: carry on from where it was, not from where this page was
   const elsewhere = showRemote || movedAway

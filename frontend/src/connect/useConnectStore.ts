@@ -49,6 +49,8 @@ interface ConnectState {
   pendingLoad: PendingLoad | null
   /** Playing muted because the browser wouldn't start sound by itself */
   needsTapForSound: boolean
+  /** Set by the watch party: see twoDevices */
+  partyDevices: string[]
   /** The device someone just picked on this page, and when; the watch page uses it once (useRemotePlayback) */
   picked: { deviceId: string; at: number } | null
 
@@ -80,6 +82,7 @@ export const useConnectStore = create<ConnectState>((set) => ({
   player: null,
   pendingLoad: null,
   needsTapForSound: false,
+  partyDevices: [],
   picked: null,
 
   setEnabled: (enabled) => {

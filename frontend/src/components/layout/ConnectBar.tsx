@@ -63,7 +63,7 @@ export default function ConnectBar() {
     const video = playback?.video
 
     if (mode === 'several') {
-      const others = othersPlaying({ enabled: true, connected: true, devices, deviceId: myId })
+      const others = othersPlaying({ enabled: true, connected: true, devices, deviceId: myId, partyDevices: useConnectStore.getState().partyDevices })
       const names = others.length > 1 ? `${others.length} other devices` : others[0]?.name
       return (
         <button onClick={() => setConnectOpen(true)} aria-label={`${others.length + 1} devices playing. Open Devices`}
