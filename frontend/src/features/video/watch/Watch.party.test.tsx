@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** The watch page in a watch party (#323): what it does for the party, and what it leaves alone */
 import {
-  OTHER_DEVICE, VIDEO_A, VIDEO_B, click, currentAddress, findButton, fire, goTo, lastOf, open, pause, play, related, server, setHidden, setMedia,
+  OTHER_DEVICE, VIDEO_A, VIDEO_B, VIDEO_C, click, currentAddress, findButton, fire, goTo, lastOf, open, pause, play, related, server, setHidden, setMedia,
   settle, setupWatchHarness, text, tick, unmount, video, videoEnds,
 } from './watchHarness'
 import { act } from 'react'
@@ -383,6 +383,35 @@ describe('the next video', () => {
     expect(video().autoplay).toBe(false)
   })
 
+  it('ends on the last of two quick clicks, for the page and the party', async () => {
+    await openIn()
+    // As the server does it: only from the video it is on
+    let on = VIDEO_A
+    const answers = api.defaults.adapter as (config: unknown) => Promise<unknown>
+    api.defaults.adapter = async config => {
+      const answer = await answers(config) as { data: unknown }
+      if (config.url !== '/party/p1/video') return answer as never
+      const { from, item } = JSON.parse(config.data as string) as { from: string; item: { id: string } }
+      if (from === on) on = item.id
+      return { ...answer, data: view({ phase: 'gathering' }, onVideo(on)) } as never
+    }
+    server.hold.add('/party/p1/video')
+    await goTo(`/watch/${VIDEO_B}`)
+    await goTo(`/watch/${VIDEO_C}`)
+    // The party is still between two videos: no second party is offered
+    expect(findButton('Watch together')).toBeUndefined()
+    await server.release('/party/p1/video')
+    await tick(600)
+    expect(moved().map(m => [m.from, (m.item as { id: string }).id])).toEqual([
+      [VIDEO_A, VIDEO_B], [VIDEO_A, VIDEO_C], [VIDEO_B, VIDEO_C],
+    ])
+    expect(on).toBe(VIDEO_C)
+    expect(currentAddress()).toBe(`/watch/${VIDEO_C}`)
+    expect(usePartyStore.getState().mine?.item.id).toBe(VIDEO_C)
+    expect(posts('/party/p1/leave')).toEqual([])
+    expect(findButton('Watch together')).toBeDefined()
+  })
+
   it('is followed by everyone else, on the same player', async () => {
     await openIn({}, { hostId: 'm2' })
     const before = video()
@@ -428,6 +457,19 @@ describe('the next video', () => {
 })
 
 describe('the host\'s countdown', () => {
+  it('passes over an unavailable suggestion and takes everyone to the one behind it', async () => {
+    useAppStore.setState({ autoplay: true })
+    server.streams[VIDEO_A].relatedVideos = [related(VIDEO_B), related(VIDEO_C)]
+    server.fail[`GET /stream/${VIDEO_B}`] = { status: 400, data: { error: 'video_unavailable', message: 'This video is private' } }
+    await openIn(playing(99))
+    await videoEnds()
+    for (let second = 0; second < 6; second++) await tick(1_000)
+    await settle()
+    expect(currentAddress()).toBe(`/watch/${VIDEO_C}`)
+    expect(posts('/party/p1/video')).toEqual([expect.objectContaining({ from: VIDEO_A, item: expect.objectContaining({ id: VIDEO_C }) })])
+    expect(posts('/party/p1/leave')).toEqual([])
+  })
+
   it('runs as usual and takes everyone to the next video', async () => {
     useAppStore.setState({ autoplay: true })
     server.streams[VIDEO_A].relatedVideos = [related(VIDEO_B)]

@@ -233,7 +233,9 @@ export default function Watch() {
   const { ids: hiddenIds, ready: hiddenReady } = useHiddenIds()
   const { upNext, playUpNext, cancelUpNext, pickNext, openNext, skipping, skipped, queue, playlistCtx, playlistPos, playheadSecond } = useUpNext({
     videoRef: leaderRef, videoElementKey: leaderKey, stream, contentKey, listId, listIndex, listResume, hiddenIds,
-    unavailable: !inParty && !stream && videoUnavailableReason(streamError) !== null,
+    // Not while the page shows the party's own video: a refused refresh there moves nobody. Between two, the host
+    // passes over an unavailable suggestion as usual
+    unavailable: (!inParty || (isHost && !party)) && !stream && videoUnavailableReason(streamError) !== null,
     off: inParty && !isHost,
   })
 
@@ -534,7 +536,7 @@ export default function Watch() {
 
 
 
-          {stream.service === 'youtube' && !stream.isLive && (party || (!showRemote && !movedAway)) && (
+          {stream.service === 'youtube' && !stream.isLive && (party || (!inParty && !showRemote && !movedAway)) && (
             <WatchTogether
               party={party}
               item={{ kind: 'youtube', id: contentKey, title: stream.title, duration: stream.duration }}
