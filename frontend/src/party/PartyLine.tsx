@@ -31,7 +31,12 @@ export default function PartyLine({ party, away, asking, onBack }: Props) {
     return () => clearTimeout(timer)
   }, [rev, untilStart > 0])
 
-  const text = playback.phase === 'gathering' && long && loading.length > 0 ? `Waiting for ${listed(loading)}…`
+  // Only the host's page counts down to another video
+  const host = party.members.find(m => m.id === party.hostId)
+  const over = playback.phase === 'paused' && party.item.duration > 0 && playback.position >= party.item.duration - 1
+
+  const text = over && host && host.id !== party.you ? `${host.name} picks the next video`
+    : playback.phase === 'gathering' && long && loading.length > 0 ? `Waiting for ${listed(loading)}…`
     : asking || playback.phase === 'gathering' || untilStart > 0 ? 'Starting…'
       : dropped.length > 0 ? `${listed(dropped)} stepped away`
         : others.length > 0 ? `Watching with ${listed(others.map(m => m.name))}`

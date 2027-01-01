@@ -69,7 +69,8 @@ import { useLockedSound } from './useLockedSound'
 import { isSafariEngine } from './lockedSound'
 import { useNextWhileLocked, type NextRecord } from './useNextWhileLocked'
 import { contentUrlOf } from '../../../utils/playback'
-import { usePartyStore } from '../../../party/partyStore'
+import { usePartyPage } from '../../../party/usePartyPage'
+import CannotWatchTogether from '../../../party/CannotWatchTogether'
 import { usePartyPlayer } from '../../../party/usePartyPlayer'
 import WatchTogether from '../../../party/WatchTogether'
 import PartyLine from '../../../party/PartyLine'
@@ -141,9 +142,8 @@ export default function Watch() {
   const remoteTarget = useRemoteTarget({ contentKey, refetch, playerPaused: () => playerPausedRef.current() })
   const remoteNext = useRemoteNext()
   const { remoteActive, reloadNonce } = remoteTarget
-  // In a watch party for this video, it plays here whatever other devices do, and starts when the party does (#323)
-  const party = usePartyStore(s => (s.mine && s.mine.item.id === contentKey ? s.mine : null))
-  const inParty = Boolean(party)
+  // In a watch party it plays here whatever other devices do, and starts when the party does (#323)
+  const { partyId, inParty, party, isHost, cannot, stay } = usePartyPage(contentKey, stream)
   const showRemote = !inParty && remoteTarget.showRemote
   const movedAway = !inParty && remoteTarget.movedAway
   const heldPaused = inParty || remoteTarget.heldPaused
@@ -221,7 +221,7 @@ export default function Watch() {
     captions: stream && stream.subtitles.length > 0 ? { on: subtitlesEnabled, set: setSubtitlesEnabled } : null,
     streamAgeMs: () => Date.now() - dataUpdatedAtRef.current,
     contentKey, listId, listIndex, listResume,
-    target: { ...remoteTarget, showRemote, movedAway }, place, putAt, partyId: party?.id ?? null,
+    target: { ...remoteTarget, showRemote, movedAway }, place, putAt, partyId,
   })
   const [showDevicePicker, setShowDevicePicker] = useState(false)
   const myDeviceId = useConnectStore(s => s.deviceId)
@@ -234,10 +234,10 @@ export default function Watch() {
   const { upNext, playUpNext, cancelUpNext, pickNext, openNext, skipping, skipped, queue, playlistCtx, playlistPos, playheadSecond } = useUpNext({
     videoRef: leaderRef, videoElementKey: leaderKey, stream, contentKey, listId, listIndex, listResume, hiddenIds,
     unavailable: !inParty && !stream && videoUnavailableReason(streamError) !== null,
-    off: inParty,
+    off: inParty && !isHost,
   })
 
-  const { away, asking, back } = usePartyPlayer({ leaderRef, leaderKey, party, safari })
+  const { away, asking, back } = usePartyPlayer({ leaderRef, leaderKey, party, safari, cannotPlay: isError })
   // The party says where the video is, not History
   useEffect(() => {
     if (inParty && !isRestoredRef.current()) placedKeyRef.current = contentKey
@@ -261,7 +261,7 @@ export default function Watch() {
   isRestoredRef.current = isRestored
   useNextWhileLocked({
     videoRef, leaderRef, leaderKey, videoElementKey, leadingRef: soundLeadsRef, recordRef: nextRecordRef,
-    allowed: soundAllowed && !inParty, audioOnly: backgroundAudioMode, languages: soundLanguages,
+    allowed: soundAllowed && (!inParty || isHost), audioOnly: backgroundAudioMode, languages: soundLanguages,
     stream, contentUrl, upNext, pickNext, openNext, startNext, saveProgress, mutedByViewer, soundWaits,
     pendingPositionRef: pendingPlaybackPositionRef,
   })
@@ -453,7 +453,7 @@ export default function Watch() {
             videoRef={leaderRef}
             videoKey={leaderKey}
             // In a party only the host skips, and that moves everyone
-            segments={party && party.hostId !== party.you ? NO_SEGMENTS : segments}
+            segments={inParty && !isHost ? NO_SEGMENTS : segments}
             onSkip={() => setSkippedCount(c => c + 1)}
           />
         )}
@@ -485,6 +485,7 @@ export default function Watch() {
           </div>
         )}
 
+        {cannot && <CannotWatchTogether onStay={stay} />}
         {party && <PartyLine party={party} away={away} asking={asking} onBack={back} />}
 
         {!remoteCard && !party && <PausedElsewhere contentKey={contentKey} playerRef={leaderRef} />}
