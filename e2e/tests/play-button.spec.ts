@@ -7,7 +7,7 @@ import { expectPlaying, media } from '../lib/media'
 /** Longer than this with the wrong button is what a person sees. The app itself waits 2.5 s before it starts a song again. */
 const TOO_LONG_MS = 1500
 
-type Lies = { pauseWhileStill: number; playWhileMoving: number }
+type Lies = { pauseWhileStill: number; playWhileMoving: number; longestGap: number }
 
 /** From now on, compares the button on screen (mini player or full player) with whether the time moves */
 const watchButton = (page: Page) => page.evaluate(() => {
@@ -22,6 +22,7 @@ const watchButton = (page: Page) => page.evaluate(() => {
     const now = performance.now()
     const passed = now - last
     last = now
+    w.__lies.longestGap = Math.max(w.__lies.longestGap, Math.round(passed))
     const at = w.__playing()?.currentTime ?? -1
     const moves = at >= 0 && at !== time
     time = at
@@ -40,7 +41,7 @@ const watchButton = (page: Page) => page.evaluate(() => {
     w.__lies.pauseWhileStill = Math.max(w.__lies.pauseWhileStill, Math.round(still))
     w.__lies.playWhileMoving = Math.max(w.__lies.playWhileMoving, Math.round(moving))
   }, 100)
-  w.__lies = { pauseWhileStill: 0, playWhileMoving: 0, stop: () => clearInterval(timer) }
+  w.__lies = { pauseWhileStill: 0, playWhileMoving: 0, longestGap: 0, stop: () => clearInterval(timer) }
 })
 
 async function expectHonestButton(page: Page) {
@@ -49,6 +50,8 @@ async function expectHonestButton(page: Page) {
     stop()
     return found
   })
+  // A freeze the app causes itself leaves no two samples to compare: keep it in sight
+  if (lies.longestGap > TOO_LONG_MS) test.info().annotations.push({ type: 'note', description: `the page stood still for ${lies.longestGap} ms` })
   expect(lies.pauseWhileStill, 'ms of Pause shown while the song stood still').toBeLessThan(TOO_LONG_MS)
   expect(lies.playWhileMoving, 'ms of Play shown while the song played').toBeLessThan(TOO_LONG_MS)
 }
