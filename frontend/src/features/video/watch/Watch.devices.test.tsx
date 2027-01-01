@@ -89,9 +89,66 @@ describe('another device is playing', () => {
   })
 })
 
+describe('a video opened while another device plays (#162)', () => {
+  const playing = (videoId: string, extra = {}) => ({
+    videosGoTo: null, playback: { playing: true, video: { videoId, title: 'T', thumbnailUrl: '', duration: 100 } }, ...extra,
+  })
+
+  it('starts here and sends nothing', async () => {
+    anotherDeviceIsActive(playing(VIDEO_B))
+    await open()
+    expect(commands()).toEqual([])
+    expect(videoElement()).not.toBeNull()
+    expect(text()).not.toContain('Playing on')
+  })
+
+  it('keeps its player uncovered when both then play the same video', async () => {
+    thisDeviceIsActive()
+    await open()
+    await act(async () => { await video().play() })
+    await act(async () => anotherDeviceIsActive(playing(VIDEO_A)))
+    await settle()
+    expect(text()).not.toContain('Playing on')
+    expect(video().paused).toBe(false)
+  })
+
+  it('says where it was paused by another device, and plays here again on a tap', async () => {
+    thisDeviceIsActive()
+    await open()
+    await act(async () => { await video().play() })
+    video().currentTime = 61
+    await receive({ type: 'pause', by: OTHER_DEVICE.id })
+    await act(async () => anotherDeviceIsActive(playing(VIDEO_B, {
+      devices: [{ ...OTHER_DEVICE, state: { playing: true, updatedAt: 1, video: { videoId: VIDEO_B, title: 'B' } } }],
+    })))
+    await settle()
+    expect(text()).toContain('Paused here at 1:01')
+    expect(text()).toContain(`${OTHER_DEVICE.name} is playing`)
+    await click('Play here')
+    expect(video().paused).toBe(false)
+    expect(text()).not.toContain('Paused here at')
+  })
+
+  it('says nothing of a pause someone asked for', async () => {
+    thisDeviceIsActive()
+    await open()
+    await act(async () => { await video().play() })
+    await receive({ type: 'pause' })
+    expect(text()).not.toContain('Paused here at')
+  })
+
+  it('tells the server when the page closes', async () => {
+    thisDeviceIsActive()
+    await open()
+    await unmount()
+    await tick(1)
+    expect(lastOf(requests('POST', '/connect/state'))?.data).toMatchObject({ state: { video: null, playing: false }, takeOver: false })
+  })
+})
+
 describe('this device and another', () => {
   it('sends nothing when the other device already plays this video, and shows the remote card', async () => {
-    anotherDeviceIsActive({ playback: { video: { videoId: VIDEO_A, title: 'T', thumbnailUrl: '', duration: 100 } } })
+    anotherDeviceIsActive({ videosGoTo: null, playback: { playing: true, video: { videoId: VIDEO_A, title: 'T', thumbnailUrl: '', duration: 100 } } })
     await open()
     expect(commands()).toEqual([])
     expect(videoElement()).toBeNull()
@@ -415,7 +472,7 @@ describe('where a video starts on the other device, and here afterwards (#311)',
     const row = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] li button')].find(b => b.textContent?.includes(OTHER_DEVICE.name))
     await act(async () => row!.click())
     await settle()
-    expect(requests('POST', '/connect/transfer').map(r => r.data)).toEqual([{ deviceId: OTHER_DEVICE.id }])
+    expect(requests('POST', '/connect/transfer').map(r => r.data)).toEqual([{ deviceId: OTHER_DEVICE.id, from: 'this-device' }])
     await see(extra)
   }
 
@@ -432,7 +489,7 @@ describe('where a video starts on the other device, and here afterwards (#311)',
 
   it('sends nothing on a pick when the other device already has a video', async () => {
     await open()
-    await pickOther({ playback: { ...there(5), video: { videoId: VIDEO_B, title: 'B', thumbnailUrl: '', duration: 100 } } })
+    await pickOther({ videosGoTo: null, playback: { ...there(5), video: { videoId: VIDEO_B, title: 'B', thumbnailUrl: '', duration: 100 } } })
     expect(commands()).toEqual([])
   })
 

@@ -80,3 +80,11 @@ describe("the sound bar: another device's song or episode (#162)", () => {
     }
   })
 })
+
+describe('a video playing here while another device plays (#162)', () => {
+  it('keeps its own bar rather than the other sound bar', () => {
+    const i = { ...base, connectBar: 'several' as const, videoPlayback: true, lastStarted: 'video' as const, sound: 'playing' as const }
+    expect(pickBottomBanner({ ...i, videoPlaying: true })).toBe('connect')
+    expect(pickBottomBanner({ ...i, videoPlaying: false })).toBe('sound')
+  })
+})

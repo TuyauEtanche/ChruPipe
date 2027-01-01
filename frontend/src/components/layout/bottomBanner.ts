@@ -1,7 +1,8 @@
 /**
  * Only one banner above the bottom of the app at a time: the music mini player
  * or the connection bar. A video (its page, or one the connection bar reports)
- * wins over music; otherwise music wins over the connection bar. The sound bar
+ * wins over music; otherwise music wins over the connection bar. Another device's
+ * video doesn't take the mini player's place while a song plays here. The sound bar
  * (another device's song or episode) never takes the mini player's place.
  */
 import { useEffect } from 'react'
@@ -9,6 +10,7 @@ import { create } from 'zustand'
 import { useLocation } from 'react-router-dom'
 import { useModeStore } from '../../mode/appMode'
 import { selectBarMode, selectRemoteAudio, useConnectStore, type BarMode } from '../../connect/useConnectStore'
+import { playingOn } from '../../connect/twoDevices'
 import { selectCurrentTrack, useMusicStore } from '../../player/useMusicStore'
 
 export type BottomBanner = 'music' | 'connect' | 'sound' | null
@@ -86,7 +88,12 @@ export function BannerTracker() {
     return useMusicStore.subscribe((s, before) => { if (musicJustStarted(s, before)) markStarted('music') })
   }, [])
   useEffect(() => { if (isVideoRoute(pathname)) markStarted('video') }, [pathname])
-  useEffect(() => { if (videoId) markStarted('video') }, [videoId])
+  useEffect(() => {
+    if (!videoId) return
+    const { activeDeviceId, deviceId } = useConnectStore.getState()
+    if (activeDeviceId !== deviceId && useMusicStore.getState().playing) return
+    markStarted('video')
+  }, [videoId])
   return null
 }
 
@@ -98,7 +105,8 @@ export function useBottomBanner(): BottomBanner {
   const hasTrack = useMusicStore(s => !!selectCurrentTrack(s))
   const nowPlayingOpen = useMusicStore(s => s.nowPlayingOpen)
   const lastStarted = useStartedStore(s => s.last)
-  const videoPlaying = useConnectStore(s => !!s.playback?.video && s.playback.playing)
+  const videoPlaying = useConnectStore(s => (!!s.playback?.video && s.playback.playing) ||
+    s.devices.some(d => d.id === s.deviceId && playingOn(d)?.kind === 'video'))
   const sound = useConnectStore((s): RemoteSound => {
     const audio = selectRemoteAudio(s)?.audio
     return audio ? (audio.playing ? 'playing' : 'paused') : null

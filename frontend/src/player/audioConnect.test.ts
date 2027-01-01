@@ -222,3 +222,39 @@ describe('mending the connection', () => {
     expect(reconnect).toHaveBeenCalledTimes(2) // 22 s apart: under the 30 s limit
   })
 })
+
+describe('saying that playing was started here (#162)', () => {
+  const starts = () => api.audio.mock.calls.map(call => call[3] === true)
+
+  it('says it for a start, not for the reports after it', async () => {
+    await start()
+    await pass(10_000)
+    expect(starts()).toEqual([true, false, false])
+    player.now = song({ playing: false })
+    player.event('pause')
+    await pass(300)
+    await start()
+    expect(starts().slice(-1)).toEqual([true])
+  })
+
+  it('does not say it for the next song of a queue, or when the connection comes back', async () => {
+    await start()
+    player.now = song({ playing: false, position: 199.5 })
+    player.event('ended')
+    await pass(300)
+    await start({ track: { id: 's2', title: 'Next', artist: 'Someone', thumbnailUrl: '', duration: 200, kind: 'music' } })
+    registry.publishStreamOpen()
+    await pass(300)
+    expect(starts().filter(Boolean)).toHaveLength(1)
+  })
+
+  it('keeps saying it until a report was answered', async () => {
+    api.audio.mockReset().mockRejectedValueOnce(new Error('offline')).mockImplementation(async () => { snapshot(); return ok })
+    await start()
+    registry.publishStreamOpen()
+    await pass(300)
+    registry.publishStreamOpen()
+    await pass(300)
+    expect(starts()).toEqual([true, true, false])
+  })
+})

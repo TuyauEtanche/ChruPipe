@@ -30,6 +30,8 @@ export interface ConnectDevice {
   name: string
   kind: 'computer' | 'phone' | 'tablet' | 'tv'
   isActive: boolean
+  /** The video it last reported. Absent from an older server. */
+  state?: PlaybackState | null
   /** Its song or episode. An older server sends neither this nor `away`. */
   audio?: AudioState | null
   /** Its live connection is gone while its sound plays: it can't be sent videos */
@@ -59,6 +61,8 @@ export interface AudioCommand {
   type: 'play' | 'pause' | 'seek'
   position?: number | null
   n: number
+  /** With a play (Undo): starting it pauses nobody */
+  together?: boolean
 }
 
 export interface AudioAnswer {
@@ -82,6 +86,8 @@ export interface ConnectSnapshot {
   valuesRevision?: number | null
   /** How often each part of the library changed since the server started; older servers send none */
   library?: LibraryVersions | null
+  /** The device picked for the next video, while nothing plays on it yet. Absent from an older server. */
+  videosGoTo?: string | null
 }
 
 /** A YouTube playlist being played with Play all (see features/video/playlist/playlistContext.ts) */
@@ -93,7 +99,11 @@ export interface PlaylistRef {
 
 export type ConnectCommand =
   | { type: 'load'; video: ConnectVideo; position?: number; play?: boolean; playlist?: PlaylistRef }
-  | { type: 'play' | 'pause' | 'stop' }
+  /** `together` (Undo): starting it pauses nobody */
+  | { type: 'play'; together?: boolean }
+  /** `by` is the device that started something, or took the video */
+  | { type: 'pause'; by?: string | null }
+  | { type: 'stop' }
   | { type: 'seek'; position: number }
   | { type: 'skip'; delta: number }
   | { type: 'volume'; volume: number }

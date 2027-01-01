@@ -79,6 +79,7 @@ import { ModeSync } from './mode/ModeSwitch'
 import SideRoute     from './mode/SideRoute'
 import VideoMenu     from './videoMenu/VideoMenu'
 import Snackbar      from './components/ui/Snackbar'
+import AppTwoDevicesBar from './components/layout/AppTwoDevicesBar'
 import { setPlaybackProgress } from './player/playbackProgress'
 import { setConnectionLogger } from './connect/connectionLog'
 import { musicLog } from './player/diagnostics'
@@ -197,6 +198,9 @@ export default function App() {
 
           {/* "Added to queue", with Undo where there is one: just above the banners below */}
           <Snackbar />
+
+          {/* "Also playing on …": takes its own space */}
+          <AppTwoDevicesBar />
 
           {/* Music keeps playing while you browse: its mini player */}
           <MiniPlayer />

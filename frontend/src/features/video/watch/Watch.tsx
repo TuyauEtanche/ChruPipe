@@ -42,6 +42,8 @@ import { startSecondsParam } from '../../podcast/podcast'
 import { useConnectStore } from '../../../connect/useConnectStore'
 import RemotePlayerCard from '../../../connect/RemotePlayerCard'
 import DevicePicker from '../../../connect/DevicePicker'
+import { devicesPlaying } from '../../../connect/twoDevices'
+import PausedElsewhere from './PausedElsewhere'
 import TapForSound from '../../../connect/TapForSound'
 import UpNextOverlay from './UpNextOverlay'
 import QueuePanel from '../queue/QueuePanel'
@@ -123,7 +125,8 @@ export default function Watch() {
   const listResume = searchParams.get('resume') === '1'
 
   // ─── Playing on other devices: which one ──────────────────
-  const remoteTarget = useRemoteTarget({ contentKey, refetch })
+  const playerPausedRef = useRef<() => boolean>(() => true)
+  const remoteTarget = useRemoteTarget({ contentKey, refetch, playerPaused: () => playerPausedRef.current() })
   const remoteNext = useRemoteNext()
   const { remoteActive, showRemote, movedAway, reloadNonce } = remoteTarget
 
@@ -158,6 +161,7 @@ export default function Watch() {
     pendingPositionRef: pendingPlaybackPositionRef,
   })
   const leaderKey = soundLeads ? `${videoElementKey}#sound` : videoElementKey
+  playerPausedRef.current = () => leaderRef.current?.paused !== false
 
   useVideoLockScreen({ leaderRef, leaderKey, soundLeads, stream, elsewhere: showRemote || movedAway })
 
@@ -202,6 +206,9 @@ export default function Watch() {
     target: remoteTarget, place, putAt,
   })
   const [showDevicePicker, setShowDevicePicker] = useState(false)
+  const myDeviceId = useConnectStore(s => s.deviceId)
+  const playingCount = useConnectStore(devicesPlaying)
+  const remoteCard = Boolean(remoteActive && (showRemote || movedAway))
 
   // ─── Up next (queue, then autoplay) and chapters ──────────
   // Videos hidden from suggestions: not in Related, never autoplayed
@@ -452,6 +459,8 @@ export default function Watch() {
           </div>
         )}
 
+        {!remoteCard && <PausedElsewhere contentKey={contentKey} playerRef={leaderRef} />}
+
         {/* ── Player toolbar ─────────────────────────────── */}
         <div className="mt-3 flex items-center gap-2 flex-wrap">
 
@@ -473,13 +482,17 @@ export default function Watch() {
             <button
               onClick={() => setShowDevicePicker(true)}
               title="Play on another device"
-              className="p-2 rounded-lg transition-colors text-sm flex items-center gap-1.5 bg-neutral-800 text-neutral-300 hover:bg-neutral-700"
+              className={`p-2 rounded-lg transition-colors text-sm flex items-center gap-1.5 bg-neutral-800 hover:bg-neutral-700
+                ${playingCount > 1 ? 'text-red-400' : 'text-neutral-300'}`}
             >
               <MonitorSpeaker size={15} />
-              <span className="hidden sm:inline">Devices</span>
+              {playingCount > 1
+                ? <span>{playingCount} devices playing</span>
+                : <span className="hidden sm:inline">Devices</span>}
             </button>
           )}
-          {showDevicePicker && <DevicePicker onClose={() => setShowDevicePicker(false)} />}
+          {/* With a player here, picking a device moves this page's video, not whichever device is active */}
+          {showDevicePicker && <DevicePicker from={remoteCard ? undefined : myDeviceId} onClose={() => setShowDevicePicker(false)} />}
           <button
             onClick={handleBackgroundAudio}
             title="Background audio only"

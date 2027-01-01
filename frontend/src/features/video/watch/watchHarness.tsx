@@ -126,6 +126,8 @@ export const OTHER_DEVICE = { id: 'other-device', name: 'Living room', kind: 'co
 export function anotherDeviceIsActive(extra: Record<string, unknown> = {}) {
   useConnectStore.setState({
     enabled: true, connected: true, deviceId: 'this-device', activeDeviceId: OTHER_DEVICE.id,
+    // Picked for the next video, so a video opened on this page goes there
+    videosGoTo: OTHER_DEVICE.id,
     devices: [OTHER_DEVICE], ...extra,
   })
 }

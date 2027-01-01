@@ -431,6 +431,8 @@ describe('the next video with the phone locked', () => {
     await watching()
     await lock()
     await soundEnds()
+    // The server pauses this device before it says the video is elsewhere
+    await act(async () => { useConnectStore.getState().player!({ type: 'pause' }) })
     await act(async () => useConnectStore.setState({
       activeDeviceId: OTHER_DEVICE.id,
       playback: { video: { videoId: VIDEO_B }, position: 0, playing: true } as never,

@@ -6,7 +6,7 @@ import { startPlaying } from '../../../utils/leader'
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject, type RefObject } from 'react'
 import Hls from 'hls.js'
 import { useAppStore } from '../../../store/useAppStore'
-import { selectRemoteActive, useConnectStore } from '../../../connect/useConnectStore'
+import { opensThere, useConnectStore } from '../../../connect/useConnectStore'
 import { wantsAudioPlaylist } from '../../../player/audioPlaylist'
 import { musicLog } from '../../../player/diagnostics'
 import { hlsAudioTrackKind, pickHlsAudioTrack } from '../../../utils/languages'
@@ -69,12 +69,12 @@ function startRefused(error: unknown) {
 }
 
 /** Plays [url] on the element, and empties the element again on clean-up so nothing of it is left for the next video */
-function playAddress(video: HTMLVideoElement, url: string, start: boolean) {
+function playAddress(video: HTMLVideoElement, url: string, start: boolean, contentKey: string) {
   video.autoplay = start
   video.src = url
   // autoPlay would start it too, but only play() right after a tap lets iPhone start the videos after this one.
-  // Not while another device plays: this page is about to become its remote, and starting here would take over.
-  if (start && !selectRemoteActive(useConnectStore.getState())) startPlaying(video).catch(startRefused)
+  // Not when the video belongs on another device: this page is about to become its remote.
+  if (start && !opensThere(useConnectStore.getState(), contentKey)) startPlaying(video).catch(startRefused)
   return () => {
     // Taken off the page: left as it is, so the position can still be saved
     if (!video.isConnected) return
@@ -270,7 +270,7 @@ export function useWatchSource({ videoRef, stream, contentKey, reloadNonce, show
     if (!video || !playbackUrl || !useHls || !stream) return
 
     if (!isYoutubeHls && video.canPlayType('application/vnd.apple.mpegurl')) {
-      return playAddress(video, playbackUrl, mayStart())
+      return playAddress(video, playbackUrl, mayStart(), contentKey)
     }
 
     if (!Hls.isSupported()) {
@@ -459,7 +459,7 @@ export function useWatchSource({ videoRef, stream, contentKey, reloadNonce, show
   useEffect(() => {
     const video = videoRef.current
     if (!video || !effectivePlaybackUrl || useHls || !stream) return
-    return playAddress(video, effectivePlaybackUrl, mayStart())
+    return playAddress(video, effectivePlaybackUrl, mayStart(), contentKey)
   }, [effectivePlaybackUrl, useHls, videoElementKey])
 
   // ─────────────────────────────────────────────────────────
