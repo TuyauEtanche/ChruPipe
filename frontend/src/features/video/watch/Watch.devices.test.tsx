@@ -27,6 +27,12 @@ const loadCommand = (position: number): ConnectCommand => ({
   type: 'load', play: true, position,
   video: { videoId: VIDEO_A, url: '', title: 'T', uploader: 'U', thumbnailUrl: '', duration: 100 },
 })
+/** The card fills the player box by its position. Sized with h-full, Safari cuts it to the 16:9 height (#312) */
+function expectCardFillsBox() {
+  const wrapper = findButton('Play here instead')!.closest('.max-w-lg')!.parentElement!.parentElement!
+  expect([...wrapper.classList]).toEqual(expect.arrayContaining(['absolute', 'inset-0']))
+  expect(wrapper.parentElement!.classList.contains('min-h-80')).toBe(true)
+}
 /** This device is the one playing */
 const thisDeviceIsActive = () => anotherDeviceIsActive({ activeDeviceId: 'this-device' })
 const pageAge = (ms: number) => vi.setSystemTime(Date.now() + ms)
@@ -42,6 +48,7 @@ describe('another device is playing', () => {
     expect(commands()[0].command).not.toHaveProperty('playlist')
     expect(videoElement()).toBeNull()
     expect(text()).toContain(`Playing on ${OTHER_DEVICE.name}`)
+    expectCardFillsBox()
   })
 
   it('hands the playlist over too', async () => {
@@ -161,7 +168,7 @@ describe('the video moves to another device while this page is open', () => {
     expect(commands()).toEqual([])
     // A phone's 16:9 box is lower than the card: without a minimum height its buttons are cut off
     const box = element.parentElement!
-    expect(box.classList.contains('min-h-80')).toBe(true)
+    expectCardFillsBox()
 
     await click('Play here instead')
     await receive(loadCommand(75))

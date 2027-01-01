@@ -331,7 +331,10 @@ export default function Watch() {
         >
         <div className={boxClass}>
           {showRemote && remoteActive ? (
-            <RemotePlayerCard device={remoteActive} next={remoteNext} onPickDevice={() => setShowDevicePicker(true)} />
+            // Placed against the box, not sized with h-full: Safari takes that from the 16:9 height, under min-h-80 (#312)
+            <div className="absolute inset-0">
+              <RemotePlayerCard device={remoteActive} next={remoteNext} onPickDevice={() => setShowDevicePicker(true)} />
+            </div>
           ) : effectivePlaybackUrl || findingSound ? (
             <video
               ref={videoRef}
