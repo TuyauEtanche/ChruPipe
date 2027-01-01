@@ -69,7 +69,7 @@ object HistoryRepository {
 
     /** A Movies & TV entry of a profile that keeps no history for that side */
     fun refused(userId: Int, videoId: String): Boolean = videoId.startsWith("movies:") &&
-        (SyncedValuesRepository.list(userId).values[SyncedKeys.MOVIES_HISTORY]?.value as? JsonPrimitive)?.content == "off"
+        (SyncedValuesRepository.list(userId).values[SyncedKeys.MOVIES_HISTORY] as? JsonPrimitive)?.content == "off"
 
     /**
      * Records watching a video (moving it to the top of History).
