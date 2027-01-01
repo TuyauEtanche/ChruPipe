@@ -168,7 +168,7 @@ fun Route.movieFileRoutes() {
         if (ticket == null) {
             return@get call.refuse(HttpStatusCode.Gone, "Ask to play it again")
         }
-        call.relayMedia(ticket.source.address, ticket.profile)
+        call.relayMedia(ticket.source.address, ticket.profile, logBytes = false)
     }
 }
 

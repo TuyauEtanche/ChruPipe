@@ -450,9 +450,11 @@ fun Route.streamProxyRoutes() {
  * Streams [rawUrl] to the caller as it arrives, with ranges: every hop checked, media types only, at most
  * [ProxyStreamLimiter.limit] at once for [userId]. Nothing of the viewer's request goes on but the range and
  * [accept]. [site] is sent as the page asking, [title] names the file. The caller has checked [rawUrl] itself.
+ * With [logBytes] off the log holds no range or byte count: a free film's size is public and would name it.
  */
 internal suspend fun ApplicationCall.relayMedia(
     rawUrl: String, userId: Int, site: String? = null, accept: String? = null, title: String? = null,
+    logBytes: Boolean = true,
 ) {
     val call = this
     val slot = ProxyStreamLimiter.Slot(userId)
@@ -652,10 +654,13 @@ internal suspend fun ApplicationCall.relayMedia(
                         slot.release()
                         // Measurement for the music start time (P1): the host only, never the signed link
                         val end = System.nanoTime()
-                        proxyLog.info("proxy host={} range={} status={} upstreamHeaders={}ms firstByte={}ms bytes={} total={}ms",
-                            hostForLog(host), rangeHeader ?: "none", upstream.status.value,
-                            (headersAt - began) / 1_000_000,
-                            if (firstByteAt == 0L) -1 else (firstByteAt - began) / 1_000_000, sent, (end - began) / 1_000_000)
+                        val headersMs = (headersAt - began) / 1_000_000
+                        val firstByteMs = if (firstByteAt == 0L) -1 else (firstByteAt - began) / 1_000_000
+                        val totalMs = (end - began) / 1_000_000
+                        if (logBytes) proxyLog.info("proxy host={} range={} status={} upstreamHeaders={}ms firstByte={}ms bytes={} total={}ms",
+                            hostForLog(host), rangeHeader ?: "none", upstream.status.value, headersMs, firstByteMs, sent, totalMs)
+                        else proxyLog.info("proxy host={} status={} upstreamHeaders={}ms firstByte={}ms total={}ms",
+                            hostForLog(host), upstream.status.value, headersMs, firstByteMs, totalMs)
                     }
                 }
             })

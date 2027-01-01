@@ -11,6 +11,7 @@ menu. When releasing, bump `version` in `frontend/package.json` and
 - Server groundwork for playing a film (#328): a short-lived ticket streams one
   source, and a size named in a source's label is read. Nothing shows in the app yet.
 - Privacy: two rare cases where a log line could still quote a page address are closed.
+- Privacy: the logs hold no byte counts for films, since a file's size could name it.
 
 ## 2.93.2 — 2027-01-01
 

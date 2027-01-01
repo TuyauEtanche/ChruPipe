@@ -77,10 +77,15 @@ test('the access log has only time, method, area, status, bytes and duration', (
   const code = conf.replace(/^\s*#.*$/gm, '')
   const format = /log_format private '([^']*)';/.exec(code)
   assert.ok(format, 'no log_format of its own')
-  assert.deepEqual(format[1].match(/\$\w+/g), ['$time_iso8601', '$request_method', '$log_area', '$status', '$body_bytes_sent', '$request_time'])
+  assert.deepEqual(format[1].match(/\$\w+/g), ['$time_iso8601', '$request_method', '$log_area', '$status', '$log_bytes', '$request_time'])
   assert.equal(code.match(/log_format/g).length, 1)
   assert.deepEqual(code.match(/access_log [^;]*;/g), ['access_log /var/log/nginx/access.log private;'])
   assert.deepEqual(code.match(/error_log [^;]*;/g), ['error_log /var/log/nginx/error.log alert;'])
+})
+
+test('films are logged without a byte count', () => {
+  const code = conf.replace(/^\s*#.*$/gm, '')
+  assert.match(code, /map \$log_area \$log_bytes \{\s*default \$body_bytes_sent;\s*movies "-";\s*\}/)
 })
 
 test('the logged area is a name from a fixed list, read before any rewrite', () => {

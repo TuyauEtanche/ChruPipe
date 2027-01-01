@@ -22,6 +22,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 private const val GENERAL = "tt0017925"
 
@@ -126,6 +127,96 @@ class PlayTest {
             }
         } finally {
             PlayTickets.now = clock
+            upstream.stop()
+        }
+    }
+
+    @Test
+    fun `a ticket in use still ends after a day, and the 21st ends the one unused longest`() = reachingFakeAddons {
+        val upstream = MediaUpstream()
+        val clock = PlayTickets.now
+        try {
+            FakeAddon().use { addon ->
+                addon.streams("movie", GENERAL, entry("HD", "http://127.0.0.1:${upstream.port}/range"))
+                withApi {
+                    val (owner, _) = ownerAndKid()
+                    owner.enableMovies()
+                    owner.added(addon)
+                    var time = 1_000_000L
+                    PlayTickets.now = { time }
+                    val used = owner.ticket()
+                    repeat(4) {
+                        time += PlayTickets.IDLE_MS - 60_000
+                        assertEquals(HttpStatusCode.PartialContent, file(used, "bytes=0-9").status)
+                    }
+                    time = 1_000_000L + PlayTickets.LIFE_MS
+                    assertEquals(HttpStatusCode.Gone, file(used, "bytes=0-9").status)
+
+                    val made = List(PlayTickets.PER_PROFILE) { time++; owner.ticket() }
+                    // The first is used again, so the second is now the one unused longest
+                    time++
+                    assertEquals(HttpStatusCode.PartialContent, file(made[0], "bytes=0-9").status)
+                    time++
+                    val extra = owner.ticket()
+                    assertEquals(HttpStatusCode.Gone, file(made[1], "bytes=0-9").status)
+                    for (ticket in listOf(made[0], made[2], extra)) {
+                        assertEquals(HttpStatusCode.PartialContent, file(ticket, "bytes=0-9").status)
+                    }
+                }
+            }
+        } finally {
+            PlayTickets.now = clock
+            upstream.stop()
+        }
+    }
+
+    @Test
+    fun `a ticket ends with its profile, and with own add-ons switched off`() = reachingFakeAddons {
+        val upstream = MediaUpstream()
+        try {
+            FakeAddon().use { addon ->
+                addon.streams("movie", GENERAL, entry("HD", "http://127.0.0.1:${upstream.port}/range"))
+                withApi {
+                    val (owner, kid) = ownerAndKid()
+                    owner.enableMovies()
+                    kid.enableMovies()
+                    kid.addedOwn(addon)
+                    val first = kid.ticket()
+                    assertEquals(HttpStatusCode.OK, file(first).status)
+                    owner.adminSettings(personalAllowed = false)
+                    assertEquals(HttpStatusCode.Gone, file(first).status)
+
+                    owner.adminSettings(personalAllowed = true)
+                    val second = kid.ticket()
+                    val kidId = kid.myId()
+                    assertTrue(owner.delete("/users/$kidId").status.isSuccess())
+                    assertEquals(HttpStatusCode.Gone, file(second).status)
+                }
+            }
+        } finally {
+            upstream.stop()
+        }
+    }
+
+    @Test
+    fun `a film's stream line holds no range or byte count`() = reachingFakeAddons {
+        val upstream = MediaUpstream()
+        try {
+            FakeAddon().use { addon ->
+                addon.streams("movie", GENERAL, entry("HD", "http://127.0.0.1:${upstream.port}/range"))
+                val lines = collectingLogs {
+                    withApi {
+                        val (owner, _) = ownerAndKid()
+                        owner.enableMovies()
+                        owner.added(addon)
+                        file(owner.ticket(), "bytes=100-4321").readBytes()
+                    }
+                }
+                val streamed = lines.filter { "com.chrupipe.ProxyTiming" in it }
+                assertTrue(streamed.isNotEmpty(), "the stream was logged")
+                assertFalse(streamed.any { "bytes" in it || "range" in it || "4321" in it }, streamed.joinToString("\n"))
+            }
+        } finally {
             upstream.stop()
         }
     }
