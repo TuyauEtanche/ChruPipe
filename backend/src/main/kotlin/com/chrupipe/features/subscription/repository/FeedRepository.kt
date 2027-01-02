@@ -1,5 +1,6 @@
 package com.chrupipe.features.subscription.repository
 
+import com.chrupipe.util.cleanChannelName
 import com.chrupipe.models.*
 import com.chrupipe.database.readTransaction
 import org.jetbrains.exposed.sql.*
@@ -35,7 +36,7 @@ object FeedRepository {
     private fun rowToVideo(row: ResultRow) = VideoModel(
         id = row[FeedVideosTable.videoId],
         title = row[FeedVideosTable.title],
-        uploader = row[FeedVideosTable.uploader],
+        uploader = cleanChannelName(row[FeedVideosTable.uploader]),
         uploaderUrl = row[FeedVideosTable.uploaderUrl],
         duration = row[FeedVideosTable.duration],
         viewCount = row[FeedVideosTable.viewCount],
