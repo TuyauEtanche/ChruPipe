@@ -80,7 +80,8 @@ internal object MovieService {
     private val log = org.slf4j.LoggerFactory.getLogger("com.chrupipe.Movies")
 
     /** The add-ons a profile uses now, their manifests kept fresh */
-    private fun inUse(profile: Int): List<Addon> = AddonRepository.forProfile(profile).also { refreshOld(it) }
+    private fun inUse(profile: Int): List<Addon> = AddonRepository.forProfile(profile).also { refreshOld(it) } +
+        listOfNotNull(DevTestAddon.addon.takeIf { DevTestAddon.on })
 
     private suspend fun <T : Any> ask(
         addon: Addon, url: String, ttlMs: Long, timeoutMs: Long = addonTimeoutMs, read: (JsonObject) -> T?,

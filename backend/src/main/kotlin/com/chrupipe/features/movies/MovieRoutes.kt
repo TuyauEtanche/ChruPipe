@@ -164,6 +164,23 @@ private fun Route.ownAddonRoutes() {
     delete("/addons/{id}") { call.removeAddon(call.userId) }
 }
 
+/** The test add-on's clip, with the one range a player asks for, so that it can jump */
+private suspend fun ApplicationCall.respondTestClip() {
+    val clip = DevTestAddon.clip
+    val type = ContentType("video", "webm")
+    response.header(HttpHeaders.AcceptRanges, "bytes")
+    val asked = Regex("bytes=(\\d{1,9})-(\\d{0,9})").matchEntire(request.headers[HttpHeaders.Range].orEmpty())
+        ?: return respondBytes(clip, type)
+    val from = asked.groupValues[1].toInt()
+    val to = minOf(asked.groupValues[2].toIntOrNull() ?: Int.MAX_VALUE, clip.size - 1)
+    if (from > to) {
+        response.header(HttpHeaders.ContentRange, "bytes */${clip.size}")
+        return respond(HttpStatusCode.RequestedRangeNotSatisfiable)
+    }
+    response.header(HttpHeaders.ContentRange, "bytes $from-$to/${clip.size}")
+    respondBytes(clip.copyOfRange(from, to + 1), type, HttpStatusCode.PartialContent)
+}
+
 /** What a ticket plays. Outside the sign-in: the ticket is the key (see [PlayTickets]). */
 fun Route.movieFileRoutes() {
     get("/movies/file/{ticket}") {
@@ -171,6 +188,7 @@ fun Route.movieFileRoutes() {
         if (ticket == null) {
             return@get call.refuse(HttpStatusCode.Gone, "Ask to play it again")
         }
+        if (DevTestAddon.on && ticket.source.address == DevTestAddon.CLIP) return@get call.respondTestClip()
         // Our address has no file name, so the type is all a player has to go by
         val type = ContentType.Video.MP4.takeIf { ticket.source.direct }
         call.relayMedia(ticket.source.address, ticket.profile, logBytes = false, unnamedType = type)

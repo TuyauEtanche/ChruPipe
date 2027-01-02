@@ -6,6 +6,11 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.96.1 — 2027-01-01
+
+- Testing only (#328): the development copy has one made-up title with a short
+  clip, for the browser test of Movies & TV. The released app doesn't.
+
 ## 2.96.0 — 2027-01-01
 
 - New side: **Movies & TV** (#328). Turn it on in Settings > Content. Home,

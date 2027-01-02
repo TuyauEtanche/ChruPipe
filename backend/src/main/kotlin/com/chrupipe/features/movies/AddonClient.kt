@@ -82,6 +82,7 @@ internal object AddonClient {
     }
 
     suspend fun fetch(url: String, timeoutMs: Long = addonTimeoutMs): JsonObject {
+        DevTestAddon.answer(url)?.let { return it }
         if (!allowed(url)) throw AddonException(AddonException.Why.PRIVATE)
         val text = try {
             withTimeout(timeoutMs) { read(url) }
