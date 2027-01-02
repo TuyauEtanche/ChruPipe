@@ -9,7 +9,7 @@ import { enabledSides, SIDES, type Side } from './sides'
 import { modeForPath, useModeStore, type AppMode } from './appMode'
 import ShownSides, { applyProfile } from '../pages/settings/ShownSides'
 import History from '../features/video/library/History'
-import { confirmClear, HIDDEN_HISTORY_WARNING } from '../utils/clearHistory'
+import { confirmClear, hiddenHistoryWarning } from '../utils/clearHistory'
 
 const auth = vi.hoisted(() => ({
   offline: false,
@@ -122,19 +122,19 @@ describe('History', () => {
   const vod = { videoId: 'wubby:x.mp4' }
   const asking = (items: { videoId: string }[], on: boolean, usual?: string) => {
     const asked: string[] = []
-    const ok = confirmClear(items, on, usual, message => { asked.push(message); return false })
+    const ok = confirmClear(items, { archive: on, movies: true }, usual, message => { asked.push(message); return false })
     return { ok, asked }
   }
 
   it('Clear All asks first only when it would clear hidden entries', () => {
     expect(asking([video, link], false)).toEqual({ ok: true, asked: [] })
     expect(asking([vod], true)).toEqual({ ok: true, asked: [] })
-    expect(asking([vod], false)).toEqual({ ok: false, asked: [HIDDEN_HISTORY_WARNING] })
+    expect(asking([vod], false)).toEqual({ ok: false, asked: [hiddenHistoryWarning(['archive'])] })
   })
 
   it("Settings' Clear history gives the same warning, and its usual question otherwise", () => {
     const usual = 'Clear all watch history?'
-    expect(asking([vod], false, usual).asked).toEqual([HIDDEN_HISTORY_WARNING])
+    expect(asking([vod], false, usual).asked).toEqual([hiddenHistoryWarning(['archive'])])
     expect(asking([vod], true, usual).asked).toEqual([usual])
     expect(asking([video, link], false, usual).asked).toEqual([usual])
   })

@@ -2,6 +2,9 @@ import { useWatchlist, useRemoveFromWatchlist } from '../../../hooks'
 import { LoadingSpinner, EmptyState } from '../../../components/common'
 import VideoMenuButton from '../../../videoMenu/VideoMenuButton'
 import { rowVideo } from '../../../videoMenu/rowVideo'
+import { useSides } from '../../../mode/useSides'
+import { sidesOn, visibleHistory } from '../../../utils/clearHistory'
+import { isMoviesId } from '../../movies/ids'
 import { useRowFocus } from '../../../videoMenu/useRowFocus'
 import { useNavigate } from 'react-router-dom'
 import { watchPath, thumbnailUrl } from '../../../utils/playback'
@@ -13,7 +16,10 @@ import { useQueryClient } from '@tanstack/react-query'
 import { watchlistApi } from '../../../api/client'
 
 export default function Watchlist() {
-  const { data, isLoading } = useWatchlist()
+  const { data: everything, isLoading } = useWatchlist()
+  const on = sidesOn(useSides())
+  // Movies & TV entries are hidden while that side is off; export and import still cover them
+  const data = visibleHistory(everything, { ...on, archive: true })
   const remove = useRemoveFromWatchlist()
   const qc = useQueryClient()
   const navigate = useNavigate()
@@ -68,7 +74,7 @@ export default function Watchlist() {
           {data.map((item) => (
             <div key={item.id} className="flex items-center gap-3 p-3 bg-neutral-900 rounded-xl hover:bg-neutral-800 transition-colors">
               <img
-                src={thumbnailUrl(item.thumbnailUrl)} alt={item.title}
+                src={thumbnailUrl(item.thumbnailUrl)} alt={item.title} referrerPolicy="no-referrer"
                 className="w-28 aspect-video object-cover rounded-lg bg-neutral-800 shrink-0 cursor-pointer"
                 onClick={() => navigate(watchPath({ id: item.videoId, url: item.url }))}
                 onError={(e) => { (e.target as HTMLImageElement).style.display = 'none' }}
@@ -77,7 +83,7 @@ export default function Watchlist() {
                 <p className="font-medium text-sm line-clamp-2 [overflow-wrap:anywhere]">{item.title}</p>
                 <p className="text-xs text-neutral-400 mt-1">{item.uploader}</p>
               </div>
-              <VideoMenuButton video={rowVideo(item)} noHide />
+              {!isMoviesId(item.videoId) && <VideoMenuButton video={rowVideo(item)} noHide />}
               <button onClick={() => remove.mutate(item.id)} aria-label={`Remove ${item.title} from Watch later`} title="Remove from Watch later"
                 className="p-2 hover:bg-neutral-700 rounded-lg text-neutral-400 hover:text-primary transition-colors shrink-0">
                 <Trash2 size={16} />

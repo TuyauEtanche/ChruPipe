@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { apiErrorMessage, profileApi } from '../../api/client'
 import { useAuth } from '../../components/auth/AuthGate'
 import SettingsCard from '../../components/settings/ui/SettingsCard'
@@ -25,6 +25,8 @@ export default function ShownSides() {
   const queryClient = useQueryClient()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // Movies & TV is offered once the server has an add-on, or lets people add their own
+  const offered = useQuery({ queryKey: ['profile-sides'], queryFn: profileApi.sides }).data
 
   const toggle = async (id: string, on: boolean) => {
     setBusy(true)
@@ -53,6 +55,7 @@ export default function ShownSides() {
           )
         }
         const on = user.enabledSides?.includes(side.id) ?? false
+        if (side.id === 'movies' && !on && !offered?.includes('movies')) return null
         return (
           <ToggleRow
             key={side.id}

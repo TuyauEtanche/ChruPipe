@@ -1,9 +1,9 @@
 /** The settings categories, in order, and where an address under /settings leads */
-import { Info, Lock, MonitorSpeaker, Music, Palette, PlayCircle, SkipForward, User, Filter, type LucideIcon } from 'lucide-react'
+import { Clapperboard, Info, Lock, MonitorSpeaker, Music, Palette, PlayCircle, SkipForward, User, Filter, type LucideIcon } from 'lucide-react'
 
 export type CategoryId =
   | 'account' | 'appearance' | 'playback' | 'music' | 'content'
-  | 'sponsorblock' | 'remote' | 'privacy' | 'about'
+  | 'movies' | 'sponsorblock' | 'remote' | 'privacy' | 'about'
 
 export interface Category {
   id: CategoryId
@@ -21,11 +21,16 @@ export const CATEGORIES: Category[] = [
   { id: 'playback', name: 'Video playback', icon: PlayCircle, note: DEVICE },
   { id: 'music', name: 'Music & podcasts', icon: Music, note: DEVICE },
   { id: 'content', name: 'Content', icon: Filter, note: 'Which sides show at the top, hidden channels and hidden videos follow your profile; hiding Shorts and members-only videos is saved on this device.' },
+  { id: 'movies', name: 'Movies & TV', icon: Clapperboard, note: 'Add-ons.' },
   { id: 'sponsorblock', name: 'SponsorBlock', icon: SkipForward, note: DEVICE },
   { id: 'remote', name: 'Remote playback', icon: MonitorSpeaker, note: DEVICE },
   { id: 'privacy', name: 'Privacy & data', icon: Lock, note: 'History and backups follow your profile; recent searches stay on this device.' },
   { id: 'about', name: 'About', icon: Info },
 ]
+
+/** The categories this profile has: Movies & TV needs the side, except for the admin, who looks after everyone's add-ons */
+export const categoriesFor = (moviesOn: boolean, isAdmin: boolean) =>
+  CATEGORIES.filter(c => c.id !== 'movies' || moviesOn || isAdmin)
 
 export const categoryPath = (id: CategoryId) => `/settings/${id}`
 

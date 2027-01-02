@@ -13,7 +13,7 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { SIDES, type Side } from './sides'
 
-export type AppMode = 'videos' | 'music' | 'archive'
+export type AppMode = 'videos' | 'music' | 'archive' | 'movies'
 
 const perSide = (value: (side: Side) => string) =>
   Object.fromEntries(SIDES.map(side => [side.id, value(side)])) as Record<AppMode, string>

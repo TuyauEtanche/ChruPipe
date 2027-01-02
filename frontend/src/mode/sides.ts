@@ -3,7 +3,7 @@
  * Music are always there; an optional side is one a profile turns on in
  * Settings > Content. The server keeps its own list of the optional ids.
  */
-import { Archive, Home, Library, MonitorPlay, Music, Plus, Search, SquarePlay, Users, type LucideIcon } from 'lucide-react'
+import { Archive, Clapperboard, Home, Library, MonitorPlay, Music, Plus, Search, SquarePlay, Users, type LucideIcon } from 'lucide-react'
 import type { UserModel } from '../types'
 import { MUSIC_TAB_PATHS, musicTabFor } from '../features/music/tabs'
 import type { AppMode } from './appMode'
@@ -58,6 +58,12 @@ const ARCHIVE_TABS: Tab[] = [
   },
 ]
 
+const MOVIES_TABS: Tab[] = [
+  { id: 'home', label: 'Home', icon: Home, path: '/movies', lit: p => p === '/movies' || under('/movies/title')(p) },
+  { id: 'search', label: 'Search', icon: Search, path: '/movies/search', lit: under('/movies/search') },
+  { id: 'library', label: 'Library', icon: Library, path: '/movies/library', lit: under('/movies/library') },
+]
+
 export interface Side {
   id: AppMode
   /** Short name, in the switch and in Settings */
@@ -87,6 +93,11 @@ export const SIDES: Side[] = [
     id: 'archive', label: 'Archive', name: 'StaveCast Archive', icon: Archive, home: '/archive', basePath: '/archive',
     optional: true, description: 'Recordings of past streams, kept by streamer archives', tabs: ARCHIVE_TABS,
     search: q => `/archive/search?q=${encodeURIComponent(q)}`,
+  },
+  {
+    id: 'movies', label: 'Movies & TV', name: 'StaveCast Movies & TV', icon: Clapperboard, home: '/movies', basePath: '/movies',
+    optional: true, description: 'Films and shows from add-ons', tabs: MOVIES_TABS,
+    search: q => `/movies/search?q=${encodeURIComponent(q)}`,
   },
 ]
 

@@ -36,6 +36,12 @@ describe('category list', () => {
     for (const name of NAMES) expect(html).toContain(`>${name}<`)
     expect(html).not.toContain('href="/settings/server"')
   })
+
+  it('has Movies & TV only for the admin while the side is off', () => {
+    expect(render('/settings')).not.toContain('href="/settings/movies"')
+    auth.isAdmin = true
+    expect(render('/settings')).toContain('href="/settings/movies"')
+  })
 })
 
 describe('each category page', () => {
@@ -44,6 +50,7 @@ describe('each category page', () => {
     appearance: ['>Theme'],
     playback: ['Autoplay', 'Background audio', 'Preferred quality', 'Default playback speed', 'Show subtitles by default', 'Subtitle languages', 'Audio languages'],
     music: ['Music: skip talking parts', 'Song download quality'],
+    movies: ['For everyone', 'Add add-on'],
     content: ['Hide YouTube Shorts', 'Hide members-only videos', 'Hidden from Popular'],
     sponsorblock: ['Enable SponsorBlock'],
     remote: ['Use remote playback on this device'],

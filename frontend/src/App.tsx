@@ -78,6 +78,10 @@ import OfflineListPage from './pages/OfflineListPage'
 import OfflineBanner from './offline/OfflineBanner'
 import { ModeSync } from './mode/ModeSwitch'
 import SideRoute     from './mode/SideRoute'
+import MoviesHome    from './features/movies/MoviesHome'
+import MoviesSearch  from './features/movies/MoviesSearch'
+import MoviesLibrary from './features/movies/MoviesLibrary'
+import TitlePage     from './features/movies/TitlePage'
 import VideoMenu     from './videoMenu/VideoMenu'
 import Snackbar      from './components/ui/Snackbar'
 import AppTwoDevicesBar from './components/layout/AppTwoDevicesBar'
@@ -156,6 +160,12 @@ export default function App() {
                   <Route path="/music/playlist/:id" element={<MusicPlaylist />} />
                   <Route path="/music/artist/:id"   element={<MusicArtist />}   />
                   <Route path="/music/podcast/:id"  element={<MusicPodcastShow />} />
+                </Route>
+                <Route element={<SideRoute side="movies" />}>
+                  <Route path="/movies"          element={<MoviesHome />}    />
+                  <Route path="/movies/search"   element={<MoviesSearch />}  />
+                  <Route path="/movies/library"  element={<MoviesLibrary />} />
+                  <Route path="/movies/title/:type/:id" element={<TitlePage />} />
                 </Route>
                 <Route element={<SideRoute side="archive" />}>
                   <Route path="/archive"        element={<ArchiveHome />}   />

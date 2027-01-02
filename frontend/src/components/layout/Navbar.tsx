@@ -106,6 +106,11 @@ export default function Navbar({ onToggleSidebar, menuOpen = false }: NavbarProp
           <SideSearchBox home="/music" homeLabel="Music home" label="Search music" placeholder="What do you want to listen to?"
             search={q => q ? `/music/search?q=${encodeURIComponent(q)}&type=songs` : '/music/search'} />
         )}
+        {mode === 'movies' && (
+          <SideSearchBox home="/movies" homeLabel="Movies & TV home" label="Search films and shows" placeholder="Search films and shows"
+            current={pathname === '/movies/search' ? searchParams.get('q') ?? '' : ''}
+            search={q => q ? `/movies/search?q=${encodeURIComponent(q)}` : '/movies/search'} />
+        )}
         {mode === 'archive' && (
           <SideSearchBox home="/archive" homeLabel="Archive home" label="Search VODs" placeholder="Search VODs"
             current={pathname === '/archive/search' ? searchParams.get('q') ?? '' : ''}

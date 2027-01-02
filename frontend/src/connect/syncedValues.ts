@@ -14,6 +14,7 @@ const oneOf = <T extends string>(...allowed: T[]) => (value: unknown): value is 
 
 export const SYNCED = {
   'playback.together': oneOf('one', 'both'),
+  'movies.history': oneOf('on', 'off'),
 }
 
 export type SyncedName = keyof typeof SYNCED

@@ -1,12 +1,15 @@
 import type { StreamModel, StreamUrl, SubtitleTrack } from '../types'
 import { useAppStore } from '../store/useAppStore'
 import { ORIGINAL, pickByLanguage } from './languages'
+import { isMoviesId, moviesPathOf } from '../features/movies/ids'
 
 /** The address a video's stream is asked for by, and cached under */
 export const contentUrlOf = (videoId: string, url?: string) => url || `https://www.youtube.com/watch?v=${videoId}`
 
 /** Build the watch page path for any service. */
 export function watchPath(video: { id: string; url?: string; service?: string }): string {
+  // Movies & TV: the title's page, which resumes
+  if (isMoviesId(video.id)) return moviesPathOf(video.id)
   // Archive VODs: id is "<source>:<key>" and the key has slashes ("dec_2026/14_….mp4")
   if (video.service === 'archive' && video.id.includes(':')) {
     const colon = video.id.indexOf(':')

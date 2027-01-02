@@ -18,7 +18,9 @@ export default function ModeSwitch() {
   const names = sides.map((side, i) => (i === 0 ? side.label : side.label.toLowerCase()))
   const groupName = `${names.slice(0, -1).join(', ')} or ${names[names.length - 1]}`
 
-  const compact = sides.length > 3
+  // "Movies & TV" is too long for equal names on a phone
+  const long = sides.some(side => side.id === 'movies')
+  const compact = long || sides.length > 3
 
   const choose = (mode: AppMode) => {
     if (mode === current) return
@@ -28,8 +30,8 @@ export default function ModeSwitch() {
   }
 
   return (
-    // Up to three sides: every name shows, at equal widths. More: only the side
-    // you are on keeps its name, the others are an icon.
+    // Up to three sides: every name shows, at equal widths. More, or with Movies &
+    // TV: on phones only the side you are on keeps its name, the others are an icon.
     <div role="group" aria-label={groupName}
       className={clsx('shrink-0 items-center rounded-full bg-neutral-800 p-0.5', compact ? 'flex' : 'inline-grid auto-cols-fr grid-flow-col')}>
       {sides.map(({ id: mode, label, icon: Icon }) => {
@@ -40,10 +42,13 @@ export default function ModeSwitch() {
               'flex min-h-11 items-center justify-center gap-1.5 rounded-full text-sm font-semibold transition-colors md:min-h-0 md:py-1.5',
               active ? 'bg-red-600 text-white' : 'text-neutral-400 hover:text-primary',
               compact && !active ? 'min-w-11 md:px-2' : 'px-2.5 md:px-3',
+              // With Movies & TV, computers have the room for every name
+              long && !active && 'md:min-w-0 md:px-3',
             )}>
             {/* Narrow phones have no room for both: the name wins */}
-            <Icon size={16} aria-hidden="true" className={compact ? undefined : 'hidden min-[360px]:block'} />
-            {(!compact || active) && label}
+            <Icon size={16} aria-hidden="true"
+              className={compact && !(long && active) ? undefined : 'hidden min-[360px]:block'} />
+            {(!compact || active) ? label : long && <span className="hidden md:inline">{label}</span>}
           </button>
         )
       })}
