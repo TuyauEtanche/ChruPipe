@@ -3,6 +3,7 @@
 export const ADMIN_TABS = [
   { id: 'profiles', name: 'Profiles' },
   { id: 'server', name: 'Server' },
+  { id: 'status', name: 'Status' },
   { id: 'movies', name: 'Movies & TV' },
 ] as const
 

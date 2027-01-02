@@ -1,5 +1,6 @@
 package com.chrupipe.features.archive.hls
 
+import com.chrupipe.features.status.Work
 import com.chrupipe.util.resolveDataDir
 import kotlinx.coroutines.*
 import kotlinx.coroutines.future.await
@@ -243,6 +244,7 @@ class ArchiveHls(
                     "-map", "0:v:0", "-map", "0:a:0?", "-c", "copy", "-copypriorss:a", "0", "-muxdelay", "0", "-muxpreload", "0",
                     "-f", "mpegts", tmp.absolutePath,
                 ).redirectErrorStream(true).redirectOutput(err).start()
+                Work.started()
                 try {
                     val finished = withTimeoutOrNull(SEGMENT_TIMEOUT_MS) { process.onExit().await() }
                     when {
@@ -252,6 +254,7 @@ class ArchiveHls(
                         else -> null
                     }
                 } finally {
+                    Work.ended()
                     if (process.isAlive) { process.destroyForcibly(); process.waitFor(5, TimeUnit.SECONDS) }
                     ffmpegMs += (System.nanoTime() - runStart) / 1_000_000
                 }
@@ -297,10 +300,12 @@ class ArchiveHls(
                     "-ss", fmt(atSec + EDGE), "-i", "${localBase?.invoke() ?: local.baseUrl()}/vod/$fileId",
                     "-map", "0:v:0", "-frames:v", "1", "-vf", "scale=640:-2", "-q:v", "3", "-f", "image2", out.absolutePath,
                 ).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start()
+                Work.started()
                 try {
                     val finished = withTimeoutOrNull(FRAME_TIMEOUT_MS) { process.onExit().await() }
                     if (finished != null && process.exitValue() == 0 && out.length() > 0) out.readBytes() else null
                 } finally {
+                    Work.ended()
                     if (process.isAlive) { process.destroyForcibly(); process.waitFor(5, TimeUnit.SECONDS) }
                 }
             }

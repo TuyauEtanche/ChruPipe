@@ -1,5 +1,6 @@
 package com.chrupipe.features.movies
 
+import com.chrupipe.features.status.Playing
 import com.chrupipe.json
 import com.chrupipe.ownerAndKid
 import com.chrupipe.postJson
@@ -34,11 +35,13 @@ class DevTestAddonTest {
             assertEquals("direct", found.single().jsonObject["kind"]!!.jsonPrimitive.content)
             val ticket = owner.postJson("/movies/play", """{"type":"movie","videoId":"${DevTestAddon.TITLE}"}""")
                 .json().jsonObject["ticket"]!!.jsonPrimitive.content
+            Playing.clear()
             val part = owner.get("/movies/file/$ticket") { header(HttpHeaders.Range, "bytes=10-19") }
             assertEquals(HttpStatusCode.PartialContent, part.status)
             assertEquals("bytes 10-19/${DevTestAddon.clip.size}", part.headers[HttpHeaders.ContentRange])
             assertEquals(DevTestAddon.clip.copyOfRange(10, 20).toList(), part.readBytes().toList())
             assertEquals(DevTestAddon.clip.size, owner.get("/movies/file/$ticket").readBytes().size)
+            assertEquals(1, Playing.others(-1))
             assertEquals(0, owner.get("/admin/movies/addons").json().jsonArray.size)
             assertEquals(0, owner.get("/movies/addons").json().jsonObject["server"]!!.jsonArray.size)
         }

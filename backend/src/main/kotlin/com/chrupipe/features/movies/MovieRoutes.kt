@@ -1,5 +1,6 @@
 package com.chrupipe.features.movies
 
+import com.chrupipe.features.status.Playing
 import com.chrupipe.routes.relayMedia
 import com.chrupipe.routes.userId
 import io.ktor.http.*
@@ -188,7 +189,10 @@ fun Route.movieFileRoutes() {
         if (ticket == null) {
             return@get call.refuse(HttpStatusCode.Gone, "Ask to play it again")
         }
-        if (DevTestAddon.on && ticket.source.address == DevTestAddon.CLIP) return@get call.respondTestClip()
+        if (DevTestAddon.on && ticket.source.address == DevTestAddon.CLIP) {
+            Playing.note(ticket.profile)
+            return@get call.respondTestClip()
+        }
         // Our address has no file name, so the type is all a player has to go by
         val type = ContentType.Video.MP4.takeIf { ticket.source.direct }
         call.relayMedia(ticket.source.address, ticket.profile, logBytes = false, unnamedType = type)

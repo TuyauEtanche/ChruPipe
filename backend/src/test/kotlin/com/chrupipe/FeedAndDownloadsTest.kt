@@ -1,5 +1,6 @@
 package com.chrupipe
 
+import com.chrupipe.features.status.Playing
 import com.chrupipe.features.download.DownloadRepository
 import com.chrupipe.features.subscription.repository.FeedRepository
 import com.chrupipe.database.repositories.UserRepository
@@ -108,13 +109,17 @@ class FeedAndDownloadsTest {
         val id = DownloadRepository.create(me.myId(), "v", "T", "U", "", file.absolutePath, "720p", false, null, null, null, null)
 
         // Not finished yet
+        Playing.clear()
         assertEquals(HttpStatusCode.NotFound, me.get("/downloads/$id/play").status)
+        assertEquals(0, Playing.others(-1))
         DownloadRepository.markCompleted(id, content.size.toLong())
 
         val whole = me.get("/downloads/$id/play")
         assertEquals(HttpStatusCode.OK, whole.status)
         assertEquals("video/webm", whole.contentType()?.withoutParameters()?.toString())
         assertContentEquals(content, whole.body<ByteArray>())
+        assertEquals(1, Playing.others(-1), "counted as playing on the status page")
+        assertEquals(0, Playing.others(me.myId()))
 
         val part = me.get("/downloads/$id/play") { header(HttpHeaders.Range, "bytes=100-199") }
         assertEquals(HttpStatusCode.PartialContent, part.status)

@@ -1,5 +1,6 @@
 package com.chrupipe.features.movies
 
+import com.chrupipe.features.status.Playing
 import com.chrupipe.MediaUpstream
 import com.chrupipe.json
 import com.chrupipe.myId
@@ -69,6 +70,7 @@ class PlayTest {
                     assertEquals("HD", answer["label"]!!.jsonPrimitive.content)
                     val ticket = answer["ticket"]!!.jsonPrimitive.content
                     val me = owner.myId()
+                    Playing.clear()
                     repeat(3) {
                         val part = file(ticket, "bytes=100-199")
                         assertEquals(HttpStatusCode.PartialContent, part.status)
@@ -77,6 +79,9 @@ class PlayTest {
                         assertContentEquals(ByteArray(100) { ((it + 100) % 251).toByte() }, part.readBytes())
                         assertEquals(0, ProxyStreamLimiter.inUse(me))
                     }
+                    // The ticket's profile is the one playing
+                    assertEquals(1, Playing.others(-1))
+                    assertEquals(0, Playing.others(me))
                     assertFalse(upstream.headerNames.any { "cookie" in it || "x-requested-with" in it })
                     assertEquals(listOf<String?>(null, null, null), upstream.referers.toList())
                 }

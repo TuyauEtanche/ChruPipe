@@ -1,5 +1,7 @@
 package com.chrupipe.features.download
 
+import com.chrupipe.features.status.Work
+import com.chrupipe.features.status.countedAsPlaying
 import com.chrupipe.models.StreamModel
 import com.chrupipe.routes.user
 import com.chrupipe.routes.userId
@@ -72,7 +74,7 @@ internal var downloadUrlGuard: (String, DownloadSafety.Target) -> Boolean = Down
 
 /** Puts the downloaded tracks into one file (FFmpeg). Tests replace it. */
 internal var muxRunner: suspend (downloadId: Int, video: File, audio: File?, subtitle: File?, subtitleLanguage: String?, output: File, forPhone: Boolean) -> Unit =
-    { id, v, a, s, lang, out, phone -> muxLocalTracks(id, v, a, s, lang, out, phone) }
+    { id, v, a, s, lang, out, phone -> Work.preparing { muxLocalTracks(id, v, a, s, lang, out, phone) } }
 
 private const val MAX_REDIRECTS = 5
 
@@ -147,6 +149,9 @@ private fun contentRangeStart(header: String?): Long? =
     header?.let { Regex("^bytes (\\d+)-\\d+/(\\d+|\\*)$").find(it.trim())?.groupValues?.get(1)?.toLongOrNull() }
 
 private val downloadJobs = ConcurrentHashMap<Int, Job>()
+/** For the status page: how many downloads are being saved now */
+internal fun runningDownloads(): Int = downloadJobs.values.count { !it.isCompleted }
+
 private const val DOWNLOAD_BUFFER_SIZE = 64 * 1024
 private const val PROGRESS_UPDATE_INTERVAL_MS = 500L
 private const val PROGRESS_UPDATE_BYTES = 1024L * 1024L
@@ -866,7 +871,7 @@ fun Route.downloadRoutes() {
             get {
                 val file = completedDownloadFile(call.userId, call.parameters["id"])
                     ?: return@get call.respond(HttpStatusCode.NotFound, "Download not found or not finished")
-                call.respond(LocalFileContent(file, contentType = playbackContentType(file)))
+                call.respond(LocalFileContent(file, contentType = playbackContentType(file)).countedAsPlaying(call.userId))
             }
         }
 
@@ -881,7 +886,7 @@ fun Route.downloadRoutes() {
                 return@get call.respond(HttpStatusCode.NotFound)
             }
             val vtt = subtitleCacheFile(id)
-            if (!vtt.exists() && !extractSubtitles(file, vtt)) {
+            if (!vtt.exists() && !Work.preparing { extractSubtitles(file, vtt) }) {
                 return@get call.respond(HttpStatusCode.NotFound, "No subtitle track in file")
             }
             call.respond(LocalFileContent(vtt, contentType = ContentType.parse("text/vtt; charset=utf-8")))

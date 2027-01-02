@@ -1,5 +1,6 @@
 package com.chrupipe.routes
 
+import com.chrupipe.features.status.Playing
 import com.chrupipe.services.youtube.VideoLookup
 import io.ktor.client.*
 import io.ktor.client.engine.okhttp.*
@@ -532,6 +533,8 @@ internal suspend fun ApplicationCall.relayMedia(
             // slot goes back now, before the answer exists; otherwise it would be released only after the browser saw the end.
             if (upstream.contentLength() == 0L || upstream.status.value == 204 || upstream.status.value == 304) slot.release()
 
+            // An error's body is not sound or picture
+            val playing = upstream.status.isSuccess()
             committed = true
             call.respond(object : OutgoingContent.WriteChannelContent() {
                 override val status: HttpStatusCode? = upstream.status
@@ -581,6 +584,7 @@ internal suspend fun ApplicationCall.relayMedia(
                                 // With a declared length the engine ends the response when the last byte is written, which can be
                                 // before this function returns: give the slot back before that last write, not after it
                                 if (declared != null && sent >= declared) slot.release()
+                                if (playing) Playing.note(userId)
                                 channel.writeFully(buffer, 0, read)
                                 channel.flush()
                             }
@@ -602,6 +606,7 @@ internal suspend fun ApplicationCall.relayMedia(
                                 ) { bytes ->
                                     sent += bytes.size
                                     if (declared != null && sent >= declared) slot.release()   // before the last write, as in forward
+                                    if (playing) Playing.note(userId)
                                     channel.writeFully(bytes, 0, bytes.size)
                                     channel.flush()
                                 }
