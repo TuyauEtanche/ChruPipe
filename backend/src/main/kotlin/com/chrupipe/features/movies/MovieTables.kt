@@ -21,5 +21,7 @@ object MovieAddonsTable : Table("movie_addons") {
     val addedAt = long("added_at")
     /** When it last answered */
     val checkedAt = long("checked_at")
+    /** When its manifest was last read */
+    val manifestAt = long("manifest_at").default(0)
     override val primaryKey = PrimaryKey(id)
 }

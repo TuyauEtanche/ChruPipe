@@ -2,6 +2,7 @@ package com.chrupipe.routes
 
 import com.chrupipe.database.repositories.UserRepository
 import com.chrupipe.models.SideToggleRequest
+import com.chrupipe.features.movies.AddonRepository
 import com.chrupipe.util.Sides
 import io.ktor.http.*
 import io.ktor.server.application.*
@@ -11,6 +12,11 @@ import io.ktor.server.routing.*
 
 /** Each profile's own choice of optional sides (inside [authenticated]) */
 fun Route.profileSideRoutes() {
+    // The optional sides this server can offer now: Movies & TV needs an add-on, or people allowed to add their own
+    get("/profile/sides") {
+        val movies = AddonRepository.settings().personalAllowed || AddonRepository.all(null).any { it.enabled }
+        call.respond(Sides.OPTIONAL.filter { it != Sides.MOVIES || movies })
+    }
     put("/profile/sides/{id}") {
         val side = call.parameters["id"]
         if (side == null || side !in Sides.OPTIONAL) {

@@ -1,13 +1,19 @@
 package com.chrupipe.features.movies
 
 import com.chrupipe.routes.proxyUrlGuard
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonObject
 import java.security.SecureRandom
 import java.util.Base64
+import java.util.concurrent.ConcurrentHashMap
 
 /** The films and shows of the enabled add-ons. Each add-on is asked on its own: a broken one leaves its part out. */
 internal object MovieService {
@@ -46,6 +52,36 @@ internal object MovieService {
 
     fun forget(addon: Addon) = cache.forget(addon.cacheName)
 
+    const val MANIFEST_MS = 24 * 60 * 60_000L
+    private const val MANIFEST_RETRY_MS = 60 * 60_000L
+    private val refreshes = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val tried = ConcurrentHashMap<String, Long>()
+
+    /** Reads again, in the background, the manifests older than a day of add-ons in use. A failed one stays as it is. */
+    private fun refreshOld(addons: List<Addon>, now: Long = System.currentTimeMillis()) {
+        for (addon in addons) {
+            if (now - addon.manifestAt < MANIFEST_MS) continue
+            val last = tried[addon.cacheName]
+            if (last != null && now - last < MANIFEST_RETRY_MS) continue
+            tried[addon.cacheName] = now
+            refreshes.launch {
+                try {
+                    val answer = AddonClient.fetch(addon.address)
+                    AddonManifest.parse(answer, Secret(addon.address))?.let { AddonRepository.refreshed(addon, it) }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    log.info("an add-on's manifest wasn't read: add-on {}, {}", addon.id, e.javaClass.simpleName)
+                }
+            }
+        }
+    }
+
+    private val log = org.slf4j.LoggerFactory.getLogger("com.chrupipe.Movies")
+
+    /** The add-ons a profile uses now, their manifests kept fresh */
+    private fun inUse(profile: Int): List<Addon> = AddonRepository.forProfile(profile).also { refreshOld(it) }
+
     private suspend fun <T : Any> ask(
         addon: Addon, url: String, ttlMs: Long, timeoutMs: Long = addonTimeoutMs, read: (JsonObject) -> T?,
     ): T? =
@@ -59,14 +95,14 @@ internal object MovieService {
     /** The free films and shows first, then the lists the admin put on Home */
     fun rows(profile: Int): List<MovieRow> =
         FreeTitles.Row.entries.map { MovieRow(FREE, "StaveCast", it.type, it.id, it.title) } +
-            AddonRepository.forProfile(profile).flatMap { addon ->
-                addon.manifest.lists.filter { it.home && ListRef(it.type, it.id) in addon.homeLists }
+            inUse(profile).flatMap { addon ->
+                addon.lists.filter { it.home && ListRef(it.type, it.id) in addon.homeLists }
                     .map { MovieRow(addon.id, addon.name, it.type, it.id, it.name) }
             }
 
     /** A row of free titles, with the add-ons' pictures for those that arrive in time */
     private suspend fun freeTitles(profile: Int, row: FreeTitles.Row): MovieTitles = coroutineScope {
-        val addons = AddonRepository.forProfile(profile)
+        val addons = inUse(profile)
         val server = addons.filter { it.profileId == null }
         // Own add-ons only where the server's have nothing: thirty titles would crowd out their kept answers
         fun asked(title: FreeTitles.Title) =
@@ -110,8 +146,8 @@ internal object MovieService {
             val row = FreeTitles.Row.entries.firstOrNull { it.type == type && it.id == listId } ?: return ListAnswer.NoSuchList
             return ListAnswer.Titles(if (skip > 0) MovieTitles(emptyList()) else freeTitles(profile, row))
         }
-        val addon = AddonRepository.forProfile(profile).firstOrNull { it.id == addonId } ?: return ListAnswer.NoSuchList
-        val list = addon.manifest.lists.firstOrNull { it.home && it.type == type && it.id == listId && ListRef(type, listId) in addon.homeLists }
+        val addon = inUse(profile).firstOrNull { it.id == addonId } ?: return ListAnswer.NoSuchList
+        val list = addon.lists.firstOrNull { it.home && it.type == type && it.id == listId && ListRef(type, listId) in addon.homeLists }
             ?: return ListAnswer.NoSuchList
         if (skip > 0 && !list.skip) return ListAnswer.Titles(MovieTitles(emptyList()))
         val page = page(addon, list, if (skip > 0) mapOf("skip" to skip.toString()) else emptyMap())
@@ -131,8 +167,8 @@ internal object MovieService {
     }
 
     suspend fun search(profile: Int, words: String): MovieTitles = coroutineScope {
-        val asked = AddonRepository.forProfile(profile).flatMap { addon ->
-            addon.manifest.lists.filter { it.search }.map { list -> addon to list }
+        val asked = inUse(profile).flatMap { addon ->
+            addon.lists.filter { it.search }.map { list -> addon to list }
         }
         val pages = asked.map { (addon, list) -> async { page(addon, list, mapOf("search" to words)) } }.awaitAll()
         val fromAddons = pages.filterNotNull().flatMap { it.titles }.distinctBy { it.type to it.id }
@@ -146,7 +182,7 @@ internal object MovieService {
 
     /** What the add-ons say, or for a free title the list's own title and year when none answers */
     suspend fun details(profile: Int, type: String, id: String): MovieDetails? {
-        val known = fromAddons(AddonRepository.forProfile(profile), type, id)
+        val known = fromAddons(inUse(profile), type, id)
         val title = FreeTitles.find(type, id) ?: return known
         val note = FreeNote(title.why, title.link)
         return known?.copy(free = note) ?: MovieDetails(
@@ -159,7 +195,8 @@ internal object MovieService {
 
     /** From the first add-on, in order, that knows the title */
     private suspend fun fromAddons(addons: List<Addon>, type: String, id: String): MovieDetails? = coroutineScope {
-        addons.filter { it.manifest.offers("meta", type, id) }.map { addon ->
+        val free = FreeTitles.find(type, id) != null
+        addons.filter { (free || !it.freeDetailsOnly) && it.manifest.offers("meta", type, id) }.map { addon ->
             async {
                 val secret = Secret(addon.address)
                 ask(addon, AddonAddress.resource(addon.address, "meta", type, id), DETAILS_MS) { json ->
@@ -232,7 +269,7 @@ internal object MovieService {
         return MovieSources(
             sources = found.choices.map {
                 val source = it.source
-                MovieSource(it.id, source.label, if (source.direct) "direct" else "convert", source.size, it.other, source.subtitles.isNotEmpty())
+                MovieSource(it.id, source.label, if (source.direct) "direct" else "convert", source.size, it.other, source.subtitles.isNotEmpty(), it.addon.id)
             },
             links = found.links,
             videos = found.videos,
@@ -242,7 +279,7 @@ internal object MovieService {
 
     suspend fun find(profile: Int, type: String, videoId: String): Found = coroutineScope {
         val free = FreeTitles.playable(type, videoId) != null
-        val addons = AddonRepository.forProfile(profile)
+        val addons = inUse(profile)
         val wanted = async { expected(addons, type, videoId) }
         val answers = addons
             .filter { (free || !it.freeOnly) && it.manifest.offers("stream", type, videoId) }.map { addon ->

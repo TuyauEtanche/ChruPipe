@@ -6,6 +6,14 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.95.0 — 2027-01-01
+
+- Server groundwork for Movies & TV (#328), still nothing to see: an add-on for
+  the Internet Archive's free titles and one for their details come with
+  StaveCast (asked about free titles only: when one is opened, and Cinemeta also
+  for the pictures of the free rows on Home; each can be switched off or removed), a profile can keep no history for this side or clear it alone,
+  and an add-on can be looked at before it is added.
+
 ## 2.94.0 — 2027-01-01
 
 - Server groundwork for playing a film (#328): a short-lived ticket streams one

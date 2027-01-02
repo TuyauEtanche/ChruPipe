@@ -13,8 +13,12 @@ class SyncedKey(val name: String, val maxLength: Int, val isValid: (JsonElement)
 object SyncedKeys {
     private val keys = ConcurrentHashMap<String, SyncedKey>()
 
+    /** "off": nothing watched in Movies & TV is written to History (#328) */
+    const val MOVIES_HISTORY = "movies.history"
+
     init {
         add(SyncedKey("playback.together", 8) { it is JsonPrimitive && it.isString && it.content in setOf("one", "both") })
+        add(SyncedKey(MOVIES_HISTORY, 8) { it is JsonPrimitive && it.isString && it.content in setOf("on", "off") })
     }
 
     operator fun get(name: String): SyncedKey? = keys[name]

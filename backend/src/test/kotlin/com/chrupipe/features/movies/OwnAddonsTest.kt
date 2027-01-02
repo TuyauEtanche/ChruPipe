@@ -122,6 +122,27 @@ class OwnAddonsTest {
     }
 
     @Test
+    fun `a preview says what an add-on is and saves nothing, and a source names its add-on`() = reachingFakeAddons {
+        addon().use { addon ->
+            withApi {
+                val (_, kid) = ownerAndKid()
+                kid.enableMovies()
+                val preview = kid.post("/movies/addons") {
+                    contentType(ContentType.Application.Json)
+                    setBody(buildJsonObject { put("address", addon.address); put("preview", true) }.toString())
+                }
+                assertEquals(HttpStatusCode.OK, preview.status, preview.bodyAsText())
+                assertEquals("Test add-on", preview.json().jsonObject["name"]!!.jsonPrimitive.content)
+                assertFalse("127.0.0.1" in preview.bodyAsText() || KEY in preview.bodyAsText())
+                assertEquals(0, kid.get("/movies/addons").json().jsonObject["own"]!!.jsonArray.size)
+
+                val id = kid.addedOwn(addon)
+                assertEquals(id, kid.sources(GENERAL)[0].jsonObject["addon"]!!.jsonPrimitive.int)
+            }
+        }
+    }
+
+    @Test
     fun `a name that leads into the home network is answered like one that doesn't answer`() = withApi {
         val (_, kid) = ownerAndKid()
         kid.enableMovies()
