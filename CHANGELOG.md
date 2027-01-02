@@ -6,6 +6,16 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.96.0 — 2027-01-01
+
+- New side: **Movies & TV** (#328). Turn it on in Settings > Content. Home,
+  Search and Library, a page for each film and show with its versions and
+  episodes, playback that resumes where you stopped, My list, and add-ons under
+  Settings > Movies & TV.
+- Settings > Privacy can keep no Movies & TV history, or clear it alone.
+- With Movies & TV on, the switch at the top shows icons on phones, with the name
+  of the side you are on.
+
 ## 2.95.0 — 2027-01-01
 
 - Server groundwork for Movies & TV (#328), still nothing to see: an add-on for

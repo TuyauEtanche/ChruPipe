@@ -58,11 +58,12 @@ object HistoryRepository {
     }
 
     /**
-     * History doesn't store where a video is from, so the id tells: an Archive
-     * one is "<source>:<key>". A web link (another site) is not, and everything
+     * History doesn't store where a video is from, so the id tells: a Movies & TV
+     * one starts with "movies:", an Archive one is "<source>:<key>". A web link (another site) is not, and everything
      * else is a YouTube id. The same rule as the app's rowVideo.
      */
     private fun serviceOf(videoId: String): String {
+        if (videoId.startsWith("movies:")) return "movies"
         val link = videoId.startsWith("http://", ignoreCase = true) || videoId.startsWith("https://", ignoreCase = true)
         return if (!link && ':' in videoId) "archive" else "youtube"
     }

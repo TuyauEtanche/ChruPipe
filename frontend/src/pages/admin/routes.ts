@@ -3,6 +3,7 @@
 export const ADMIN_TABS = [
   { id: 'profiles', name: 'Profiles' },
   { id: 'server', name: 'Server' },
+  { id: 'movies', name: 'Movies & TV' },
 ] as const
 
 export type AdminTab = typeof ADMIN_TABS[number]['id']

@@ -19,8 +19,9 @@ import LibraryPanel from '../../features/music/desktop/LibraryPanel'
 import VideoPanel from '../../features/video/library/VideoPanel'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
 import ArchivePanel from '../../features/archive/ArchivePanel'
+import MoviesPanel from '../../features/movies/MoviesPanel'
 
-const PANELS = { videos: VideoPanel, music: LibraryPanel, archive: ArchivePanel }
+const PANELS = { videos: VideoPanel, music: LibraryPanel, archive: ArchivePanel, movies: MoviesPanel }
 
 interface SidebarProps {
   isOpen: boolean

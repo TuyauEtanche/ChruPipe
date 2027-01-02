@@ -31,6 +31,7 @@ export function summarize(s: Prefs, other: {
     playback: `${quality} · ${s.playbackRate}x · Subtitles ${s.subtitlesEnabled ? 'on' : 'off'}`,
     music: `${s.musicSkipNonMusic ? 'Skips' : 'Keeps'} talking parts · ${SONG_QUALITY_INFO[other.songQuality].name} song downloads`,
     content: `Shorts ${s.hideShorts ? 'hidden' : 'shown'}${s.hideMembersOnly ? ' · Members-only hidden' : ''}${hidden ? ` · ${count(hidden, 'hidden channel')}` : ''}`,
+    movies: 'Add-ons',
     sponsorblock: s.sponsorBlockEnabled ? count(s.sponsorBlockCategories.length, 'category', 'categories') : 'Off',
     remote: other.remoteOn ? `On · ${other.deviceName}` : 'Off',
     privacy: count(s.recentSearches.length, 'recent search', 'recent searches'),

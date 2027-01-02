@@ -78,6 +78,8 @@ export function apiErrorMessage(error: unknown, fallback = 'Something went wrong
 // ─────────────────────────────────────────────
 
 export const profileApi = {
+  /** The optional sides this server can offer now */
+  sides: () => api.get<string[]>('/profile/sides').then(r => r.data),
   /** Turns one of the optional sides on or off for the signed-in profile */
   setSide: (id: string, enabled: boolean) =>
     api.put<UserModel>(`/profile/sides/${encodeURIComponent(id)}`, { enabled }).then(r => r.data),

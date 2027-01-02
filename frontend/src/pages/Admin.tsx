@@ -9,7 +9,12 @@ import { ADMIN_TABS, adminPath, adminRedirect, type AdminTab } from './admin/rou
 import ProfilesPage from './admin/ProfilesPage'
 import ServerPage from './admin/ServerPage'
 
-const PAGES: Record<AdminTab, () => JSX.Element> = { profiles: ProfilesPage, server: ServerPage }
+const PAGES: Record<AdminTab, () => JSX.Element> = { profiles: ProfilesPage, server: ServerPage, movies: MoviesAdmin }
+
+/** The add-ons for everyone are managed on the same page as your own */
+function MoviesAdmin() {
+  return <Navigate to="/settings/movies" replace />
+}
 
 export default function Admin() {
   const { user } = useAuth()

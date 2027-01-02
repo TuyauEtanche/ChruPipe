@@ -4,11 +4,12 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useAppStore } from '../../store/useAppStore'
 import { useClearHistory, useHistory } from '../../hooks'
 import { useSides } from '../../mode/useSides'
-import { confirmClear } from '../../utils/clearHistory'
+import { confirmClear, sidesOn } from '../../utils/clearHistory'
 import { appDataApi } from '../../api/client'
 import { invalidateFollows } from '../../features/podcast/podcastData'
 import SettingsCard from '../../components/settings/ui/SettingsCard'
 import SettingRow from '../../components/settings/ui/SettingRow'
+import MoviesPrivacy from '../../features/movies/MoviesPrivacy'
 import type { ShowToast } from './toast'
 import { confirmClearSearches } from './clearSearches'
 import { importMessage } from './importMessage'
@@ -16,7 +17,7 @@ import { importMessage } from './importMessage'
 export default function PrivacySettings({ showToast }: { showToast: ShowToast }) {
   const clearHistory = useClearHistory()
   const history = useHistory()
-  const archiveOn = useSides().some(side => side.id === 'archive')
+  const on = sidesOn(useSides())
   const queryClient = useQueryClient()
   const fileInputRef = useRef<HTMLInputElement | null>(null)
 
@@ -74,7 +75,7 @@ export default function PrivacySettings({ showToast }: { showToast: ShowToast })
         >
           <button
             onClick={() => {
-              if (confirmClear(history.data, archiveOn, 'Clear all watch history?')) clearHistory.mutate()
+              if (confirmClear(history.data, on, 'Clear all watch history?')) clearHistory.mutate()
             }}
             // Which warning to show depends on what's in the history
             disabled={history.isLoading}
@@ -116,6 +117,8 @@ export default function PrivacySettings({ showToast }: { showToast: ShowToast })
           </div>
         )}
       </SettingsCard>
+
+      {on.movies && <MoviesPrivacy showToast={showToast} />}
 
       {/* ── Data backup ─────────────────────────────────── */}
       <SettingsCard title="Data backup">

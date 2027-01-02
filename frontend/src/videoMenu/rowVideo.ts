@@ -1,9 +1,11 @@
 /**
  * A Watch later, History or playlist row as the video the ⋮ menu works on.
  * The server says "youtube" (or nothing) for all of these whatever they are, so the service comes from the id:
- * a web link is another site, "<source>:<key>" is an archive video, anything else is a YouTube id.
+ * a web link is another site, "movies:…" is a Movies & TV title, "<source>:<key>" is an archive video,
+ * anything else is a YouTube id.
  */
 import type { VideoModel } from '../types'
+import { isMoviesId } from '../features/movies/ids'
 
 export interface VideoRow {
   videoId: string
@@ -16,7 +18,7 @@ export interface VideoRow {
 
 export function rowVideo(row: VideoRow): VideoModel {
   const link = /^https?:\/\//i.test(row.videoId)
-  const service = link ? 'other' : row.videoId.includes(':') ? 'archive' : 'youtube'
+  const service = link ? 'other' : isMoviesId(row.videoId) ? 'movies' : row.videoId.includes(':') ? 'archive' : 'youtube'
   return {
     id: row.videoId,
     title: row.title,

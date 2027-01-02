@@ -13,13 +13,13 @@ import { downloadJson } from '../../../utils/download'
 import { useQueryClient } from '@tanstack/react-query'
 import { historyApi } from '../../../api/client'
 import { useSides } from '../../../mode/useSides'
-import { confirmClear, visibleHistory } from '../../../utils/clearHistory'
+import { confirmClear, sidesOn, visibleHistory } from '../../../utils/clearHistory'
 
 export function History() {
   const { data: everything, isLoading } = useHistory()
-  const archiveOn = useSides().some(side => side.id === 'archive')
-  // Archive entries are only hidden while the side is off: export, import and Clear All still cover them
-  const data = visibleHistory(everything, archiveOn)
+  const on = sidesOn(useSides())
+  // A side's entries are only hidden while the side is off: export, import and Clear All still cover them
+  const data = visibleHistory(everything, on)
   const deleteOne = useDeleteHistory()
   const clearAll = useClearHistory()
   const qc = useQueryClient()
@@ -62,7 +62,7 @@ export function History() {
         <PageMenu actions={[
           { label: 'Export', icon: Download, run: handleExport },
           { label: 'Import', icon: Upload, run: () => document.getElementById('history-import-input')?.click() },
-          { label: 'Clear All', icon: Trash2, danger: true, run: () => { if (confirmClear(everything, archiveOn)) clearAll.mutate() } },
+          { label: 'Clear All', icon: Trash2, danger: true, run: () => { if (confirmClear(everything, on)) clearAll.mutate() } },
         ]} />
       </div>
 
@@ -75,7 +75,7 @@ export function History() {
           {data.map((item) => (
             <div key={item.id} className="flex items-center gap-3 p-3 bg-neutral-900 rounded-xl hover:bg-neutral-800 transition-colors">
               <img
-                src={thumbnailUrl(item.thumbnailUrl)} alt={item.title}
+                src={thumbnailUrl(item.thumbnailUrl)} alt={item.title} referrerPolicy="no-referrer"
                 className="w-28 aspect-video object-cover rounded-lg bg-neutral-800 shrink-0 cursor-pointer"
                 onClick={() => navigate(watchPath({ id: item.videoId, url: item.url, service: item.service }))}
                 onError={(e) => { (e.target as HTMLImageElement).style.display = 'none' }}
@@ -85,7 +85,7 @@ export function History() {
                 <p className="text-xs text-neutral-400 mt-1">{item.uploader}</p>
                 <p className="text-xs text-neutral-500 mt-0.5">{new Date(item.watchedAt).toLocaleString()}</p>
               </div>
-              <VideoMenuButton video={rowVideo(item)} noHide />
+              {item.service !== 'movies' && <VideoMenuButton video={rowVideo(item)} noHide />}
               <button onClick={() => deleteOne.mutate(item.id)} aria-label={`Remove ${item.title} from history`} title="Remove from history" className="p-2 hover:bg-neutral-700 rounded-lg text-neutral-400 hover:text-primary transition-colors shrink-0">
                 <Trash2 size={16} />
               </button>
