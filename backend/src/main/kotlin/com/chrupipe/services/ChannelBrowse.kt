@@ -1,5 +1,6 @@
 package com.chrupipe.services
 
+import com.chrupipe.util.cleanChannelName
 import com.chrupipe.models.ChannelPlaylistItem
 import com.chrupipe.models.ChannelPlaylistsPageModel
 import com.chrupipe.models.ChannelVideosPageModel
@@ -233,7 +234,7 @@ object ChannelBrowse {
         VideoModel(
             id = YouTubeIds.extractId(item.url),
             title = item.name ?: "Unknown",
-            uploader = uploader,
+            uploader = cleanChannelName(uploader),
             uploaderUrl = uploaderUrl,
             duration = item.duration,
             viewCount = item.viewCount,
@@ -261,7 +262,7 @@ object ChannelBrowse {
             title = item.name ?: "",
             thumbnailUrl = item.thumbnails.lastOrNull()?.url ?: "",
             videoCount = item.streamCount,
-            uploader = item.uploaderName ?: "",
+            uploader = cleanChannelName(item.uploaderName),
         )
     }
 
@@ -353,7 +354,7 @@ object ChannelBrowse {
             return YoutubePlaylistModel(
                 id = id,
                 title = first.title,
-                uploader = first.uploader,
+                uploader = cleanChannelName(first.uploader),
                 uploaderUrl = first.uploaderUrl,
                 thumbnailUrl = first.thumbnailUrl,
                 videoCount = first.videoCount,

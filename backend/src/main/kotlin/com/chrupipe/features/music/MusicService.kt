@@ -1,5 +1,6 @@
 package com.chrupipe.features.music
 
+import com.chrupipe.util.cleanChannelName
 import com.chrupipe.services.youtube.rethrowGateRefusal
 import org.schabi.newpipe.extractor.Image
 import org.schabi.newpipe.extractor.NewPipe
@@ -216,8 +217,7 @@ object MusicService {
     fun mainArtist(tracks: List<MusicTrack>): String =
         tracks.map { it.artist }.filter { it.isNotBlank() }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key ?: ""
 
-    /** "Artist - Topic" (YouTube's auto-made music channels) becomes "Artist" */
-    fun cleanArtist(name: String?): String = name?.removeSuffix(" - Topic")?.trim() ?: ""
+    fun cleanArtist(name: String?): String = cleanChannelName(name)
 
     /**
      * The largest image, upscaled when it's a Google image link with a size in

@@ -5,6 +5,8 @@ import com.chrupipe.services.ChannelSource
 import com.chrupipe.services.PageCursor
 import com.chrupipe.services.PageTokenStore
 import com.chrupipe.services.tabName
+import com.chrupipe.features.video.PopularVideos
+import com.chrupipe.util.cleanChannelName
 import io.ktor.client.request.*
 import io.ktor.client.statement.*
 import io.ktor.http.*
@@ -326,5 +328,28 @@ class ChannelBrowseTest {
         val t = me.get("/channel/videos?url=${enc(channelUrl)}").json().jsonObject["nextPage"]!!.jsonPrimitive.content
         now = 11
         assertEquals(HttpStatusCode.Gone, me.get("/channel/videos?url=${enc(channelUrl)}&page=$t").status)
+    }
+
+    // ── "Artist - Topic" (YouTube's auto-made artist channels) ──
+
+    @Test
+    fun `names sent to clients lose the Topic suffix and links stay as they are`() {
+        val topic = "Televisor - Topic"
+        val link = "https://www.youtube.com/channel/UCuAXFkgsw1L7xaCfnd5JJOw"
+        val video = ChannelBrowse.toVideo(stream(1), topic, link, "youtube")!!
+        assertEquals("Televisor", video.uploader)
+        assertEquals(link, video.uploaderUrl)
+        val list = playlistItem("PLaaaaaaaaaa").apply { uploaderName = topic }
+        assertEquals("Televisor", ChannelBrowse.toPlaylistItem(list)!!.uploader)
+        val popular = PopularVideos.mapKioskItemsToVideos(listOf(stream(2).apply { uploaderName = topic }), "youtube", 5)
+        assertEquals("Televisor", popular.single().uploader)
+    }
+
+    @Test
+    fun `only a trailing Topic suffix is removed`() {
+        assertEquals("Televisor", cleanChannelName("Televisor - Topic"))
+        assertEquals("Topic", cleanChannelName("Topic"))
+        assertEquals("A - Topical", cleanChannelName("A - Topical"))
+        assertEquals("", cleanChannelName(null))
     }
 }

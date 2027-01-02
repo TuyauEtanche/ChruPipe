@@ -1,5 +1,6 @@
 package com.chrupipe.services.youtube
 
+import com.chrupipe.util.cleanChannelName
 import com.chrupipe.models.ChannelModel
 import com.chrupipe.models.VideoModel
 import com.chrupipe.services.ChannelBrowse
@@ -46,7 +47,7 @@ object ChannelLookup {
                     VideoModel(
                         id           = extractId(item.url),
                         title        = item.name ?: "Unknown",
-                        uploader     = item.uploaderName ?: "",
+                        uploader     = cleanChannelName(item.uploaderName),
                         uploaderUrl  = item.uploaderUrl ?: url,
                         duration     = item.duration,
                         viewCount    = item.viewCount,
@@ -120,7 +121,7 @@ object ChannelLookup {
         val c = page.first
         return ChannelModel(
             id              = extractId(url),
-            name            = c.channelName,
+            name            = cleanChannelName(c.channelName),
             url             = c.channelUrl,
             description     = c.description,
             subscriberCount = c.subscriberCount,

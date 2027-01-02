@@ -1,5 +1,6 @@
 package com.chrupipe.features.search
 
+import com.chrupipe.util.cleanChannelName
 import com.chrupipe.models.VideoModel
 import com.chrupipe.services.youtube.SupportedServices.resolveService
 import com.chrupipe.services.youtube.YouTubeIds.extractId
@@ -46,7 +47,7 @@ object VideoSearch {
                     VideoModel(
                         id           = extractId(item.url),
                         title        = item.name ?: "Unknown",
-                        uploader     = item.uploaderName ?: "Unknown",
+                        uploader     = item.uploaderName?.let(::cleanChannelName) ?: "Unknown",
                         uploaderUrl  = item.uploaderUrl ?: "",
                         duration     = item.duration,
                         viewCount    = item.viewCount,

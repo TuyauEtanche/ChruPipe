@@ -1,5 +1,6 @@
 package com.chrupipe.features.subscription.repository
 
+import com.chrupipe.util.cleanChannelName
 import com.chrupipe.models.*
 import com.chrupipe.database.readTransaction
 import org.jetbrains.exposed.sql.*
@@ -25,7 +26,7 @@ object SubscriptionRepository {
                 SubscriptionModel(
                     id = row[SubscriptionsTable.id],
                     channelId = row[SubscriptionsTable.channelId],
-                    channelName = row[SubscriptionsTable.channelName],
+                    channelName = cleanChannelName(row[SubscriptionsTable.channelName]),
                     channelUrl = row[SubscriptionsTable.channelUrl],
                     avatarUrl = row[SubscriptionsTable.avatarUrl],
                     subscribedAt = row[SubscriptionsTable.subscribedAt].format(formatter)

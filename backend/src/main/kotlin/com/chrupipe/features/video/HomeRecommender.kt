@@ -1,5 +1,6 @@
 package com.chrupipe.features.video
 
+import com.chrupipe.util.cleanChannelName
 import com.chrupipe.features.subscription.repository.FeedRepository
 import com.chrupipe.features.library.repository.HistoryRepository
 import com.chrupipe.features.subscription.repository.SubscriptionRepository
@@ -50,7 +51,7 @@ object HomeRecommender {
             return Watched.isWatched(entry.watchedSeconds, length)
         }
         // How many different videos you've watched from each channel (history keeps one row per video)
-        val watchesByChannel = history.groupingBy { it.uploader.trim().lowercase() }.eachCount()
+        val watchesByChannel = history.groupingBy { cleanChannelName(it.uploader).lowercase() }.eachCount()
 
         val now = System.currentTimeMillis()
 
@@ -63,7 +64,7 @@ object HomeRecommender {
                 val ageHours = (now - video.uploadDateTimestamp!!).coerceAtLeast(0) / 3_600_000.0
                 // Scores are kept as powers of two: years-old videos would otherwise all round to zero
                 val freshness = -ageHours / FRESHNESS_HALF_LIFE_HOURS
-                val watches = watchesByChannel[video.uploader.trim().lowercase()] ?: 0
+                val watches = watchesByChannel[cleanChannelName(video.uploader).lowercase()] ?: 0
                 val affinity = 1.0 + AFFINITY_WEIGHT * ln(1.0 + watches)
                 video to freshness + log2(affinity)
             }
