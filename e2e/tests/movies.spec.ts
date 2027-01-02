@@ -10,7 +10,7 @@ test('a Movies & TV title plays, jumps and resumes', async ({ page }) => {
   await api(request, 'PUT', '/profile/sides/movies', { enabled: true })
   try {
     await page.goto('/movies')
-    await expect(page.getByRole('heading', { name: 'Free films' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Classic films' })).toBeVisible()
     await page.goto('/movies/title/movie/sctest1')
     await expect(page.getByRole('heading', { name: 'StaveCast test clip' })).toBeVisible()
     await page.getByRole('button', { name: /^(Play$|Resume at)/ }).click()
