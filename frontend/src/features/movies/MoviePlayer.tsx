@@ -35,6 +35,8 @@ export interface MoviePlayerHandle {
   /** Call inside the tap: the iPhone only starts a video then */
   play(job: Job): void
   video(): HTMLVideoElement | null
+  /** The version being played, which the player may have changed by itself */
+  source(): MovieSource | undefined
 }
 
 interface Props {
@@ -107,11 +109,15 @@ const MoviePlayer = forwardRef<MoviePlayerHandle, Props>(function MoviePlayer({ 
 
   useImperativeHandle(ref, () => ({
     play: next => {
-      if (current.current?.target.key !== next.target.key) keepPlace()
+      const video = videoRef.current
+      // Another version of what is on goes on from the same place
+      const same = current.current?.target.key === next.target.key
+      if (!same) keepPlace()
       attempts.current = freshAttempts()
-      load(next)
+      load(next, same && video && !video.ended && last.current > 0 ? last.current : undefined)
     },
     video: () => videoRef.current,
+    source: () => current.current?.sources.find(s => s.id === current.current?.sourceId),
   }), [load, keepPlace])
 
   useEffect(() => {

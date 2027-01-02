@@ -40,7 +40,7 @@ function AddonRow({ addon, own, locked, onChange, onRemove, place, of }: {
             {own && <span className="ml-2 rounded bg-neutral-800 px-1.5 py-0.5 text-xs text-neutral-400">Yours</span>}
             {addon.builtIn && <span className="ml-2 rounded bg-neutral-800 px-1.5 py-0.5 text-xs text-neutral-400">Comes with StaveCast</span>}
           </p>
-          <p className="text-xs text-neutral-400">{addon.host} · {offered(addon.offers)}{addon.freeOnly ? ' · Free titles only' : ''}</p>
+          <p className="text-xs text-neutral-400">{addon.host} · {offered(addon.offers)}{own && addon.freeOnly ? ' · Free titles only' : ''}</p>
           {addon.checkedAt > 0 && <p className="text-xs text-neutral-500">Last answered {new Date(addon.checkedAt).toLocaleString()}</p>}
           {addon.builtIn && <p className="mt-1 text-xs text-neutral-500">{BUILT_IN_NOTE}</p>}
         </div>
@@ -58,6 +58,12 @@ function AddonRow({ addon, own, locked, onChange, onRemove, place, of }: {
           <Trash2 size={16} />
         </button>
       </div>
+      {!own && (
+        <label className="flex items-center gap-2 text-xs text-neutral-400">
+          <input type="checkbox" checked={addon.freeOnly} onChange={() => onChange({ freeOnly: !addon.freeOnly })} />
+          Free titles only
+        </label>
+      )}
       {!locked && addon.enabled && addon.lists.length > 0 && (
         <details className="text-xs text-neutral-400">
           <summary className="cursor-pointer">Lists on Home</summary>
@@ -111,6 +117,7 @@ function AddDialog({ mine, everyone, onAdded, onClose }: {
           else void run(async () => { await moviesApi.add(forAll, address.trim()); onAdded(); onClose() })
         }}>
         <h2 className="text-lg font-semibold">Add add-on</h2>
+        {!mine && everyone && <p className="text-sm text-neutral-400">For everyone on this server.</p>}
         <label className="block text-sm">
           Add-on address
           <input type="password" autoComplete="off" required value={address}

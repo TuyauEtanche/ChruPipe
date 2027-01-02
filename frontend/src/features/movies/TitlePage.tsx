@@ -11,6 +11,7 @@ import type { UpNext } from '../video/queue/queue'
 import { moviesApi, useMovieDetails, useMovieSources, useOwnAddons, type MovieDetails, type MovieEpisode, type MovieSources } from './api'
 import { episodeKey, movieKey, showKey } from './ids'
 import { listEntry } from './library'
+import { clock, seenNote } from './progress'
 import { episodeAfter, inOrder, openingEpisode } from './episodes'
 import { useKeepHistory } from './keepHistory'
 import { savedPlace } from './resume'
@@ -83,8 +84,9 @@ function Title({ type, id }: { type: string; id: string }) {
   const [picked, setPicked] = useState<string | null>(null)
   const [season, setSeason] = useState<number | null>(null)
   const [next, setNext] = useState<Next | null>(null)
-  /** What the player shows, and the version it was started with */
-  const playing = useRef<{ videoId: string; sourceId: string } | null>(null)
+  /** The film or episode in the player */
+  const playing = useRef<string | null>(null)
+  const [started, setStarted] = useState(false)
   const asked = useRef<string | null>(null)
 
   const data = details.data
@@ -112,9 +114,10 @@ function Title({ type, id }: { type: string; id: string }) {
   if (!data) return <p className="p-6 text-red-400">Couldn't load this title. Try again in a moment.</p>
 
   const entry = target ? history?.find(h => h.videoId === target.key) : undefined
-  const resumes = keep
-    ? resumePosition(entry, entry?.duration) !== null
-    : !!target && savedPlace(user.id, target.key) !== null
+  const place = keep
+    ? resumePosition(entry, entry?.duration)
+    : target ? savedPlace(user.id, target.key) : null
+  const playLabel = place === null ? 'Play' : episode ? `Resume episode ${episode.episode}` : `Resume at ${clock(place)}`
   const saved = listEntry(list, { type: data.type === 'series' ? 'series' : 'movie', id: data.id })
 
   const select = (e: MovieEpisode) => {
@@ -126,13 +129,16 @@ function Title({ type, id }: { type: string; id: string }) {
   const play = () => {
     if (!target || !chosen || !ticket.data) return
     setNext(null)
-    playing.current = { videoId: target.videoId, sourceId: ticket.data.sourceId }
+    playing.current = target.videoId
+    setStarted(true)
+    // The address says which episode, or the page would follow History to the next one near the end
+    if (episode) navigate(`?s=${episode.season}&e=${episode.episode}`, { replace: true })
     player.current?.play({ target, sourceId: ticket.data.sourceId, sources: versions, ticket: ticket.data.ticket })
   }
 
   /** The next episode, on the same player; not from a tap, which the element no longer needs */
   const playEpisode = async (e: MovieEpisode) => {
-    const before = versions.find(s => s.id === playing.current?.sourceId)
+    const before = player.current?.source()
     select(e)
     try {
       const found = await queryClient.fetchQuery(sourcesQuery(type, e.id))
@@ -140,7 +146,7 @@ function Title({ type, id }: { type: string; id: string }) {
       if (!source) { setNext({ episode: e, missing: true }); return }
       const answer = await moviesApi.play(type, e.id, source.id)
       setPicked(answer.sourceId)
-      playing.current = { videoId: e.id, sourceId: answer.sourceId }
+      playing.current = e.id
       player.current?.play({
         target: targetOf(data, e), sourceId: answer.sourceId, ticket: answer.ticket,
         sources: (found.sources ?? []).filter(s => s.kind === 'direct'),
@@ -156,7 +162,7 @@ function Title({ type, id }: { type: string; id: string }) {
   /** Near the end, the next episode's versions are asked for ahead */
   const onTime = (seconds: number, length: number) => {
     if (!length || length - seconds > 120 || !playing.current) return
-    const after = following(playing.current.videoId)
+    const after = following(playing.current)
     if (!after || asked.current === after.id) return
     asked.current = after.id
     void queryClient.prefetchQuery(sourcesQuery(type, after.id))
@@ -180,6 +186,10 @@ function Title({ type, id }: { type: string; id: string }) {
 
   return (
     <div className="mx-auto max-w-5xl space-y-5 p-4 md:p-6">
+      {!started && data.background && (
+        <img src={data.background} alt="" referrerPolicy="no-referrer" onError={e => { e.currentTarget.style.display = 'none' }}
+          className="-mx-4 -mt-4 h-52 w-[calc(100%+2rem)] max-w-none object-cover md:mx-0 md:mt-0 md:h-72 md:w-full md:rounded-xl" />
+      )}
       <MoviePlayer ref={player} profile={user.id} onEnded={onEnded} onTime={onTime}>
         {next && !next.missing && (
           <UpNextOverlay
@@ -212,27 +222,29 @@ function Title({ type, id }: { type: string; id: string }) {
           <h1 className="text-xl font-bold [overflow-wrap:anywhere] sm:text-2xl">{data.name}</h1>
           {facts.length > 0 && <p className="text-sm text-neutral-400">{facts.join(' · ')}</p>}
           {episode && <p className="text-sm font-medium">{target?.subtitle}</p>}
-          <div className="flex flex-wrap gap-2">
-            {chosen && (
-              <button type="button" onClick={play} disabled={!ticket.data} className="btn-primary flex items-center gap-1.5">
-                <Play size={16} fill="currentColor" /> {resumes ? 'Resume' : 'Play'}
-              </button>
-            )}
-            <button type="button" className="btn-secondary flex items-center gap-1.5"
-              onClick={() => saved
-                ? removeFromList.mutate(saved.id)
-                : addToList.mutate({
-                  videoId: data.type === 'series' ? showKey(data.id) : movieKey(data.id),
-                  title: data.name, uploader: data.releaseInfo ?? '', thumbnailUrl: data.poster ?? '',
-                  duration: 0, service: 'movies', url: '',
-                })}>
-              {saved ? <><Check size={16} /> In My list</> : <><Plus size={16} /> My list</>}
-            </button>
-          </div>
           {sources.isLoading && <p className="text-sm text-neutral-400">Looking for versions…</p>}
           {sources.isError && <p className="text-sm text-red-400">Couldn't look for versions. Try again in a moment.</p>}
           {ticket.isError && <p className="text-sm text-red-400">That version couldn't be opened. Choose another.</p>}
         </div>
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        {chosen && (
+          <button type="button" onClick={play} disabled={!ticket.data}
+            className="btn-primary flex w-full items-center justify-center gap-1.5 sm:w-auto">
+            <Play size={16} fill="currentColor" /> {playLabel}
+          </button>
+        )}
+        <button type="button" className="btn-secondary flex items-center gap-1.5"
+          onClick={() => saved
+            ? removeFromList.mutate(saved.id)
+            : addToList.mutate({
+              videoId: data.type === 'series' ? showKey(data.id) : movieKey(data.id),
+              title: data.name, uploader: data.releaseInfo ?? '', thumbnailUrl: data.poster ?? '',
+              duration: 0, service: 'movies', url: '',
+            })}>
+          {saved ? <><Check size={16} /> In My list</> : <><Plus size={16} /> My list</>}
+        </button>
       </div>
 
       {sources.data && versions.length === 0 && <CantPlay found={sources.data} episode={episode} />}
@@ -286,6 +298,9 @@ function Title({ type, id }: { type: string; id: string }) {
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-medium [overflow-wrap:anywhere]">{e.name || `Episode ${e.episode}`}</span>
                     {e.overview && <span className="line-clamp-2 text-xs text-neutral-400">{e.overview}</span>}
+                  </span>
+                  <span className="shrink-0 self-center text-xs text-neutral-500">
+                    {seenNote(history?.find(h => h.videoId === episodeKey(data.id, e.season, e.episode)))}
                   </span>
                 </button>
               </li>

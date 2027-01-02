@@ -82,10 +82,11 @@ function SettingsView({ showToast }: { showToast: ShowToast }) {
     if (!hash) top.current?.closest('main')?.scrollTo(0, 0)
   }, [slug, hash])
 
+  const moviesOn = useSides().some(side => side.id === 'movies')
+
   const redirect = settingsRedirect(slug, hash, wide, user.isAdmin)
   if (redirect) return <Navigate to={redirect} replace />
 
-  const moviesOn = useSides().some(side => side.id === 'movies')
   const category = categoriesFor(moviesOn, user.isAdmin).find(c => c.id === slug)
   if (slug === 'movies' && !category) return <Navigate to="/settings" replace />
   const Page = category && PAGES[category.id]

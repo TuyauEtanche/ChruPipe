@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { useHistory } from '../../hooks'
 import { useMovieRow, useMovieRows, useOwnAddons, type MovieRow } from './api'
 import { moviesPathOf, titlePath } from './ids'
+import { seenNote } from './progress'
 import { continueWatching, progressOf } from './library'
 import PosterCard, { PlaceholderCards, STRIP } from './PosterCard'
 
@@ -43,7 +44,7 @@ export default function MoviesHome() {
           <div className={STRIP}>
             {unfinished.map(entry => (
               <PosterCard key={entry.videoId} to={moviesPathOf(entry.videoId)} name={entry.title}
-                poster={entry.thumbnailUrl} note={entry.uploader} progress={progressOf(entry)} />
+                poster={entry.thumbnailUrl} note={[entry.uploader, seenNote(entry)].filter(Boolean).join(' · ')} progress={progressOf(entry)} />
             ))}
           </div>
         </section>
