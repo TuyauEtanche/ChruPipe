@@ -306,8 +306,10 @@ class PlayTest {
 
     @Test
     fun `a size is read from a label that names one`() {
-        assertEquals((1.5 * (1L shl 30)).toLong(), SourceRules.sizeIn(listOf("HD", "general.mp4 1.5 GB")))
-        assertEquals(700L shl 20, SourceRules.sizeIn(listOf("700MB", "Size: 700 MB")))
+        assertEquals(1_500_000_000L, SourceRules.sizeIn(listOf("HD", "general.mp4 1.5 GB")))
+        assertEquals(185_000_000L, SourceRules.sizeIn(listOf("185 MB")))
+        assertEquals(3L shl 29, SourceRules.sizeIn(listOf("1.5 GiB")))
+        assertEquals(700_000_000L, SourceRules.sizeIn(listOf("700MB", "Size: 700 MB")))
         assertNull(SourceRules.sizeIn(listOf("1.4 GB or 700 MB")))
         assertNull(SourceRules.sizeIn(listOf("1080p 5 Mb/s", "8 MB/s", "v2.5GBit")))
     }

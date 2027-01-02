@@ -33,7 +33,12 @@ internal object SourceRules {
     fun sizeIn(texts: List<String>): Long? = texts.flatMap { SIZE.findAll(it.take(2_000)).toList() }
         .mapNotNull { match ->
             val number = match.groupValues[1].replace(',', '.').toDouble()
-            val unit = if (match.groupValues[2].first().lowercaseChar() == 'g') 1L shl 30 else 1L shl 20
+            // GB and MB count in thousands, as add-ons write them; only GiB and MiB are 1024-based
+            val giga = match.groupValues[2].first().lowercaseChar() == 'g'
+            val unit = when {
+                'i' in match.groupValues[2] -> if (giga) 1L shl 30 else 1L shl 20
+                else -> if (giga) 1_000_000_000L else 1_000_000L
+            }
             (number * unit).toLong().takeIf { it > 0 }
         }.distinct().singleOrNull()
 
