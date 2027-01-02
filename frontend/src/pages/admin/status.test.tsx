@@ -24,6 +24,13 @@ describe('server status page', () => {
     expect(page({ playingOthers: 2 })).toContain('A restart would interrupt them.')
   })
 
+  it('says a podcast listener can be missed whenever nobody else is counted', () => {
+    const missed = 'Someone streaming a podcast can be missed.'
+    expect(page()).toContain(missed)
+    expect(page({ saving: 1 })).toContain(missed)
+    expect(page({ playingOthers: 1 })).not.toContain(missed)
+  })
+
   it('does not call it a good moment while work is going on', () => {
     expect(page({ saving: 1 })).toContain('A restart would interrupt the work below.')
   })

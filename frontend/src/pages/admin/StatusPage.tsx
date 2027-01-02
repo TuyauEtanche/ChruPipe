@@ -80,6 +80,10 @@ export function Status({ status }: { status: ServerStatus }) {
               <div>
                 <p className="font-semibold">{use.title}</p>
                 <p className="mt-1 text-xs text-neutral-400">{use.restart}</p>
+                {/* nginx takes a publisher's episode at once, so its listener drops out after two minutes */}
+                {status.playingOthers === 0 && (
+                  <p className="text-xs text-neutral-400">Someone streaming a podcast can be missed.</p>
+                )}
               </div>
             </div>
           </SettingsCard>
