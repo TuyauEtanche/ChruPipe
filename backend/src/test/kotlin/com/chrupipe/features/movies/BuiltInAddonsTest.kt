@@ -17,6 +17,9 @@ import kotlin.test.assertEquals
 /** The add-ons that come with StaveCast, manifests read again, and history switched off (#328). Nothing here goes online. */
 class BuiltInAddonsTest {
 
+    private suspend fun HttpClient.sides(): List<String> =
+        get("/profile/sides").json().jsonArray.map { it.jsonPrimitive.content }
+
     private suspend fun HttpClient.serverAddons(): JsonArray = get("/admin/movies/addons").json().jsonArray
 
     private fun JsonArray.field(name: String) = map { it.jsonObject[name]!!.jsonPrimitive.content }
@@ -45,9 +48,9 @@ class BuiltInAddonsTest {
         owner.delete("/admin/movies/addons/$archive")
         // With no add-on, the side is offered only while people may add their own
         owner.adminSettings(personalAllowed = false)
-        assertEquals("""["archive"]""", owner.get("/profile/sides").bodyAsText())
+        assertEquals(listOf("archive"), owner.sides())
         owner.adminSettings(personalAllowed = true)
-        assertEquals("""["archive","movies"]""", owner.get("/profile/sides").bodyAsText())
+        assertEquals(listOf("archive", "movies"), owner.sides())
     }
 
     @Test
