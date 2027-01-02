@@ -1,5 +1,6 @@
 package com.chrupipe.features.podcast
 
+import com.chrupipe.features.status.Playing
 import com.chrupipe.features.podcast.repository.PodcastFeedShowRepository
 import com.chrupipe.features.podcast.PodcastApiError
 import com.chrupipe.features.podcast.source.feedUrlGuard
@@ -105,6 +106,7 @@ internal fun Route.podcastAudioRoutes() {
                             sent += read
                             // Given back before the last byte, so the player's next request is never refused for this one
                             if (length != null && sent >= length) slot.release()
+                            Playing.note(userId)
                             channel.writeFully(buffer, 0, read)
                             channel.flush()
                         }

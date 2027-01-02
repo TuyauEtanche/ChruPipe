@@ -1,5 +1,6 @@
 package com.chrupipe
 
+import com.chrupipe.features.status.Playing
 import com.chrupipe.routes.isYouTubeAudioLink
 import com.chrupipe.routes.proxyInPieces
 import com.chrupipe.routes.proxyPieceBytes
@@ -115,19 +116,23 @@ class StreamProxyRangeTest {
         VideoLookup.streamCache.clear()
         VideoLookup.streamCache.put("https://www.youtube.com/watch?v=v1", model)
         assertEquals(model, VideoLookup.streamCache.get("https://www.youtube.com/watch?v=v1"))
+        Playing.clear()
         assertEquals(HttpStatusCode.Forbidden, me.get("/proxy?url=${link.encodeURLParameter()}").status)
+        assertEquals(0, Playing.others(-1), "a refusal is not playing")
         assertEquals(null, VideoLookup.streamCache.get("https://www.youtube.com/watch?v=v1"))
     }
 
     @Test
     fun `a byte range is passed through as 206 with the right bytes and headers`() = withUpstream { base ->
         val me = signedIn()
+        Playing.clear()
         val r = me.get(proxied(base, "/a.mp3")) { header(HttpHeaders.Range, "bytes=1000-1999") }
         assertEquals(HttpStatusCode.PartialContent, r.status)
         assertEquals("bytes 1000-1999/$size", r.headers[HttpHeaders.ContentRange])
         assertEquals("1000", r.headers[HttpHeaders.ContentLength])
         assertEquals("bytes", r.headers[HttpHeaders.AcceptRanges])
         assertContentEquals(fullFile.copyOfRange(1000, 2000), r.body<ByteArray>())
+        assertEquals(1, Playing.others(-1), "counted as playing on the status page")
     }
 
     @Test

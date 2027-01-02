@@ -42,7 +42,7 @@ const page = (path: string) => render(<Routes><Route path="/admin/*" element={<A
 
 describe('admin addresses', () => {
   it('sends non-admins to Settings from every admin address', () => {
-    for (const slug of ['', 'profiles', 'server', 'nope']) expect(adminRedirect(slug, false)).toBe('/settings')
+    for (const slug of ['', 'profiles', 'server', 'status', 'nope']) expect(adminRedirect(slug, false)).toBe('/settings')
   })
   it('opens Profiles first, and sends unknown pages to it', () => {
     expect(adminRedirect('', true)).toBe('/admin/profiles')
@@ -57,7 +57,7 @@ describe('admin addresses', () => {
 describe('non-admins', () => {
   it('get no admin page and start no admin query', () => {
     auth.isAdmin = false
-    for (const path of ['/admin', '/admin/profiles', '/admin/server']) expect(page(path)).toBe('')
+    for (const path of ['/admin', '/admin/profiles', '/admin/server', '/admin/status']) expect(page(path)).toBe('')
     expect(client.getQueryCache().getAll()).toHaveLength(0)
   })
   it('have no Admin link in the phone menu', () => {

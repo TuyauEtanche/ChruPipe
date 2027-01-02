@@ -9,6 +9,7 @@
 
 package com.chrupipe.plugins
 
+import com.chrupipe.features.status.statusRoutes
 import com.chrupipe.features.archive.archiveHlsRoutes
 import com.chrupipe.features.archive.archiveRoutes
 import com.chrupipe.features.devtests.DevTestStore
@@ -106,6 +107,7 @@ fun Application.configureRouting(
             sideEnabled(Sides.ARCHIVE) {
                 archiveRoutes()  // /archive — streamer VOD archives, only for profiles that turned it on
             }
+            adminOnly { statusRoutes() } // GET /admin/status — is the server in use or struggling, numbers only
             privateAnswers {
                 adminOnly { movieAdminRoutes() } // /admin/movies — the add-ons everyone uses
                 sideEnabled(Sides.MOVIES) {

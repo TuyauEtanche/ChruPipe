@@ -1,5 +1,6 @@
 package com.chrupipe.podcast
 
+import com.chrupipe.features.status.Playing
 import com.chrupipe.*
 import com.chrupipe.database.DatabaseFactory
 import com.chrupipe.database.repositories.*
@@ -385,11 +386,13 @@ class FeedShowTest {
 
                 feedUrlGuard = { it.startsWith(base) }
                 proxyAddressAllowed = { true }
+                Playing.clear()
                 val whole = me.get(path("a.mp3"))
                 assertEquals(HttpStatusCode.OK, whole.status)
                 assertEquals("audio/mpeg", whole.headers[HttpHeaders.ContentType])
                 assertEquals("nosniff", whole.headers["X-Content-Type-Options"])
                 assertContentEquals(bytes, whole.readBytes())
+                assertEquals(1, Playing.others(-1), "counted as playing on the status page")
                 val part = me.get(path("a.mp3")) { header(HttpHeaders.Range, "bytes=10-19") }
                 assertEquals(HttpStatusCode.PartialContent, part.status)
                 assertEquals("bytes 10-19/1000", part.headers[HttpHeaders.ContentRange])

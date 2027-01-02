@@ -6,6 +6,12 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.97.0 — 2027-01-01
+
+- New admin page: **Admin > Status** (#330) says whether the server is running
+  fine, busy or struggling, how many other people are playing something, and how
+  full the machine is. Numbers only: never who or what, and nothing is saved.
+
 ## 2.96.1 — 2027-01-01
 
 - Testing only (#328): the development copy has one made-up title with a short

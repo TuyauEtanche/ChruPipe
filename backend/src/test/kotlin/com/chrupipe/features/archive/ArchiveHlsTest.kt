@@ -1,5 +1,6 @@
 package com.chrupipe.features.archive
 
+import com.chrupipe.features.status.Playing
 import com.chrupipe.enableArchive
 import com.chrupipe.database.DatabaseFactory
 import com.chrupipe.database.repositories.UserRepository
@@ -189,6 +190,13 @@ class ArchiveHlsTest {
             client.get("/archive/hls/$id/index.m3u8?token=$token")
             assertEquals(readsAfterFirst, reads.size, "the second playlist request reads nothing from the archive")
             assertTrue(File(hls.dir(id), "moov.bin").isFile)
+            // a segment counts its link's profile as playing (made here, so that ffmpeg is not needed)
+            val segment = ByteArray(2000) { (it % 251).toByte() }
+            hls.segmentFile(id, 0).writeBytes(segment)
+            Playing.clear()
+            assertContentEquals(segment, client.get("/archive/hls/$id/seg/0.ts?token=$token").readBytes())
+            assertEquals(1, Playing.others(-1))
+            assertEquals(0, Playing.others(user.id))
             // the local range server only serves VODs whose moov is cached
             assertNotNull(hls.cachedLayout(id))
             assertNull(hls.cachedLayout(ArchiveHls.idFor("fake", "other.mp4")))
