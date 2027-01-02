@@ -1,5 +1,6 @@
 package com.chrupipe.features.video
 
+import com.chrupipe.util.cleanChannelName
 import com.chrupipe.models.VideoModel
 import com.chrupipe.services.youtube.SupportedServices.SUPPORTED_SERVICES
 import com.chrupipe.services.youtube.YouTubeIds.extractId
@@ -171,7 +172,7 @@ object PopularVideos {
         return mapKioskItemsToVideos(kioskInfo.relatedItems, serviceName, limit)
     }
 
-    private fun mapKioskItemsToVideos(
+    internal fun mapKioskItemsToVideos(
         items: List<InfoItem>,
         serviceName: String,
         limit: Int,
@@ -185,7 +186,7 @@ object PopularVideos {
                     VideoModel(
                         id           = extractId(item.url),
                         title        = item.name ?: "Unknown",
-                        uploader     = item.uploaderName ?: "Unknown",
+                        uploader     = item.uploaderName?.let(::cleanChannelName) ?: "Unknown",
                         uploaderUrl  = item.uploaderUrl ?: "",
                         duration     = item.duration,
                         viewCount    = item.viewCount,

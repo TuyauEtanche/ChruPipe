@@ -1,5 +1,6 @@
 package com.chrupipe.services.youtube
 
+import com.chrupipe.util.cleanChannelName
 import com.chrupipe.NewPipeDownloader
 import com.chrupipe.models.StreamModel
 import com.chrupipe.models.StreamUrl
@@ -168,7 +169,7 @@ object VideoLookup {
                     VideoModel(
                         id           = extractId(item.url),
                         title        = item.name ?: "Unknown",
-                        uploader     = item.uploaderName ?: "Unknown",
+                        uploader     = item.uploaderName?.let(::cleanChannelName) ?: "Unknown",
                         uploaderUrl  = item.uploaderUrl ?: "",
                         duration     = item.duration,
                         viewCount    = item.viewCount,
@@ -190,7 +191,7 @@ object VideoLookup {
         return StreamModel(
             id           = extractId(url),
             title        = streamInfo.name,
-            uploader     = streamInfo.uploaderName,
+            uploader     = cleanChannelName(streamInfo.uploaderName),
             uploaderUrl  = streamInfo.uploaderUrl ?: "",
             uploaderAvatarUrl = streamInfo.uploaderAvatars.maxByOrNull { it.height }?.url ?: "",
             uploaderSubscriberCount = streamInfo.uploaderSubscriberCount,

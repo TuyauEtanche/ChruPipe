@@ -6,6 +6,12 @@ version (and the commit it was built from) is shown under Settings in the
 menu. When releasing, bump `version` in `frontend/package.json` and
 `backend/build.gradle.kts`, and add an entry here.
 
+## 2.97.1 — 2027-01-02
+
+- Artist and channel names no longer end in "- Topic" in Videos, search,
+  channel pages or in what other apps read from StaveCast (#338). Entries
+  already saved in history or playlists keep their old text.
+
 ## 2.97.0 — 2027-01-01
 
 - New admin page: **Admin > Status** (#330) says whether the server is running
