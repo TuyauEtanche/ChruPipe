@@ -13,6 +13,7 @@ import kotlinx.coroutines.delay
 import kotlinx.serialization.json.*
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /** The add-ons that come with StaveCast, manifests read again, and history switched off (#328). Nothing here goes online. */
 class BuiltInAddonsTest {
@@ -87,6 +88,78 @@ class BuiltInAddonsTest {
                 assertEquals(1, addon.count("manifest.json"))
             }
         }
+    }
+
+    @Test
+    fun `lists switched while a manifest is on its way stay as they were left`() = reachingFakeAddons {
+        FakeAddon().use { addon ->
+            addon.on("manifest.json", fullManifest("New name"), delayMs = 1_500)
+            withApi {
+                val (owner, _) = ownerAndKid()
+                owner.enableMovies()
+                val old = AddonManifest.parse(Json.parseToJsonElement(fullManifest("Old name")).jsonObject, Secret(addon.address))!!
+                AddonRepository.add(null, addon.address, "127.0.0.1", old, manifestAt = 0)
+                val id = owner.serverAddons().field("id").single().toInt()
+                // Using it starts the refresh, which takes a while
+                owner.get("/movies/rows")
+                owner.change(id, """{"homeLists":[{"type":"movie","id":"top"}]}""")
+                var after = owner.serverAddons().single().jsonObject
+                repeat(100) {
+                    if (after["name"]!!.jsonPrimitive.content != "New name") {
+                        delay(50)
+                        after = owner.serverAddons().single().jsonObject
+                    }
+                }
+                assertEquals("New name", after["name"]!!.jsonPrimitive.content)
+                assertEquals(
+                    listOf("true"),
+                    after["lists"]!!.jsonArray.filter { it.jsonObject["id"]!!.jsonPrimitive.content == "top" }
+                        .map { it.jsonObject["onHome"]!!.jsonPrimitive.content },
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `Cinemeta, limited as it comes, is never asked about a title that isn't free`() = reachingFakeAddons {
+        FakeAddon().use { addon ->
+            val real = BuiltInAddons.CINEMETA
+            BuiltInAddons.CINEMETA = addon.address
+            try {
+                withApi {
+                    val (owner, _) = ownerAndKid()
+                    owner.enableMovies()
+                    val manifest = AddonManifest.parse(Json.parseToJsonElement(fullManifest()).jsonObject, Secret(addon.address))!!
+                    AddonRepository.add(null, addon.address, "127.0.0.1", manifest)
+                    owner.get("/movies/title/movie/tt9999999")
+                    owner.get("/movies/sources/movie/tt9999999")
+                    owner.get("/movies/search?q=anything")
+                    assertEquals(0, addon.asked.count { "tt9999999" in it || "anything" in it }, addon.asked.toString())
+                    // It is asked about a free one, so the above means something
+                    owner.get("/movies/title/movie/tt0017925")
+                    assertTrue(addon.asked.any { it == "meta/movie/tt0017925.json" }, addon.asked.toString())
+                }
+            } finally {
+                BuiltInAddons.CINEMETA = real
+            }
+        }
+    }
+
+    @Test
+    fun `with history off an import leaves out Movies entries only`() = withApi {
+        val (owner, _) = ownerAndKid()
+        val me = owner.myId()
+        owner.put("/synced/movies.history") {
+            contentType(ContentType.Application.Json)
+            setBody("""{"profile":$me,"value":"off","ageMs":0}""")
+        }
+        fun item(id: String) = """{"id":0,"videoId":"$id","title":"T","uploader":"","thumbnailUrl":"","duration":100,""" +
+            """"watchedAt":"2027-01-01T10:00:00","watchedSeconds":20}"""
+        owner.postJson(
+            "/history/import",
+            """{"schemaVersion":1,"type":"history","data":[${item("movies:movie:tt0017925")},${item("dQw4w9WgXcQ")}]}""",
+        )
+        assertEquals(listOf("dQw4w9WgXcQ"), owner.get("/history").json().jsonArray.field("videoId"))
     }
 
     @Test

@@ -16,7 +16,8 @@ import java.net.URI
  */
 internal object BuiltInAddons {
     const val ARCHIVE = "https://archive-addon.onrender.com/manifest.json"
-    const val CINEMETA = "https://v3-cinemeta.strem.io/manifest.json"
+    /** A test points this at its own add-on; nothing else changes it */
+    var CINEMETA = "https://v3-cinemeta.strem.io/manifest.json"
 
     private val ALL = listOf(
         Triple("archive", ARCHIVE, "internet-archive-movies-shows.json"),

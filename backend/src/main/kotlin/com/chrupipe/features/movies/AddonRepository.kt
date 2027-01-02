@@ -179,9 +179,12 @@ internal object AddonRepository {
 
     /** A manifest read again. Lists that are gone leave Home. */
     fun refreshed(addon: Addon, manifest: AddonManifest, now: Long = System.currentTimeMillis()) {
-        val kept = addon.homeLists.filter { ref -> manifest.lists.any { it.home && it.type == ref.type && it.id == ref.id } }
+        val same = (MovieAddonsTable.id eq addon.id) and (MovieAddonsTable.addedAt eq addon.addedAt)
         transaction { hidingValues {
-            MovieAddonsTable.update({ (MovieAddonsTable.id eq addon.id) and (MovieAddonsTable.addedAt eq addon.addedAt) }) {
+            // As they are now: lists may have been switched while the manifest was on its way
+            val current = MovieAddonsTable.selectAll().where { same }.firstOrNull()?.toAddon() ?: return@hidingValues
+            val kept = current.homeLists.filter { ref -> manifest.lists.any { it.home && it.type == ref.type && it.id == ref.id } }
+            MovieAddonsTable.update({ same }) {
                 it[name] = manifest.name
                 it[MovieAddonsTable.manifest] = json.encodeToString(AddonManifest.serializer(), manifest)
                 it[homeLists] = json.encodeToString(ListSerializer(ListRef.serializer()), kept)

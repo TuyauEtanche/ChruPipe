@@ -10,8 +10,8 @@ menu. When releasing, bump `version` in `frontend/package.json` and
 
 - Server groundwork for Movies & TV (#328), still nothing to see: an add-on for
   the Internet Archive's free titles and one for their details come with
-  StaveCast (each is asked only when a title is opened, and can be switched off
-  or removed), a profile can keep no history for this side or clear it alone,
+  StaveCast (asked about free titles only: when one is opened, and Cinemeta also
+  for the pictures of the free rows on Home; each can be switched off or removed), a profile can keep no history for this side or clear it alone,
   and an add-on can be looked at before it is added.
 
 ## 2.94.0 — 2027-01-01
